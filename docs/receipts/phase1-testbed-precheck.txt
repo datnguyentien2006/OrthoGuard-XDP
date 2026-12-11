@@ -1,0 +1,126 @@
+===== phase1-testbed-precheck: setup + curl/tc shaping delta + teardown x2 (WSL2 root) =====
+Sat Dec 12 02:31:07 +07 2026
+[setup] running previous teardown (best effort)
+[teardown] remaining og netns count: 0
+[teardown] /sys/fs/bpf/og_phase1 absent
+[teardown] /tmp/og_testbed removed
+[setup] mounting bpffs on /sys/fs/bpf (host mount ns)
+[setup] bpffs:
+TARGET      SOURCE FSTYPE OPTIONS
+/sys/fs/bpf bpf    bpf    rw,relatime
+[setup] generating self-signed certificate for 10.10.2.2
+.+...+..+.+........+.+.....+...+..........+...+..+.......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+...+..+.............+.....+.+.....+....+.....+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.................+.......+...+..................+.....+.+........+.+..+...+....+...........+.+.....+.+.....+...+.......+........+.+...+..+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+......+..+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+.......+...+.....+.........+.+..+...+.......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*...+...........+....+......+...........+....+.....+..........+.....+...+......................+.........+..+.......+..+...+..........+...............+.....+..........+..+.........+.+........+......+.......+............+..+.+...+...........+.............+.....+.+..+...............+....+...+..+.........................+...+.....+..........+...+...+..+...+....+......+......+.....+...+..........+.....+..........+...+.........+......+............+..+...+.......+.........+..+...+....+...+...+..+.......+...........+.+...........+.......+......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+-----
+net.ipv4.ip_forward = 1
+Actual changes:
+tx-checksum-ip-generic: off
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Actual changes:
+tx-checksum-ip-generic: off
+tx-tcp-segmentation: off [not requested]
+tx-tcp-ecn-segmentation: off [not requested]
+tx-tcp-mangleid-segmentation: off [not requested]
+tx-tcp6-segmentation: off [not requested]
+tx-udp-segmentation: off [not requested]
+tx-checksum-sctp: off
+rx-checksum: off
+Error: Cannot delete qdisc with handle of zero.
+[setup] og_att veth_att shaping:
+qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...
+[setup] waiting for tls_c2_server inside og_vic ...
+[setup] === ip netns list ===
+og_vic (id: 2)
+og_mid (id: 0)
+og_att (id: 1)
+[setup] === ip -br addr in og_att ===
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+veth_att@if11    UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 
+[setup] === routes in og_att ===
+default via 10.10.1.1 dev veth_att 
+10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 
+[setup] === ip -br addr in og_mid ===
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+veth_wan@if12    UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 
+veth_lan@if13    UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 
+[setup] === routes in og_mid ===
+10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 
+10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 
+[setup] === ip -br addr in og_vic ===
+lo               UNKNOWN        127.0.0.1/8 ::1/128 
+veth_vic@if14    UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 
+[setup] === routes in og_vic ===
+default via 10.10.2.1 dev veth_vic 
+10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 
+[setup] === tc qdisc og_att veth_att ===
+qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ Sent 86 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+[setup] === ss -ltnp in og_vic ===
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                               
+LISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:(("python",pid=957,fd=3))                      
+LISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:(("nginx",pid=955,fd=6),("nginx",pid=954,fd=6))
+LISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:(("nginx",pid=955,fd=5),("nginx",pid=954,fd=5))
+[setup] === curl -sk https root inside og_vic ===
+200
+[setup] testbed ready
+--- tc BEFORE ---
+qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ Sent 86 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- curl 10.10.1.2 x3 ---
+code=200 time_total=0.000296
+code=200 time_total=0.000226
+code=200 time_total=0.000195
+--- tc AFTER dot2 ---
+qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ Sent 1571 bytes 20 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+qdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%
+ Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 0b 0p requeues 0
+--- curl 10.10.1.3 x3 ---
+code=200 time_total=0.240163
+code=200 time_total=0.202538
+code=200 time_total=0.280949
+--- tc AFTER dot3 ---
+qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+ Sent 2948 bytes 37 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 132b 2p requeues 0
+qdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%
+ Sent 1245 bytes 15 pkt (dropped 0, overlimits 0 requeues 0) 
+ backlog 132b 2p requeues 0
+--- teardown run 1 ---
+[teardown] deleting netns og_att
+[teardown] deleting netns og_mid
+[teardown] deleting netns og_vic
+[teardown] remaining og netns count: 0
+[teardown] /sys/fs/bpf/og_phase1 absent
+[teardown] /tmp/og_testbed removed
+--- state after teardown 1 ---
+ls: cannot access '/sys/fs/bpf/og_phase1': No such file or directory
+bpffs_og_phase1_absent
+--- teardown run 2 ---
+[teardown] remaining og netns count: 0
+[teardown] /sys/fs/bpf/og_phase1 absent
+[teardown] /tmp/og_testbed removed
+--- state after teardown 2 ---
+PRECHECK_DONE

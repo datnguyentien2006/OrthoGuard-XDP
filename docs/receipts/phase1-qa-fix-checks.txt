@@ -1,0 +1,49 @@
+===== phase1-qa-fix-checks: primary verification of QA-code fix iteration 1 =====
+Sat Dec 12 02:38:32 +07 2026
+--- parity --self-test (with c_tree_eval) ---
+{"failures": [], "self_test": true}
+SELFTEST_OK
+--- parity rerun on original heldout files ---
+ls: cannot access '/tmp/og_rq1/model.csv': No such file or directory
+ls: cannot access '/tmp/og_rq1/heldout_benign.csv': No such file or directory
+ls: cannot access '/tmp/og_rq1/heldout_tls_c2.csv': No such file or directory
+PARITY_RERUN_SKIPPED_TMP_FILES_GONE_AFTER_WSL_RESTART
+Original parity evidence remains docs/receipts/phase1-rq1-collapse.json parity section (1424 rows, 0 mismatches) with model depth 5 (max 6 node visits, inside the 8-visit mirror bound).
+--- c_tree_eval malformed row (empty mean_pkt_len, valid synthetic model) ---
+node_id,feature_id,is_leaf,leaf_class,left_child,right_child,threshold
+0,0,1,0,0,0,0
+src_ip,dst_ip,src_port,dst_port,proto,pkt_count,byte_count,mean_pkt_len,min_pkt_len,max_pkt_len,duration_us,mean_iat_us,min_iat_us,max_iat_us,syn_cnt,psh_cnt,ack_cnt,verdict,eval_count
+10.10.1.2,10.10.2.2,49152,8080,6,5,500,,120,120,1000,10,10,9,2,1,3,0,2
+c_tree_eval: non-integer or missing feature value in flows row
+MALFORMED_REJECTED_AS_EXPECTED
+--- c_tree_eval valid row control ---
+c_tree_eval: non-integer or missing feature value in flows row
+STILL_REJECTED_DUE_FIRST_ROW_AS_EXPECTED
+VALID_ONLY_OK
+pred_class
+0
+--- teardown pid guard (bash -n + grep) ---
+TEARDOWN_BASH_N_OK
+35:    pid_dec=$((10#$pid))
+--- orchestrator dump_error sites ---
+388:    dump_error = None
+392:        dump_error = ("dump-flows timeout: %s" % exc)[-2000:]
+396:            dump_error = (dump_res.stderr or "")[-2000:]
+418:        "dump_error": dump_error,
+453:        "dump_error": sess.get("dump_error"),
+483:        "dump_error": sess.get("dump_error"),
+970:                "dump_error": sess.get("dump_error"),
+976:            if sess.get("dump_error") is not None:
+979:                    % (name, sess.get("dump_error")))
+1023:                                              "dump_error": heldout_benign.get("dump_error"),
+1026:        if heldout_benign.get("dump_error") is not None:
+1029:                % heldout_benign.get("dump_error"))
+1035:                                              "dump_error": heldout_tls.get("dump_error"),
+1038:        if heldout_tls.get("dump_error") is not None:
+1041:                % heldout_tls.get("dump_error"))
+1150:            "dump_error": eviction_sess.get("dump_error"),
+--- bench verifier key ---
+547:    for key in ("verifier_processed_insns", "processed_insns", "processed_instructions",
+561:        "verifier_processed_insns": verifier_insns,
+835:    lines.append("  verifier_processed_insns = %s" % _fmt_value(bench.get("verifier_processed_insns")))
+QA_FIX_CHECKS_DONE

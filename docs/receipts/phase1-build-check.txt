@@ -1,0 +1,22 @@
+===== phase1-build-check: make clean && make all (WSL2, user usertiendat) =====
+Sat Dec 12 02:38:11 +07 2026
+Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+rm -f data_plane/vanilla_xdp.bpf.o data_plane/xdp_pass_noop.bpf.o data_plane/og_loader data_plane/c_tree_eval
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/vanilla_xdp.bpf.c -o data_plane/vanilla_xdp.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/xdp_pass_noop.bpf.c -o data_plane/xdp_pass_noop.bpf.o
+gcc -O2 -Wall -Wextra -Werror  data_plane/og_loader.c -o data_plane/og_loader -lbpf  -lelf -lz
+gcc -O2 -Wall -Wextra -Werror data_plane/c_tree_eval.c -o data_plane/c_tree_eval
+BUILD_ALL_DONE
+total 172
+drwxrwxrwx 1 usertiendat usertiendat   512 Dec 12  2026 .
+drwxrwxrwx 1 usertiendat usertiendat   512 Dec 12 02:27 ..
+-rwxrwxrwx 1 usertiendat usertiendat     0 Dec 12 01:22 .gitkeep
+-rwxrwxrwx 1 usertiendat usertiendat 16744 Dec 12  2026 c_tree_eval
+-rwxrwxrwx 1 usertiendat usertiendat  7883 Dec 12 02:36 c_tree_eval.c
+-rwxrwxrwx 1 usertiendat usertiendat  7470 Dec 12 02:05 common_defs.h
+-rwxrwxrwx 1 usertiendat usertiendat 40536 Dec 12  2026 og_loader
+-rwxrwxrwx 1 usertiendat usertiendat 40280 Dec 12 02:12 og_loader.c
+-rwxrwxrwx 1 usertiendat usertiendat  8454 Dec 12 02:05 vanilla_xdp.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat 33048 Dec 12  2026 vanilla_xdp.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat   462 Dec 12 01:55 xdp_pass_noop.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  4552 Dec 12  2026 xdp_pass_noop.bpf.o

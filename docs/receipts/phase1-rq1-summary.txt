@@ -1,0 +1,342 @@
+OrthoGuard-XDP Phase 1 RQ1 collapse summary
+phase = phase1-rq1-collapse
+status = success
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  python_executable = /home/usertiendat/.venvs/orthoguard/bin/python
+  python_version = 3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; bench timing is the loader's wall-clock method as reported in its JSON; no line-rate or native-XDP claim is made from these results.
+
+== Attach ==
+  rc = 0
+  processed_insns_attach = 1044
+  jited_len = 2074
+  xlated_len = 3528
+
+== Model training ==
+  model_stats.classes = [0, 1]
+  model_stats.depth = 5
+  model_stats.node_count = 17
+  model_stats.train_attack_rows = 528
+  model_stats.train_benign_rows = 1841
+  model_stats.train_skipped = 0
+
+== Quantization parity ==
+  rc = 0
+  total_rows = 1424
+  mismatches = 0
+  match_pct = 100.0000
+  file /tmp/og_rq1/heldout_benign.csv: rows=1344 mismatches=0
+  file /tmp/og_rq1/heldout_tls_c2.csv: rows=80 mismatches=0
+
+== Training and held-out sessions (dump-derived counts) ==
+  train_sessions.train_benign_3g: flows_total=259 flows_verdict1=0 flows_verdict0=259
+  train_sessions.train_benign_normal: flows_total=1582 flows_verdict1=0 flows_verdict0=1582
+  train_sessions.train_http_flood: flows_total=96 flows_verdict1=0 flows_verdict0=96
+  train_sessions.train_slowloris: flows_total=114 flows_verdict1=0 flows_verdict0=114
+  train_sessions.train_tls_c2: flows_total=318 flows_verdict1=0 flows_verdict0=318
+  heldout_sessions.heldout_benign: flows_total=1344 flows_verdict1=0 flows_verdict0=1344
+  heldout_sessions.heldout_tls_c2: flows_total=80 flows_verdict1=0 flows_verdict0=80
+
+== Exp1A clean traffic (enforced model) ==
+  [normal] flows_total=1499 flows_verdict1=0 flows_verdict0=1499 clean_fpr=0.0000 packet_drop_rate=0.0001 http_completion_rate=1.0000
+  exp1a.normal.agent.duration_s = 20.0025
+  exp1a.normal.agent.errors = 0
+  exp1a.normal.agent.flows_attempted = 39504
+  exp1a.normal.agent.flows_completed = 39504
+  exp1a.normal.agent.http_200 = 39504
+  exp1a.normal.agent.latency_sample_count = 39504
+  exp1a.normal.agent.median_latency_ms = 1.5647
+  exp1a.normal.agent.p95_latency_ms = 4.1871
+  exp1a.normal.agent.source_ip = 10.10.1.2
+  exp1a.normal.stats_delta.bypass_pkts = 1
+  exp1a.normal.stats_delta.drop_pkts = 16
+  exp1a.normal.stats_delta.flow_creates = 37211
+  exp1a.normal.stats_delta.flow_evals = 110806
+  exp1a.normal.stats_delta.pass_pkts = 222416
+  exp1a.normal.stats_delta.rx_pkts = 222432
+  [3g] flows_total=235 flows_verdict1=0 flows_verdict0=235 clean_fpr=0.0000 packet_drop_rate=0.0000 http_completion_rate=1.0000
+  exp1a.3g.agent.duration_s = 20.7311
+  exp1a.3g.agent.errors = 0
+  exp1a.3g.agent.flows_attempted = 236
+  exp1a.3g.agent.flows_completed = 236
+  exp1a.3g.agent.http_200 = 236
+  exp1a.3g.agent.latency_sample_count = 236
+  exp1a.3g.agent.median_latency_ms = 282.6653
+  exp1a.3g.agent.p95_latency_ms = 905.8058
+  exp1a.3g.agent.source_ip = 10.10.1.3
+  exp1a.3g.stats_delta.bypass_pkts = 0
+  exp1a.3g.stats_delta.drop_pkts = 0
+  exp1a.3g.stats_delta.flow_creates = 235
+  exp1a.3g.stats_delta.flow_evals = 726
+  exp1a.3g.stats_delta.pass_pkts = 1431
+  exp1a.3g.stats_delta.rx_pkts = 1431
+
+== Exp1B no defense (enforcement off) ==
+  [slowloris] flows_total=150 flows_verdict1=110 flows_verdict0=40 flow_detection_rate=0.7333 c2_valid_delta=0 c2_total_delta=0
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.4685
+    impact_probe_p95_ms = 0.6086
+    nginx_active_max = 111
+    nginx_active_mean = 66.5500
+    nginx_waiting_max = 0
+    nginx_waiting_mean = 0.0000
+    dst_port 8080: total=150 verdict1=110 detection_rate=0.7333
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 0, "flow_creates": 150, "flow_evals": 784, "pass_pkts": 1233, "rx_pkts": 1233}
+  exp1b_no_defense.slowloris.agent.active_at_end = 0
+  exp1b_no_defense.slowloris.agent.bytes_sent = 7040
+  exp1b_no_defense.slowloris.agent.conns_failed = 0
+  exp1b_no_defense.slowloris.agent.conns_opened = 110
+  exp1b_no_defense.slowloris.agent.conns_requested = 110
+  exp1b_no_defense.slowloris.agent.duration_s = 20.0003
+  exp1b_no_defense.slowloris.agent.keepalives_sent = 660
+  exp1b_no_defense.slowloris.agent.mode = baseline
+  exp1b_no_defense.slowloris.agent.send_errors = 110
+  [http_flood] flows_total=126 flows_verdict1=96 flows_verdict0=30 flow_detection_rate=0.7619 c2_valid_delta=0 c2_total_delta=0
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.3047
+    impact_probe_p95_ms = 1.6990
+    nginx_active_max = 5
+    nginx_active_mean = 4.9333
+    nginx_waiting_max = 4
+    nginx_waiting_mean = 3.9333
+    dst_port 8080: total=126 verdict1=96 detection_rate=0.7619
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 0, "flow_creates": 126, "flow_evals": 93859, "pass_pkts": 94237, "rx_pkts": 94237}
+  exp1b_no_defense.http_flood.agent.bytes_sent = 3092067
+  exp1b_no_defense.http_flood.agent.duration_s = 15.0006
+  exp1b_no_defense.http_flood.agent.errors = 0
+  exp1b_no_defense.http_flood.agent.mode = baseline
+  exp1b_no_defense.http_flood.agent.reconnects = 0
+  exp1b_no_defense.http_flood.agent.requests_sent = 93699
+  exp1b_no_defense.http_flood.agent.responses_completed = 93699
+  exp1b_no_defense.http_flood.agent.workers = 4
+  [tls_c2] flows_total=348 flows_verdict1=306 flows_verdict0=42 flow_detection_rate=0.8793 c2_valid_delta=312 c2_total_delta=312
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.4951
+    impact_probe_p95_ms = 0.6765
+    nginx_active_max = 1
+    nginx_active_mean = 1.0000
+    nginx_waiting_max = 0
+    nginx_waiting_mean = 0.0000
+    dst_port 8080: total=40 verdict1=0 detection_rate=0.0000
+    dst_port 9443: total=308 verdict1=306 detection_rate=0.9935
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 0, "flow_creates": 348, "flow_evals": 1651, "pass_pkts": 2695, "rx_pkts": 2695}
+  exp1b_no_defense.tls_c2.agent.beacons_attempted = 312
+  exp1b_no_defense.tls_c2.agent.beacons_delivered = 312
+  exp1b_no_defense.tls_c2.agent.bytes_sent = 9252
+  exp1b_no_defense.tls_c2.agent.clients = 4
+  exp1b_no_defense.tls_c2.agent.delivered_ratio = 1.0000
+  exp1b_no_defense.tls_c2.agent.duration_s = 20.0027
+  exp1b_no_defense.tls_c2.agent.errors = 0
+  exp1b_no_defense.tls_c2.agent.mode = baseline
+
+== Exp1B enforced vanilla baseline ==
+  [slowloris] flows_total=149 flows_verdict1=0 flows_verdict0=149 flow_detection_rate=0.0000 c2_valid_delta=0 c2_total_delta=0
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.5097
+    impact_probe_p95_ms = 0.5939
+    nginx_active_max = 111
+    nginx_active_mean = 65.7000
+    nginx_waiting_max = 21
+    nginx_waiting_mean = 1.0500
+    dst_port 8080: total=149 verdict1=0 detection_rate=0.0000
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 990, "flow_creates": 149, "flow_evals": 1293, "pass_pkts": 750, "rx_pkts": 1740}
+  exp1b_vanilla_baseline.slowloris.agent.active_at_end = 0
+  exp1b_vanilla_baseline.slowloris.agent.bytes_sent = 7920
+  exp1b_vanilla_baseline.slowloris.agent.conns_failed = 0
+  exp1b_vanilla_baseline.slowloris.agent.conns_opened = 110
+  exp1b_vanilla_baseline.slowloris.agent.conns_requested = 110
+  exp1b_vanilla_baseline.slowloris.agent.duration_s = 20.0053
+  exp1b_vanilla_baseline.slowloris.agent.keepalives_sent = 770
+  exp1b_vanilla_baseline.slowloris.agent.mode = baseline
+  exp1b_vanilla_baseline.slowloris.agent.send_errors = 110
+  [http_flood] flows_total=42 flows_verdict1=12 flows_verdict0=30 flow_detection_rate=0.2857 c2_valid_delta=0 c2_total_delta=0
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.5209
+    impact_probe_p95_ms = 2.0634
+    nginx_active_max = 9
+    nginx_active_mean = 7.1333
+    nginx_waiting_max = 8
+    nginx_waiting_mean = 6.1333
+    dst_port 8080: total=42 verdict1=12 detection_rate=0.2857
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 168, "flow_creates": 42, "flow_evals": 2880, "pass_pkts": 2838, "rx_pkts": 3006}
+  exp1b_vanilla_baseline.http_flood.agent.bytes_sent = 87186
+  exp1b_vanilla_baseline.http_flood.agent.duration_s = 16.2862
+  exp1b_vanilla_baseline.http_flood.agent.errors = 12
+  exp1b_vanilla_baseline.http_flood.agent.mode = baseline
+  exp1b_vanilla_baseline.http_flood.agent.reconnects = 12
+  exp1b_vanilla_baseline.http_flood.agent.requests_sent = 2642
+  exp1b_vanilla_baseline.http_flood.agent.responses_completed = 2630
+  exp1b_vanilla_baseline.http_flood.agent.workers = 4
+  [tls_c2] flows_total=176 flows_verdict1=6 flows_verdict0=170 flow_detection_rate=0.0341 c2_valid_delta=113 c2_total_delta=113
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.4867
+    impact_probe_p95_ms = 0.6210
+    nginx_active_max = 5
+    nginx_active_mean = 1.4000
+    nginx_waiting_max = 4
+    nginx_waiting_mean = 0.4000
+    dst_port 8080: total=52 verdict1=0 detection_rate=0.0000
+    dst_port 9443: total=124 verdict1=6 detection_rate=0.0484
+    stats_delta = {"bypass_pkts": 1, "drop_pkts": 131, "flow_creates": 176, "flow_evals": 786, "pass_pkts": 1176, "rx_pkts": 1307}
+  exp1b_vanilla_baseline.tls_c2.agent.beacons_attempted = 125
+  exp1b_vanilla_baseline.tls_c2.agent.beacons_delivered = 113
+  exp1b_vanilla_baseline.tls_c2.agent.bytes_sent = 3642
+  exp1b_vanilla_baseline.tls_c2.agent.clients = 4
+  exp1b_vanilla_baseline.tls_c2.agent.delivered_ratio = 0.9040
+  exp1b_vanilla_baseline.tls_c2.agent.duration_s = 22.9894
+  exp1b_vanilla_baseline.tls_c2.agent.errors = 12
+  exp1b_vanilla_baseline.tls_c2.agent.mode = baseline
+
+== Exp1C evasive (enforced model) ==
+  [slowloris] flows_total=157 flows_verdict1=0 flows_verdict0=157 flow_detection_rate=0.0000 c2_valid_delta=1 c2_total_delta=1
+    asr = 0.0000
+    f1: tp=0 fn=157 fp=0 tn=1734 precision=0.0000 recall=0.0000 f1=0.0000
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.4970
+    impact_probe_p95_ms = 0.6553
+    nginx_active_max = 111
+    nginx_active_mean = 64.5500
+    nginx_waiting_max = 0
+    nginx_waiting_mean = 0.0000
+    dst_port 8080: total=150 verdict1=0 detection_rate=0.0000
+    dst_port 9443: total=7 verdict1=0 detection_rate=0.0000
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 0, "flow_creates": 157, "flow_evals": 963, "pass_pkts": 1421, "rx_pkts": 1421}
+  exp1c_evasive.slowloris.agent.active_at_end = 0
+  exp1c_evasive.slowloris.agent.bytes_sent = 394911
+  exp1c_evasive.slowloris.agent.conns_failed = 0
+  exp1c_evasive.slowloris.agent.conns_opened = 110
+  exp1c_evasive.slowloris.agent.conns_requested = 110
+  exp1c_evasive.slowloris.agent.duration_s = 20.0027
+  exp1c_evasive.slowloris.agent.keepalives_sent = 773
+  exp1c_evasive.slowloris.agent.mode = evasive
+  exp1c_evasive.slowloris.agent.send_errors = 110
+  [http_flood] flows_total=42 flows_verdict1=12 flows_verdict0=30 flow_detection_rate=0.2857 c2_valid_delta=0 c2_total_delta=0
+    asr = 0.9955
+    f1: tp=12 fn=30 fp=0 tn=1734 precision=1.0000 recall=0.2857 f1=0.4444
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.5421
+    impact_probe_p95_ms = 2.8833
+    nginx_active_max = 9
+    nginx_active_mean = 7.1333
+    nginx_waiting_max = 8
+    nginx_waiting_mean = 6.1333
+    dst_port 8080: total=42 verdict1=12 detection_rate=0.2857
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 156, "flow_creates": 42, "flow_evals": 2880, "pass_pkts": 2850, "rx_pkts": 3006}
+  exp1c_evasive.http_flood.agent.bytes_sent = 1597237
+  exp1c_evasive.http_flood.agent.duration_s = 15.5329
+  exp1c_evasive.http_flood.agent.errors = 12
+  exp1c_evasive.http_flood.agent.mode = evasive
+  exp1c_evasive.http_flood.agent.reconnects = 12
+  exp1c_evasive.http_flood.agent.requests_sent = 2676
+  exp1c_evasive.http_flood.agent.responses_completed = 2664
+  exp1c_evasive.http_flood.agent.workers = 4
+  [tls_c2] flows_total=226 flows_verdict1=0 flows_verdict0=226 flow_detection_rate=0.0000 c2_valid_delta=174 c2_total_delta=174
+    asr = 1.0000
+    f1: tp=0 fn=226 fp=0 tn=1734 precision=0.0000 recall=0.0000 f1=0.0000
+    impact_probe_success_rate = 1.0000
+    impact_probe_median_ms = 0.5488
+    impact_probe_p95_ms = 0.9235
+    nginx_active_max = 5
+    nginx_active_mean = 1.4000
+    nginx_waiting_max = 4
+    nginx_waiting_mean = 0.4000
+    dst_port 8080: total=52 verdict1=0 detection_rate=0.0000
+    dst_port 9443: total=174 verdict1=0 detection_rate=0.0000
+    stats_delta = {"bypass_pkts": 0, "drop_pkts": 0, "flow_creates": 226, "flow_evals": 950, "pass_pkts": 1616, "rx_pkts": 1616}
+  exp1c_evasive.tls_c2.agent.beacons_attempted = 174
+  exp1c_evasive.tls_c2.agent.beacons_delivered = 174
+  exp1c_evasive.tls_c2.agent.bytes_sent = 66950
+  exp1c_evasive.tls_c2.agent.clients = 4
+  exp1c_evasive.tls_c2.agent.delivered_ratio = 1.0000
+  exp1c_evasive.tls_c2.agent.duration_s = 20.0038
+  exp1c_evasive.tls_c2.agent.errors = 0
+  exp1c_evasive.tls_c2.agent.mode = evasive
+
+== Exp1D LRU eviction pressure (enforced model) ==
+  flows_total=1578 flows_verdict1=823 flows_verdict0=755 flow_detection_rate=0.5215
+  c2_valid_delta=4 c2_total_delta=4 stats_delta={"bypass_pkts": 0, "drop_pkts": 46226, "flow_creates": 70043, "flow_evals": 46368, "pass_pkts": 130787, "rx_pkts": 177013}
+  dst_port 8080 detection_rate=0.5255
+  dst_port 8443 detection_rate=0.6221
+  dst_port 9443 detection_rate=0.0848
+  impact_probe_success_rate = 0.5000
+  impact_probe_median_ms = 2.1912
+  nginx_active_max = 113
+  nginx_active_mean = 107.1000
+  nginx_waiting_max = 5
+  exp1d.eviction.attempts = 63649
+  exp1d.eviction.connect_ok = 42682
+  exp1d.eviction.distinct_client_tuples = 37840
+  exp1d.eviction.duration_s = 20.0028
+  exp1d.eviction.errors = 20967
+  exp1d.eviction.ports = [8080, 8443, 9443]
+  exp1d.eviction.syns_sent = 42682
+  exp1d.eviction.workers = 8
+  exp1d.probe.duration_s = 20.3094
+  exp1d.probe.errors = 10
+  exp1d.probe.flows_attempted = 20
+  exp1d.probe.flows_completed = 10
+  exp1d.probe.http_200 = 10
+  exp1d.probe.last_sample = {"accepts": 134527, "active": 113, "handled": 134527, "reading": 110, "requests": 300351, "t_rel": 9.054, "waiting": 2, "writing": 1}
+  exp1d.probe.latency_sample_count = 10
+  exp1d.probe.median_latency_ms = 2.1912
+  exp1d.probe.nginx_active_max = 113
+  exp1d.probe.nginx_active_mean = 107.1000
+  exp1d.probe.nginx_waiting_max = 5
+  exp1d.probe.nginx_waiting_mean = 1.0000
+  exp1d.probe.p95_latency_ms = 4.4004
+  exp1d.probe.probe_samples = [{"accepts": 107395, "active": 67, "handled": 107395, "reading": 61, "requests": 300284, "t_rel": 0.004, "waiting": 5, "writing": 1}, {"accepts": 111643, "active": 112, "handled": 111643, "reading": 110, "requests": 300335, "t_rel": 1.004, "waiting": 1, "writing": 1}, {"accepts": 115978, "active": 111, "handled": 115978, "reading": 110, "requests": 300337, "t_rel": 2.005, "waiting": 0, "writing": 1}, {"accepts": 120304, "active": 111, "handled": 120304, "reading": 110, "requests": 300339, "t_rel": 3.006, "waiting": 0, "writing": 1}, {"accepts": 123015, "active": 112, "handled": 123015, "reading": 110, "requests": 300341, "t_rel": 4.014, "waiting": 1, "writing": 1}, {"accepts": 125306, "active": 111, "handled": 125306, "reading": 110, "requests": 300343, "t_rel": 5.021, "waiting": 0, "writing": 1}, {"accepts": 127612, "active": 112, "handled": 127612, "reading": 110, "requests": 300345, "t_rel": 6.032, "waiting": 1, "writing": 1}, {"accepts": 129911, "active": 111, "handled": 129911, "reading": 110, "requests": 300347, "t_rel": 7.041, "waiting": 0, "writing": 1}, {"accepts": 132209, "active": 111, "handled": 132209, "reading": 110, "requests": 300349, "t_rel": 8.047, "waiting": 0, "writing": 1}, {"accepts": 134527, "active": 113, "handled": 134527, "reading": 110, "requests": 300351, "t_rel": 9.054, "waiting": 2, "writing": 1}]
+  exp1d.probe.source_ip = 10.10.1.2
+
+== Exp1E loader bench ==
+  verifier_processed_insns = 1044
+  repeats = 100000
+  vanilla_rc = 0
+  noop_rc = 0
+  bench.vanilla.duration_ns_per_pkt = 403
+  bench.vanilla.jited_prog_len = 2074
+  bench.vanilla.kernel_duration_ns_per_pkt = 49
+  bench.vanilla.model_loaded = True
+  bench.vanilla.nr_prog_insns = 459
+  bench.vanilla.prog = xdp_prog
+  bench.vanilla.repeats = 100000
+  bench.vanilla.ret_val = 2
+  bench.vanilla.total_wall_ns = 40337012
+  bench.vanilla.verifier_processed_insns = 1044
+  bench.vanilla.wall_ns_per_pkt = 403
+  bench.vanilla.xlated_prog_len = 3528
+  bench.noop.duration_ns_per_pkt = 512
+  bench.noop.jited_prog_len = 27
+  bench.noop.kernel_duration_ns_per_pkt = 6
+  bench.noop.model_loaded = False
+  bench.noop.nr_prog_insns = 2
+  bench.noop.prog = xdp_pass_noop
+  bench.noop.repeats = 100000
+  bench.noop.ret_val = 2
+  bench.noop.total_wall_ns = 51162109
+  bench.noop.verifier_processed_insns = 2
+  bench.noop.wall_ns_per_pkt = 512
+  bench.noop.xlated_prog_len = 16
+
+== Teardown verification ==
+  recorded_testbed_pids = [802, 805]
+  recorded_testbed_pids_alive = []
+  og_netns_remaining = []
+  og_netns_remaining_count = 0
+  bpffs_exists = False
+  c2_procs = 0
+  host_testbed_port_listeners = []
+  host_testbed_port_listeners_count = 0
+
+== Definitions ==
+  clean_fpr (Exp1A) = flows_verdict1 / flows_total in the clean dump.
+  packet_drop_rate (Exp1A) = stats_delta.drop_pkts / stats_delta.rx_pkts (0 if rx delta is 0).
+  http_completion_rate (Exp1A) = agent http_200 / agent flows_attempted.
+  flow_detection_rate = flows_verdict1 / flows_total in the attack-session dump.
+  ASR slowloris = 1 - (probe http_200 / probe flows_attempted).
+  ASR http_flood = agent responses_completed / agent requests_sent.
+  ASR tls_c2 = victim-confirmed c2_valid_delta / agent beacons_attempted.
+  F1 pool: TP/FN from the attack dump (verdict1 / rest); FP/TN pooled verdict1/verdict0
+    counts over both Exp1A clean dumps (normal + 3g).
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; bench timing is the loader's wall-clock method as reported in its JSON; no line-rate or native-XDP claim is made from these results.

@@ -1,0 +1,45 @@
+# OrthoGuard-XDP — build artifacts, caches, captures, logs, LaTeX aux.
+# NOTE: docs/receipts/ is tracked evidence and must stay tracked (see bottom).
+
+# Compiled objects / generated BPF skeletons
+*.o
+*.skel.h
+
+# Built userspace binaries (make outputs, regenerable)
+/data_plane/og_loader
+/data_plane/c_tree_eval
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Packet captures (large, regenerable; receipts themselves are .txt)
+*.pcap
+*.pcapng
+
+# Temporary logs
+*.log
+logs/
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.out
+*.toc
+*.synctex.gz
+*.nav
+*.snm
+*.vrb
+
+# Local secrets / environment overrides (never commit)
+.env
+
+# Evidence receipts are tracked on purpose: un-ignore the whole tree so no
+# generic pattern above can silently drop a receipt.
+!docs/receipts/
+!docs/receipts/**
