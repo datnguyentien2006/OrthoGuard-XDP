@@ -82,6 +82,14 @@ struct flow_state {
 	__u64 rst_cnt;
 	__u32 verdict;
 	__u32 eval_count;
+	/*
+	 * Latched evaluation flags (Phase 2 addition, identical meaning
+	 * to og_flow_state in og_common.h): ever_evaluated flips to 1 at
+	 * the first evaluation of this flow; ever_flagged flips to 1 at
+	 * the first attack verdict for this flow. Both only ever rise.
+	 */
+	__u32 ever_evaluated;
+	__u32 ever_flagged;
 };
 
 /*
@@ -106,7 +114,16 @@ struct og_config {
 	__u32 tree_loaded;
 };
 
-/* Per-CPU metrics (metrics_map, single entry at key 0). */
+/*
+ * Per-CPU metrics (metrics_map, single entry at key 0). The last
+ * three fields are the Phase 2 latched counters, with the same
+ * definitions as og_metrics in og_common.h:
+ *   unique_flows_eval    flows whose ever_evaluated flipped 0->1;
+ *   unique_flows_flagged flows whose ever_flagged flipped 0->1;
+ *   flow_flag_latched    eval entries entered with ever_flagged
+ *                        already 1 (a per-eval-entry count, not a
+ *                        per-flow count).
+ */
 struct xdp_metrics {
 	__u64 rx_pkts;
 	__u64 pass_pkts;
@@ -114,14 +131,17 @@ struct xdp_metrics {
 	__u64 flow_creates;
 	__u64 flow_evals;
 	__u64 bypass_pkts;
+	__u64 unique_flows_eval;
+	__u64 unique_flows_flagged;
+	__u64 flow_flag_latched;
 };
 
 /* Compile-time size checks only; safe in BPF and in userspace. */
 _Static_assert(sizeof(struct flow_key) == 16, "flow_key must be 16 bytes");
 _Static_assert(sizeof(struct dt_node) == 16, "dt_node must be 16 bytes");
 _Static_assert(sizeof(struct og_config) == 16, "og_config must be 16 bytes");
-_Static_assert(sizeof(struct flow_state) == 120, "flow_state must be 120 bytes");
-_Static_assert(sizeof(struct xdp_metrics) == 48, "xdp_metrics must be 48 bytes");
+_Static_assert(sizeof(struct flow_state) == 128, "flow_state must be 128 bytes");
+_Static_assert(sizeof(struct xdp_metrics) == 72, "xdp_metrics must be 72 bytes");
 
 /*
  * Derive the 12 contract features from flow state.

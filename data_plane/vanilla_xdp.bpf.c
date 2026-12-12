@@ -11,7 +11,7 @@
  * Verifier discipline: every packet dereference is bounds-checked
  * against data_end before use, every map lookup result is checked,
  * all loops are compile-time bounded, all arithmetic is integer, the
- * stack stays well under 512 bytes (one 120-byte scratch state slot
+ * stack stays well under 512 bytes (one 128-byte scratch state slot
  * plus a 96-byte feature vector, lifetimes disjoint), and there is no
  * tail call in this tier.
  *
@@ -257,6 +257,8 @@ int xdp_prog(struct xdp_md *ctx)
 		init.rst_cnt = 0;
 		init.verdict = 0;
 		init.eval_count = 0;
+		init.ever_evaluated = 0;
+		init.ever_flagged = 0;
 
 		if (bpf_map_update_elem(&flow_table, &key, &init, BPF_ANY) != 0)
 			return og_act_pass(met);
@@ -314,6 +316,19 @@ int xdp_prog(struct xdp_md *ctx)
 		__s64 feat[12];
 		__u16 idx = 0;
 		int step;
+		/* Latched counters (same definitions as og_metrics):
+		 * capture the pre-eval flag first, latch this flow as
+		 * evaluated once, and count this eval entry as latched
+		 * when the flow was already flagged before it. */
+		__u32 latched_before = st->ever_flagged ? 1 : 0;
+
+		if (!st->ever_evaluated) {
+			st->ever_evaluated = 1;
+			if (met)
+				met->unique_flows_eval++;
+		}
+		if (latched_before && met)
+			met->flow_flag_latched++;
 
 		og_compute_features(st, feat);
 
@@ -346,6 +361,11 @@ int xdp_prog(struct xdp_md *ctx)
 		st->eval_count++;
 		if (met)
 			met->flow_evals++;
+		if (verdict == 1 && !st->ever_flagged) {
+			st->ever_flagged = 1;
+			if (met)
+				met->unique_flows_flagged++;
+		}
 	}
 
 	if (cfg->enforce_mode == 1 && verdict == 1)

@@ -8,6 +8,7 @@
 # Built userspace binaries (make outputs, regenerable)
 /data_plane/og_loader
 /data_plane/c_tree_eval
+/data_plane/c_og_eval
 
 # Python
 __pycache__/

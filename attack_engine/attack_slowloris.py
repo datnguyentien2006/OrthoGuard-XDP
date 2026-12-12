@@ -10,6 +10,12 @@ sending the terminating blank line.
   random 300-900 B first send, then jittered one-header-line sends
   (random 150-700 B per line, uniform 0.3-3.5 s gaps).
 
+Phase 2 calibration: the default --conns is 145, deliberately above
+nginx worker_connections (128 in testbed/nginx_victim.conf) so the
+default connection count saturates the victim worker pool. Pass an
+explicit --conns to override (establishment/eviction helpers use
+smaller counts).
+
 SIGTERM/SIGINT sets a stop event; sockets are closed and exactly one
 JSON object is printed to stdout.
 """
@@ -34,7 +40,9 @@ def build_parser():
     parser = argparse.ArgumentParser(description="Slowloris attack (live sockets)")
     parser.add_argument("--mode", choices=["baseline", "evasive"], default="baseline")
     parser.add_argument("--duration", type=float, default=20.0)
-    parser.add_argument("--conns", type=int, default=110)
+    parser.add_argument("--conns", type=int, default=145,
+                        help="connections to hold open (default 145: >128 "
+                             "worker_connections, saturating the victim)")
     parser.add_argument("--target", default="10.10.2.2")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--source-ip", default="10.10.1.2")

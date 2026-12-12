@@ -1,0 +1,4 @@
+===== phase2-parity-check: control_plane/test_phase2_dataplane.py (WSL2 root) =====
+Sat Dec 12 06:57:52 +07 2026
+{"c_eval_rc": 0, "c_eval_stderr_tail": "", "coverage": {"disagreement_count": 153, "tier1_class_counts": {"0": 191, "1": 39, "2": 270}, "tier2_class_counts": {"0": 419, "1": 81}}, "empty_field_og_loader_test": {"empty_field_og_loader_rejected": true, "rc": 1, "skipped": false, "stderr_tail": "og_loader: /tmp/og_phase2_test/tier1_malformed_empty_threshold.csv:2: bad integer field ''\n", "stdout_tail": ""}, "error": null, "match_pct": 100.0, "mismatches": 0, "models": {"tier1": "/tmp/og_phase2_test/tier1_test.csv", "tier1_fastpass": "/tmp/og_phase2_test/tier1_fastpass.csv", "tier2": "/tmp/og_phase2_test/tier2_test.csv", "vanilla": "/tmp/og_phase2_test/vanilla_test.csv"}, "rows": 500, "workdir": "/tmp/og_phase2_test"}
+PARITY_TEST_DONE

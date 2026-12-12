@@ -1,0 +1,1487 @@
+{
+  "attach_og": {
+    "attached": [
+      "veth_wan",
+      "veth_lan"
+    ],
+    "lan_rx": {
+      "jited_prog_len": 873,
+      "nr_prog_insns": 158,
+      "verifier_processed_insns": 255,
+      "xlated_prog_len": 1456
+    },
+    "pin_dir": "/sys/fs/bpf/og_phase1",
+    "tier1": {
+      "jited_prog_len": 6445,
+      "nr_prog_insns": 1240,
+      "verifier_processed_insns": 3238,
+      "xlated_prog_len": 10568
+    },
+    "tier2": {
+      "jited_prog_len": 7110,
+      "nr_prog_insns": 1303,
+      "verifier_processed_insns": 5693,
+      "xlated_prog_len": 12144
+    }
+  },
+  "attach_og_2d_detach_rc": 0,
+  "attach_og_2d_detach_stderr_tail": "",
+  "attach_og_2d_rc": 0,
+  "attach_og_2d_stderr_tail": "': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 64.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 32.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [22], sz = 16.\nlibbpf: map 'lan_reply_map': found value [29], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 64.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [35], sz = 176.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #107 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #107\nlibbpf: sec '.relxdp': relo #2: insn #119 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #119\nlibbpf: sec '.relxdp': relo #3: insn #127 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #127\nlibbpf: sec '.relxdp': relo #4: insn #149 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (og_metrics_map, sec 6, off 64) for insn #149\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 255 insns (limit 1000000) max_states_per_insn 1 total_states 16 peak_states 16 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=873 xlated_prog_len=1456 nr_prog_insns=158 verifier_processed_insns=255\n",
+  "attach_og_2e_detach_rc": 0,
+  "attach_og_2e_detach_stderr_tail": "",
+  "attach_og_2e_rc": 0,
+  "attach_og_2e_stderr_tail": "': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 64.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 32.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [22], sz = 16.\nlibbpf: map 'lan_reply_map': found value [29], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 64.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [35], sz = 176.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #107 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #107\nlibbpf: sec '.relxdp': relo #2: insn #119 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #119\nlibbpf: sec '.relxdp': relo #3: insn #127 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #127\nlibbpf: sec '.relxdp': relo #4: insn #149 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (og_metrics_map, sec 6, off 64) for insn #149\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 255 insns (limit 1000000) max_states_per_insn 1 total_states 16 peak_states 16 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=873 xlated_prog_len=1456 nr_prog_insns=158 verifier_processed_insns=255\n",
+  "attach_og_2f_detach_rc": 0,
+  "attach_og_2f_detach_stderr_tail": "",
+  "attach_og_2f_rc": 0,
+  "attach_og_2f_stderr_tail": "': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 64.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 32.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [22], sz = 16.\nlibbpf: map 'lan_reply_map': found value [29], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 64.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [35], sz = 176.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #107 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #107\nlibbpf: sec '.relxdp': relo #2: insn #119 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #119\nlibbpf: sec '.relxdp': relo #3: insn #127 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #127\nlibbpf: sec '.relxdp': relo #4: insn #149 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (og_metrics_map, sec 6, off 64) for insn #149\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 255 insns (limit 1000000) max_states_per_insn 1 total_states 16 peak_states 16 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=873 xlated_prog_len=1456 nr_prog_insns=158 verifier_processed_insns=255\n",
+  "attach_og_rc": 0,
+  "attach_og_reattach": {
+    "attached": [
+      "veth_wan",
+      "veth_lan"
+    ],
+    "lan_rx": {
+      "jited_prog_len": 873,
+      "nr_prog_insns": 158,
+      "verifier_processed_insns": 255,
+      "xlated_prog_len": 1456
+    },
+    "pin_dir": "/sys/fs/bpf/og_phase1",
+    "tier1": {
+      "jited_prog_len": 6445,
+      "nr_prog_insns": 1240,
+      "verifier_processed_insns": 3238,
+      "xlated_prog_len": 10568
+    },
+    "tier2": {
+      "jited_prog_len": 7110,
+      "nr_prog_insns": 1303,
+      "verifier_processed_insns": 5693,
+      "xlated_prog_len": 12144
+    }
+  },
+  "attach_og_reattach_rc": 0,
+  "attach_og_reattach_stderr_tail": "': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 64.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 32.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [22], sz = 16.\nlibbpf: map 'lan_reply_map': found value [29], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 64.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [35], sz = 176.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #107 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #107\nlibbpf: sec '.relxdp': relo #2: insn #119 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #119\nlibbpf: sec '.relxdp': relo #3: insn #127 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #127\nlibbpf: sec '.relxdp': relo #4: insn #149 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (og_metrics_map, sec 6, off 64) for insn #149\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 255 insns (limit 1000000) max_states_per_insn 1 total_states 16 peak_states 16 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=873 xlated_prog_len=1456 nr_prog_insns=158 verifier_processed_insns=255\n",
+  "attach_og_stderr_tail": "': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 64.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 32.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [22], sz = 16.\nlibbpf: map 'lan_reply_map': found value [29], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 64.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [35], sz = 176.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #107 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #107\nlibbpf: sec '.relxdp': relo #2: insn #119 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #119\nlibbpf: sec '.relxdp': relo #3: insn #127 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (lan_reply_map, sec 6, off 32) for insn #127\nlibbpf: sec '.relxdp': relo #4: insn #149 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (og_metrics_map, sec 6, off 64) for insn #149\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 255 insns (limit 1000000) max_states_per_insn 1 total_states 16 peak_states 16 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=873 xlated_prog_len=1456 nr_prog_insns=158 verifier_processed_insns=255\n",
+  "attach_vanilla_rc": 0,
+  "attach_vanilla_stderr_tail": "low_table': found value [34], sz = 128.\nlibbpf: map 'flow_table': found max_entries = 2048.\nlibbpf: map 'tree_nodes': at sec_idx 6, offset 96.\nlibbpf: map 'tree_nodes': found type = 2.\nlibbpf: map 'tree_nodes': found key [8], sz = 4.\nlibbpf: map 'tree_nodes': found value [40], sz = 16.\nlibbpf: map 'tree_nodes': found max_entries = 512.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'metrics_map'\nlibbpf: prog 'xdp_prog': found map 0 (metrics_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #11 against 'config_map'\nlibbpf: prog 'xdp_prog': found map 1 (config_map, sec 6, off 32) for insn #11\nlibbpf: sec '.relxdp': relo #2: insn #212 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #212\nlibbpf: sec '.relxdp': relo #3: insn #237 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #237\nlibbpf: sec '.relxdp': relo #4: insn #250 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #250\nlibbpf: sec '.relxdp': relo #5: insn #257 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #257\nlibbpf: sec '.relxdp': relo #6: insn #403 against 'tree_nodes'\nlibbpf: prog 'xdp_prog': found map 3 (tree_nodes, sec 6, off 96) for insn #403\nlibbpf: map 'metrics_map': created successfully, fd=4\nlibbpf: map 'config_map': created successfully, fd=5\nlibbpf: map 'flow_table': created successfully, fd=6\nlibbpf: map 'tree_nodes': created successfully, fd=7\nlibbpf: prog 'xdp_prog': -- BEGIN PROG LOAD LOG --\nprocessed 1147 insns (limit 1000000) max_states_per_insn 3 total_states 54 peak_states 52 mark_read 0\n-- END PROG LOAD LOG --\nlibbpf: pinned map '/sys/fs/bpf/og_phase1/flow_table'\nlibbpf: pinned map '/sys/fs/bpf/og_phase1/tree_nodes'\nlibbpf: pinned map '/sys/fs/bpf/og_phase1/config_map'\nlibbpf: pinned map '/sys/fs/bpf/og_phase1/metrics_map'\n",
+  "bpffs": {
+    "fstype": "bpf",
+    "mounted": true
+  },
+  "environment": {
+    "disclaimer": "Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; bench kernel_duration_ns_per_pkt is the loader prog-test timing as reported in its JSON (wall figures recorded separately); no line-rate or native-XDP claim is made from these results.",
+    "python_executable": "/home/usertiendat/.venvs/orthoguard/bin/python",
+    "python_version": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+    "uname": "Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux"
+  },
+  "models": {
+    "tier1": "/tmp/og_phase2/models/tier1_test.csv",
+    "tier1_fastpass": "/tmp/og_phase2/models/tier1_fastpass.csv",
+    "tier2": "/tmp/og_phase2/models/tier2_test.csv",
+    "vanilla": "/tmp/og_phase2/models/vanilla_test.csv"
+  },
+  "phase": "phase2-dataplane-verify",
+  "restarts": [
+    {
+      "bpffs": {
+        "fstype": "bpf",
+        "mounted": true
+      },
+      "label": "2c_vanilla",
+      "setup_log_tail": " requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\n[setup] og_att veth_att shaping:\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...\n[setup] waiting for tls_c2_server inside og_vic ...\n[setup] === ip netns list ===\nog_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n[setup] === ip -br addr in og_att ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_att@if7     UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 \n[setup] === routes in og_att ===\ndefault via 10.10.1.1 dev veth_att \n10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 \n[setup] === ip -br addr in og_mid ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_wan@if8     UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 \nveth_lan@if9     UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 \n[setup] === routes in og_mid ===\n10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 \n10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 \n[setup] === ip -br addr in og_vic ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_vic@if10    UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 \n[setup] === routes in og_vic ===\ndefault via 10.10.2.1 dev veth_vic \n10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 \n[setup] === tc qdisc og_att veth_att ===\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 86 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] === ss -ltnp in og_vic ===\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                                 \nLISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:((\"nginx\",pid=1259,fd=6),(\"nginx\",pid=1258,fd=6))\nLISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:((\"python\",pid=1261,fd=3))                       \nLISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:((\"nginx\",pid=1259,fd=5),(\"nginx\",pid=1258,fd=5))\n[setup] === curl -sk https root inside og_vic ===\n200\n[setup] testbed ready\n",
+      "setup_rc": 0,
+      "setup_stderr_tail": "............+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*............+.+...+..............+.+......+.....................+..+...+.......+......+......+......+..+..........+.....+..........+...+........+....+...+...+..+....+...........+...+....+...+..+.+..+............+......+......+.+...+..+...................+.....+......+...............+....+........+.+..+...+.........+..........+...+...+...........+...+...+....+.....+.+.....+..........+.....+...+.......+...+..............+...+..........+.........+...+......+.....+.+.....+.............+..+...............+.........+.......+..+............+...+.+.....+....+...........+......+...............+...+.............+..+...+.........+.+...+..+.............+..............+.+.....+....+...+........+......+.........+................+...+..+...+.......+...+......+..+...+....+......+..+.............+.....+.+......+........+......+..................+......+......+......+...+....+..+....+.........+..+...+..........+......+..+.............+..+...+......+....+...............+..+...+....+...+........+.......+.....+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n............+.........+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*...+............+.........+...+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.....+.............+......+...+......+......+...+.....+..........+...........+.......+...+.....+.......+..+............+....+..+.............+...........+.........+....+...+..+.......+...+......+......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n-----\nError: Cannot delete qdisc with handle of zero.\n",
+      "teardown_rc": 0,
+      "teardown_stderr_tail": "",
+      "teardown_stdout_tail": "[teardown] deleting netns og_att\n[teardown] deleting netns og_mid\n[teardown] deleting netns og_vic\n[teardown] remaining og netns count: 0\n[teardown] /sys/fs/bpf/og_phase1 absent\n[teardown] /tmp/og_testbed removed\n"
+    },
+    {
+      "bpffs": {
+        "fstype": "bpf",
+        "mounted": true
+      },
+      "label": "2d",
+      "setup_log_tail": "t requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\n[setup] og_att veth_att shaping:\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...\n[setup] waiting for tls_c2_server inside og_vic ...\n[setup] === ip netns list ===\nog_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n[setup] === ip -br addr in og_att ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_att@if11    UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 \n[setup] === routes in og_att ===\ndefault via 10.10.1.1 dev veth_att \n10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 \n[setup] === ip -br addr in og_mid ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_wan@if12    UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 \nveth_lan@if13    UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 \n[setup] === routes in og_mid ===\n10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 \n10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 \n[setup] === ip -br addr in og_vic ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_vic@if14    UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 \n[setup] === routes in og_vic ===\ndefault via 10.10.2.1 dev veth_vic \n10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 \n[setup] === tc qdisc og_att veth_att ===\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] === ss -ltnp in og_vic ===\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                                 \nLISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:((\"python\",pid=1452,fd=3))                       \nLISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:((\"nginx\",pid=1450,fd=6),(\"nginx\",pid=1449,fd=6))\nLISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:((\"nginx\",pid=1450,fd=5),(\"nginx\",pid=1449,fd=5))\n[setup] === curl -sk https root inside og_vic ===\n200\n[setup] testbed ready\n",
+      "setup_rc": 0,
+      "setup_stderr_tail": "......+.....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+..........+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.......+.....+.......+.....+...+.......+......+...............+......+.....+.+.........+........+............+....+.........+.....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n..+.......+..+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+......+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.....+..+.+....................................+.....+.+.................+...+...+......+...+......+............+.........+.+..............+...+.......+.........+......+.........+............+............+.....+......+.+...+..+.+............+...+..+...+............+...+....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n-----\nError: Cannot delete qdisc with handle of zero.\n",
+      "teardown_rc": 0,
+      "teardown_stderr_tail": "",
+      "teardown_stdout_tail": "[teardown] deleting netns og_att\n[teardown] deleting netns og_mid\n[teardown] deleting netns og_vic\n[teardown] remaining og netns count: 0\n[teardown] /sys/fs/bpf/og_phase1 absent\n[teardown] /tmp/og_testbed removed\n"
+    },
+    {
+      "bpffs": {
+        "fstype": "bpf",
+        "mounted": true
+      },
+      "label": "2e",
+      "setup_log_tail": " requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\n[setup] og_att veth_att shaping:\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...\n[setup] waiting for tls_c2_server inside og_vic ...\n[setup] === ip netns list ===\nog_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n[setup] === ip -br addr in og_att ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_att@if15    UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 \n[setup] === routes in og_att ===\ndefault via 10.10.1.1 dev veth_att \n10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 \n[setup] === ip -br addr in og_mid ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_wan@if16    UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 \nveth_lan@if17    UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 \n[setup] === routes in og_mid ===\n10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 \n10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 \n[setup] === ip -br addr in og_vic ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_vic@if18    UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 \n[setup] === routes in og_vic ===\ndefault via 10.10.2.1 dev veth_vic \n10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 \n[setup] === tc qdisc og_att veth_att ===\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 86 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] === ss -ltnp in og_vic ===\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                                 \nLISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:((\"nginx\",pid=1617,fd=5),(\"nginx\",pid=1616,fd=5))\nLISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:((\"python\",pid=1619,fd=3))                       \nLISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:((\"nginx\",pid=1617,fd=6),(\"nginx\",pid=1616,fd=6))\n[setup] === curl -sk https root inside og_vic ===\n200\n[setup] testbed ready\n",
+      "setup_rc": 0,
+      "setup_stderr_tail": ".....+............+.....+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*...+.......+..+....+.....+.+.....+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.......+..+.+.....+............+..........+.....+.+......+.....+................+.........+......+........+......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n..+....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*................+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n-----\nError: Cannot delete qdisc with handle of zero.\n",
+      "teardown_rc": 0,
+      "teardown_stderr_tail": "",
+      "teardown_stdout_tail": "[teardown] deleting netns og_att\n[teardown] deleting netns og_mid\n[teardown] deleting netns og_vic\n[teardown] remaining og netns count: 0\n[teardown] /sys/fs/bpf/og_phase1 absent\n[teardown] /tmp/og_testbed removed\n"
+    },
+    {
+      "bpffs": {
+        "fstype": "bpf",
+        "mounted": true
+      },
+      "label": "2f",
+      "setup_log_tail": " requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\n[setup] og_att veth_att shaping:\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...\n[setup] waiting for tls_c2_server inside og_vic ...\n[setup] === ip netns list ===\nog_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n[setup] === ip -br addr in og_att ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_att@if19    UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 \n[setup] === routes in og_att ===\ndefault via 10.10.1.1 dev veth_att \n10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 \n[setup] === ip -br addr in og_mid ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_wan@if20    UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 \nveth_lan@if21    UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 \n[setup] === routes in og_mid ===\n10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 \n10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 \n[setup] === ip -br addr in og_vic ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_vic@if22    UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 \n[setup] === routes in og_vic ===\ndefault via 10.10.2.1 dev veth_vic \n10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 \n[setup] === tc qdisc og_att veth_att ===\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 86 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] === ss -ltnp in og_vic ===\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                                 \nLISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:((\"python\",pid=1808,fd=3))                       \nLISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:((\"nginx\",pid=1806,fd=6),(\"nginx\",pid=1805,fd=6))\nLISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:((\"nginx\",pid=1806,fd=5),(\"nginx\",pid=1805,fd=5))\n[setup] === curl -sk https root inside og_vic ===\n200\n[setup] testbed ready\n",
+      "setup_rc": 0,
+      "setup_stderr_tail": ".......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.......+.............+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*....+.........+.+..............+....+..+.+........+...................+..+...+.+......+.....+....+..+..........+..+...+....+.....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+.+.....+.+..+..........+...+.....+.......+......+.........+...+..+.+....................+.+...........+...+.......+..............+.+..+.+...........+...+.......+...+......+...........+....+......+...+..+....+..+...+............+....+......+..+......+......+.+...............+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*........+..............+......+.............+..+.......+.....+..........+..+.........+......+....+.....+................+.....+......+...+.........+.+......+...+.....+.......+...+.....+.+.....+.+..............+.+..............+.+...+...+.....+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n-----\nError: Cannot delete qdisc with handle of zero.\n",
+      "teardown_rc": 0,
+      "teardown_stderr_tail": "",
+      "teardown_stdout_tail": "[teardown] deleting netns og_att\n[teardown] deleting netns og_mid\n[teardown] deleting netns og_vic\n[teardown] remaining og netns count: 0\n[teardown] /sys/fs/bpf/og_phase1 absent\n[teardown] /tmp/og_testbed removed\n"
+    }
+  ],
+  "setup_log_tail": " requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\n[setup] og_att veth_att shaping:\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...\n[setup] waiting for tls_c2_server inside og_vic ...\n[setup] === ip netns list ===\nog_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n[setup] === ip -br addr in og_att ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_att@if3     UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 \n[setup] === routes in og_att ===\ndefault via 10.10.1.1 dev veth_att \n10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 \n[setup] === ip -br addr in og_mid ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_wan@if4     UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 \nveth_lan@if5     UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 \n[setup] === routes in og_mid ===\n10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 \n10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 \n[setup] === ip -br addr in og_vic ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_vic@if6     UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 \n[setup] === routes in og_vic ===\ndefault via 10.10.2.1 dev veth_vic \n10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 \n[setup] === tc qdisc og_att veth_att ===\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 86 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] === ss -ltnp in og_vic ===\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                                 \nLISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:((\"nginx\",pid=1026,fd=5),(\"nginx\",pid=1025,fd=5))\nLISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:((\"nginx\",pid=1026,fd=6),(\"nginx\",pid=1025,fd=6))\nLISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:((\"python\",pid=1028,fd=3))                       \n[setup] === curl -sk https root inside og_vic ===\n200\n[setup] testbed ready\n",
+  "setup_stderr_tail": ".....+......+...+....+........+..........+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*...................+............+....+......+........+.+......+.....+................+.........+..............+......+....+..+.........+...+.+.........+..+....+......+...............+......+.........+.....+...+.......+...+.....+.....................+......+.+..+...+............+.+.....+.......+..+......+.+...+.................+.........+.........+......+....+..+....+..+...+......+.............+.....+.....................+......+...+.+.....+.+...........+...+.+........+...+....+...+...+...+..+.......+..+.+.........+.........+.....+....+...+........+.+.....+....+.....+..........+...........+.+..+..................+.........+.+.........+.....+...+...+.......+......+...............+......+.....+.+...+..+...+.+........+..........+......+............+.....+....+...........+....+...............+...+.................+.+........+......+.+..+......+...............+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n.+...+...+........+.........+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+.........+.....+...+.......+.....+.+..+.+..+.......+.....................+..+.......+........+...............+...+....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+...+...+........+.+.....+.+.....+.......+..+.........+.+.....+....+..+...+.........+..........+..+...+.+.........+...........+.........+.......+.....+......+..........+..+............+....+..+..........+...+......+.....+...+.+.....+.......+..+.+.........+...........+.+.....+......+.........+.+..+................+.....+....+..+.+..+.+.........+.....+..................+....+......+..+.......+.........+..+....+......+.....+...+....+.................+...+...+....+.....+......+..........+.........+.....+.........+.......+.....+...+.+......+........+....+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n-----\nError: Cannot delete qdisc with handle of zero.\n",
+  "status": "success",
+  "teardown_verification": {
+    "bpffs_exists": false,
+    "c2_procs": 0,
+    "host_testbed_port_listeners": [],
+    "og_netns_remaining": [],
+    "recorded_testbed_pids": [
+      1805,
+      1808
+    ],
+    "recorded_testbed_pids_alive": [],
+    "teardown_rc": 0,
+    "teardown_stderr_tail": "",
+    "teardown_stdout_tail": "[teardown] deleting netns og_att\n[teardown] deleting netns og_mid\n[teardown] deleting netns og_vic\n[teardown] remaining og netns count: 0\n[teardown] /sys/fs/bpf/og_phase1 absent\n[teardown] /tmp/og_testbed removed\n"
+  },
+  "test2a": {
+    "configs": {
+      "noop": {
+        "cmd": [
+          "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+          "bench",
+          "/mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o",
+          "--repeats",
+          "100000"
+        ],
+        "kernel_iqr_ns": 0.0,
+        "kernel_median_ns": 8.0,
+        "kernel_trials_ns": [
+          8.0,
+          8.0,
+          5.0,
+          10.0,
+          8.0
+        ],
+        "rcs": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tail_call_failures_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "tier1_escalate_t2_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "tier1_fast_pass_median": null,
+        "tier1_fast_pass_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "tier2_execs_median": null,
+        "tier2_execs_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "trials": [
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: loading /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o\nlibbpf: elf: section(3) xdp, size 16, link 0, flags 6, type=1\nlibbpf: sec 'xdp': found program 'xdp_pass_noop' at insn offset 0 (0 bytes), code size 2 insns (16 bytes)\nlibbpf: elf: section(4) license, size 4, link 0, flags 3, type=1\nlibbpf: license of /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o is GPL\nlibbpf: elf: section(13) .BTF, size 528, link 0, flags 0, type=1\nlibbpf: elf: section(15) .BTF.ext, size 80, link 0, flags 0, type=1\nlibbpf: elf: section(23) .symtab, size 288, link 1, flags 0, type=2\nlibbpf: looking for externs among 12 symbols...\nlibbpf: collected 0 externs total\nlibbpf: prog 'xdp_pass_noop': -- BEGIN PROG LOAD LOG --\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_pass_noop jited_prog_len=27 xlated_prog_len=16 nr_prog_insns=2 verifier_processed_insns=2\n",
+            "duration_ns_per_pkt": 217,
+            "jited_prog_len": 27,
+            "kernel_duration_ns_per_pkt": 8,
+            "model_loaded": false,
+            "nr_prog_insns": 2,
+            "prog": "xdp_pass_noop",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 21718405,
+            "verifier_processed_insns": 2,
+            "wall_ns_per_pkt": 217,
+            "xlated_prog_len": 16
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: loading /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o\nlibbpf: elf: section(3) xdp, size 16, link 0, flags 6, type=1\nlibbpf: sec 'xdp': found program 'xdp_pass_noop' at insn offset 0 (0 bytes), code size 2 insns (16 bytes)\nlibbpf: elf: section(4) license, size 4, link 0, flags 3, type=1\nlibbpf: license of /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o is GPL\nlibbpf: elf: section(13) .BTF, size 528, link 0, flags 0, type=1\nlibbpf: elf: section(15) .BTF.ext, size 80, link 0, flags 0, type=1\nlibbpf: elf: section(23) .symtab, size 288, link 1, flags 0, type=2\nlibbpf: looking for externs among 12 symbols...\nlibbpf: collected 0 externs total\nlibbpf: prog 'xdp_pass_noop': -- BEGIN PROG LOAD LOG --\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_pass_noop jited_prog_len=27 xlated_prog_len=16 nr_prog_insns=2 verifier_processed_insns=2\n",
+            "duration_ns_per_pkt": 284,
+            "jited_prog_len": 27,
+            "kernel_duration_ns_per_pkt": 8,
+            "model_loaded": false,
+            "nr_prog_insns": 2,
+            "prog": "xdp_pass_noop",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 28436527,
+            "verifier_processed_insns": 2,
+            "wall_ns_per_pkt": 284,
+            "xlated_prog_len": 16
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: loading /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o\nlibbpf: elf: section(3) xdp, size 16, link 0, flags 6, type=1\nlibbpf: sec 'xdp': found program 'xdp_pass_noop' at insn offset 0 (0 bytes), code size 2 insns (16 bytes)\nlibbpf: elf: section(4) license, size 4, link 0, flags 3, type=1\nlibbpf: license of /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o is GPL\nlibbpf: elf: section(13) .BTF, size 528, link 0, flags 0, type=1\nlibbpf: elf: section(15) .BTF.ext, size 80, link 0, flags 0, type=1\nlibbpf: elf: section(23) .symtab, size 288, link 1, flags 0, type=2\nlibbpf: looking for externs among 12 symbols...\nlibbpf: collected 0 externs total\nlibbpf: prog 'xdp_pass_noop': -- BEGIN PROG LOAD LOG --\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_pass_noop jited_prog_len=27 xlated_prog_len=16 nr_prog_insns=2 verifier_processed_insns=2\n",
+            "duration_ns_per_pkt": 366,
+            "jited_prog_len": 27,
+            "kernel_duration_ns_per_pkt": 5,
+            "model_loaded": false,
+            "nr_prog_insns": 2,
+            "prog": "xdp_pass_noop",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 36607572,
+            "verifier_processed_insns": 2,
+            "wall_ns_per_pkt": 366,
+            "xlated_prog_len": 16
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: loading /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o\nlibbpf: elf: section(3) xdp, size 16, link 0, flags 6, type=1\nlibbpf: sec 'xdp': found program 'xdp_pass_noop' at insn offset 0 (0 bytes), code size 2 insns (16 bytes)\nlibbpf: elf: section(4) license, size 4, link 0, flags 3, type=1\nlibbpf: license of /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o is GPL\nlibbpf: elf: section(13) .BTF, size 528, link 0, flags 0, type=1\nlibbpf: elf: section(15) .BTF.ext, size 80, link 0, flags 0, type=1\nlibbpf: elf: section(23) .symtab, size 288, link 1, flags 0, type=2\nlibbpf: looking for externs among 12 symbols...\nlibbpf: collected 0 externs total\nlibbpf: prog 'xdp_pass_noop': -- BEGIN PROG LOAD LOG --\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_pass_noop jited_prog_len=27 xlated_prog_len=16 nr_prog_insns=2 verifier_processed_insns=2\n",
+            "duration_ns_per_pkt": 313,
+            "jited_prog_len": 27,
+            "kernel_duration_ns_per_pkt": 10,
+            "model_loaded": false,
+            "nr_prog_insns": 2,
+            "prog": "xdp_pass_noop",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 31285092,
+            "verifier_processed_insns": 2,
+            "wall_ns_per_pkt": 313,
+            "xlated_prog_len": 16
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: loading /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o\nlibbpf: elf: section(3) xdp, size 16, link 0, flags 6, type=1\nlibbpf: sec 'xdp': found program 'xdp_pass_noop' at insn offset 0 (0 bytes), code size 2 insns (16 bytes)\nlibbpf: elf: section(4) license, size 4, link 0, flags 3, type=1\nlibbpf: license of /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o is GPL\nlibbpf: elf: section(13) .BTF, size 528, link 0, flags 0, type=1\nlibbpf: elf: section(15) .BTF.ext, size 80, link 0, flags 0, type=1\nlibbpf: elf: section(23) .symtab, size 288, link 1, flags 0, type=2\nlibbpf: looking for externs among 12 symbols...\nlibbpf: collected 0 externs total\nlibbpf: prog 'xdp_pass_noop': -- BEGIN PROG LOAD LOG --\nprocessed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_pass_noop jited_prog_len=27 xlated_prog_len=16 nr_prog_insns=2 verifier_processed_insns=2\n",
+            "duration_ns_per_pkt": 265,
+            "jited_prog_len": 27,
+            "kernel_duration_ns_per_pkt": 8,
+            "model_loaded": false,
+            "nr_prog_insns": 2,
+            "prog": "xdp_pass_noop",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 26459794,
+            "verifier_processed_insns": 2,
+            "wall_ns_per_pkt": 265,
+            "xlated_prog_len": 16
+          }
+        ],
+        "wall_iqr_ns": 48.0,
+        "wall_median_ns": 284.0,
+        "wall_trials_ns": [
+          217.0,
+          284.0,
+          366.0,
+          313.0,
+          265.0
+        ]
+      },
+      "og_fast": {
+        "cmd": [
+          "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+          "og-bench",
+          "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.o",
+          "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.o",
+          "--tier1-model",
+          "/tmp/og_phase2/models/tier1_fastpass.csv",
+          "--tier2-model",
+          "/tmp/og_phase2/models/tier2_test.csv",
+          "--mode",
+          "fast_pass",
+          "--repeats",
+          "100000"
+        ],
+        "kernel_iqr_ns": 0.0,
+        "kernel_median_ns": 50.0,
+        "kernel_trials_ns": [
+          50.0,
+          50.0,
+          50.0,
+          50.0,
+          50.0
+        ],
+        "rcs": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tail_call_failures_trials": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tier1_escalate_t2_trials": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tier1_fast_pass_median": 100000.0,
+        "tier1_fast_pass_trials": [
+          100000.0,
+          100000.0,
+          100000.0,
+          100000.0,
+          100000.0
+        ],
+        "tier2_execs_median": 0.0,
+        "tier2_execs_trials": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "trials": [
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 279,
+            "kernel_duration_ns_per_pkt": 50,
+            "lan_rx": null,
+            "mode": "fast_pass",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 0,
+            "tier1_fast_pass": 100000,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 0,
+            "total_wall_ns": 27857396,
+            "wall_ns_per_pkt": 279
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 301,
+            "kernel_duration_ns_per_pkt": 50,
+            "lan_rx": null,
+            "mode": "fast_pass",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 0,
+            "tier1_fast_pass": 100000,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 0,
+            "total_wall_ns": 30099899,
+            "wall_ns_per_pkt": 301
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 215,
+            "kernel_duration_ns_per_pkt": 50,
+            "lan_rx": null,
+            "mode": "fast_pass",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 0,
+            "tier1_fast_pass": 100000,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 0,
+            "total_wall_ns": 21536811,
+            "wall_ns_per_pkt": 215
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 269,
+            "kernel_duration_ns_per_pkt": 50,
+            "lan_rx": null,
+            "mode": "fast_pass",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 0,
+            "tier1_fast_pass": 100000,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 0,
+            "total_wall_ns": 26947109,
+            "wall_ns_per_pkt": 269
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 310,
+            "kernel_duration_ns_per_pkt": 50,
+            "lan_rx": null,
+            "mode": "fast_pass",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 0,
+            "tier1_fast_pass": 100000,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 0,
+            "total_wall_ns": 31045427,
+            "wall_ns_per_pkt": 310
+          }
+        ],
+        "wall_iqr_ns": 32.0,
+        "wall_median_ns": 279.0,
+        "wall_trials_ns": [
+          279.0,
+          301.0,
+          215.0,
+          269.0,
+          310.0
+        ]
+      },
+      "og_slow": {
+        "cmd": [
+          "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+          "og-bench",
+          "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.o",
+          "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.o",
+          "--tier1-model",
+          "/tmp/og_phase2/models/tier1_test.csv",
+          "--tier2-model",
+          "/tmp/og_phase2/models/tier2_test.csv",
+          "--mode",
+          "slow_tier2",
+          "--repeats",
+          "100000"
+        ],
+        "kernel_iqr_ns": 4.0,
+        "kernel_median_ns": 115.0,
+        "kernel_trials_ns": [
+          112.0,
+          115.0,
+          116.0,
+          119.0,
+          112.0
+        ],
+        "rcs": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tail_call_failures_trials": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "tier1_escalate_t2_trials": [
+          99998.0,
+          99998.0,
+          99998.0,
+          99998.0,
+          99998.0
+        ],
+        "tier1_fast_pass_median": 2.0,
+        "tier1_fast_pass_trials": [
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0
+        ],
+        "tier2_execs_median": 99998.0,
+        "tier2_execs_trials": [
+          99998.0,
+          99998.0,
+          99998.0,
+          99998.0,
+          99998.0
+        ],
+        "trials": [
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 385,
+            "kernel_duration_ns_per_pkt": 112,
+            "lan_rx": null,
+            "mode": "slow_tier2",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 99998,
+            "tier1_fast_pass": 2,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 99998,
+            "total_wall_ns": 38504458,
+            "wall_ns_per_pkt": 385
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 364,
+            "kernel_duration_ns_per_pkt": 115,
+            "lan_rx": null,
+            "mode": "slow_tier2",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 99998,
+            "tier1_fast_pass": 2,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 99998,
+            "total_wall_ns": 36360113,
+            "wall_ns_per_pkt": 364
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 376,
+            "kernel_duration_ns_per_pkt": 116,
+            "lan_rx": null,
+            "mode": "slow_tier2",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 99998,
+            "tier1_fast_pass": 2,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 99998,
+            "total_wall_ns": 37558151,
+            "wall_ns_per_pkt": 376
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 512,
+            "kernel_duration_ns_per_pkt": 119,
+            "lan_rx": null,
+            "mode": "slow_tier2",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 99998,
+            "tier1_fast_pass": 2,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 99998,
+            "total_wall_ns": 51243213,
+            "wall_ns_per_pkt": 512
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": ": sec '.relxdp': relo #28: insn #830 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #830\nlibbpf: sec '.relxdp': relo #29: insn #863 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #863\nlibbpf: sec '.relxdp': relo #30: insn #896 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #896\nlibbpf: sec '.relxdp': relo #31: insn #929 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #929\nlibbpf: sec '.relxdp': relo #32: insn #962 against 'tier2_nodes'\nlibbpf: prog 'orthoguard_tier2': found map 3 (tier2_nodes, sec 6, off 96) for insn #962\nlibbpf: sec '.relxdp': relo #33: insn #1088 against 'suspect_flow_map'\nlibbpf: prog 'orthoguard_tier2': found map 4 (suspect_flow_map, sec 6, off 128) for insn #1088\nlibbpf: sec '.relxdp': relo #34: insn #1179 against 'ringbuf_rl_map'\nlibbpf: prog 'orthoguard_tier2': found map 5 (ringbuf_rl_map, sec 6, off 160) for insn #1179\nlibbpf: sec '.relxdp': relo #35: insn #1218 against 'suspect_ringbuf'\nlibbpf: prog 'orthoguard_tier2': found map 6 (suspect_ringbuf, sec 6, off 192) for insn #1218\nlibbpf: map 'tier2_scratchpad': skipping creation (preset fd=20)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=26)\nlibbpf: map 'og_config_map': skipping creation (preset fd=24)\nlibbpf: map 'tier2_nodes': skipping creation (preset fd=18)\nlibbpf: map 'suspect_flow_map': skipping creation (preset fd=22)\nlibbpf: map 'ringbuf_rl_map': skipping creation (preset fd=28)\nlibbpf: map 'suspect_ringbuf': skipping creation (preset fd=30)\nlibbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --\nprocessed 5693 insns (limit 1000000) max_states_per_insn 7 total_states 380 peak_states 340 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_tier2 jited_prog_len=7110 xlated_prog_len=12144 nr_prog_insns=1303 verifier_processed_insns=5693\n",
+            "duration_ns_per_pkt": 303,
+            "kernel_duration_ns_per_pkt": 112,
+            "lan_rx": null,
+            "mode": "slow_tier2",
+            "model_loaded": true,
+            "repeats": 100000,
+            "ret_val": 2,
+            "tail_call_failures": 0,
+            "tier1": {
+              "jited_prog_len": 6445,
+              "nr_prog_insns": 1240,
+              "verifier_processed_insns": 3238,
+              "xlated_prog_len": 10568
+            },
+            "tier1_escalate_t2": 99998,
+            "tier1_fast_pass": 2,
+            "tier2": {
+              "jited_prog_len": 7110,
+              "nr_prog_insns": 1303,
+              "verifier_processed_insns": 5693,
+              "xlated_prog_len": 12144
+            },
+            "tier2_execs": 99998,
+            "total_wall_ns": 30313586,
+            "wall_ns_per_pkt": 303
+          }
+        ],
+        "wall_iqr_ns": 21.0,
+        "wall_median_ns": 376.0,
+        "wall_trials_ns": [
+          385.0,
+          364.0,
+          376.0,
+          512.0,
+          303.0
+        ]
+      },
+      "vanilla": {
+        "cmd": [
+          "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+          "bench",
+          "/mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.o",
+          "--model",
+          "/tmp/og_phase2/models/vanilla_test.csv",
+          "--repeats",
+          "100000"
+        ],
+        "kernel_iqr_ns": 4.0,
+        "kernel_median_ns": 50.0,
+        "kernel_trials_ns": [
+          54.0,
+          50.0,
+          70.0,
+          47.0,
+          50.0
+        ],
+        "rcs": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "tail_call_failures_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "tier1_escalate_t2_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "tier1_fast_pass_median": null,
+        "tier1_fast_pass_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "tier2_execs_median": null,
+        "tier2_execs_trials": [
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "trials": [
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: map 'flow_table': found type = 9.\nlibbpf: map 'flow_table': found key [27], sz = 16.\nlibbpf: map 'flow_table': found value [34], sz = 128.\nlibbpf: map 'flow_table': found max_entries = 2048.\nlibbpf: map 'tree_nodes': at sec_idx 6, offset 96.\nlibbpf: map 'tree_nodes': found type = 2.\nlibbpf: map 'tree_nodes': found key [8], sz = 4.\nlibbpf: map 'tree_nodes': found value [40], sz = 16.\nlibbpf: map 'tree_nodes': found max_entries = 512.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'metrics_map'\nlibbpf: prog 'xdp_prog': found map 0 (metrics_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #11 against 'config_map'\nlibbpf: prog 'xdp_prog': found map 1 (config_map, sec 6, off 32) for insn #11\nlibbpf: sec '.relxdp': relo #2: insn #212 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #212\nlibbpf: sec '.relxdp': relo #3: insn #237 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #237\nlibbpf: sec '.relxdp': relo #4: insn #250 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #250\nlibbpf: sec '.relxdp': relo #5: insn #257 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #257\nlibbpf: sec '.relxdp': relo #6: insn #403 against 'tree_nodes'\nlibbpf: prog 'xdp_prog': found map 3 (tree_nodes, sec 6, off 96) for insn #403\nlibbpf: map 'metrics_map': created successfully, fd=4\nlibbpf: map 'config_map': created successfully, fd=5\nlibbpf: map 'flow_table': created successfully, fd=6\nlibbpf: map 'tree_nodes': created successfully, fd=7\nlibbpf: prog 'xdp_prog': -- BEGIN PROG LOAD LOG --\nprocessed 1147 insns (limit 1000000) max_states_per_insn 3 total_states 54 peak_states 52 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_prog jited_prog_len=2168 xlated_prog_len=3696 nr_prog_insns=481 verifier_processed_insns=1147\n",
+            "duration_ns_per_pkt": 272,
+            "jited_prog_len": 2168,
+            "kernel_duration_ns_per_pkt": 54,
+            "model_loaded": true,
+            "nr_prog_insns": 481,
+            "prog": "xdp_prog",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 27217774,
+            "verifier_processed_insns": 1147,
+            "wall_ns_per_pkt": 272,
+            "xlated_prog_len": 3696
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: map 'flow_table': found type = 9.\nlibbpf: map 'flow_table': found key [27], sz = 16.\nlibbpf: map 'flow_table': found value [34], sz = 128.\nlibbpf: map 'flow_table': found max_entries = 2048.\nlibbpf: map 'tree_nodes': at sec_idx 6, offset 96.\nlibbpf: map 'tree_nodes': found type = 2.\nlibbpf: map 'tree_nodes': found key [8], sz = 4.\nlibbpf: map 'tree_nodes': found value [40], sz = 16.\nlibbpf: map 'tree_nodes': found max_entries = 512.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'metrics_map'\nlibbpf: prog 'xdp_prog': found map 0 (metrics_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #11 against 'config_map'\nlibbpf: prog 'xdp_prog': found map 1 (config_map, sec 6, off 32) for insn #11\nlibbpf: sec '.relxdp': relo #2: insn #212 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #212\nlibbpf: sec '.relxdp': relo #3: insn #237 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #237\nlibbpf: sec '.relxdp': relo #4: insn #250 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #250\nlibbpf: sec '.relxdp': relo #5: insn #257 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #257\nlibbpf: sec '.relxdp': relo #6: insn #403 against 'tree_nodes'\nlibbpf: prog 'xdp_prog': found map 3 (tree_nodes, sec 6, off 96) for insn #403\nlibbpf: map 'metrics_map': created successfully, fd=4\nlibbpf: map 'config_map': created successfully, fd=5\nlibbpf: map 'flow_table': created successfully, fd=6\nlibbpf: map 'tree_nodes': created successfully, fd=7\nlibbpf: prog 'xdp_prog': -- BEGIN PROG LOAD LOG --\nprocessed 1147 insns (limit 1000000) max_states_per_insn 3 total_states 54 peak_states 52 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_prog jited_prog_len=2168 xlated_prog_len=3696 nr_prog_insns=481 verifier_processed_insns=1147\n",
+            "duration_ns_per_pkt": 290,
+            "jited_prog_len": 2168,
+            "kernel_duration_ns_per_pkt": 50,
+            "model_loaded": true,
+            "nr_prog_insns": 481,
+            "prog": "xdp_prog",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 29026678,
+            "verifier_processed_insns": 1147,
+            "wall_ns_per_pkt": 290,
+            "xlated_prog_len": 3696
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: map 'flow_table': found type = 9.\nlibbpf: map 'flow_table': found key [27], sz = 16.\nlibbpf: map 'flow_table': found value [34], sz = 128.\nlibbpf: map 'flow_table': found max_entries = 2048.\nlibbpf: map 'tree_nodes': at sec_idx 6, offset 96.\nlibbpf: map 'tree_nodes': found type = 2.\nlibbpf: map 'tree_nodes': found key [8], sz = 4.\nlibbpf: map 'tree_nodes': found value [40], sz = 16.\nlibbpf: map 'tree_nodes': found max_entries = 512.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'metrics_map'\nlibbpf: prog 'xdp_prog': found map 0 (metrics_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #11 against 'config_map'\nlibbpf: prog 'xdp_prog': found map 1 (config_map, sec 6, off 32) for insn #11\nlibbpf: sec '.relxdp': relo #2: insn #212 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #212\nlibbpf: sec '.relxdp': relo #3: insn #237 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #237\nlibbpf: sec '.relxdp': relo #4: insn #250 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #250\nlibbpf: sec '.relxdp': relo #5: insn #257 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #257\nlibbpf: sec '.relxdp': relo #6: insn #403 against 'tree_nodes'\nlibbpf: prog 'xdp_prog': found map 3 (tree_nodes, sec 6, off 96) for insn #403\nlibbpf: map 'metrics_map': created successfully, fd=4\nlibbpf: map 'config_map': created successfully, fd=5\nlibbpf: map 'flow_table': created successfully, fd=6\nlibbpf: map 'tree_nodes': created successfully, fd=7\nlibbpf: prog 'xdp_prog': -- BEGIN PROG LOAD LOG --\nprocessed 1147 insns (limit 1000000) max_states_per_insn 3 total_states 54 peak_states 52 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_prog jited_prog_len=2168 xlated_prog_len=3696 nr_prog_insns=481 verifier_processed_insns=1147\n",
+            "duration_ns_per_pkt": 322,
+            "jited_prog_len": 2168,
+            "kernel_duration_ns_per_pkt": 70,
+            "model_loaded": true,
+            "nr_prog_insns": 481,
+            "prog": "xdp_prog",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 32158753,
+            "verifier_processed_insns": 1147,
+            "wall_ns_per_pkt": 322,
+            "xlated_prog_len": 3696
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: map 'flow_table': found type = 9.\nlibbpf: map 'flow_table': found key [27], sz = 16.\nlibbpf: map 'flow_table': found value [34], sz = 128.\nlibbpf: map 'flow_table': found max_entries = 2048.\nlibbpf: map 'tree_nodes': at sec_idx 6, offset 96.\nlibbpf: map 'tree_nodes': found type = 2.\nlibbpf: map 'tree_nodes': found key [8], sz = 4.\nlibbpf: map 'tree_nodes': found value [40], sz = 16.\nlibbpf: map 'tree_nodes': found max_entries = 512.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'metrics_map'\nlibbpf: prog 'xdp_prog': found map 0 (metrics_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #11 against 'config_map'\nlibbpf: prog 'xdp_prog': found map 1 (config_map, sec 6, off 32) for insn #11\nlibbpf: sec '.relxdp': relo #2: insn #212 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #212\nlibbpf: sec '.relxdp': relo #3: insn #237 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #237\nlibbpf: sec '.relxdp': relo #4: insn #250 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #250\nlibbpf: sec '.relxdp': relo #5: insn #257 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #257\nlibbpf: sec '.relxdp': relo #6: insn #403 against 'tree_nodes'\nlibbpf: prog 'xdp_prog': found map 3 (tree_nodes, sec 6, off 96) for insn #403\nlibbpf: map 'metrics_map': created successfully, fd=4\nlibbpf: map 'config_map': created successfully, fd=5\nlibbpf: map 'flow_table': created successfully, fd=6\nlibbpf: map 'tree_nodes': created successfully, fd=7\nlibbpf: prog 'xdp_prog': -- BEGIN PROG LOAD LOG --\nprocessed 1147 insns (limit 1000000) max_states_per_insn 3 total_states 54 peak_states 52 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_prog jited_prog_len=2168 xlated_prog_len=3696 nr_prog_insns=481 verifier_processed_insns=1147\n",
+            "duration_ns_per_pkt": 256,
+            "jited_prog_len": 2168,
+            "kernel_duration_ns_per_pkt": 47,
+            "model_loaded": true,
+            "nr_prog_insns": 481,
+            "prog": "xdp_prog",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 25552727,
+            "verifier_processed_insns": 1147,
+            "wall_ns_per_pkt": 256,
+            "xlated_prog_len": 3696
+          },
+          {
+            "_rc": 0,
+            "_stderr_tail": "libbpf: map 'flow_table': found type = 9.\nlibbpf: map 'flow_table': found key [27], sz = 16.\nlibbpf: map 'flow_table': found value [34], sz = 128.\nlibbpf: map 'flow_table': found max_entries = 2048.\nlibbpf: map 'tree_nodes': at sec_idx 6, offset 96.\nlibbpf: map 'tree_nodes': found type = 2.\nlibbpf: map 'tree_nodes': found key [8], sz = 4.\nlibbpf: map 'tree_nodes': found value [40], sz = 16.\nlibbpf: map 'tree_nodes': found max_entries = 512.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'metrics_map'\nlibbpf: prog 'xdp_prog': found map 0 (metrics_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #11 against 'config_map'\nlibbpf: prog 'xdp_prog': found map 1 (config_map, sec 6, off 32) for insn #11\nlibbpf: sec '.relxdp': relo #2: insn #212 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #212\nlibbpf: sec '.relxdp': relo #3: insn #237 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #237\nlibbpf: sec '.relxdp': relo #4: insn #250 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #250\nlibbpf: sec '.relxdp': relo #5: insn #257 against 'flow_table'\nlibbpf: prog 'xdp_prog': found map 2 (flow_table, sec 6, off 64) for insn #257\nlibbpf: sec '.relxdp': relo #6: insn #403 against 'tree_nodes'\nlibbpf: prog 'xdp_prog': found map 3 (tree_nodes, sec 6, off 96) for insn #403\nlibbpf: map 'metrics_map': created successfully, fd=4\nlibbpf: map 'config_map': created successfully, fd=5\nlibbpf: map 'flow_table': created successfully, fd=6\nlibbpf: map 'tree_nodes': created successfully, fd=7\nlibbpf: prog 'xdp_prog': -- BEGIN PROG LOAD LOG --\nprocessed 1147 insns (limit 1000000) max_states_per_insn 3 total_states 54 peak_states 52 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=xdp_prog jited_prog_len=2168 xlated_prog_len=3696 nr_prog_insns=481 verifier_processed_insns=1147\n",
+            "duration_ns_per_pkt": 255,
+            "jited_prog_len": 2168,
+            "kernel_duration_ns_per_pkt": 50,
+            "model_loaded": true,
+            "nr_prog_insns": 481,
+            "prog": "xdp_prog",
+            "repeats": 100000,
+            "ret_val": 2,
+            "total_wall_ns": 25545391,
+            "verifier_processed_insns": 1147,
+            "wall_ns_per_pkt": 255,
+            "xlated_prog_len": 3696
+          }
+        ],
+        "wall_iqr_ns": 34.0,
+        "wall_median_ns": 272.0,
+        "wall_trials_ns": [
+          272.0,
+          290.0,
+          322.0,
+          256.0,
+          255.0
+        ]
+      }
+    },
+    "tier2_gt_tier1": true,
+    "verifier": {
+      "lan_rx": {
+        "jited_prog_len": 873,
+        "nr_prog_insns": 158,
+        "verifier_processed_insns": 255,
+        "xlated_prog_len": 1456
+      },
+      "tier1": {
+        "jited_prog_len": 6445,
+        "nr_prog_insns": 1240,
+        "verifier_processed_insns": 3238,
+        "xlated_prog_len": 10568
+      },
+      "tier2": {
+        "jited_prog_len": 7110,
+        "nr_prog_insns": 1303,
+        "verifier_processed_insns": 5693,
+        "xlated_prog_len": 12144
+      }
+    }
+  },
+  "test2b": {
+    "bidir0": {
+      "agent": {
+        "duration_s": 15.00156259100001,
+        "errors": 0,
+        "flows_attempted": 36597,
+        "flows_completed": 36597,
+        "http_200": 36597,
+        "latency_sample_count": 36597,
+        "median_latency_ms": 0.42089699999792174,
+        "p95_latency_ms": 2.0329140000114876,
+        "source_ip": "10.10.1.2"
+      },
+      "agent_rc": 0,
+      "asym_gt0_count": 0,
+      "dump_csv": "/tmp/og_phase2/2b_bidir0_flow.csv",
+      "dump_rc": 0,
+      "dump_stderr_tail": "",
+      "flows_total": 1372,
+      "lan_reply_updates": 220078,
+      "srv_pkts_gt0_count": 0,
+      "srv_pkts_max": 0
+    },
+    "bidir0_asym_zero": true,
+    "bidir0_srv_zero": true,
+    "bidir1": {
+      "agent": {
+        "duration_s": 15.001484935000008,
+        "errors": 0,
+        "flows_attempted": 33258,
+        "flows_completed": 33258,
+        "http_200": 33258,
+        "latency_sample_count": 33258,
+        "median_latency_ms": 0.4980524999993463,
+        "p95_latency_ms": 2.2565889999981437,
+        "source_ip": "10.10.1.2"
+      },
+      "agent_rc": 0,
+      "asym_gt0_count": 1654,
+      "dump_csv": "/tmp/og_phase2/2b_bidir1_flow.csv",
+      "dump_rc": 0,
+      "dump_stderr_tail": "",
+      "flows_total": 1654,
+      "lan_reply_updates": 199842,
+      "srv_pkts_gt0_count": 1613,
+      "srv_pkts_max": 35
+    }
+  },
+  "test2c": {
+    "og": {
+      "admission_syn_filtered_delta": 6109,
+      "establishment": {
+        "active_at_end": 20,
+        "bytes_sent": 41309,
+        "conns_failed": 0,
+        "conns_opened": 20,
+        "conns_requested": 20,
+        "duration_s": 8.005987906000001,
+        "keepalives_sent": 66,
+        "mode": "evasive",
+        "send_errors": 0
+      },
+      "establishment_rc": 0,
+      "eviction": {
+        "attempts": 51870,
+        "connect_ok": 42390,
+        "distinct_client_tuples": 37593,
+        "duration_s": 15.010162408,
+        "errors": 9480,
+        "ports": [
+          8080,
+          8443,
+          9443
+        ],
+        "syns_sent": 42390,
+        "workers": 8
+      },
+      "eviction_rc": 0,
+      "eviction_stderr_tail": "",
+      "flow_creates_delta": 40206,
+      "stats_delta_eviction": {
+        "admission_admitted": 40206,
+        "admission_syn_filtered": 6109,
+        "bypass_pkts": 0,
+        "flow_creates": 40206,
+        "flow_flag_latched": 5696,
+        "lan_reply_updates": 85122,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 169268,
+        "suspect_hits": 5696,
+        "suspect_promotions": 25316,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 5696,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 132147,
+        "tier2_drop": 0,
+        "tier2_execs": 5696,
+        "tier2_pass": 5696,
+        "unique_flows_eval": 34081,
+        "unique_flows_flagged": 25316
+      },
+      "survived_count": 20,
+      "suspect_survival_rate": 1.0,
+      "tracked_count": 20,
+      "tracked_from": "suspect"
+    },
+    "vanilla": {
+      "admission_syn_filtered_delta": null,
+      "after_dump_rc": 0,
+      "after_dump_stderr_tail": "",
+      "establishment": {
+        "active_at_end": 20,
+        "bytes_sent": 41309,
+        "conns_failed": 0,
+        "conns_opened": 20,
+        "conns_requested": 20,
+        "duration_s": 8.015534329000019,
+        "keepalives_sent": 66,
+        "mode": "evasive",
+        "send_errors": 0
+      },
+      "establishment_dump_rc": 0,
+      "establishment_dump_stderr_tail": "",
+      "establishment_rc": 0,
+      "eviction": {
+        "attempts": 51316,
+        "connect_ok": 42520,
+        "distinct_client_tuples": 37655,
+        "duration_s": 15.014828942000008,
+        "errors": 8796,
+        "ports": [
+          8080,
+          8443,
+          9443
+        ],
+        "syns_sent": 42520,
+        "workers": 8
+      },
+      "eviction_rc": 0,
+      "eviction_stderr_tail": "",
+      "flow_creates_delta": 40437,
+      "stats_delta_eviction": {
+        "bypass_pkts": 1,
+        "drop_pkts": 0,
+        "flow_creates": 40437,
+        "flow_evals": 48567,
+        "flow_flag_latched": 5063,
+        "pass_pkts": 169719,
+        "rx_pkts": 169719,
+        "unique_flows_eval": 40279,
+        "unique_flows_flagged": 29754
+      },
+      "stats_post_evict": {
+        "bypass_pkts": 8,
+        "drop_pkts": 0,
+        "flow_creates": 40457,
+        "flow_evals": 48673,
+        "flow_flag_latched": 5149,
+        "pass_pkts": 169892,
+        "rx_pkts": 169892,
+        "unique_flows_eval": 40299,
+        "unique_flows_flagged": 29774
+      },
+      "stats_pre_evict": {
+        "bypass_pkts": 7,
+        "drop_pkts": 0,
+        "flow_creates": 20,
+        "flow_evals": 106,
+        "flow_flag_latched": 86,
+        "pass_pkts": 173,
+        "rx_pkts": 173,
+        "unique_flows_eval": 20,
+        "unique_flows_flagged": 20
+      },
+      "survived_count": 0,
+      "suspect_survival_rate": 0.0,
+      "tracked_count": 20,
+      "tracked_from": "vanilla_flow_dump"
+    }
+  },
+  "test2d": {
+    "bound": 532,
+    "consumer": {
+      "duration_s": 5,
+      "events": 32,
+      "out": "/tmp/og_phase2/ringbuf_events.jsonl"
+    },
+    "consumer_rc": 0,
+    "consumer_stderr_tail": "",
+    "emitted_jsonl_count": 32,
+    "emitted_within_bound": true,
+    "flood": {
+      "bytes_sent": 932349,
+      "duration_s": 5.001018350999999,
+      "errors": 0,
+      "mode": "baseline",
+      "reconnects": 0,
+      "requests_sent": 28253,
+      "responses_completed": 28253,
+      "workers": 8
+    },
+    "flood_rc": 0,
+    "flood_stderr_tail": "",
+    "ringbuf_cooldown_suppressed": 25829,
+    "ringbuf_emitted": 32,
+    "ringbuf_rate_limited": 0,
+    "ringbuf_reserve_failed": 0,
+    "stats": {
+      "admission_admitted": 32,
+      "admission_syn_filtered": 0,
+      "bypass_pkts": 6,
+      "flow_creates": 32,
+      "flow_flag_latched": 25157,
+      "lan_reply_updates": 28373,
+      "ringbuf_cooldown_suppressed": 25829,
+      "ringbuf_emitted": 32,
+      "ringbuf_rate_limited": 0,
+      "ringbuf_reserve_failed": 0,
+      "rx_pkts": 28395,
+      "suspect_hits": 28261,
+      "suspect_promotions": 32,
+      "tail_call_failures": 0,
+      "tier1_escalate_t2": 28293,
+      "tier1_fast_drop": 0,
+      "tier1_fast_pass": 96,
+      "tier2_drop": 0,
+      "tier2_execs": 28293,
+      "tier2_pass": 28293,
+      "unique_flows_eval": 32,
+      "unique_flows_flagged": 32
+    },
+    "suppressed_gt_emitted_x10": true,
+    "suppressed_ratio": 807.15625
+  },
+  "test2e": {
+    "error": null,
+    "expert_changed_count": 0,
+    "holder": {
+      "held_success": 12,
+      "held_total": 12,
+      "rounds": 11
+    },
+    "holder_rc": 0,
+    "holder_stderr_tail": "",
+    "holder_success": 12,
+    "holder_total": 12,
+    "new_flow_expert_union": [
+      0,
+      1,
+      2
+    ],
+    "per_epoch_distributions": [
+      {
+        "expert_distribution": {
+          "0": 645,
+          "1": 589,
+          "2": 620
+        },
+        "new_flow_count": 1854,
+        "salt": 11
+      },
+      {
+        "expert_distribution": {
+          "0": 533,
+          "1": 520,
+          "2": 480
+        },
+        "new_flow_count": 1533,
+        "salt": 2222
+      },
+      {
+        "expert_distribution": {
+          "0": 425,
+          "1": 444,
+          "2": 462
+        },
+        "new_flow_count": 1331,
+        "salt": 33333
+      },
+      {
+        "expert_distribution": {
+          "0": 427,
+          "1": 482,
+          "2": 497
+        },
+        "new_flow_count": 1406,
+        "salt": 444444
+      },
+      {
+        "expert_distribution": {
+          "0": 450,
+          "1": 428,
+          "2": 443
+        },
+        "new_flow_count": 1321,
+        "salt": 5555555
+      }
+    ],
+    "salts": [
+      11,
+      2222,
+      33333,
+      444444,
+      5555555
+    ],
+    "tracked_count": 12,
+    "tracked_ports": [
+      33331,
+      33955,
+      38465,
+      42057,
+      42429,
+      46829,
+      47443,
+      47979,
+      49553,
+      49689,
+      56869,
+      58635
+    ]
+  },
+  "test2f": {
+    "agent": {
+      "active_at_end": 0,
+      "bytes_sent": 8880,
+      "conns_failed": 0,
+      "conns_opened": 200,
+      "conns_requested": 200,
+      "duration_s": 20.002646905000006,
+      "keepalives_sent": 710,
+      "mode": "baseline",
+      "send_errors": 200
+    },
+    "agent_rc": {
+      "attack_slowloris": 0,
+      "benign_traffic": 0
+    },
+    "below_030": false,
+    "probe": {
+      "duration_s": 20.106952382000003,
+      "errors": 0,
+      "flows_attempted": 20,
+      "flows_completed": 20,
+      "http_200": 20,
+      "last_sample": {
+        "accepts": 242,
+        "active": 1,
+        "handled": 242,
+        "reading": 0,
+        "requests": 160,
+        "t_rel": 19.106,
+        "waiting": 0,
+        "writing": 1
+      },
+      "latency_sample_count": 20,
+      "median_latency_ms": 0.5472215000139613,
+      "nginx_active_max": 119,
+      "nginx_active_mean": 71.5,
+      "nginx_waiting_max": 45,
+      "nginx_waiting_mean": 2.25,
+      "p95_latency_ms": 1.1023719999911918,
+      "probe_samples": [
+        {
+          "accepts": 116,
+          "active": 113,
+          "handled": 116,
+          "reading": 67,
+          "requests": 71,
+          "t_rel": 0.004,
+          "waiting": 45,
+          "writing": 1
+        },
+        {
+          "accepts": 206,
+          "active": 119,
+          "handled": 206,
+          "reading": 118,
+          "requests": 124,
+          "t_rel": 1.027,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 208,
+          "active": 119,
+          "handled": 208,
+          "reading": 118,
+          "requests": 126,
+          "t_rel": 2.038,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 210,
+          "active": 119,
+          "handled": 210,
+          "reading": 118,
+          "requests": 128,
+          "t_rel": 3.043,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 212,
+          "active": 119,
+          "handled": 212,
+          "reading": 118,
+          "requests": 130,
+          "t_rel": 4.045,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 214,
+          "active": 119,
+          "handled": 214,
+          "reading": 118,
+          "requests": 132,
+          "t_rel": 5.06,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 216,
+          "active": 119,
+          "handled": 216,
+          "reading": 118,
+          "requests": 134,
+          "t_rel": 6.072,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 218,
+          "active": 119,
+          "handled": 218,
+          "reading": 118,
+          "requests": 136,
+          "t_rel": 7.074,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 220,
+          "active": 119,
+          "handled": 220,
+          "reading": 118,
+          "requests": 138,
+          "t_rel": 8.076,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 222,
+          "active": 119,
+          "handled": 222,
+          "reading": 118,
+          "requests": 140,
+          "t_rel": 9.078,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 224,
+          "active": 119,
+          "handled": 224,
+          "reading": 118,
+          "requests": 142,
+          "t_rel": 10.079,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 226,
+          "active": 119,
+          "handled": 226,
+          "reading": 118,
+          "requests": 144,
+          "t_rel": 11.083,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 228,
+          "active": 1,
+          "handled": 228,
+          "reading": 0,
+          "requests": 146,
+          "t_rel": 12.084,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 230,
+          "active": 1,
+          "handled": 230,
+          "reading": 0,
+          "requests": 148,
+          "t_rel": 13.088,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 232,
+          "active": 1,
+          "handled": 232,
+          "reading": 0,
+          "requests": 150,
+          "t_rel": 14.089,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 234,
+          "active": 1,
+          "handled": 234,
+          "reading": 0,
+          "requests": 152,
+          "t_rel": 15.094,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 236,
+          "active": 1,
+          "handled": 236,
+          "reading": 0,
+          "requests": 154,
+          "t_rel": 16.096,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 238,
+          "active": 1,
+          "handled": 238,
+          "reading": 0,
+          "requests": 156,
+          "t_rel": 17.099,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 240,
+          "active": 1,
+          "handled": 240,
+          "reading": 0,
+          "requests": 158,
+          "t_rel": 18.101,
+          "waiting": 0,
+          "writing": 1
+        },
+        {
+          "accepts": 242,
+          "active": 1,
+          "handled": 242,
+          "reading": 0,
+          "requests": 160,
+          "t_rel": 19.106,
+          "waiting": 0,
+          "writing": 1
+        }
+      ],
+      "source_ip": "10.10.1.2"
+    },
+    "probe_success_rate": 1.0,
+    "stderr_tail": {
+      "attack_slowloris": "",
+      "benign_traffic": ""
+    }
+  }
+}

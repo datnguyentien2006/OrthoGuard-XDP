@@ -20,8 +20,8 @@ CFLAGS = -O2 -Wall -Wextra -Werror
 LIBBPF_CFLAGS := $(shell $(PKG_CONFIG) --cflags libbpf 2>/dev/null)
 LIBBPF_LIBS := $(shell $(PKG_CONFIG) --libs libbpf 2>/dev/null)
 
-BPF_OBJECTS = data_plane/vanilla_xdp.bpf.o data_plane/xdp_pass_noop.bpf.o
-USER_BINARIES = data_plane/og_loader data_plane/c_tree_eval
+BPF_OBJECTS = data_plane/vanilla_xdp.bpf.o data_plane/xdp_pass_noop.bpf.o data_plane/orthoguard_tier1.bpf.o data_plane/orthoguard_tier2.bpf.o data_plane/orthoguard_lan_rx.bpf.o
+USER_BINARIES = data_plane/og_loader data_plane/c_tree_eval data_plane/c_og_eval
 
 .PHONY: all data_plane clean
 
@@ -35,10 +35,22 @@ data_plane/vanilla_xdp.bpf.o: data_plane/vanilla_xdp.bpf.c data_plane/common_def
 data_plane/xdp_pass_noop.bpf.o: data_plane/xdp_pass_noop.bpf.c data_plane/common_defs.h
 	$(CC_BPF) $(BPF_CFLAGS) $< -o $@
 
-data_plane/og_loader: data_plane/og_loader.c data_plane/common_defs.h
+data_plane/orthoguard_tier1.bpf.o: data_plane/orthoguard_tier1.bpf.c data_plane/og_common.h
+	$(CC_BPF) $(BPF_CFLAGS) $< -o $@
+
+data_plane/orthoguard_tier2.bpf.o: data_plane/orthoguard_tier2.bpf.c data_plane/og_common.h
+	$(CC_BPF) $(BPF_CFLAGS) $< -o $@
+
+data_plane/orthoguard_lan_rx.bpf.o: data_plane/orthoguard_lan_rx.bpf.c data_plane/og_common.h
+	$(CC_BPF) $(BPF_CFLAGS) $< -o $@
+
+data_plane/og_loader: data_plane/og_loader.c data_plane/common_defs.h data_plane/og_common.h
 	$(CC) $(CFLAGS) $(LIBBPF_CFLAGS) $< -o $@ $(LIBBPF_LIBS) -lelf -lz
 
 data_plane/c_tree_eval: data_plane/c_tree_eval.c data_plane/common_defs.h
+	$(CC) $(CFLAGS) $< -o $@
+
+data_plane/c_og_eval: data_plane/c_og_eval.c data_plane/og_common.h
 	$(CC) $(CFLAGS) $< -o $@
 
 clean:
