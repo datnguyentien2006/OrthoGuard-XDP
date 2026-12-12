@@ -84,6 +84,47 @@ struct udp_hdr {
 	__be16 check;
 } __attribute__((packed));
 
+/* Phase 4.5A vanilla-local config/metrics extensions.
+ * common_defs.h keeps the Phase 1 og_config (16 bytes) and
+ * xdp_metrics (72 bytes) layouts; these flat mirrors append the
+ * new fields so the pinned vanilla maps grow in place (config
+ * 32 bytes, metrics 96 bytes) without changing any pre-existing
+ * field offset. og_loader.c carries byte-identical mirror
+ * definitions for its vanilla writes/reads. Defaults (all-zero
+ * extension fields) preserve the Phase 1 behaviour exactly:
+ * frag_policy=0 passes non-initial fragments, and the wildcard
+ * victim check below is inert when victim_ip_be is set. */
+struct og_vanilla_config_ext {
+	__u32 enforce_mode;
+	__u32 min_pkts_to_eval;
+	__u32 victim_ip_be;
+	__u32 tree_loaded;
+	__u32 frag_policy;
+	__u32 lan_drop_prob_pct;
+	__u32 cms_bank_idx;
+	__u32 pad;
+};
+
+struct og_vanilla_metrics_ext {
+	__u64 rx_pkts;
+	__u64 pass_pkts;
+	__u64 drop_pkts;
+	__u64 flow_creates;
+	__u64 flow_evals;
+	__u64 bypass_pkts;
+	__u64 unique_flows_eval;
+	__u64 unique_flows_flagged;
+	__u64 flow_flag_latched;
+	__u64 ipv4_frag_pkts;
+	__u64 ipv4_frag_dropped;
+	__u64 lan_reply_dropped_asym;
+};
+
+_Static_assert(sizeof(struct og_vanilla_config_ext) == 32,
+	       "og_vanilla_config_ext must be 32 bytes");
+_Static_assert(sizeof(struct og_vanilla_metrics_ext) == 96,
+	       "og_vanilla_metrics_ext must be 96 bytes");
+
 struct {
 	__uint(type, BPF_MAP_TYPE_LRU_HASH);
 	__uint(max_entries, VANILLA_LRU_MAX_ENTRIES);
@@ -102,26 +143,26 @@ struct {
 	__uint(type, BPF_MAP_TYPE_ARRAY);
 	__uint(max_entries, 1);
 	__type(key, __u32);
-	__type(value, struct og_config);
+	__type(value, struct og_vanilla_config_ext);
 } config_map SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
 	__uint(max_entries, 1);
 	__type(key, __u32);
-	__type(value, struct xdp_metrics);
+	__type(value, struct og_vanilla_metrics_ext);
 } metrics_map SEC(".maps");
 
 char _license[] SEC("license") = "GPL";
 
-static __always_inline int og_act_pass(struct xdp_metrics *met)
+static __always_inline int og_act_pass(struct og_vanilla_metrics_ext *met)
 {
 	if (met)
 		met->pass_pkts++;
 	return XDP_PASS;
 }
 
-static __always_inline int og_act_bypass(struct xdp_metrics *met)
+static __always_inline int og_act_bypass(struct og_vanilla_metrics_ext *met)
 {
 	if (met) {
 		met->bypass_pkts++;
@@ -130,7 +171,7 @@ static __always_inline int og_act_bypass(struct xdp_metrics *met)
 	return XDP_PASS;
 }
 
-static __always_inline int og_act_drop(struct xdp_metrics *met)
+static __always_inline int og_act_drop(struct og_vanilla_metrics_ext *met)
 {
 	if (met)
 		met->drop_pkts++;
@@ -143,8 +184,10 @@ int xdp_prog(struct xdp_md *ctx)
 	void *data = (void *)(long)ctx->data;
 	void *data_end = (void *)(long)ctx->data_end;
 	__u32 zero = 0;
-	struct xdp_metrics *met = bpf_map_lookup_elem(&metrics_map, &zero);
-	struct og_config *cfg = bpf_map_lookup_elem(&config_map, &zero);
+	struct og_vanilla_metrics_ext *met =
+		bpf_map_lookup_elem(&metrics_map, &zero);
+	struct og_vanilla_config_ext *cfg =
+		bpf_map_lookup_elem(&config_map, &zero);
 	struct eth_hdr *eth;
 	struct ipv4_hdr *iph;
 	struct flow_key key;
@@ -160,6 +203,7 @@ int xdp_prog(struct xdp_md *ctx)
 	__u8 is_fin = 0;
 	__u8 is_rst = 0;
 	__u32 verdict = 0;
+	__u32 ihl_bytes = 0;
 
 	if (met)
 		met->rx_pkts++;
@@ -180,21 +224,44 @@ int xdp_prog(struct xdp_md *ctx)
 	{
 		__u32 ihl = (__u32)(iph->version_ihl & 0x0f) * 4;
 
-		if (ihl < (unsigned int)sizeof(struct ipv4_hdr))
+		ihl_bytes = ihl;
+		if (ihl < (unsigned int)sizeof(struct ipv4_hdr) || ihl > 60U)
 			return og_act_bypass(met);
 		if ((void *)iph + ihl > data_end)
 			return og_act_bypass(met);
-		/* Fragmented packets are not reassembled at XDP ingress. */
-		if ((bpf_ntohs(iph->frag_off) & 0x1fff) != 0)
-			return og_act_bypass(met);
+		/* Fragmented packets are not reassembled at XDP ingress.
+		 * Count every fragment before the policy decision.
+		 * Policy 0: non-initial fragments bypass (historical),
+		 * initial fragments fall through to L4 parsing. */
+		{
+			__u16 frag = bpf_ntohs(iph->frag_off);
+			__u8 is_frag = ((frag & 0x3fffU) != 0) ? 1 : 0;
+			__u8 is_non_initial =
+				((frag & 0x1fffU) != 0) ? 1 : 0;
+
+			if (is_frag) {
+				if (met)
+					met->ipv4_frag_pkts++;
+				if (cfg->frag_policy == 2 ||
+				    (cfg->frag_policy == 1 &&
+				     is_non_initial)) {
+					if (met)
+						met->ipv4_frag_dropped++;
+					return og_act_drop(met);
+				}
+				if (is_non_initial)
+					return og_act_bypass(met);
+			}
+		}
 	}
 
-	if ((__u32)iph->daddr != cfg->victim_ip_be)
+	if (cfg->victim_ip_be != 0 &&
+	    (__u32)iph->daddr != cfg->victim_ip_be)
 		return og_act_bypass(met);
 
 	if (iph->protocol == OG_IPPROTO_TCP) {
-		struct tcp_hdr *tcp = (struct tcp_hdr *)((void *)iph +
-			(__u32)(iph->version_ihl & 0x0f) * 4);
+		struct tcp_hdr *tcp =
+			(struct tcp_hdr *)((void *)iph + ihl_bytes);
 		__u32 doff;
 
 		if ((void *)(tcp + 1) > data_end)
@@ -213,8 +280,8 @@ int xdp_prog(struct xdp_md *ctx)
 		is_fin = (tcp_flags & OG_TCP_FIN) ? 1 : 0;
 		is_rst = (tcp_flags & OG_TCP_RST) ? 1 : 0;
 	} else if (iph->protocol == OG_IPPROTO_UDP) {
-		struct udp_hdr *udp = (struct udp_hdr *)((void *)iph +
-			(__u32)(iph->version_ihl & 0x0f) * 4);
+		struct udp_hdr *udp =
+			(struct udp_hdr *)((void *)iph + ihl_bytes);
 
 		if ((void *)(udp + 1) > data_end)
 			return og_act_bypass(met);

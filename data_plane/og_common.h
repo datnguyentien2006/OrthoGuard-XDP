@@ -249,8 +249,18 @@ struct og_rt_config {
 	__u32 tier2_vote_threshold;
 	/* Phase 4A: 1 enables live-horizon snapshot capture in tier1
 	 * (enforce_mode==0 only; see orthoguard_tier1.bpf.c). Replaces
-	 * the former trailing pad[1] at offset 60; sizeof stays 64. */
+	 * the former trailing pad[1] at offset 60. */
 	__u32 capture_horizons_mode;
+	/* Phase 4.5A: rotating admission-CMS bank index (0/1; masked
+	 * with &1 in tier1), IPv4 fragment policy (0 = pass
+	 * non-initial fragments as before, 1 = drop non-initial
+	 * fragments, 2 = drop all fragments), and LAN reply
+	 * asymmetric-drop probability in percent (0..100, applied by
+	 * orthoguard_lan_rx only). Appended after
+	 * capture_horizons_mode at offsets 64/68/72; sizeof is now 80. */
+	__u32 cms_bank_idx;
+	__u32 frag_policy;
+	__u32 lan_drop_prob_pct;
 };
 
 /* Per-CPU metrics (og_metrics_map, single entry at key 0). Field order
@@ -284,6 +294,15 @@ struct og_metrics {
 	__u64 ringbuf_reserve_failed;
 	__u64 lan_reply_updates;
 	__u64 sub_threshold_pass;
+	/* Phase 4.5A: IPv4 fragment sightings (counted before the
+	 * frag_policy drop decision, so under policy 2 dropped ==
+	 * pkts for fragments reaching the check), fragments dropped
+	 * by policy, and LAN replies skipped by the lan_drop_prob_pct
+	 * asymmetric-drop coin. Appended at the end; all pre-existing
+	 * offsets are unchanged. */
+	__u64 ipv4_frag_pkts;
+	__u64 ipv4_frag_dropped;
+	__u64 lan_reply_dropped_asym;
 };
 
 _Static_assert(sizeof(struct og_flow_key) == 16, "og_flow_key must be 16 bytes");
@@ -301,13 +320,22 @@ _Static_assert(sizeof(struct og_tier2_ctx) == 200,
 _Static_assert(sizeof(struct og_suspect_event) == 192,
 	       "og_suspect_event must be 192 bytes");
 _Static_assert(sizeof(struct og_rl_state) == 16, "og_rl_state must be 16 bytes");
-_Static_assert(sizeof(struct og_rt_config) == 64, "og_rt_config must be 64 bytes");
+_Static_assert(sizeof(struct og_rt_config) == 80, "og_rt_config must be 80 bytes");
 _Static_assert((sizeof(struct og_rt_config) % 8) == 0,
 	       "og_rt_config size must be a multiple of 8");
-_Static_assert(sizeof(struct og_metrics) == 184, "og_metrics must be 184 bytes");
+_Static_assert(sizeof(struct og_metrics) == 208, "og_metrics must be 208 bytes");
 _Static_assert(__builtin_offsetof(struct og_rt_config,
 				   capture_horizons_mode) == 60,
 	       "og_rt_config.capture_horizons_mode must be at offset 60");
+_Static_assert(__builtin_offsetof(struct og_rt_config,
+				   cms_bank_idx) == 64,
+	       "og_rt_config.cms_bank_idx must be at offset 64");
+_Static_assert(__builtin_offsetof(struct og_rt_config,
+				   frag_policy) == 68,
+	       "og_rt_config.frag_policy must be at offset 68");
+_Static_assert(__builtin_offsetof(struct og_rt_config,
+				   lan_drop_prob_pct) == 72,
+	       "og_rt_config.lan_drop_prob_pct must be at offset 72");
 
 /*
  * Derive the 18 contract features from flow state plus optional LAN

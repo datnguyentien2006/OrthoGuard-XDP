@@ -1,0 +1,14 @@
+===== phase4.5a-verifier-check: live attach verifier counts (WSL2 root) =====
+Sat Dec 12 16:31:53 +07 2026
+SETUP_DONE
+--- og-attach (tier1/tier2/lan_rx) ---
+{"tier1":{"verifier_processed_insns":3637,"jited_prog_len":7577,"xlated_prog_len":12384,"nr_prog_insns":1479},"tier2":{"verifier_processed_insns":5693,"jited_prog_len":7110,"xlated_prog_len":12144,"nr_prog_insns":1303},"lan_rx":{"verifier_processed_insns":538,"jited_prog_len":1454,"xlated_prog_len":2408,"nr_prog_insns":290},"attached":["veth_wan","veth_lan"],"pin_dir":"/sys/fs/bpf/og_phase1"}
+OG_ATTACH_DONE
+OG_DETACH_DONE
+--- vanilla attach ---
+loaded prog=xdp_prog jited_prog_len=2405 xlated_prog_len=4096 nr_prog_insns=516 verifier_processed_insns=1222
+VANILLA_ATTACH_DONE
+VANILLA_DETACH_DONE
+TEARDOWN_DONE
+--- leftover check: netns list then bpffs listing ---
+VERIFIER_CHECK_DONE

@@ -1,0 +1,42 @@
+{
+  "citation": "Stratosphere Laboratory MCFP datasets (CTU-Normal / CTU-Malware-Capture-Botnet), https://mcfp.felk.cvut.cz/publicDatasets/ ; Tcpreplay sample captures https://tcpreplay.appneta.com/ (smallFlows.pcap)",
+  "files": [
+    {
+      "filename": "real_benign_smallflows.pcap",
+      "icmp_count": 34,
+      "packet_count": 14261,
+      "sha256": "77d06d3f33f1a95fb9f2610f20ead8ce978449077d6ba22d4945b85bd48f75d1",
+      "size_bytes": 9444731,
+      "source": "disk-cache",
+      "source_url": "https://s3.amazonaws.com/tcpreplay-pcap-files/smallFlows.pcap",
+      "status": "ok",
+      "tcp_count": 13708,
+      "udp_count": 501
+    },
+    {
+      "filename": "real_benign_ctu_normal.pcap",
+      "icmp_count": 0,
+      "packet_count": 75356,
+      "sha256": "e09df1ac62d9753ed2360373915427432292192dc06e20572e45716a2932c8ce",
+      "size_bytes": 16753738,
+      "source": "download",
+      "source_url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-18/2017-09-05_capture-win4.pcap",
+      "status": "ok",
+      "tcp_count": 21378,
+      "udp_count": 11154
+    },
+    {
+      "filename": "real_malware_ctu_botnet.pcap",
+      "icmp_count": 28284,
+      "packet_count": 28826,
+      "sha256": "2617578aed17045e6491fbe5ab7c02d338cabaab21e7ee9ebfb7853046b6e295",
+      "size_bytes": 30672708,
+      "source": "disk-cache",
+      "source_url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-45/botnet-capture-20110815-rbot-dos-icmp.pcap",
+      "status": "ok",
+      "tcp_count": 448,
+      "udp_count": 49
+    }
+  ],
+  "generated_at": "2026-12-12T09:25:30.023995Z"
+}

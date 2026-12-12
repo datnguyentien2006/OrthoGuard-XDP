@@ -9,8 +9,11 @@
  * lan_reply_map under the reversed canonical key (client -> victim
  * 5-tuple), so tier1 can derive server-side features (srv_pkts,
  * srv_bytes, TCP ack/rst sightings, asymmetry ratio) for the
- * matching forward flow. It always returns XDP_PASS: it accounts,
- * it never filters.
+ * matching forward flow. With the Phase 4.5A defaults
+ * (frag_policy=0, lan_drop_prob_pct=0) it always returns XDP_PASS:
+ * it accounts, it never filters. Non-default frag_policy=2 drops
+ * fragments, and a non-zero lan_drop_prob_pct skips the reply
+ * update (still PASS) for a flow-consistent subset of replies.
  *
  * Verifier discipline: every packet dereference is bounds-checked
  * against data_end before use (Ethernet, IPv4 with header length,
@@ -109,6 +112,8 @@ int orthoguard_lan_rx(struct xdp_md *ctx)
 	void *data_end = (void *)(long)ctx->data_end;
 	__u32 zero = 0;
 	struct og_rt_config *cfg = bpf_map_lookup_elem(&og_config_map, &zero);
+	struct og_metrics *met = NULL;
+	__u32 ihl_bytes = 0;
 	struct eth_hdr *eth;
 	struct ipv4_hdr *iph;
 	struct og_flow_key rev_key;
@@ -121,6 +126,8 @@ int orthoguard_lan_rx(struct xdp_md *ctx)
 
 	if (!cfg)
 		return XDP_PASS;
+
+	met = bpf_map_lookup_elem(&og_metrics_map, &zero);
 
 	eth = data;
 	if ((void *)(eth + 1) > data_end)
@@ -135,21 +142,46 @@ int orthoguard_lan_rx(struct xdp_md *ctx)
 	{
 		__u32 ihl = (__u32)(iph->version_ihl & 0x0f) * 4;
 
-		if (ihl < (unsigned int)sizeof(struct ipv4_hdr) ||
+		ihl_bytes = ihl;
+		if (ihl < (unsigned int)sizeof(struct ipv4_hdr) || ihl > 60U ||
 		    (void *)iph + ihl > data_end)
 			return XDP_PASS;
-		/* Fragmented packets are not reassembled at XDP ingress. */
-		if ((bpf_ntohs(iph->frag_off) & 0x1fff) != 0)
-			return XDP_PASS;
+		/* Fragmented packets are not reassembled at XDP ingress.
+		 * Count every fragment before the policy decision.
+		 * Policy 0: non-initial fragments PASS with no reply
+		 * update (historical); initial fragments fall through. */
+		{
+			__u16 frag = bpf_ntohs(iph->frag_off);
+			__u8 is_frag = ((frag & 0x3fffU) != 0) ? 1 : 0;
+			__u8 is_non_initial =
+				((frag & 0x1fffU) != 0) ? 1 : 0;
+
+			if (is_frag) {
+				if (met)
+					met->ipv4_frag_pkts++;
+				if (cfg->frag_policy == 2 ||
+				    (cfg->frag_policy == 1 &&
+				     is_non_initial)) {
+					if (met)
+						met->ipv4_frag_dropped++;
+					return XDP_DROP;
+				}
+				if (is_non_initial)
+					return XDP_PASS;
+			}
+		}
 	}
 
-	/* Only victim-sourced replies belong in the reply table. */
-	if ((__u32)iph->saddr != cfg->victim_ip_be)
+	/* Only victim-sourced replies belong in the reply table.
+	 * victim_ip_be == 0 is the Phase 4.5A wildcard: every source
+	 * is accepted into the reply table. */
+	if (cfg->victim_ip_be != 0 &&
+	    (__u32)iph->saddr != cfg->victim_ip_be)
 		return XDP_PASS;
 
 	if (iph->protocol == OG_IPPROTO_TCP) {
-		struct tcp_hdr *tcp = (struct tcp_hdr *)((void *)iph +
-			(__u32)(iph->version_ihl & 0x0f) * 4);
+		struct tcp_hdr *tcp =
+			(struct tcp_hdr *)((void *)iph + ihl_bytes);
 		__u32 doff;
 
 		if ((void *)(tcp + 1) > data_end)
@@ -164,8 +196,8 @@ int orthoguard_lan_rx(struct xdp_md *ctx)
 		tcp_flags = tcp->flags;
 		is_tcp = 1;
 	} else if (iph->protocol == OG_IPPROTO_UDP) {
-		struct udp_hdr *udp = (struct udp_hdr *)((void *)iph +
-			(__u32)(iph->version_ihl & 0x0f) * 4);
+		struct udp_hdr *udp =
+			(struct udp_hdr *)((void *)iph + ihl_bytes);
 
 		if ((void *)(udp + 1) > data_end)
 			return XDP_PASS;
@@ -186,6 +218,20 @@ int orthoguard_lan_rx(struct xdp_md *ctx)
 	rev_key.pad[0] = 0;
 	rev_key.pad[1] = 0;
 	rev_key.pad[2] = 0;
+
+	/* Phase 4.5A asymmetric-drop coin, before any lan_reply_map
+	 * lookup/update: the hash is over the forward-direction
+	 * rev_key with a fixed salt, so the decision is consistent
+	 * for every packet of the same flow. pct is validated to
+	 * 0..100 by the loader; a corrupt pct > 100 simply drops
+	 * (as PASS with no update) every reply. */
+	if (cfg->lan_drop_prob_pct > 0 &&
+	    (og_hash32_a(&rev_key, 0x9e3779b9U) % 100U) <
+		    cfg->lan_drop_prob_pct) {
+		if (met)
+			met->lan_reply_dropped_asym++;
+		return XDP_PASS;
+	}
 
 	frame_len = (__u64)((char *)data_end - (char *)data);
 
@@ -218,13 +264,8 @@ int orthoguard_lan_rx(struct xdp_md *ctx)
 			st->srv_rst_seen = 1;
 	}
 
-	{
-		struct og_metrics *met =
-			bpf_map_lookup_elem(&og_metrics_map, &zero);
-
-		if (met)
-			met->lan_reply_updates++;
-	}
+	if (met)
+		met->lan_reply_updates++;
 
 	return XDP_PASS;
 }

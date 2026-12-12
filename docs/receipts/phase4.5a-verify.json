@@ -1,0 +1,810 @@
+{
+  "bpffs": {
+    "fstype": "bpf",
+    "mounted": true
+  },
+  "environment": {
+    "disclaimer": "Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.",
+    "python_executable": "/home/usertiendat/.venvs/orthoguard/bin/python",
+    "uname": "Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux"
+  },
+  "phase": "phase4.5a",
+  "setup_log_tail": "[setup] running previous teardown (best effort)\n[teardown] remaining og netns count: 0\n[teardown] /sys/fs/bpf/og_phase1 absent\n[teardown] /tmp/og_testbed removed\n[setup] bpffs:\nTARGET      SOURCE FSTYPE OPTIONS\n/sys/fs/bpf bpf    bpf    rw,relatime\n[setup] generating self-signed certificate for 10.10.2.2\nnet.ipv4.ip_forward = 1\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\n[setup] og_att veth_att shaping:\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...\n[setup] waiting for tls_c2_server inside og_vic ...\n[setup] === ip netns list ===\nog_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n[setup] === ip -br addr in og_att ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_att@if7     UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 \n[setup] === routes in og_att ===\ndefault via 10.10.1.1 dev veth_att \n10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 \n[setup] === ip -br addr in og_mid ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_wan@if8     UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 \nveth_lan@if9     UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 \n[setup] === routes in og_mid ===\n10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 \n10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 \n[setup] === ip -br addr in og_vic ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_vic@if10    UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 \n[setup] === routes in og_vic ===\ndefault via 10.10.2.1 dev veth_vic \n10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 \n[setup] === tc qdisc og_att veth_att ===\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 90 bytes 1 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] === ss -ltnp in og_vic ===\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                                 \nLISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:((\"python\",pid=1018,fd=3))                       \nLISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:((\"nginx\",pid=1016,fd=6),(\"nginx\",pid=1015,fd=6))\nLISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:((\"nginx\",pid=1016,fd=5),(\"nginx\",pid=1015,fd=5))\n[setup] === curl -sk https root inside og_vic ===\n200\n[setup] testbed ready\n",
+  "setup_stderr_tail": "..+.+..+.......+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+......+....+...+......+..+....+......+..+.......+...+..+.+.........+.....+.+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+......+..........+...+...........+.+...+...+.....+...+......+..........+...+........+...+..........+..............+.+...........+...+.......+.....+...+..........+..+.+.....+............+.......+...+........+....+......+...+.........+..+...+............+.+........+.+........+...+...+.+.....+.+..................+..+.......+.....+...+....+......+.......................+...............+.+...+.................+......+.................................+.+...+......+......+.....+.+...+..............+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n.....+...+...+.+...+..+.+...+.....+.......+.....+.......+.....+..........+.....+.......+.....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+....+........+....+.........+...........+.+..+...+.........+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*........+.+..+.+..+.......+..+......+...+.........+.+..+...+.+...+..+...+.+...........+....+.........+...........+....+..+....+.....+......+.+..+...+....+.....+......+............+.+...............+...........+.+..+.+......+...........+...+.+...+...........+....+..+......+.........+.........+.......+..+.+.........+......+...........+.+..+...+...+.......+..............+.+.................+...+.......+.....+.......+........................+...........+...+.+..+....+......+.........+.....+....+..+...+....+..+....+...............+.....+.......+..................+......+..............+.+...+.....+..........+...............+...+..+.+..+.........+....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n-----\nError: Cannot delete qdisc with handle of zero.\n",
+  "status": "success",
+  "teardown_verification": {
+    "bpffs_exists": false,
+    "c2_procs": 0,
+    "host_testbed_port_listeners": [],
+    "host_testbed_port_listeners_count": 0,
+    "og_netns_remaining": [],
+    "og_netns_remaining_count": 0,
+    "pre_teardown_og_netns": [
+      "og_vic",
+      "og_mid",
+      "og_att"
+    ],
+    "recorded_testbed_pids": [
+      1015,
+      1018
+    ],
+    "recorded_testbed_pids_alive": []
+  },
+  "test1_attach": {
+    "kwargs": {
+      "admission": "1",
+      "bidir": "0",
+      "enforce": "0",
+      "min_pkts": "5",
+      "victim_ip": "0.0.0.0"
+    },
+    "label": "test1",
+    "parsed": {
+      "attached": [
+        "veth_wan",
+        "veth_lan"
+      ],
+      "lan_rx": {
+        "jited_prog_len": 1454,
+        "nr_prog_insns": 290,
+        "verifier_processed_insns": 538,
+        "xlated_prog_len": 2408
+      },
+      "pin_dir": "/sys/fs/bpf/og_phase1",
+      "tier1": {
+        "jited_prog_len": 7577,
+        "nr_prog_insns": 1479,
+        "verifier_processed_insns": 3637,
+        "xlated_prog_len": 12384
+      },
+      "tier2": {
+        "jited_prog_len": 7110,
+        "nr_prog_insns": 1303,
+        "verifier_processed_insns": 5693,
+        "xlated_prog_len": 12144
+      }
+    },
+    "rc": 0,
+    "stderr_tail": "p': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 80.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 32.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [19], sz = 208.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 64.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [27], sz = 16.\nlibbpf: map 'lan_reply_map': found value [34], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #14 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (og_metrics_map, sec 6, off 32) for insn #14\nlibbpf: sec '.relxdp': relo #2: insn #238 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #238\nlibbpf: sec '.relxdp': relo #3: insn #252 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #252\nlibbpf: sec '.relxdp': relo #4: insn #260 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #260\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 538 insns (limit 1000000) max_states_per_insn 2 total_states 28 peak_states 28 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=1454 xlated_prog_len=2408 nr_prog_insns=290 verifier_processed_insns=538\n"
+  },
+  "test1_detach_rc": 0,
+  "test1_pcap_replay": [
+    {
+      "bypass_delta": 56,
+      "dump_error": null,
+      "dump_rc": 0,
+      "dump_total": 1205,
+      "dump_verdicts": 690,
+      "file": "real_benign_smallflows.pcap",
+      "flow_creates_delta": 1205,
+      "pass": true,
+      "present": true,
+      "rx_pkts_delta": 14265,
+      "sha256_prefix8": "77d06d3f",
+      "size": 9444731,
+      "stats_delta": {
+        "admission_admitted": 1205,
+        "admission_syn_filtered": 0,
+        "bypass_pkts": 56,
+        "flow_creates": 1205,
+        "flow_flag_latched": 9789,
+        "ipv4_frag_dropped": 0,
+        "ipv4_frag_pkts": 0,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 0,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 14265,
+        "sub_threshold_pass": 3730,
+        "suspect_hits": 9789,
+        "suspect_promotions": 690,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 10479,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 10479,
+        "tier2_pass": 10479,
+        "unique_flows_eval": 690,
+        "unique_flows_flagged": 690
+      },
+      "tcpreplay_rc": 0,
+      "tcpreplay_stderr_tail": "",
+      "tcpreplay_stdout_tail": "Actual: 14261 packets (9216531 bytes) sent in 12.78 seconds\nRated: 720977.4 Bps, 5.76 Mbps, 1115.58 pps\nFlows: 1209 flows, 94.57 fps, 14243 unique flow packets, 18 unique non-flow packets\nStatistics for network device: veth_att\n\tSuccessful packets:        14261\n\tFailed packets:            0\n\tTruncated packets:         0\n\tRetried packets (ENOBUFS): 0\n\tRetried packets (EAGAIN):  0\n",
+      "tcpreplay_timeout": false
+    },
+    {
+      "bypass_delta": 9272,
+      "dump_error": null,
+      "dump_rc": 0,
+      "dump_total": 455,
+      "dump_verdicts": 307,
+      "file": "real_benign_ctu_normal.pcap",
+      "flow_creates_delta": 455,
+      "pass": true,
+      "present": true,
+      "rx_pkts_delta": 15001,
+      "sha256_prefix8": "e09df1ac",
+      "size": 16753738,
+      "stats_delta": {
+        "admission_admitted": 455,
+        "admission_syn_filtered": 0,
+        "bypass_pkts": 9272,
+        "flow_creates": 455,
+        "flow_flag_latched": 3726,
+        "ipv4_frag_dropped": 0,
+        "ipv4_frag_pkts": 0,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 0,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 15001,
+        "sub_threshold_pass": 1696,
+        "suspect_hits": 3726,
+        "suspect_promotions": 307,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 4033,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 4033,
+        "tier2_pass": 4033,
+        "unique_flows_eval": 307,
+        "unique_flows_flagged": 307
+      },
+      "tcpreplay_rc": 0,
+      "tcpreplay_stderr_tail": "Warning in flows.c:flow_decode() line 198:\nUnable to process unsupported DLT type: Ethernet (0x1)\nWarning in flows.c:flow_decode() line 198:\nUnable to process unsupported DLT type: Ethernet (0x1)\n",
+      "tcpreplay_stdout_tail": "Actual: 15000 packets (3067138 bytes) sent in 2.15 seconds\nRated: 1424164.6 Bps, 11.39 Mbps, 6964.95 pps\nFlows: 466 flows, 216.37 fps, 6367 unique flow packets, 8631 unique non-flow packets\nStatistics for network device: veth_att\n\tSuccessful packets:        15000\n\tFailed packets:            0\n\tTruncated packets:         0\n\tRetried packets (ENOBUFS): 0\n\tRetried packets (EAGAIN):  0\n",
+      "tcpreplay_timeout": false
+    },
+    {
+      "bypass_delta": 14708,
+      "dump_error": null,
+      "dump_rc": 0,
+      "dump_total": 161,
+      "dump_verdicts": 8,
+      "file": "real_malware_ctu_botnet.pcap",
+      "flow_creates_delta": 161,
+      "pass": true,
+      "present": true,
+      "rx_pkts_delta": 15001,
+      "sha256_prefix8": "2617578a",
+      "size": 30672708,
+      "stats_delta": {
+        "admission_admitted": 161,
+        "admission_syn_filtered": 0,
+        "bypass_pkts": 14708,
+        "flow_creates": 161,
+        "flow_flag_latched": 92,
+        "ipv4_frag_dropped": 0,
+        "ipv4_frag_pkts": 0,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 0,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 15001,
+        "sub_threshold_pass": 193,
+        "suspect_hits": 92,
+        "suspect_promotions": 8,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 100,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 100,
+        "tier2_pass": 100,
+        "unique_flows_eval": 8,
+        "unique_flows_flagged": 8
+      },
+      "tcpreplay_rc": 0,
+      "tcpreplay_stderr_tail": "Warning in send_packets.c:send_packets() line 503:\nUnable to send packet: Error with PF_PACKET send() [61]: Message too long (errno = 90)\nWarning in send_packets.c:send_packets() line 503:\nUnable to send packet: Error with PF_PACKET send() [250]: Message too long (errno = 90)\n",
+      "tcpreplay_stdout_tail": "Actual: 15000 packets (15676219 bytes) sent in 13.87 seconds\nRated: 1130050.4 Bps, 9.04 Mbps, 1081.30 pps\nFlows: 13341 flows, 961.71 fps, 14975 unique flow packets, 27 unique non-flow packets\nStatistics for network device: veth_att\n\tSuccessful packets:        15000\n\tFailed packets:            2\n\tTruncated packets:         0\n\tRetried packets (ENOBUFS): 0\n\tRetried packets (EAGAIN):  0\n",
+      "tcpreplay_timeout": false
+    }
+  ],
+  "test2_cms_rotation": {
+    "attach": {
+      "kwargs": {
+        "admission": "2",
+        "bidir": "0",
+        "enforce": "0",
+        "min_pkts": "5",
+        "victim_ip": "10.10.2.2"
+      },
+      "label": "test2",
+      "parsed": {
+        "attached": [
+          "veth_wan",
+          "veth_lan"
+        ],
+        "lan_rx": {
+          "jited_prog_len": 1454,
+          "nr_prog_insns": 290,
+          "verifier_processed_insns": 538,
+          "xlated_prog_len": 2408
+        },
+        "pin_dir": "/sys/fs/bpf/og_phase1",
+        "tier1": {
+          "jited_prog_len": 7577,
+          "nr_prog_insns": 1479,
+          "verifier_processed_insns": 3637,
+          "xlated_prog_len": 12384
+        },
+        "tier2": {
+          "jited_prog_len": 7110,
+          "nr_prog_insns": 1303,
+          "verifier_processed_insns": 5693,
+          "xlated_prog_len": 12144
+        }
+      },
+      "rc": 0,
+      "stderr_tail": "p': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 80.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 32.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [19], sz = 208.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 64.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [27], sz = 16.\nlibbpf: map 'lan_reply_map': found value [34], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #14 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (og_metrics_map, sec 6, off 32) for insn #14\nlibbpf: sec '.relxdp': relo #2: insn #238 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #238\nlibbpf: sec '.relxdp': relo #3: insn #252 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #252\nlibbpf: sec '.relxdp': relo #4: insn #260 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #260\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 538 insns (limit 1000000) max_states_per_insn 2 total_states 28 peak_states 28 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=1454 xlated_prog_len=2408 nr_prog_insns=290 verifier_processed_insns=538\n"
+    },
+    "detach_rc": 0,
+    "detach_stderr_tail": "",
+    "pass_rotating": true,
+    "run_a": {
+      "duration_s": 10.04734503099985,
+      "hping": {
+        "rc": 1,
+        "requested_duration_s": 10.0,
+        "stderr_tail": "\n--- 10.10.2.2 hping statistic ---\n41118 packets transmitted, 0 packets received, 100% packet loss\nround-trip min/avg/max = 0.0/0.0/0.0 ms\n"
+      },
+      "pass_no_rotation": true,
+      "stats_delta": {
+        "admission_admitted": 35002,
+        "admission_syn_filtered": 6116,
+        "bypass_pkts": 2,
+        "flow_creates": 35002,
+        "flow_flag_latched": 0,
+        "ipv4_frag_dropped": 0,
+        "ipv4_frag_pkts": 0,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 0,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 41120,
+        "sub_threshold_pass": 35002,
+        "suspect_hits": 0,
+        "suspect_promotions": 0,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 0,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 0,
+        "tier2_pass": 0,
+        "unique_flows_eval": 0,
+        "unique_flows_flagged": 0
+      },
+      "stats_delta_subset": {
+        "admission_syn_filtered": 6116,
+        "flow_creates": 35002,
+        "suspect_promotions": 0
+      }
+    },
+    "run_b": {
+      "duration_s": 10.08023979199993,
+      "hping": {
+        "rc": 1,
+        "requested_duration_s": 10.0,
+        "stderr_tail": "\n--- 10.10.2.2 hping statistic ---\n40463 packets transmitted, 0 packets received, 100% packet loss\nround-trip min/avg/max = 0.0/0.0/0.0 ms\n"
+      },
+      "rotate_errors": [],
+      "rotations": [
+        {
+          "cleared_buckets": 8192,
+          "new_cms_bank": 1,
+          "old_cms_bank": 0
+        },
+        {
+          "cleared_buckets": 8192,
+          "new_cms_bank": 0,
+          "old_cms_bank": 1
+        },
+        {
+          "cleared_buckets": 8192,
+          "new_cms_bank": 1,
+          "old_cms_bank": 0
+        },
+        {
+          "cleared_buckets": 8192,
+          "new_cms_bank": 0,
+          "old_cms_bank": 1
+        }
+      ],
+      "rotations_done": 4,
+      "rotator_thread_alive": false,
+      "stats_delta": {
+        "admission_admitted": 15232,
+        "admission_syn_filtered": 25231,
+        "bypass_pkts": 0,
+        "flow_creates": 15232,
+        "flow_flag_latched": 0,
+        "ipv4_frag_dropped": 0,
+        "ipv4_frag_pkts": 0,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 0,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 40463,
+        "sub_threshold_pass": 15232,
+        "suspect_hits": 0,
+        "suspect_promotions": 0,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 0,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 0,
+        "tier2_pass": 0,
+        "unique_flows_eval": 0,
+        "unique_flows_flagged": 0
+      },
+      "stats_delta_subset": {
+        "admission_syn_filtered": 25231,
+        "flow_creates": 15232,
+        "suspect_promotions": 0
+      }
+    }
+  },
+  "test3_attach": {
+    "kwargs": {
+      "admission": "1",
+      "bidir": "0",
+      "enforce": "0",
+      "min_pkts": "5",
+      "victim_ip": "10.10.2.2"
+    },
+    "label": "test3",
+    "parsed": {
+      "attached": [
+        "veth_wan",
+        "veth_lan"
+      ],
+      "lan_rx": {
+        "jited_prog_len": 1454,
+        "nr_prog_insns": 290,
+        "verifier_processed_insns": 538,
+        "xlated_prog_len": 2408
+      },
+      "pin_dir": "/sys/fs/bpf/og_phase1",
+      "tier1": {
+        "jited_prog_len": 7577,
+        "nr_prog_insns": 1479,
+        "verifier_processed_insns": 3637,
+        "xlated_prog_len": 12384
+      },
+      "tier2": {
+        "jited_prog_len": 7110,
+        "nr_prog_insns": 1303,
+        "verifier_processed_insns": 5693,
+        "xlated_prog_len": 12144
+      }
+    },
+    "rc": 0,
+    "stderr_tail": "p': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 80.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 32.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [19], sz = 208.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 64.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [27], sz = 16.\nlibbpf: map 'lan_reply_map': found value [34], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #14 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (og_metrics_map, sec 6, off 32) for insn #14\nlibbpf: sec '.relxdp': relo #2: insn #238 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #238\nlibbpf: sec '.relxdp': relo #3: insn #252 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #252\nlibbpf: sec '.relxdp': relo #4: insn #260 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #260\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 538 insns (limit 1000000) max_states_per_insn 2 total_states 28 peak_states 28 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=1454 xlated_prog_len=2408 nr_prog_insns=290 verifier_processed_insns=538\n"
+  },
+  "test3_detach_rc": 0,
+  "test3_frag": [
+    {
+      "frag_policy": 0,
+      "ipv4_frag_dropped_delta": 0,
+      "ipv4_frag_pkts_delta": 24,
+      "nmap_done_line": "Nmap done: 1 IP address (1 host up) scanned in 13.15 seconds",
+      "nmap_rc": 0,
+      "nmap_stderr_tail": "",
+      "nmap_stdout_tail": "Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-12-12 16:29 +07\nNmap scan report for 10.10.2.2\nHost is up (0.00011s latency).\n\nPORT     STATE  SERVICE\n22/tcp   closed ssh\n80/tcp   closed http\n8080/tcp open   http-proxy\n8443/tcp open   https-alt\n9443/tcp open   tungsten-https\n\nNmap done: 1 IP address (1 host up) scanned in 13.15 seconds\n",
+      "nmap_timeout": false,
+      "pass": true,
+      "stats_delta": {
+        "admission_admitted": 3,
+        "admission_syn_filtered": 0,
+        "bypass_pkts": 30,
+        "flow_creates": 3,
+        "flow_flag_latched": 0,
+        "ipv4_frag_dropped": 0,
+        "ipv4_frag_pkts": 24,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 7,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 33,
+        "sub_threshold_pass": 3,
+        "suspect_hits": 0,
+        "suspect_promotions": 0,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 0,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 0,
+        "tier2_pass": 0,
+        "unique_flows_eval": 0,
+        "unique_flows_flagged": 0
+      }
+    },
+    {
+      "frag_policy": 2,
+      "ipv4_frag_dropped_delta": 39,
+      "ipv4_frag_pkts_delta": 39,
+      "nmap_done_line": "Nmap done: 1 IP address (1 host up) scanned in 14.39 seconds",
+      "nmap_rc": 0,
+      "nmap_stderr_tail": "",
+      "nmap_stdout_tail": "Starting Nmap 7.94SVN ( https://nmap.org ) at 2026-12-12 16:29 +07\nNmap scan report for 10.10.2.2\nHost is up (0.000071s latency).\n\nPORT     STATE    SERVICE\n22/tcp   filtered ssh\n80/tcp   filtered http\n8080/tcp filtered http-proxy\n8443/tcp filtered https-alt\n9443/tcp filtered tungsten-https\n\nNmap done: 1 IP address (1 host up) scanned in 14.39 seconds\n",
+      "nmap_timeout": false,
+      "pass": true,
+      "stats_delta": {
+        "admission_admitted": 0,
+        "admission_syn_filtered": 0,
+        "bypass_pkts": 6,
+        "flow_creates": 0,
+        "flow_flag_latched": 0,
+        "ipv4_frag_dropped": 39,
+        "ipv4_frag_pkts": 39,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 0,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 45,
+        "sub_threshold_pass": 0,
+        "suspect_hits": 0,
+        "suspect_promotions": 0,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 0,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 0,
+        "tier2_pass": 0,
+        "unique_flows_eval": 0,
+        "unique_flows_flagged": 0
+      }
+    }
+  ],
+  "test4_chaos_asym": {
+    "attach": {
+      "kwargs": {
+        "admission": "1",
+        "bidir": "0",
+        "enforce": "0",
+        "lan_drop_pct": "0",
+        "min_pkts": "5",
+        "victim_ip": "10.10.2.2"
+      },
+      "label": "test4",
+      "parsed": {
+        "attached": [
+          "veth_wan",
+          "veth_lan"
+        ],
+        "lan_rx": {
+          "jited_prog_len": 1454,
+          "nr_prog_insns": 290,
+          "verifier_processed_insns": 538,
+          "xlated_prog_len": 2408
+        },
+        "pin_dir": "/sys/fs/bpf/og_phase1",
+        "tier1": {
+          "jited_prog_len": 7577,
+          "nr_prog_insns": 1479,
+          "verifier_processed_insns": 3637,
+          "xlated_prog_len": 12384
+        },
+        "tier2": {
+          "jited_prog_len": 7110,
+          "nr_prog_insns": 1303,
+          "verifier_processed_insns": 5693,
+          "xlated_prog_len": 12144
+        }
+      },
+      "rc": 0,
+      "stderr_tail": "p': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 80.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 32.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [19], sz = 208.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 64.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [27], sz = 16.\nlibbpf: map 'lan_reply_map': found value [34], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #14 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (og_metrics_map, sec 6, off 32) for insn #14\nlibbpf: sec '.relxdp': relo #2: insn #238 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #238\nlibbpf: sec '.relxdp': relo #3: insn #252 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #252\nlibbpf: sec '.relxdp': relo #4: insn #260 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #260\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 538 insns (limit 1000000) max_states_per_insn 2 total_states 28 peak_states 28 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=1454 xlated_prog_len=2408 nr_prog_insns=290 verifier_processed_insns=538\n"
+    },
+    "baseline": {
+      "asym_frac": 0.0,
+      "lan_dropped_delta": 0,
+      "lan_updates_delta": 144175,
+      "pass_asym_zero": true,
+      "session": {
+        "agent": {
+          "duration_s": 15.002530936000085,
+          "errors": 0,
+          "flows_attempted": 23702,
+          "flows_completed": 23702,
+          "http_200": 23702,
+          "latency_sample_count": 23702,
+          "median_latency_ms": 1.983071499921607,
+          "p95_latency_ms": 5.1814430000831635,
+          "source_ip": "10.10.1.2"
+        },
+        "agent_rc": 0,
+        "benign": {
+          "completion_rate": 1.0,
+          "errors": 0,
+          "flows_attempted": 23702,
+          "flows_completed": 23702,
+          "http_200": 23702,
+          "latency_sample_count": 23702,
+          "median_latency_ms": 1.983071499921607,
+          "p95_latency_ms": 5.1814430000831635
+        },
+        "label": "baseline",
+        "stderr_tail": ""
+      },
+      "stats_delta": {
+        "admission_admitted": 20867,
+        "admission_syn_filtered": 0,
+        "bypass_pkts": 0,
+        "flow_creates": 20867,
+        "flow_flag_latched": 29868,
+        "ipv4_frag_dropped": 0,
+        "ipv4_frag_pkts": 0,
+        "lan_reply_dropped_asym": 0,
+        "lan_reply_updates": 144175,
+        "ringbuf_cooldown_suppressed": 0,
+        "ringbuf_emitted": 0,
+        "ringbuf_rate_limited": 0,
+        "ringbuf_reserve_failed": 0,
+        "rx_pkts": 134198,
+        "sub_threshold_pass": 83468,
+        "suspect_hits": 29868,
+        "suspect_promotions": 20862,
+        "tail_call_failures": 0,
+        "tier1_escalate_t2": 50730,
+        "tier1_fast_drop": 0,
+        "tier1_fast_pass": 0,
+        "tier2_drop": 0,
+        "tier2_execs": 50730,
+        "tier2_pass": 50730,
+        "unique_flows_eval": 20856,
+        "unique_flows_flagged": 20862
+      }
+    },
+    "clean_before": {
+      "rc": 0,
+      "stderr_tail": "",
+      "stdout_tail": "qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+      "timeout": false
+    },
+    "detach_rc": 0,
+    "detach_stderr_tail": "",
+    "final_clear": {
+      "rc": 0,
+      "stderr_tail": "",
+      "stdout_tail": "qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+      "timeout": false
+    },
+    "profiles": [
+      {
+        "asym_frac": 0.21925509486999298,
+        "lan_dropped_delta": 312,
+        "lan_updates_delta": 1111,
+        "pass_asym": true,
+        "profile": "gilbert_burst",
+        "qdisc_apply_rc": 0,
+        "qdisc_apply_stderr_tail": "",
+        "qdisc_apply_tail": "[chaos] apply gilbert_burst rc=0\nqdisc netem 8004: root refcnt 17 limit 1000 delay 80ms  50ms loss gemodel p 2% r 25% 1-h 70% 1-k 0.5%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "qdisc_status_rc": 0,
+        "qdisc_status_stderr_tail": "",
+        "qdisc_status_tail": "qdisc netem 8004: root refcnt 17 limit 1000 delay 80ms  50ms loss gemodel p 2% r 25% 1-h 70% 1-k 0.5%\n Sent 116070 bytes 1239 pkt (dropped 76, overlimits 0 requeues 0) \n backlog 66b 1p requeues 0\n",
+        "session": {
+          "agent": {
+            "duration_s": 15.294791402999863,
+            "errors": 0,
+            "flows_attempted": 207,
+            "flows_completed": 207,
+            "http_200": 207,
+            "latency_sample_count": 207,
+            "median_latency_ms": 180.85108900004343,
+            "p95_latency_ms": 1173.0764310000268,
+            "source_ip": "10.10.1.2"
+          },
+          "agent_rc": 0,
+          "benign": {
+            "completion_rate": 1.0,
+            "errors": 0,
+            "flows_attempted": 207,
+            "flows_completed": 207,
+            "http_200": 207,
+            "latency_sample_count": 207,
+            "median_latency_ms": 180.85108900004343,
+            "p95_latency_ms": 1173.0764310000268
+          },
+          "label": "gilbert_burst",
+          "stderr_tail": ""
+        },
+        "stats_delta": {
+          "admission_admitted": 203,
+          "admission_syn_filtered": 0,
+          "bypass_pkts": 0,
+          "flow_creates": 203,
+          "flow_flag_latched": 232,
+          "ipv4_frag_dropped": 0,
+          "ipv4_frag_pkts": 0,
+          "lan_reply_dropped_asym": 312,
+          "lan_reply_updates": 1111,
+          "ringbuf_cooldown_suppressed": 0,
+          "ringbuf_emitted": 0,
+          "ringbuf_rate_limited": 0,
+          "ringbuf_reserve_failed": 0,
+          "rx_pkts": 1239,
+          "sub_threshold_pass": 812,
+          "suspect_hits": 232,
+          "suspect_promotions": 195,
+          "tail_call_failures": 0,
+          "tier1_escalate_t2": 427,
+          "tier1_fast_drop": 0,
+          "tier1_fast_pass": 0,
+          "tier2_drop": 0,
+          "tier2_execs": 427,
+          "tier2_pass": 427,
+          "unique_flows_eval": 195,
+          "unique_flows_flagged": 195
+        }
+      },
+      {
+        "asym_frac": 0.24216309382742648,
+        "lan_dropped_delta": 2248,
+        "lan_updates_delta": 7035,
+        "pass_asym": true,
+        "profile": "ecmp_reorder",
+        "qdisc_apply_rc": 0,
+        "qdisc_apply_stderr_tail": "",
+        "qdisc_apply_tail": "[chaos] apply ecmp_reorder rc=0\nqdisc netem 8005: root refcnt 17 limit 1000 delay 20ms  5ms duplicate 3% reorder 15% 50% gap 1\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "qdisc_status_rc": 0,
+        "qdisc_status_stderr_tail": "",
+        "qdisc_status_tail": "qdisc netem 8005: root refcnt 17 limit 1000 delay 20ms  5ms duplicate 3% reorder 15% 50% gap 1\n Sent 775588 bytes 8190 pkt (dropped 0, overlimits 0 requeues 66) \n backlog 120b 2p requeues 66\n",
+        "session": {
+          "agent": {
+            "duration_s": 15.036080717999994,
+            "errors": 0,
+            "flows_attempted": 1272,
+            "flows_completed": 1272,
+            "http_200": 1272,
+            "latency_sample_count": 1272,
+            "median_latency_ms": 42.63842600005319,
+            "p95_latency_ms": 68.81693599984828,
+            "source_ip": "10.10.1.2"
+          },
+          "agent_rc": 0,
+          "benign": {
+            "completion_rate": 1.0,
+            "errors": 0,
+            "flows_attempted": 1272,
+            "flows_completed": 1272,
+            "http_200": 1272,
+            "latency_sample_count": 1272,
+            "median_latency_ms": 42.63842600005319,
+            "p95_latency_ms": 68.81693599984828
+          },
+          "label": "ecmp_reorder",
+          "stderr_tail": ""
+        },
+        "stats_delta": {
+          "admission_admitted": 1245,
+          "admission_syn_filtered": 0,
+          "bypass_pkts": 0,
+          "flow_creates": 1245,
+          "flow_flag_latched": 1968,
+          "ipv4_frag_dropped": 0,
+          "ipv4_frag_pkts": 0,
+          "lan_reply_dropped_asym": 2248,
+          "lan_reply_updates": 7035,
+          "ringbuf_cooldown_suppressed": 0,
+          "ringbuf_emitted": 0,
+          "ringbuf_rate_limited": 0,
+          "ringbuf_reserve_failed": 0,
+          "rx_pkts": 8189,
+          "sub_threshold_pass": 4977,
+          "suspect_hits": 1968,
+          "suspect_promotions": 1244,
+          "tail_call_failures": 0,
+          "tier1_escalate_t2": 3212,
+          "tier1_fast_drop": 0,
+          "tier1_fast_pass": 0,
+          "tier2_drop": 0,
+          "tier2_execs": 3212,
+          "tier2_pass": 3212,
+          "unique_flows_eval": 1244,
+          "unique_flows_flagged": 1244
+        }
+      },
+      {
+        "asym_frac": 0.2726406101048618,
+        "lan_dropped_delta": 286,
+        "lan_updates_delta": 763,
+        "pass_asym": true,
+        "profile": "severe_chaos",
+        "qdisc_apply_rc": 0,
+        "qdisc_apply_stderr_tail": "",
+        "qdisc_apply_tail": "[chaos] apply severe_chaos rc=0\nqdisc netem 8006: root refcnt 17 limit 1000 delay 80ms  50ms loss gemodel p 3% r 20% 1-h 75% 1-k 0.5% corrupt 0.2%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+        "qdisc_status_rc": 0,
+        "qdisc_status_stderr_tail": "",
+        "qdisc_status_tail": "qdisc netem 8006: root refcnt 17 limit 1000 delay 80ms  50ms loss gemodel p 3% r 20% 1-h 75% 1-k 0.5% corrupt 0.2%\n Sent 84533 bytes 898 pkt (dropped 128, overlimits 0 requeues 0) \n backlog 78b 1p requeues 0\n",
+        "session": {
+          "agent": {
+            "duration_s": 15.32059801399987,
+            "errors": 0,
+            "flows_attempted": 151,
+            "flows_completed": 151,
+            "http_200": 151,
+            "latency_sample_count": 151,
+            "median_latency_ms": 196.31959799994547,
+            "p95_latency_ms": 1623.3479879999777,
+            "source_ip": "10.10.1.2"
+          },
+          "agent_rc": 0,
+          "benign": {
+            "completion_rate": 1.0,
+            "errors": 0,
+            "flows_attempted": 151,
+            "flows_completed": 151,
+            "http_200": 151,
+            "latency_sample_count": 151,
+            "median_latency_ms": 196.31959799994547,
+            "p95_latency_ms": 1623.3479879999777
+          },
+          "label": "severe_chaos",
+          "stderr_tail": ""
+        },
+        "stats_delta": {
+          "admission_admitted": 151,
+          "admission_syn_filtered": 0,
+          "bypass_pkts": 0,
+          "flow_creates": 151,
+          "flow_flag_latched": 157,
+          "ipv4_frag_dropped": 0,
+          "ipv4_frag_pkts": 0,
+          "lan_reply_dropped_asym": 286,
+          "lan_reply_updates": 763,
+          "ringbuf_cooldown_suppressed": 0,
+          "ringbuf_emitted": 0,
+          "ringbuf_rate_limited": 0,
+          "ringbuf_reserve_failed": 0,
+          "rx_pkts": 898,
+          "sub_threshold_pass": 601,
+          "suspect_hits": 157,
+          "suspect_promotions": 140,
+          "tail_call_failures": 0,
+          "tier1_escalate_t2": 297,
+          "tier1_fast_drop": 0,
+          "tier1_fast_pass": 0,
+          "tier2_drop": 0,
+          "tier2_execs": 297,
+          "tier2_pass": 297,
+          "unique_flows_eval": 140,
+          "unique_flows_flagged": 140
+        }
+      }
+    ]
+  },
+  "tools": {
+    "hping3": {
+      "path": "/usr/sbin/hping3",
+      "version": "hping3 version 3.0.0-alpha-2 ($Id: release.h,v 1.4 2004/04/09 23:38:56 antirez Exp $)"
+    },
+    "nmap": {
+      "path": "/usr/bin/nmap",
+      "version": "Nmap version 7.94SVN ( https://nmap.org )"
+    },
+    "tcpreplay": {
+      "path": "/usr/bin/tcpreplay",
+      "version": "tcpreplay version: 4.4.4 (build git:v4.4.4) (debug)"
+    }
+  }
+}

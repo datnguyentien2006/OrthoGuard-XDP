@@ -7,10 +7,11 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 4B executed; Phase 5 not started.** Phases 0–4A as before, plus
-> Phase 4B (Tier-1 offload calibration fix, white-box EoT adaptive
-> attacker + Pareto study, compound evasion+eviction stress test,
-> complete 6-way RQ2 ablation).
+> **Phase 4.5A executed; Phase 4.5B not started.** Phases 0–4B as before,
+> plus Phase 4.5A (real public PCAP acquisition + provenance, third-party
+> attack tools, rotating 2-bank CMS, IPv4 ihl/fragmentation hardening,
+> wildcard-victim PCAP mode, LAN asymmetric-drop injection, tc-netem
+> chaos profiles).
 > All live runs are **WSL2 with generic/SKB XDP on `veth`**
 > — no native-XDP or line-rate claim is made (Standing Rule 9).
 > Design and evidence discipline:
@@ -52,6 +53,10 @@ models/phase3/                  trained model CSVs + heldout_flows18.csv (Phase 
 models/phase4a/                 calibrated model CSVs + calibration.json + heldout (Phase 4A)
 models/phase4b/                 Phase 4B trained/calibrated model CSVs + calibration.json + heldout
 scripts/env_probe.sh            read-only host probe (Phase 0)
+scripts/fetch_real_pcaps.sh     real public PCAP fetcher (Phase 4.5A, .pcap only)
+testbed/chaos_profiles.sh       tc-netem chaos profiles for og_att (Phase 4.5A)
+experiments/run_phase45a_verify.py  Phase 4.5A Tests 4.5A-1..4 (PCAP/CMS/frag/chaos)
+datasets/                       real PCAPs (git-ignored; see datasets/README.md)
 docs/project-memory.md          canonical architecture + 9 Anti-Paperware Standing Rules
 docs/receipts/                  evidence receipts (see below)
 ```
@@ -89,6 +94,12 @@ and `/tmp/og_testbed/`; only the two RQ1 receipts are committed evidence.
 | `docs/receipts/phase4b-parity-check.txt` | Phase 4B standalone parity re-check (unit + 100151 held-out rows x4 models) |
 | `docs/receipts/phase4b-rq2-eval.json` | Phase 4B full structured receipt (capture, training, calibration, Exp 4B-1..4B-4, teardown) |
 | `docs/receipts/phase4b-rq2-summary.txt` | Phase 4B human-readable summary + definitions + Rule 9 disclaimer |
+| `docs/receipts/phase4.5a-tools-setup.txt` | Phase 4.5A third-party tool install (simulate 0 to remove + versions) |
+| `docs/receipts/phase4.5a-build-check.txt` | Phase 4.5A raw `make clean && make all` output |
+| `docs/receipts/phase4.5a-verifier-check.txt` | Phase 4.5A live verifier counts (tier1/tier2/lan_rx/vanilla) |
+| `docs/receipts/phase4.5a-pcap-manifest.json` | Phase 4.5A PCAP provenance manifest (URLs, SHA256, sizes, counts) |
+| `docs/receipts/phase4.5a-verify.json` | Phase 4.5A full structured receipt (Tests 4.5A-1..4, teardown) |
+| `docs/receipts/phase4.5a-summary.txt` | Phase 4.5A human-readable summary + definitions + Rule 9 disclaimer |
 
 From the Phase 0.5 receipt: clang/LLVM 18.1.3, libbpf 1.3.0
 (`pkg-config`), `/usr/include/bpf/bpf_helpers.h`, nginx 1.24.0, ethtool 6.7,
@@ -402,6 +413,53 @@ compound test, 6-way ablation; models in `models/phase4b/`).
 - **Teardown verification:** recorded pids all dead, 0 `og_*` netns,
   no `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 host testbed-port listeners.
 
+## Phase 4.5A real-world hardening results (Tests 4.5A-1..4)
+
+All numbers from `docs/receipts/phase4.5a-summary.txt` / `.json`,
+`phase4.5a-pcap-manifest.json`, `phase4.5a-tools-setup.txt`, and
+`phase4.5a-verifier-check.txt`.
+
+- **Tools:** tcpreplay 4.4.4, hping3 3.0.0-alpha-2, nmap 7.94SVN,
+  apache2-utils ab 2.3, slowhttptest 1.9.0 installed with
+  `0 upgraded, 14 newly installed, 0 to remove` (simulate verified
+  before install).
+- **PCAPs (`.pcap` only, `datasets/` git-ignored):**
+  `real_benign_smallflows.pcap` (Tcpreplay smallFlows, 9,444,731 B,
+  sha256 `77d06d3f…`, 14,261 pkts: TCP 13,708 / UDP 501 / ICMP 34);
+  `real_benign_ctu_normal.pcap` (Stratosphere CTU-Normal-18
+  `2017-09-05_capture-win4.pcap`, 16,753,738 B, sha256 `e09df1ac…`,
+  75,356 pkts: TCP 21,378 / UDP 11,154 / ICMP 0 per tcpdump filters);
+  `real_malware_ctu_botnet.pcap` (CTU-Malware-Capture-Botnet-45
+  rbot-dos-icmp, 30,672,708 B, sha256 `2617578a…`, 28,826 pkts:
+  TCP 448 / UDP 49 / ICMP 28,284). No `.exe`/`.zip` was ever fetched.
+- **Verifier (live attach, processed/nr insns):** tier1 3637/1479,
+  tier2 5693/1303, lan_rx 538/290, vanilla 1222/516 — all load clean
+  on kernel 6.18.58.1 WSL2.
+- **Test 4.5A-1 PCAP replay (wildcard victim, enforce=0, `--limit
+  15000 --mbps=50`):** all pass — smallFlows rx Δ14265, creates
+  Δ1205, bypass Δ56, dump 1205 flows/690 verdict-1; CTU-Normal rx
+  Δ15001, creates Δ455, bypass Δ9272, dump 455/307; Botnet rx Δ15001,
+  creates Δ161, bypass Δ14708 (ICMP-dominated, bypassed by design),
+  dump 161/8.
+- **Test 4.5A-2 rotating CMS vs `hping3 -S --rand-source -i u200`:**
+  no rotation: admission_syn_filtered Δ6116, flow_creates Δ35002;
+  rotating every 2s (`og-rotate-cms`, 4 rotations): filtered Δ25231,
+  creates Δ15232 — rotation keeps admission filtering active under
+  sustained spoofed-source SYNs (gate: `--admission 2`, filter below
+  threshold; see Honesty).
+- **Test 4.5A-3 frag policy vs `nmap -sS -f`:** policy 0:
+  ipv4_frag_pkts Δ24, dropped Δ0; policy 2: frag Δ39, dropped Δ39
+  (== pkts). Both pass.
+- **Test 4.5A-4 chaos + asym LAN drop:** baseline (`--lan-drop-pct 0`)
+  dropped 0 / updates 144175, flows 23702/23702, p95 5.18 ms;
+  gilbert_burst asym_frac 0.2193 (312/1423), flows 207/207,
+  p95 1173.08 ms; ecmp_reorder 0.2422 (2248/9283), flows 1272/1272,
+  p95 68.82 ms; severe_chaos 0.2726 (286/1049), flows 151/151,
+  p95 1623.35 ms. All chaos qdisc applies rc=0 with the applied
+  `tc -s qdisc show` recorded in the receipt.
+- **Teardown verification:** recorded pids dead, 0 `og_*` netns, no
+  `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 host testbed-port listeners.
+
 ## Honesty Lists
 
 ### Verified
@@ -467,6 +525,12 @@ compound test, 6-way ablation; models in `models/phase4b/`).
   (`status = success`), including flow-grouped calibration
   (both variants min_pkts 5 / threshold 10 / sticky 20, p_ben 0.97 /
   p_atk 0.99, feasible tier1/tier2 on heldout) and all-zero teardown.
+- Phase 4.5A build is warning-clean (`phase4.5a-build-check.txt`); every
+  Test 4.5A-1..4 number above matches `phase4.5a-summary.txt` / `.json`
+  (`status = success`) and `phase4.5a-pcap-manifest.json` (3/3 files
+  ok), including verifier counts (`phase4.5a-verifier-check.txt`:
+  tier1 3637/1479, tier2 5693/1303, lan_rx 538/290, vanilla 1222/516
+  processed/nr insns) and all-zero teardown.
 
 ### Unverified-or-Mock
 
@@ -565,9 +629,33 @@ compound test, 6-way ablation; models in `models/phase4b/`).
   as nginx
   closes excess connections at worker_connections=64); ASR/probe
   success are the impact measures.
+- Phase 4.5A measured caveats: admission semantics are threshold-based
+  (`--admission 2` sets `admission_threshold=2`; the tier1 gate only
+  applies when threshold > 1 and filters SYNs whose CMS estimate is
+  BELOW threshold — an `--admission 1` run filters nothing, which the
+  first 4.5A verify run recorded before the fix). `hping_rc=1` in
+  Test 2 is the SIGTERM-wrapper exit of the timed hping3 process, not
+  a tool failure (flow_creates/syn counts are the measurement). The
+  Botnet PCAP is ICMP-dominated (28,284/28,826), so only 161 flows
+  enter the TCP/UDP pipeline (ICMP bypass is by design). CTU-Normal
+  listed fallbacks (12/9/8-1/20) had no candidate in the 1-60 MB
+  window (all <0.68 MB or >282 MB by HEAD); CTU-Normal-18
+  (16.7 MB) was added as an extra fallback and is the recorded
+  source. Vanilla frag/wildcard support uses byte-identical local
+  mirror structs (`og_vanilla_*_ext` in `vanilla_xdp.bpf.c` +
+  `og_loader.c`) because vanilla's `common_defs.h` was outside the
+  Track A file list; `og_rt_config` grew 64->80 B and `og_metrics`
+  184->208 B, so old pins must be re-attached after rebuild. Chaos
+  benign completion 1.0000 under burst loss reflects small flow
+  counts (151-207 attempted under severe/gilbert profiles vs 23,702
+  baseline) — read with p95 latency (1173-1623 ms) and attempt
+  counts, not as loss immunity.
 
 ### Not-done-or-Blocked
 
+- Phase 4.5B (real-world mixed-PCAP training under chaos profiles,
+  third-party tool attack evaluation): **not started**. Phase 4.5A
+  verified the primitives live; no real-PCAP-trained model exists yet.
 - Phase 5+ (continual-learning poisoning with label-noise sweeps
   and canary rollback, Tier-1 clear-leaf retraining so evaluated
   clean traffic actually fast-paths live (seeded bench proves the

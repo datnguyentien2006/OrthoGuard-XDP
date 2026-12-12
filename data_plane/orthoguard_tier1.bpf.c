@@ -119,7 +119,7 @@ struct {
  * 32/64-bit operands, so a __u16 bucket cannot use fetch-and-add. */
 struct {
 	__uint(type, BPF_MAP_TYPE_ARRAY);
-	__uint(max_entries, OG_CMS_ROWS * OG_CMS_BUCKETS);
+	__uint(max_entries, 2 * OG_CMS_ROWS * OG_CMS_BUCKETS);
 	__type(key, __u32);
 	__type(value, __u32);
 } admission_cms SEC(".maps");
@@ -234,17 +234,21 @@ static __always_inline void og_update_flow_stats(struct og_flow_state *st,
 		st->rst_cnt++;
 }
 
-/* Two-row count-min style admission estimate: increment row A at
- * hash_a(key) % OG_CMS_BUCKETS and row B at OG_CMS_BUCKETS +
- * hash_b(key) % OG_CMS_BUCKETS, each capped at OG_CMS_CAP, and
- * return the smaller bucket value. Row index arithmetic keeps every
- * index inside the 8192-entry ARRAY; a missing bucket (unreachable
- * for ARRAY) fails open with the largest __u32 value. */
+/* Two-row count-min style admission estimate over rotating banks
+ * (Phase 4.5A): increment row A at hash_a(key) % OG_CMS_BUCKETS and
+ * row B at OG_CMS_BUCKETS + hash_b(key) % OG_CMS_BUCKETS, each capped
+ * at OG_CMS_CAP, and return the smaller bucket value. The bank
+ * offset is (bank & 1) * (OG_CMS_ROWS * OG_CMS_BUCKETS), so at the
+ * contract defaults every index is bank*8192 + row*4096 + bucket
+ * inside the 16384-entry ARRAY. A missing bucket (unreachable for
+ * ARRAY) fails open with the largest __u32 value. */
 static __always_inline __u32 og_cms_estimate(const struct og_flow_key *key,
-					     __u32 salt)
+					     __u32 salt, __u32 bank)
 {
-	__u32 idx0 = og_hash32_a(key, salt) % OG_CMS_BUCKETS;
-	__u32 idx1 = OG_CMS_BUCKETS + (og_hash32_b(key, salt) % OG_CMS_BUCKETS);
+	__u32 base = (bank & 1U) * (__u32)(OG_CMS_ROWS * OG_CMS_BUCKETS);
+	__u32 idx0 = base + (og_hash32_a(key, salt) % OG_CMS_BUCKETS);
+	__u32 idx1 = base + OG_CMS_BUCKETS +
+		     (og_hash32_b(key, salt) % OG_CMS_BUCKETS);
 	__u32 *bucket0 = bpf_map_lookup_elem(&admission_cms, &idx0);
 	__u32 *bucket1 = bpf_map_lookup_elem(&admission_cms, &idx1);
 	__u32 est0;
@@ -429,17 +433,40 @@ int orthoguard_tier1(struct xdp_md *ctx)
 
 		ihl = (__u32)(iph->version_ihl & 0x0f) * 4;
 
-		if (ihl < (unsigned int)sizeof(struct ipv4_hdr) ||
+		if (ihl < (unsigned int)sizeof(struct ipv4_hdr) || ihl > 60U ||
 		    (void *)iph + ihl > data_end) {
 			if (met)
 				met->bypass_pkts++;
 			return XDP_PASS;
 		}
-		/* Fragmented packets are not reassembled at XDP ingress. */
-		if ((bpf_ntohs(iph->frag_off) & 0x1fff) != 0) {
-			if (met)
-				met->bypass_pkts++;
-			return XDP_PASS;
+		/* Fragmented packets are not reassembled at XDP ingress.
+		 * Count every fragment before the policy decision so
+		 * ipv4_frag_dropped == ipv4_frag_pkts under policy 2.
+		 * Policy 0 keeps the historical behaviour: non-initial
+		 * fragments bypass, initial fragments (offset 0, MF set)
+		 * fall through to L4 parsing. */
+		{
+			__u16 frag = bpf_ntohs(iph->frag_off);
+			__u8 is_frag = ((frag & 0x3fffU) != 0) ? 1 : 0;
+			__u8 is_non_initial =
+				((frag & 0x1fffU) != 0) ? 1 : 0;
+
+			if (is_frag) {
+				if (met)
+					met->ipv4_frag_pkts++;
+				if (cfg->frag_policy == 2 ||
+				    (cfg->frag_policy == 1 &&
+				     is_non_initial)) {
+					if (met)
+						met->ipv4_frag_dropped++;
+					return XDP_DROP;
+				}
+				if (is_non_initial) {
+					if (met)
+						met->bypass_pkts++;
+					return XDP_PASS;
+				}
+			}
 		}
 
 		ip_proto = iph->protocol;
@@ -447,7 +474,7 @@ int orthoguard_tier1(struct xdp_md *ctx)
 		pkt_daddr = (__u32)iph->daddr;
 	}
 
-	if (pkt_daddr != cfg->victim_ip_be) {
+	if (cfg->victim_ip_be != 0 && pkt_daddr != cfg->victim_ip_be) {
 		if (met)
 			met->bypass_pkts++;
 		return XDP_PASS;
@@ -575,7 +602,8 @@ int orthoguard_tier1(struct xdp_md *ctx)
 		}
 
 		if (gate_applies) {
-			__u32 est = og_cms_estimate(&key, cfg->epoch_salt);
+			__u32 est = og_cms_estimate(&key, cfg->epoch_salt,
+						   cfg->cms_bank_idx);
 
 			if (est < cfg->admission_threshold) {
 				if (met)

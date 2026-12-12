@@ -20,6 +20,10 @@ venv/
 *.pcap
 *.pcapng
 
+# Real datasets (regenerable downloads; README kept)
+datasets/*
+!datasets/README.md
+
 # Temporary logs
 *.log
 logs/

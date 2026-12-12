@@ -5,7 +5,9 @@
  *
  * Subcommands (Phase 1):
  *   attach <ifname> <bpf_obj> <pin_dir> [--enforce 0|1] [--min-pkts N]
- *          [--victim-ip A.B.C.D] [--model model.csv] [--netns name-or-path]
+ *          [--victim-ip A.B.C.D] [--frag-policy 0|1|2]
+ *          [--lan-drop-pct 0..100] [--model model.csv]
+ *          [--netns name-or-path]
  *   detach <ifname> <pin_dir> [--netns name-or-path]
  *   load-model <pin_dir> <model.csv> [--enforce 0|1] [--min-pkts N]
  *   clear-flows <pin_dir>
@@ -18,6 +20,8 @@
  *   og-attach <wan_if> <lan_if|-> <tier1_obj> <tier2_obj> <lan_obj>
  *             <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1]
  *             [--force-t2 0|1] [--capture-horizons 0|1] [--min-pkts N]
+ *             [--victim-ip A.B.C.D] [--frag-policy 0|1|2]
+ *             [--lan-drop-pct 0..100]
  *             [--tier1-model csv] [--tier2-model csv]
  *             [--netns name-or-path] [--lan-if name]
  *   og-detach <wan_if> <lan_if|-> <pin_dir> [--netns name-or-path]
@@ -26,12 +30,17 @@
  *             [--cooldown-ms N] [--force-t2 0|1] [--admission N]
  *             [--sticky-weight-x10 N] [--tier2-threshold N]
  *             [--capture-horizons 0|1] [--min-pkts N]
+ *             [--frag-policy 0|1|2] [--lan-drop-pct 0..100]
+ *             [--victim-ip A.B.C.D]
+ *   og-rotate-cms <pin_dir>
  *   og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]
  *   og-clear-state <pin_dir>
  *     Explicit full reset with JSON deleted/zeroed summary;
  *     legacy clear-flows is unchanged (its existing OG-map
  *     clearing stays, without the ringbuf_rl reset).
  *   og-stats <pin_dir>
+ *     (og-stats JSON appends the Phase 4.5A ipv4_frag_pkts,
+ *     ipv4_frag_dropped, and lan_reply_dropped_asym totals)
  *   dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan|combined]
  *   og-bench <tier1_obj> <tier2_obj> [--tier1-model csv]
  *             [--tier2-model csv] [--repeats N] [--mode name]
@@ -267,7 +276,7 @@ static void og_usage(const char *prog)
 {
 	fprintf(stderr,
 		"usage:\n"
-		"  %s attach <ifname> <bpf_obj> <pin_dir> [--enforce 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--model model.csv] [--netns name-or-path]\n"
+		"  %s attach <ifname> <bpf_obj> <pin_dir> [--enforce 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100] [--model model.csv] [--netns name-or-path]\n"
 		"  %s detach <ifname> <pin_dir> [--netns name-or-path]\n"
 		"  %s load-model <pin_dir> <model.csv> [--enforce 0|1] [--min-pkts N]\n"
 		"  %s clear-flows <pin_dir>\n"
@@ -275,14 +284,15 @@ static void og_usage(const char *prog)
 		"  %s stats <pin_dir> | og-stats <pin_dir>\n"
 		"  %s dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan|combined]\n"
 		"  %s bench <bpf_obj> [--model model.csv] [--repeats N]\n"
-		"  %s og-attach <wan> <lan|-> <tier1_obj> <tier2_obj> <lan_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1] [--force-t2 0|1] [--capture-horizons 0|1] [--min-pkts N] [--tier1-model csv] [--tier2-model csv] [--netns name-or-path]\n"
+		"  %s og-attach <wan> <lan|-> <tier1_obj> <tier2_obj> <lan_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1] [--force-t2 0|1] [--capture-horizons 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100] [--tier1-model csv] [--tier2-model csv] [--netns name-or-path]\n"
 		"  %s og-detach <wan> <lan|-> <pin_dir> [--netns name-or-path]\n"
-		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N] [--capture-horizons 0|1] [--min-pkts N]\n"
+		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N] [--capture-horizons 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100]\n"
+		"  %s og-rotate-cms <pin_dir>\n"
 		"  %s og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]\n"
 		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N] [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]\n"
 		"  %s og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>] [--out-csv <csv>]\n",
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog,
-		prog, prog, prog, prog);
+		prog, prog, prog, prog, prog);
 }
 
 static int og_join_path(char *out, size_t out_sz, const char *dir,
@@ -347,15 +357,57 @@ static int og_parse_be32_ipv4(const char *text, __u32 *out_be)
 
 	if (!text || !out_be)
 		return -1;
+	/* Phase 4.5A: "0.0.0.0" is the wildcard victim (victim_ip_be
+	 * == 0 matches every destination/source in the BPF programs).
+	 * inet_pton would accept it too; spell it out so the sentinel
+	 * meaning is explicit at every --victim-ip call site. */
+	if (strcmp(text, "0.0.0.0") == 0) {
+		*out_be = 0;
+		return 0;
+	}
 	if (inet_pton(AF_INET, text, &addr) != 1)
 		return -1;
 	memcpy(out_be, &addr, sizeof(addr));
 	return 0;
 }
 
+/* Phase 4.5A vanilla-local mirrors: byte-identical to the
+ * og_vanilla_*_ext definitions in vanilla_xdp.bpf.c (which cannot
+ * extend the Phase 1 common_defs.h layouts). The vanilla
+ * config_map value grows from struct og_config (16 bytes) to
+ * 32 bytes and metrics_map from struct xdp_metrics (72 bytes) to
+ * 96 bytes; every pre-existing field keeps its offset, so the
+ * vanilla stats summation below still reads the prefix fields
+ * through struct xdp_metrics at the new stride. */
+struct og_vanilla_config_ext {
+	__u32 enforce_mode;
+	__u32 min_pkts_to_eval;
+	__u32 victim_ip_be;
+	__u32 tree_loaded;
+	__u32 frag_policy;
+	__u32 lan_drop_prob_pct;
+	__u32 cms_bank_idx;
+	__u32 pad;
+};
+
+struct og_vanilla_metrics_ext {
+	__u64 rx_pkts;
+	__u64 pass_pkts;
+	__u64 drop_pkts;
+	__u64 flow_creates;
+	__u64 flow_evals;
+	__u64 bypass_pkts;
+	__u64 unique_flows_eval;
+	__u64 unique_flows_flagged;
+	__u64 flow_flag_latched;
+	__u64 ipv4_frag_pkts;
+	__u64 ipv4_frag_dropped;
+	__u64 lan_reply_dropped_asym;
+};
+
 static size_t og_percpu_stride(void)
 {
-	size_t sz = sizeof(struct xdp_metrics);
+	size_t sz = sizeof(struct og_vanilla_metrics_ext);
 
 	return (sz + 7U) & ~(size_t)7U;
 }
@@ -583,7 +635,8 @@ static int og_write_tree_fd(int fd, const struct dt_node *nodes, int num)
 	return 0;
 }
 
-static int og_write_config_fd(int fd, const struct og_config *cfg)
+static int og_write_config_fd(int fd,
+			      const struct og_vanilla_config_ext *cfg)
 {
 	__u32 k = 0;
 
@@ -932,6 +985,11 @@ static void og_default_rt_config(struct og_rt_config *cfg)
 	cfg->sticky_weight_x10 = 20;
 	cfg->tier2_vote_threshold = 0;
 	cfg->capture_horizons_mode = 0;
+	/* Phase 4.5A defaults: CMS bank 0, pass non-initial
+	 * fragments, no LAN asymmetric drop. */
+	cfg->cms_bank_idx = 0;
+	cfg->frag_policy = 0;
+	cfg->lan_drop_prob_pct = 0;
 }
 
 static int og_open_pinned(const char *pin_dir, const char *name)
@@ -1294,6 +1352,8 @@ static int og_cmd_attach(int argc, char **argv)
 	const char *netns_arg = NULL;
 	long long enforce = 0;
 	long long min_pkts = OG_DEFAULT_MIN_PKTS;
+	long long frag_policy = 0;
+	long long lan_drop_pct = 0;
 	__u32 victim_ip_be = 0;
 	struct dt_node nodes[OG_MAX_TREE_NODES];
 	int num_nodes = 0;
@@ -1303,7 +1363,7 @@ static int og_cmd_attach(int argc, char **argv)
 	size_t i;
 	int tree_fd;
 	int config_fd;
-	struct og_config cfg;
+	struct og_vanilla_config_ext cfg;
 	struct bpf_xdp_attach_opts xopts;
 	char path[PATH_MAX];
 	int ret;
@@ -1338,6 +1398,20 @@ static int og_cmd_attach(int argc, char **argv)
 				return 2;
 			}
 			victim_text = argv[++j];
+		} else if (strcmp(argv[j], "--frag-policy") == 0) {
+			if (j + 1 >= argc ||
+			    og_parse_ll(argv[++j], &frag_policy) != 0 ||
+			    frag_policy < 0 || frag_policy > 2) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[j], "--lan-drop-pct") == 0) {
+			if (j + 1 >= argc ||
+			    og_parse_ll(argv[++j], &lan_drop_pct) != 0 ||
+			    lan_drop_pct < 0 || lan_drop_pct > 100) {
+				og_usage(argv[0]);
+				return 2;
+			}
 		} else if (strcmp(argv[j], "--model") == 0) {
 			if (j + 1 >= argc) {
 				og_usage(argv[0]);
@@ -1417,6 +1491,13 @@ static int og_cmd_attach(int argc, char **argv)
 	cfg.min_pkts_to_eval = (__u32)min_pkts;
 	cfg.victim_ip_be = victim_ip_be;
 	cfg.tree_loaded = 0;
+	/* Phase 4.5A vanilla extensions (lan_drop_prob_pct is stored
+	 * for config symmetry; the single-direction vanilla program
+	 * applies frag_policy only). */
+	cfg.frag_policy = (__u32)frag_policy;
+	cfg.lan_drop_prob_pct = (__u32)lan_drop_pct;
+	cfg.cms_bank_idx = 0;
+	cfg.pad = 0;
 
 	if (model_path != NULL) {
 		map = bpf_object__find_map_by_name(ld.obj, "tree_nodes");
@@ -1591,7 +1672,7 @@ static int og_cmd_load_model(int argc, char **argv)
 	long long min_pkts = OG_DEFAULT_MIN_PKTS;
 	int enforce_set = 0;
 	int min_pkts_set = 0;
-	struct og_config cfg;
+	struct og_vanilla_config_ext cfg;
 	__u32 k = 0;
 	int tree_fd;
 	int config_fd;
@@ -1776,7 +1857,7 @@ static int og_zero_admission_cms_fd(int fd)
 	__u32 k;
 	int failures = 0;
 
-	for (k = 0; k < (__u32)(OG_CMS_ROWS * OG_CMS_BUCKETS); k++) {
+	for (k = 0; k < (__u32)(2 * OG_CMS_ROWS * OG_CMS_BUCKETS); k++) {
 		if (bpf_map_update_elem(fd, &k, &zero_val, 0) != 0) {
 			fprintf(stderr,
 				"og_loader: cannot zero admission_cms[%u]: %s\n",
@@ -1993,6 +2074,94 @@ static int og_cmd_clear_state(int argc, char **argv)
 }
 
 /* ------------------------------------------------------------------ */
+/* og-rotate-cms (Phase 4.5A)                                         */
+/* ------------------------------------------------------------------ */
+
+/* Flip the admission CMS to the other bank: zero every bucket of
+ * the currently inactive bank first, then publish the new bank
+ * index with a single og_config_map[0] update. In-flight packets
+ * keep using the old bank until the flip lands; the just-zeroed
+ * bank is therefore clean when it becomes active. On any zero
+ * failure the config is left untouched and the command exits 1
+ * without printing the JSON summary. */
+static int og_cmd_og_rotate_cms(int argc, char **argv)
+{
+	const char *pin_dir;
+	int cms_fd;
+	int cfg_fd;
+	__u32 k = 0;
+	struct og_rt_config cfg;
+	__u32 old_bank;
+	__u32 new_bank;
+	__u32 bank_size = (__u32)(OG_CMS_ROWS * OG_CMS_BUCKETS);
+	__u32 start;
+	__u32 idx;
+	__u32 zero_val = 0;
+	__u32 cleared = 0;
+	int failures = 0;
+
+	if (argc != 3) {
+		og_usage(argv[0]);
+		return 2;
+	}
+	pin_dir = argv[2];
+
+	cms_fd = og_open_pinned(pin_dir, "admission_cms");
+	if (cms_fd < 0)
+		return 1;
+	cfg_fd = og_open_pinned(pin_dir, "og_config_map");
+	if (cfg_fd < 0) {
+		close(cms_fd);
+		return 1;
+	}
+
+	if (bpf_map_lookup_elem(cfg_fd, &k, &cfg) != 0) {
+		fprintf(stderr,
+			"og_loader: cannot read og_config_map: %s\n",
+			strerror(errno));
+		close(cms_fd);
+		close(cfg_fd);
+		return 1;
+	}
+
+	old_bank = cfg.cms_bank_idx & 1U;
+	new_bank = 1U - old_bank;
+	start = new_bank * bank_size;
+	for (idx = start; idx < start + bank_size; idx++) {
+		if (bpf_map_update_elem(cms_fd, &idx, &zero_val, 0) == 0) {
+			cleared++;
+		} else {
+			fprintf(stderr,
+				"og_loader: cannot zero admission_cms[%u]: %s\n",
+				(unsigned int)idx, strerror(errno));
+			failures++;
+		}
+	}
+	if (failures != 0) {
+		fprintf(stderr,
+			"og_loader: og-rotate-cms: %d bucket(s) failed to zero under '%s'; cms_bank_idx left at %u\n",
+			failures, pin_dir, (unsigned int)old_bank);
+		close(cms_fd);
+		close(cfg_fd);
+		return 1;
+	}
+
+	cfg.cms_bank_idx = new_bank;
+	if (og_write_rt_config_fd(cfg_fd, &cfg) != 0) {
+		close(cms_fd);
+		close(cfg_fd);
+		return 1;
+	}
+
+	printf("{\"old_cms_bank\": %u, \"new_cms_bank\": %u, \"cleared_buckets\": %u}\n",
+	       (unsigned int)old_bank, (unsigned int)new_bank,
+	       (unsigned int)cleared);
+	close(cms_fd);
+	close(cfg_fd);
+	return 0;
+}
+
+/* ------------------------------------------------------------------ */
 /* stats                                                              */
 /* ------------------------------------------------------------------ */
 
@@ -2052,6 +2221,10 @@ static int og_read_og_metrics_sum(int fd, struct og_metrics *total)
 		total->ringbuf_reserve_failed += m->ringbuf_reserve_failed;
 		total->lan_reply_updates += m->lan_reply_updates;
 		total->sub_threshold_pass += m->sub_threshold_pass;
+		total->ipv4_frag_pkts += m->ipv4_frag_pkts;
+		total->ipv4_frag_dropped += m->ipv4_frag_dropped;
+		total->lan_reply_dropped_asym +=
+			m->lan_reply_dropped_asym;
 	}
 	free(vals);
 	return 0;
@@ -2071,7 +2244,7 @@ static int og_print_og_stats(const char *pin_dir)
 	}
 	close(fd);
 
-	printf("{\"rx_pkts\":%llu,\"bypass_pkts\":%llu,\"admission_syn_filtered\":%llu,\"admission_admitted\":%llu,\"flow_creates\":%llu,\"suspect_promotions\":%llu,\"suspect_hits\":%llu,\"unique_flows_eval\":%llu,\"unique_flows_flagged\":%llu,\"flow_flag_latched\":%llu,\"tier1_fast_pass\":%llu,\"tier1_fast_drop\":%llu,\"tier1_escalate_t2\":%llu,\"tier2_execs\":%llu,\"tier2_pass\":%llu,\"tier2_drop\":%llu,\"tail_call_failures\":%llu,\"ringbuf_emitted\":%llu,\"ringbuf_cooldown_suppressed\":%llu,\"ringbuf_rate_limited\":%llu,\"ringbuf_reserve_failed\":%llu,\"lan_reply_updates\":%llu,\"sub_threshold_pass\":%llu}\n",
+	printf("{\"rx_pkts\":%llu,\"bypass_pkts\":%llu,\"admission_syn_filtered\":%llu,\"admission_admitted\":%llu,\"flow_creates\":%llu,\"suspect_promotions\":%llu,\"suspect_hits\":%llu,\"unique_flows_eval\":%llu,\"unique_flows_flagged\":%llu,\"flow_flag_latched\":%llu,\"tier1_fast_pass\":%llu,\"tier1_fast_drop\":%llu,\"tier1_escalate_t2\":%llu,\"tier2_execs\":%llu,\"tier2_pass\":%llu,\"tier2_drop\":%llu,\"tail_call_failures\":%llu,\"ringbuf_emitted\":%llu,\"ringbuf_cooldown_suppressed\":%llu,\"ringbuf_rate_limited\":%llu,\"ringbuf_reserve_failed\":%llu,\"lan_reply_updates\":%llu,\"sub_threshold_pass\":%llu,\"ipv4_frag_pkts\":%llu,\"ipv4_frag_dropped\":%llu,\"lan_reply_dropped_asym\":%llu}\n",
 	       (unsigned long long)total.rx_pkts,
 	       (unsigned long long)total.bypass_pkts,
 	       (unsigned long long)total.admission_syn_filtered,
@@ -2094,7 +2267,10 @@ static int og_print_og_stats(const char *pin_dir)
 	       (unsigned long long)total.ringbuf_rate_limited,
 	       (unsigned long long)total.ringbuf_reserve_failed,
 	       (unsigned long long)total.lan_reply_updates,
-	       (unsigned long long)total.sub_threshold_pass);
+	       (unsigned long long)total.sub_threshold_pass,
+	       (unsigned long long)total.ipv4_frag_pkts,
+	       (unsigned long long)total.ipv4_frag_dropped,
+	       (unsigned long long)total.lan_reply_dropped_asym);
 	return 0;
 }
 
@@ -3194,7 +3370,7 @@ static int og_cmd_bench(int argc, char **argv)
 	struct bpf_map *tree_map;
 	struct bpf_map *config_map;
 	int model_loaded = 0;
-	struct og_config cfg;
+	struct og_vanilla_config_ext cfg;
 	__u32 victim_ip_be = 0;
 	unsigned char pkt[54];
 	unsigned char pkt_out[54];
@@ -3439,6 +3615,8 @@ static int og_cmd_og_attach(int argc, char **argv)
 	long long cooldown_ms = 5000;
 	long long sticky = 20;
 	long long threshold = 0;
+	long long frag_policy = 0;
+	long long lan_drop_pct = 0;
 	__u32 victim_ip_be = 0;
 	int victim_set = 0;
 	int npos = 0;
@@ -3574,6 +3752,20 @@ static int og_cmd_og_attach(int argc, char **argv)
 			if (i + 1 >= argc ||
 			    og_parse_ll(argv[++i], &threshold) != 0 ||
 			    threshold < INT_MIN || threshold > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--frag-policy") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &frag_policy) != 0 ||
+			    frag_policy < 0 || frag_policy > 2) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--lan-drop-pct") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &lan_drop_pct) != 0 ||
+			    lan_drop_pct < 0 || lan_drop_pct > 100) {
 				og_usage(argv[0]);
 				return 2;
 			}
@@ -3735,6 +3927,8 @@ static int og_cmd_og_attach(int argc, char **argv)
 	cfg.ringbuf_cooldown_ns = (__u64)cooldown_ms * 1000000ULL;
 	cfg.sticky_weight_x10 = (__u32)(__s32)sticky;
 	cfg.tier2_vote_threshold = (__u32)(__s32)threshold;
+	cfg.frag_policy = (__u32)frag_policy;
+	cfg.lan_drop_prob_pct = (__u32)lan_drop_pct;
 	if (victim_set)
 		cfg.victim_ip_be = victim_ip_be;
 
@@ -3912,6 +4106,7 @@ static int og_cmd_og_detach(int argc, char **argv)
 static int og_cmd_og_set_config(int argc, char **argv)
 {
 	const char *pin_dir = NULL;
+	const char *victim_text = NULL;
 	long long enforce = 0;
 	long long bidir = 0;
 	long long bank = 0;
@@ -3926,6 +4121,10 @@ static int og_cmd_og_set_config(int argc, char **argv)
 	long long min_pkts = 0;
 	long long sticky = 0;
 	long long threshold = 0;
+	long long frag_policy = 0;
+	long long lan_drop_pct = 0;
+	__u32 victim_ip_be = 0;
+	int victim_set = 0;
 	int enforce_set = 0;
 	int bidir_set = 0;
 	int bank_set = 0;
@@ -3940,6 +4139,8 @@ static int og_cmd_og_set_config(int argc, char **argv)
 	int min_pkts_set = 0;
 	int sticky_set = 0;
 	int threshold_set = 0;
+	int frag_set = 0;
+	int lan_drop_set = 0;
 	int fd;
 	__u32 k = 0;
 	struct og_rt_config cfg;
@@ -4042,6 +4243,29 @@ static int og_cmd_og_set_config(int argc, char **argv)
 				return 2;
 			}
 			threshold_set = 1;
+		} else if (strcmp(argv[i], "--frag-policy") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &frag_policy) != 0 ||
+			    frag_policy < 0 || frag_policy > 2) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			frag_set = 1;
+		} else if (strcmp(argv[i], "--lan-drop-pct") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &lan_drop_pct) != 0 ||
+			    lan_drop_pct < 0 || lan_drop_pct > 100) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			lan_drop_set = 1;
+		} else if (strcmp(argv[i], "--victim-ip") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			victim_text = argv[++i];
+			victim_set = 1;
 		} else if (strncmp(argv[i], "--", 2) == 0 || pin_dir != NULL) {
 			og_usage(argv[0]);
 			return 2;
@@ -4052,6 +4276,12 @@ static int og_cmd_og_set_config(int argc, char **argv)
 
 	if (pin_dir == NULL) {
 		og_usage(argv[0]);
+		return 2;
+	}
+	if (victim_set &&
+	    og_parse_be32_ipv4(victim_text, &victim_ip_be) != 0) {
+		fprintf(stderr, "og_loader: invalid --victim-ip '%s'\n",
+			victim_text);
 		return 2;
 	}
 	/* Boolean values consumed by og_parse_bool_opt are 0/1 by
@@ -4098,6 +4328,12 @@ static int og_cmd_og_set_config(int argc, char **argv)
 		cfg.sticky_weight_x10 = (__u32)(__s32)sticky;
 	if (threshold_set)
 		cfg.tier2_vote_threshold = (__u32)(__s32)threshold;
+	if (frag_set)
+		cfg.frag_policy = (__u32)frag_policy;
+	if (lan_drop_set)
+		cfg.lan_drop_prob_pct = (__u32)lan_drop_pct;
+	if (victim_set)
+		cfg.victim_ip_be = victim_ip_be;
 
 	if (og_write_rt_config_fd(fd, &cfg) != 0) {
 		close(fd);
@@ -5041,6 +5277,8 @@ int main(int argc, char **argv)
 		return og_cmd_og_load_models(argc, argv);
 	if (strcmp(argv[1], "og-set-config") == 0)
 		return og_cmd_og_set_config(argc, argv);
+	if (strcmp(argv[1], "og-rotate-cms") == 0)
+		return og_cmd_og_rotate_cms(argc, argv);
 	if (strcmp(argv[1], "clear-flows") == 0 ||
 	    strcmp(argv[1], "og-clear-flows") == 0)
 		return og_cmd_clear_flows(argc, argv);
