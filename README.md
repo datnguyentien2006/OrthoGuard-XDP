@@ -7,13 +7,11 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 3 executed; Phase 4 not started.** Phase 0 governance, Phase 0.5
-> WSL2 prerequisite setup, Phase 1 (`Vanilla-XDP` baseline, RQ1 Exp 1A–1E),
-> Phase 2 (OrthoGuard-XDP two-tier data plane, lock-free bidirectional
-> middlebox, infrastructure self-defense verification Tests 2A–2F), and
-> Phase 3 (cost-aware orthogonal trainer, calibrated Slowloris fix,
-> trained-model live bidirectional vs unidirectional study) are on disk
-> with receipts. All live runs are **WSL2 with generic/SKB XDP on `veth`**
+> **Phase 4A executed; Phase 4B not started.** Phases 0–3 as before, plus
+> Phase 4A (live-horizon snapshot training eliminating bidirectional
+> train-serve skew, class-balanced FPR-constrained calibration, exact
+> evaluated-only offload counters, seeded trained-model benches).
+> All live runs are **WSL2 with generic/SKB XDP on `veth`**
 > — no native-XDP or line-rate claim is made (Standing Rule 9).
 > Design and evidence discipline:
 > [`docs/project-memory.md`](docs/project-memory.md).
@@ -47,7 +45,9 @@ control_plane/                  Track B: train_vanilla.py, test_quantization_par
 experiments/run_rq1_collapse.py Track B RQ1 orchestrator (primary/root execution only)
 experiments/run_phase2_verify.py Track B Phase 2 verification suite 2A-2F (primary/root only)
 experiments/run_phase3_models.py Track B Phase 3 trainer + live 3A/3B/3C evaluation
+experiments/run_phase4a_calibrate.py Track B Phase 4A calibration + Exp 4A-1/4A-2
 models/phase3/                  trained model CSVs + heldout_flows18.csv (Phase 3)
+models/phase4a/                 calibrated model CSVs + calibration.json + heldout (Phase 4A)
 scripts/env_probe.sh            read-only host probe (Phase 0)
 docs/project-memory.md          canonical architecture + 9 Anti-Paperware Standing Rules
 docs/receipts/                  evidence receipts (see below)
@@ -78,6 +78,10 @@ and `/tmp/og_testbed/`; only the two RQ1 receipts are committed evidence.
 | `docs/receipts/phase3-parity-check.txt` | Phase 3 standalone parity re-check (unit tests + 7754 held-out rows x4 models) |
 | `docs/receipts/phase3-models-eval.json` | Phase 3 full structured receipt (3A/3B/3C sessions, models, parity, teardown) |
 | `docs/receipts/phase3-models-summary.txt` | Phase 3 human-readable summary + definitions + Rule 9 disclaimer |
+| `docs/receipts/phase4a-build-check.txt` | Phase 4A raw `make clean && make all` output |
+| `docs/receipts/phase4a-parity-check.txt` | Phase 4A standalone parity re-check (unit + 66645 held-out rows x4 models) |
+| `docs/receipts/phase4a-calibration-eval.json` | Phase 4A full structured receipt (horizon capture, training, calibration, Exp 4A-1/4A-2, teardown) |
+| `docs/receipts/phase4a-calibration-summary.txt` | Phase 4A human-readable summary + definitions + Rule 9 disclaimer |
 
 From the Phase 0.5 receipt: clang/LLVM 18.1.3, libbpf 1.3.0
 (`pkg-config`), `/usr/include/bpf/bpf_helpers.h`, nginx 1.24.0, ethtool 6.7,
@@ -271,6 +275,57 @@ All numbers from `docs/receipts/phase3-models-summary.txt` / `.json`
 - **Teardown verification:** recorded pids all dead, 0 `og_*` netns,
   no `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 host testbed-port listeners.
 
+## Phase 4A calibration results
+
+All numbers from `docs/receipts/phase4a-calibration-summary.txt` / `.json`
+(live-horizon snapshot capture -> balanced training -> FPR calibration
+-> parity gate -> Exp 4A-1/4A-2; models+calibration in `models/phase4a/`).
+
+- **Parity:** unit tests pass (family weights, calibration synthetic
+  with recomputed FPRs, cost/margin/budget); held-out parity **66645
+  rows, 0 mismatches** for og_bidir (sticky20/thr-5), og_unidir
+  (20/0), vanilla, advtrain (`phase4a-parity-check.txt`).
+  Calibration: both variants min_pkts_to_eval=5, tier1 purity 0.99/0.99,
+  feasible_tier1/tier2=True (FPR constraints). Dataset rows are
+  horizon snapshots: train benign 39706 / attack 90387, heldout
+  benign 19686 / attack 46959 (raw counts; training weights balance
+  families — benign_3g 37.5% of benign weight, attack thirds).
+- **Exp 4A-1 true offload:** cascaded offload Normal **0.0000** / 3G
+  **0.0000** with sub_threshold_pass 5216 / 786 and clean FPR latched
+  0.0736 / 0.0491; tier2-always-on offload 0.0000 / 0.0000, FPR
+  0.1009 / 0.0312, sub_threshold 3573 / 777. The trained Tier-1 tree
+  never takes CLEAR_BENIGN on live clean evaluated flows (held-out
+  validation also fastpass=0) — evaluated clean traffic escalates to
+  Tier-2, which calibrated thresholding then passes at low FPR.
+  Seeded benches (kernel median/IQR): vanilla 86/14, advtrain 109/13,
+  og_fast 133/13 (seed_row_found=False, tier2_execs 99998 — bench
+  packet escalates under trained tier1), og_slow 162/12 (seed found,
+  tier2_execs 100000).
+- **Exp 4A-2 clean FPR (latched):** Vanilla 0.0293/0.0057, AdvTrain
+  0.0072/0.0814, OG-Unidir 0.0000/0.0000, OG-Bidir **0.1054/0.0440**
+  (down from Phase 3 bidir 0.5584/0.3566; 3g meets the calibration
+  alpha_fpr=0.03 constraint, normal 0.1054 does not this run).
+- **Exp 4A-2 baseline (detection/ASR/F1):** Slowloris — Vanilla
+  0.9992/1.0000/0.8623 (probe 0.0000), AdvTrain 1.0000/1.0000/0.9840
+  (probe 0.0000), Unidir 0.9938/1.0000/0.9969 (probe 0.0000), Bidir
+  1.0000/1.0000/0.7855 (probe 0.0000). HTTP Flood — Vanilla
+  0.7931/0.5000/0.3067 (92/184), AdvTrain 0.7982/0.5027/0.7879
+  (92/183), Unidir 0.7966/0.5000/0.8868 (94/188), Bidir
+  0.8099/0.5000/0.6364 (97/194). TLS C2 — Vanilla
+  0.2037/1.0000/0.1350 (217 delivered), AdvTrain 0.0702/1.0000/0.1185
+  (231), Unidir 0.0000/1.0000/0.0000 (229), Bidir 1.0000/0.0000/0.2124
+  (0 delivered — baseline TLS fully blocked).
+- **Exp 4A-2 evasive (detection/ASR/F1):** Slowloris — Vanilla
+  0.0749/1.0000/0.1385, AdvTrain 0.8361/1.0000/0.8982, Unidir
+  0.0000/1.0000/0.0000, Bidir 0.4904/1.0000/0.5113 (all probes 0.0000).
+  HTTP Flood — Vanilla 0.0333/1.0000/0.0088, AdvTrain
+  0.7931/0.5000/0.7863, Unidir 0.0000/1.0000/0.0000, Bidir
+  0.4388/0.9985/0.4221. TLS C2 — Vanilla 0.0231/1.0000/0.0114
+  (130), AdvTrain 0.9375/0.2000/0.5263 (3), Unidir
+  0.0000/1.0000/0.0000 (132), Bidir 0.7059/0.2941/0.2034 (5).
+- **Teardown verification:** recorded pids all dead, 0 `og_*` netns,
+  no `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 host testbed-port listeners.
+
 ## Honesty Lists
 
 ### Verified
@@ -284,7 +339,7 @@ All numbers from `docs/receipts/phase3-models-summary.txt` / `.json`
   and all 3 userspace binaries (gcc `-Wall -Wextra -Werror`; `og_loader`
   additionally `-lbpf -lelf -lz`) with no warnings — raw outputs in
   `docs/receipts/phase1-build-check.txt` (Phase 1 era) and
-  `docs/receipts/phase2-build-check.txt` (current); the Phase 1 receipt’s
+  `docs/receipts/phase2-build-check.txt`; the Phase 1 receipt’s
   `status = success`
   attach/bench sections (verifier 1044 insns, jited/xlated sizes) are the
   on-disk proof the loader loaded and attached the program in `og_mid`.
@@ -321,6 +376,14 @@ All numbers from `docs/receipts/phase3-models-summary.txt` / `.json`
   victim-impact probe/C2 fields, and all-zero teardown verification.
 - Trained model CSVs and the held-out capture are committed under
   `models/phase3/` as the Phase 3 evidence artifacts.
+- Phase 4A build is warning-clean (`phase4a-build-check.txt`); standalone
+  parity re-check is 66645 rows / 0 mismatches for all four calibrated
+  models (`phase4a-parity-check.txt`); every Exp 4A-1/4A-2 number above
+  matches `phase4a-calibration-summary.txt` / `.json`
+  (`status = success`), including calibration configs
+  (`models/phase4a/calibration.json`: bidir min_pkts 5 / threshold -5,
+  unidir 5 / 0, sticky 20 both), true offload 0.0000 with
+  sub_threshold_pass reported separately, and all-zero teardown.
 
 ### Unverified-or-Mock
 
@@ -378,14 +441,35 @@ All numbers from `docs/receipts/phase3-models-summary.txt` / `.json`
   164 ns vs og_slow 155 ns includes tier1 evaluation overhead.
   Baseline-flood ASR 0.5000 cells are 24 sent / 12 completed
   timeout-dominated small counts (see receipt raw agent metrics).
+  Phase 4A baseline-flood counts remain small and timeout-dominated
+  under the new 0.5 s timeout (Vanilla 92/184, AdvTrain 92/183,
+  Unidir 94/188 completed/sent; Bidir 97/194) — read ASR with
+  the raw counts in the receipt.
+- Phase 4A measured caveats: the trained Tier-1 tree never takes
+  CLEAR_BENIGN on live clean evaluated flows (true offload 0.0000 in
+  both cascaded and always-on modes, sub_threshold_pass reported
+  separately; held-out calibration also recorded fastpass=0 — the
+  `feasible_tier1` flag denotes the fast-drop FPR<=0.01 constraint
+  only, NOT the >=70% offload target, which was not met). Horizon
+  snapshot rows multiply modestly per flow (up to 5 horizons) and
+  raw slowloris snapshot rows still dominate counts (89152 train
+  rows) — balancing is by sample weight, with train/heldout split
+  leak-free by capture session. Horizon training regressed
+  Vanilla/AdvTrain/Unidir baseline-TLS detection versus Phase 3
+  (0.2037/0.0702/0.0000 in 4A-2) while fixing Bidir clean FPR
+  (0.5584 -> 0.1054 normal, 0.0440 3g); og_fast bench found no tier1-clear held-out
+  benign row (seed_row_found=False, 99998 tier2 execs), so the
+  trained fast-path bench proof remains the Phase 2 single-leaf
+  mechanism proof, not a trained-tier1 measurement.
 
 ### Not-done-or-Blocked
 
-- Phase 4+ (EoT adaptive attacker against flow-sticky MTD,
+- Phase 4B+ (EoT adaptive attacker against flow-sticky MTD,
   continual-learning poisoning with label-noise sweeps and canary
-  rollback, class-balanced retraining to repair the bidir clean-FPR /
-  slowloris-dominated training imbalance measured in Phase 3,
-  bidirectional enforcement evaluation): **not started**.
+  rollback, Tier-1 clear-leaf retraining so evaluated clean traffic
+  actually fast-paths, bidirectional enforcement evaluation):
+  **not started**. Phase 4A fixed the skew/FPR; the trained Tier-1
+  still never clears live clean evaluated flows (offload 0.0000).
 - Still missing on this host (per Phase 0.5 receipt): `bpftool` (not
   required by design), `wrk`/`hey` load generators, `perf`, `scapy`,
   `bcc`, LaTeX toolchain. Phase 1 agents therefore use stdlib socket code

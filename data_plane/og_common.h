@@ -247,11 +247,19 @@ struct og_rt_config {
 	__u32 force_tier2_mode;
 	__u32 sticky_weight_x10;
 	__u32 tier2_vote_threshold;
-	__u32 pad[1];
+	/* Phase 4A: 1 enables live-horizon snapshot capture in tier1
+	 * (enforce_mode==0 only; see orthoguard_tier1.bpf.c). Replaces
+	 * the former trailing pad[1] at offset 60; sizeof stays 64. */
+	__u32 capture_horizons_mode;
 };
 
 /* Per-CPU metrics (og_metrics_map, single entry at key 0). Field order
- * and names are the og-stats JSON contract, in this exact order. */
+ * and names are the og-stats JSON contract, in this exact order.
+ * Counter definitions (Phase 4A):
+ *   sub_threshold_pass = packets passed because pkt_count <
+ *     min_pkts_to_eval (never evaluated);
+ *   tier1_fast_pass = packets that EXECUTED tier-1 tree and exited
+ *     leaf 0 (OG_LEAF_CLEAR_BENIGN) only. */
 struct og_metrics {
 	__u64 rx_pkts;
 	__u64 bypass_pkts;
@@ -275,6 +283,7 @@ struct og_metrics {
 	__u64 ringbuf_rate_limited;
 	__u64 ringbuf_reserve_failed;
 	__u64 lan_reply_updates;
+	__u64 sub_threshold_pass;
 };
 
 _Static_assert(sizeof(struct og_flow_key) == 16, "og_flow_key must be 16 bytes");
@@ -295,7 +304,10 @@ _Static_assert(sizeof(struct og_rl_state) == 16, "og_rl_state must be 16 bytes")
 _Static_assert(sizeof(struct og_rt_config) == 64, "og_rt_config must be 64 bytes");
 _Static_assert((sizeof(struct og_rt_config) % 8) == 0,
 	       "og_rt_config size must be a multiple of 8");
-_Static_assert(sizeof(struct og_metrics) == 176, "og_metrics must be 176 bytes");
+_Static_assert(sizeof(struct og_metrics) == 184, "og_metrics must be 184 bytes");
+_Static_assert(__builtin_offsetof(struct og_rt_config,
+				   capture_horizons_mode) == 60,
+	       "og_rt_config.capture_horizons_mode must be at offset 60");
 
 /*
  * Derive the 18 contract features from flow state plus optional LAN

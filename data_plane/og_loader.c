@@ -17,13 +17,15 @@
  * auto-detect the pinned stack as described per command):
  *   og-attach <wan_if> <lan_if|-> <tier1_obj> <tier2_obj> <lan_obj>
  *             <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1]
- *             [--force-t2 0|1] [--tier1-model csv] [--tier2-model csv]
+ *             [--force-t2 0|1] [--capture-horizons 0|1] [--min-pkts N]
+ *             [--tier1-model csv] [--tier2-model csv]
  *             [--netns name-or-path] [--lan-if name]
  *   og-detach <wan_if> <lan_if|-> <pin_dir> [--netns name-or-path]
  *   og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1]
  *             [--salt N] [--ringbuf 0|1] [--rate N] [--burst N]
  *             [--cooldown-ms N] [--force-t2 0|1] [--admission N]
  *             [--sticky-weight-x10 N] [--tier2-threshold N]
+ *             [--capture-horizons 0|1] [--min-pkts N]
  *   og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]
  *   og-clear-state <pin_dir>
  *     Explicit full reset with JSON deleted/zeroed summary;
@@ -33,8 +35,10 @@
  *   dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan|combined]
  *   og-bench <tier1_obj> <tier2_obj> [--tier1-model csv]
  *             [--tier2-model csv] [--repeats N] [--mode name]
- *             [--force-t2 0|1] [--input-flows csv]
- *   og-read-ringbuf <pin_dir> --duration <seconds> --out <jsonl>
+ *             [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N]
+ *             [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]
+ *   og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>]
+ *             [--out-csv <csv>]
  *
  * The loader is meant to be run inside the target network namespace
  * (e.g. og_mid): ifindex lookup and XDP attach happen in whatever
@@ -271,12 +275,12 @@ static void og_usage(const char *prog)
 		"  %s stats <pin_dir> | og-stats <pin_dir>\n"
 		"  %s dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan|combined]\n"
 		"  %s bench <bpf_obj> [--model model.csv] [--repeats N]\n"
-		"  %s og-attach <wan> <lan|-> <tier1_obj> <tier2_obj> <lan_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1] [--force-t2 0|1] [--tier1-model csv] [--tier2-model csv] [--netns name-or-path]\n"
+		"  %s og-attach <wan> <lan|-> <tier1_obj> <tier2_obj> <lan_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1] [--force-t2 0|1] [--capture-horizons 0|1] [--min-pkts N] [--tier1-model csv] [--tier2-model csv] [--netns name-or-path]\n"
 		"  %s og-detach <wan> <lan|-> <pin_dir> [--netns name-or-path]\n"
-		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N]\n"
+		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N] [--capture-horizons 0|1] [--min-pkts N]\n"
 		"  %s og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]\n"
-		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv]\n"
-		"  %s og-read-ringbuf <pin_dir> --duration <seconds> --out <jsonl>\n",
+		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N] [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]\n"
+		"  %s og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>] [--out-csv <csv>]\n",
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog,
 		prog, prog, prog, prog);
 }
@@ -927,7 +931,7 @@ static void og_default_rt_config(struct og_rt_config *cfg)
 	cfg->force_tier2_mode = 0;
 	cfg->sticky_weight_x10 = 20;
 	cfg->tier2_vote_threshold = 0;
-	cfg->pad[0] = 0;
+	cfg->capture_horizons_mode = 0;
 }
 
 static int og_open_pinned(const char *pin_dir, const char *name)
@@ -2047,6 +2051,7 @@ static int og_read_og_metrics_sum(int fd, struct og_metrics *total)
 		total->ringbuf_rate_limited += m->ringbuf_rate_limited;
 		total->ringbuf_reserve_failed += m->ringbuf_reserve_failed;
 		total->lan_reply_updates += m->lan_reply_updates;
+		total->sub_threshold_pass += m->sub_threshold_pass;
 	}
 	free(vals);
 	return 0;
@@ -2066,7 +2071,7 @@ static int og_print_og_stats(const char *pin_dir)
 	}
 	close(fd);
 
-	printf("{\"rx_pkts\":%llu,\"bypass_pkts\":%llu,\"admission_syn_filtered\":%llu,\"admission_admitted\":%llu,\"flow_creates\":%llu,\"suspect_promotions\":%llu,\"suspect_hits\":%llu,\"unique_flows_eval\":%llu,\"unique_flows_flagged\":%llu,\"flow_flag_latched\":%llu,\"tier1_fast_pass\":%llu,\"tier1_fast_drop\":%llu,\"tier1_escalate_t2\":%llu,\"tier2_execs\":%llu,\"tier2_pass\":%llu,\"tier2_drop\":%llu,\"tail_call_failures\":%llu,\"ringbuf_emitted\":%llu,\"ringbuf_cooldown_suppressed\":%llu,\"ringbuf_rate_limited\":%llu,\"ringbuf_reserve_failed\":%llu,\"lan_reply_updates\":%llu}\n",
+	printf("{\"rx_pkts\":%llu,\"bypass_pkts\":%llu,\"admission_syn_filtered\":%llu,\"admission_admitted\":%llu,\"flow_creates\":%llu,\"suspect_promotions\":%llu,\"suspect_hits\":%llu,\"unique_flows_eval\":%llu,\"unique_flows_flagged\":%llu,\"flow_flag_latched\":%llu,\"tier1_fast_pass\":%llu,\"tier1_fast_drop\":%llu,\"tier1_escalate_t2\":%llu,\"tier2_execs\":%llu,\"tier2_pass\":%llu,\"tier2_drop\":%llu,\"tail_call_failures\":%llu,\"ringbuf_emitted\":%llu,\"ringbuf_cooldown_suppressed\":%llu,\"ringbuf_rate_limited\":%llu,\"ringbuf_reserve_failed\":%llu,\"lan_reply_updates\":%llu,\"sub_threshold_pass\":%llu}\n",
 	       (unsigned long long)total.rx_pkts,
 	       (unsigned long long)total.bypass_pkts,
 	       (unsigned long long)total.admission_syn_filtered,
@@ -2088,7 +2093,8 @@ static int og_print_og_stats(const char *pin_dir)
 	       (unsigned long long)total.ringbuf_cooldown_suppressed,
 	       (unsigned long long)total.ringbuf_rate_limited,
 	       (unsigned long long)total.ringbuf_reserve_failed,
-	       (unsigned long long)total.lan_reply_updates);
+	       (unsigned long long)total.lan_reply_updates,
+	       (unsigned long long)total.sub_threshold_pass);
 	return 0;
 }
 
@@ -3424,6 +3430,7 @@ static int og_cmd_og_attach(int argc, char **argv)
 	long long bidir = 0;
 	long long ringbuf_enabled = 1;
 	long long force_t2 = 0;
+	long long capture_horizons = 0;
 	long long min_pkts = OG_DEFAULT_MIN_PKTS;
 	long long salt = 0;
 	long long admission = 2;
@@ -3485,6 +3492,13 @@ static int og_cmd_og_attach(int argc, char **argv)
 		} else if (strcmp(argv[i], "--force-t2") == 0 ||
 			   strcmp(argv[i], "--force-tier2") == 0) {
 			og_parse_bool_opt(argc, argv, &i, &force_t2);
+		} else if (strcmp(argv[i], "--capture-horizons") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &capture_horizons) != 0 ||
+			    capture_horizons < 0 || capture_horizons > 1) {
+				og_usage(argv[0]);
+				return 2;
+			}
 		} else if (strcmp(argv[i], "--tier1-model") == 0) {
 			if (i + 1 >= argc) {
 				og_usage(argv[0]);
@@ -3507,7 +3521,7 @@ static int og_cmd_og_attach(int argc, char **argv)
 		} else if (strcmp(argv[i], "--min-pkts") == 0) {
 			if (i + 1 >= argc ||
 			    og_parse_ll(argv[++i], &min_pkts) != 0 ||
-			    min_pkts < 0 || min_pkts > 4294967295LL) {
+			    min_pkts < 1 || min_pkts > 4294967295LL) {
 				og_usage(argv[0]);
 				return 2;
 			}
@@ -3712,6 +3726,7 @@ static int og_cmd_og_attach(int argc, char **argv)
 	cfg.bidirectional_mode = (__u32)bidir;
 	cfg.ringbuf_enabled = (__u32)ringbuf_enabled;
 	cfg.force_tier2_mode = (__u32)force_t2;
+	cfg.capture_horizons_mode = (__u32)capture_horizons;
 	cfg.min_pkts_to_eval = (__u32)min_pkts;
 	cfg.epoch_salt = (__u32)salt;
 	cfg.admission_threshold = (__u32)admission;
@@ -3906,6 +3921,7 @@ static int og_cmd_og_set_config(int argc, char **argv)
 	long long burst = 0;
 	long long cooldown_ms = 0;
 	long long force_t2 = 0;
+	long long capture_horizons = 0;
 	long long admission = 0;
 	long long min_pkts = 0;
 	long long sticky = 0;
@@ -3919,6 +3935,7 @@ static int og_cmd_og_set_config(int argc, char **argv)
 	int burst_set = 0;
 	int cooldown_set = 0;
 	int force_set = 0;
+	int capture_set = 0;
 	int admission_set = 0;
 	int min_pkts_set = 0;
 	int sticky_set = 0;
@@ -3942,6 +3959,14 @@ static int og_cmd_og_set_config(int argc, char **argv)
 			   strcmp(argv[i], "--force-tier2") == 0) {
 			og_parse_bool_opt(argc, argv, &i, &force_t2);
 			force_set = 1;
+		} else if (strcmp(argv[i], "--capture-horizons") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &capture_horizons) != 0 ||
+			    capture_horizons < 0 || capture_horizons > 1) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			capture_set = 1;
 		} else if (strcmp(argv[i], "--bank") == 0) {
 			if (i + 1 >= argc ||
 			    og_parse_ll(argv[++i], &bank) != 0 ||
@@ -3996,7 +4021,7 @@ static int og_cmd_og_set_config(int argc, char **argv)
 		} else if (strcmp(argv[i], "--min-pkts") == 0) {
 			if (i + 1 >= argc ||
 			    og_parse_ll(argv[++i], &min_pkts) != 0 ||
-			    min_pkts < 0 || min_pkts > 4294967295LL) {
+			    min_pkts < 1 || min_pkts > 4294967295LL) {
 				og_usage(argv[0]);
 				return 2;
 			}
@@ -4063,6 +4088,8 @@ static int og_cmd_og_set_config(int argc, char **argv)
 			(__u64)cooldown_ms * 1000000ULL;
 	if (force_set)
 		cfg.force_tier2_mode = (__u32)force_t2;
+	if (capture_set)
+		cfg.capture_horizons_mode = (__u32)capture_horizons;
 	if (admission_set)
 		cfg.admission_threshold = (__u32)admission;
 	if (min_pkts_set)
@@ -4179,6 +4206,19 @@ static int og_cmd_og_load_models(int argc, char **argv)
 	return 0;
 }
 
+/* Userspace equivalent of bpf_ktime_get_ns(): CLOCK_MONOTONIC in
+ * nanoseconds. Used only to stamp seeded bench flow state so the
+ * first real bench packet computes a near-zero IAT instead of a
+ * huge IAT against a zero last_ts_ns. */
+static __u64 og_now_monotonic_ns(void)
+{
+	struct timespec ts;
+
+	if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0)
+		return 0;
+	return (__u64)ts.tv_sec * 1000000000ULL + (__u64)ts.tv_nsec;
+}
+
 static int og_cmd_og_bench(int argc, char **argv)
 {
 	const char *positionals[8];
@@ -4193,6 +4233,12 @@ static int og_cmd_og_bench(int argc, char **argv)
 	long long force_ll = 0;
 	int force_set = 0;
 	int force_tier2 = 0;
+	long long seed_pkt_count = 0;
+	long long seed_srv_pkts = 0;
+	long long seed_srv_bytes = 0;
+	long long seed_pkt_len = 0;
+	int seed_srv_pkts_set = 0;
+	int seed_srv_bytes_set = 0;
 	int npos = 0;
 	int i;
 	struct og_dt_node tier1_nodes[OG_TIER1_MAX_NODES];
@@ -4245,6 +4291,36 @@ static int og_cmd_og_bench(int argc, char **argv)
 			if (i + 1 >= argc ||
 			    og_parse_ll(argv[++i], &repeats) != 0 ||
 			    repeats <= 0 || repeats > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--seed-pkt-count") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_pkt_count) != 0 ||
+			    seed_pkt_count < 0 || seed_pkt_count > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--seed-srv-pkts") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_srv_pkts) != 0 ||
+			    seed_srv_pkts < 0) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			seed_srv_pkts_set = 1;
+		} else if (strcmp(argv[i], "--seed-srv-bytes") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_srv_bytes) != 0 ||
+			    seed_srv_bytes < 0) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			seed_srv_bytes_set = 1;
+		} else if (strcmp(argv[i], "--seed-pkt-len") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_pkt_len) != 0 ||
+			    seed_pkt_len < 0 || seed_pkt_len > INT_MAX) {
 				og_usage(argv[0]);
 				return 2;
 			}
@@ -4336,6 +4412,15 @@ static int og_cmd_og_bench(int argc, char **argv)
 	else if (strstr(mode, "tier2") != NULL || strstr(mode, "force") != NULL)
 		force_tier2 = 1;
 
+	/* Seed-flag validation is a usage error and happens before any
+	 * BPF load, like --input-flows parsing below. LAN-reply seeding
+	 * only makes sense attached to a seeded flow. */
+	if ((seed_srv_pkts_set || seed_srv_bytes_set) &&
+	    seed_pkt_count == 0) {
+		og_usage(argv[0]);
+		return 2;
+	}
+
 	/* Parse --input-flows before loading any BPF object. */
 	if (input_flows_path != NULL &&
 	    og_parse_input_flows_csv(input_flows_path, &bench_profile) != 0)
@@ -4420,7 +4505,7 @@ static int og_cmd_og_bench(int argc, char **argv)
 	}
 	og_default_rt_config(&cfg);
 	cfg.enforce_mode = 0;
-	cfg.bidirectional_mode = 0;
+	cfg.bidirectional_mode = seed_pkt_count > 0 ? 1 : 0;
 	/* Admission threshold 1: the bench packet repeats one flow,
 	 * and a threshold above 1 would keep filtering its SYNs. */
 	cfg.admission_threshold = 1;
@@ -4430,6 +4515,93 @@ static int og_cmd_og_bench(int argc, char **argv)
 	if (og_write_rt_config_fd(bpf_map__fd(map), &cfg) != 0) {
 		retcode = 1;
 		goto out;
+	}
+
+	/* Phase 4A bench seeding (after objects, prog_array wiring,
+	 * models, and bench config above): pre-populate the bench
+	 * flow and its canonical LAN-reply entry so the first warmup
+	 * packet already sees pkt_count/srv features instead of a
+	 * fresh flow. first/last are stamped with the loader's
+	 * CLOCK_MONOTONIC now (the userspace equivalent of
+	 * bpf_ktime_get_ns()) so the first bench packet IAT is ~0
+	 * rather than huge against a zero timestamp. */
+	if (seed_pkt_count > 0) {
+		struct og_flow_key bench_key;
+		struct og_flow_state seed_st;
+		struct og_lan_reply_state seed_lan;
+		__u64 seed_len;
+		__u64 seed_now_ns;
+		__u32 seed_src_ip_be = 0;
+		__u32 seed_dst_ip_be = 0;
+		int seed_fd;
+
+		seed_len = seed_pkt_len > 0 ? (__u64)seed_pkt_len :
+			(__u64)bench_profile.pkt_len;
+		seed_now_ns = og_now_monotonic_ns();
+
+		memset(&bench_key, 0, sizeof(bench_key));
+		if (og_parse_be32_ipv4("10.10.1.2", &seed_src_ip_be) != 0 ||
+		    og_parse_be32_ipv4("10.10.2.2", &seed_dst_ip_be) != 0) {
+			fprintf(stderr,
+				"og_loader: cannot parse bench seed addresses\n");
+			retcode = 1;
+			goto out;
+		}
+		/* Must exactly match the key tier1 builds from the
+		 * bench packet (see og_build_bench_packet_sized). */
+		bench_key.src_ip = seed_src_ip_be;
+		bench_key.dst_ip = seed_dst_ip_be;
+		bench_key.src_port = 49152U;
+		bench_key.dst_port = bench_profile.dst_port;
+		bench_key.proto = 6;
+
+		memset(&seed_st, 0, sizeof(seed_st));
+		seed_st.pkt_count = (__u64)seed_pkt_count;
+		seed_st.byte_count = (__u64)seed_pkt_count * seed_len;
+		seed_st.min_pkt_len = seed_len;
+		seed_st.max_pkt_len = seed_len;
+		seed_st.first_ts_ns = seed_now_ns;
+		seed_st.last_ts_ns = seed_now_ns;
+		seed_st.syn_cnt =
+			(bench_profile.tcp_flags & OG_BENCH_TCP_SYN) ? 1 : 0;
+		seed_st.ack_cnt =
+			(bench_profile.tcp_flags & OG_BENCH_TCP_ACK) ? 1 : 0;
+		seed_st.psh_cnt =
+			(bench_profile.tcp_flags & OG_BENCH_TCP_PSH) ? 1 : 0;
+		seed_st.small_pkt_cnt =
+			seed_len <= 100 ? (__u64)seed_pkt_count : 0;
+		seed_st.expert_id = og_expert_id(&bench_key, cfg.epoch_salt);
+		seed_st.model_gen_id = 0;
+		seed_st.tier_state = OG_TIER_STATE_FLOW;
+		seed_st.ever_evaluated = seed_pkt_count >= 4 ? 1 : 0;
+
+		map = bpf_object__find_map_by_name(ld1.obj, "flow_table");
+		seed_fd = map ? bpf_map__fd(map) : -1;
+		if (seed_fd < 0 ||
+		    bpf_map_update_elem(seed_fd, &bench_key, &seed_st, 0) != 0) {
+			fprintf(stderr,
+				"og_loader: cannot seed bench flow_table: %s\n",
+				strerror(errno));
+			retcode = 1;
+			goto out;
+		}
+
+		memset(&seed_lan, 0, sizeof(seed_lan));
+		seed_lan.srv_pkts = (__u64)seed_srv_pkts;
+		seed_lan.srv_bytes = (__u64)seed_srv_bytes;
+		seed_lan.srv_ack_seen = seed_srv_pkts > 0 ? 1 : 0;
+		seed_lan.srv_rst_seen = 0;
+		map = bpf_object__find_map_by_name(ld1.obj,
+					       "lan_reply_map");
+		seed_fd = map ? bpf_map__fd(map) : -1;
+		if (seed_fd < 0 ||
+		    bpf_map_update_elem(seed_fd, &bench_key, &seed_lan, 0) != 0) {
+			fprintf(stderr,
+				"og_loader: cannot seed bench lan_reply_map: %s\n",
+				strerror(errno));
+			retcode = 1;
+			goto out;
+		}
 	}
 
 	og_build_bench_packet_sized(pkt,
@@ -4526,7 +4698,9 @@ static int og_cmd_og_bench(int argc, char **argv)
 		og_print_json_string(stdout, input_flows_path);
 	else
 		printf("null");
-	printf(",\"bench_pkt_len\":%d}\n", bench_profile.pkt_len);
+	printf(",\"bench_pkt_len\":%d,\"seeded_flow\":%s}\n",
+	       bench_profile.pkt_len,
+	       seed_pkt_count > 0 ? "true" : "false");
 
 out:
 	og_unload_object(&ld2);
@@ -4536,6 +4710,7 @@ out:
 
 struct og_ringbuf_ctx {
 	FILE *out;
+	FILE *out_csv;
 	unsigned long long events;
 };
 
@@ -4548,32 +4723,55 @@ static int og_ringbuf_cb(void *ctx, void *data, size_t size)
 	char dst_ip[64];
 	int i;
 
-	if (!rctx || !rctx->out || !ev || size < sizeof(*ev))
+	if (!rctx || (!rctx->out && !rctx->out_csv) || !ev ||
+	    size < sizeof(*ev))
 		return 0;
 
 	og_format_ip_be32(ev->key.src_ip, src_ip, sizeof(src_ip));
 	og_format_ip_be32(ev->key.dst_ip, dst_ip, sizeof(dst_ip));
 
-	fprintf(rctx->out, "{\"now_ns\":%llu,\"src_ip\":",
-		(unsigned long long)ev->now_ns);
-	og_print_json_string(rctx->out, src_ip);
-	fprintf(rctx->out, ",\"dst_ip\":");
-	og_print_json_string(rctx->out, dst_ip);
-	fprintf(rctx->out, ",\"src_port\":%u,\"dst_port\":%u,\"proto\":%u,\"features\":[",
-		(unsigned int)ev->key.src_port,
-		(unsigned int)ev->key.dst_port,
-		(unsigned int)ev->key.proto);
-	for (i = 0; i < 18; i++)
-		fprintf(rctx->out, "%s%lld", i == 0 ? "" : ",",
-			(long long)ev->features[i]);
-	fprintf(rctx->out,
-		"],\"expert_id\":%u,\"active_bank_idx\":%u,\"expert_scores\":[%d,%d,%d],\"final_verdict\":%u,\"disagreement_flag\":%u}\n",
-		(unsigned int)ev->expert_id,
-		(unsigned int)ev->active_bank_idx,
-		(int)ev->expert_scores[0], (int)ev->expert_scores[1],
-		(int)ev->expert_scores[2],
-		(unsigned int)ev->final_verdict,
-		(unsigned int)ev->disagreement_flag);
+	if (rctx->out) {
+		fprintf(rctx->out, "{\"now_ns\":%llu,\"src_ip\":",
+			(unsigned long long)ev->now_ns);
+		og_print_json_string(rctx->out, src_ip);
+		fprintf(rctx->out, ",\"dst_ip\":");
+		og_print_json_string(rctx->out, dst_ip);
+		fprintf(rctx->out,
+			",\"src_port\":%u,\"dst_port\":%u,\"proto\":%u,\"features\":[",
+			(unsigned int)ev->key.src_port,
+			(unsigned int)ev->key.dst_port,
+			(unsigned int)ev->key.proto);
+		for (i = 0; i < 18; i++)
+			fprintf(rctx->out, "%s%lld", i == 0 ? "" : ",",
+				(long long)ev->features[i]);
+		fprintf(rctx->out,
+			"],\"expert_id\":%u,\"active_bank_idx\":%u,\"expert_scores\":[%d,%d,%d],\"final_verdict\":%u,\"disagreement_flag\":%u}\n",
+			(unsigned int)ev->expert_id,
+			(unsigned int)ev->active_bank_idx,
+			(int)ev->expert_scores[0], (int)ev->expert_scores[1],
+			(int)ev->expert_scores[2],
+			(unsigned int)ev->final_verdict,
+			(unsigned int)ev->disagreement_flag);
+	}
+
+	if (rctx->out_csv) {
+		fprintf(rctx->out_csv,
+			"%llu,%s,%s,%u,%u,%u,%u,%u,%u,%u,%d,%d,%d",
+			(unsigned long long)ev->now_ns, src_ip, dst_ip,
+			(unsigned int)ev->key.src_port,
+			(unsigned int)ev->key.dst_port,
+			(unsigned int)ev->key.proto,
+			(unsigned int)ev->expert_id,
+			(unsigned int)ev->active_bank_idx,
+			(unsigned int)ev->final_verdict,
+			(unsigned int)ev->disagreement_flag,
+			(int)ev->expert_scores[0], (int)ev->expert_scores[1],
+			(int)ev->expert_scores[2]);
+		for (i = 0; i < 18; i++)
+			fprintf(rctx->out_csv, ",%lld",
+				(long long)ev->features[i]);
+		fprintf(rctx->out_csv, "\n");
+	}
 	rctx->events++;
 	return 0;
 }
@@ -4598,11 +4796,13 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 {
 	const char *pin_dir = NULL;
 	const char *out_path = NULL;
+	const char *out_csv_path = NULL;
 	const char *duration_text = NULL;
 	double duration_s = 0.0;
 	char *end = NULL;
 	int fd;
 	FILE *out = NULL;
+	FILE *out_csv = NULL;
 	struct og_ringbuf_ctx rctx;
 	struct ring_buffer *rb = NULL;
 	struct ring_buffer_opts ropts;
@@ -4626,6 +4826,12 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 				return 2;
 			}
 			out_path = argv[++i];
+		} else if (strcmp(argv[i], "--out-csv") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			out_csv_path = argv[++i];
 		} else if (strncmp(argv[i], "--", 2) == 0 || pin_dir != NULL) {
 			og_usage(argv[0]);
 			return 2;
@@ -4634,7 +4840,9 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 		}
 	}
 
-	if (pin_dir == NULL || out_path == NULL || duration_text == NULL) {
+	if (pin_dir == NULL ||
+	    (out_path == NULL && out_csv_path == NULL) ||
+	    duration_text == NULL) {
 		og_usage(argv[0]);
 		return 2;
 	}
@@ -4660,16 +4868,44 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 	if (fd < 0)
 		return 1;
 
-	out = fopen(out_path, "a");
-	if (!out) {
-		fprintf(stderr, "og_loader: cannot open ringbuf output '%s': %s\n",
-			out_path, strerror(errno));
-		close(fd);
-		return 1;
+	if (out_path != NULL) {
+		out = fopen(out_path, "a");
+		if (!out) {
+			fprintf(stderr,
+				"og_loader: cannot open ringbuf output '%s': %s\n",
+				out_path, strerror(errno));
+			close(fd);
+			return 1;
+		}
+	}
+
+	if (out_csv_path != NULL) {
+		out_csv = fopen(out_csv_path, "w");
+		if (!out_csv) {
+			fprintf(stderr,
+				"og_loader: cannot open ringbuf csv output '%s': %s\n",
+				out_csv_path, strerror(errno));
+			if (out)
+				fclose(out);
+			close(fd);
+			return 1;
+		}
+		if (fputs("now_ns,src_ip,dst_ip,src_port,dst_port,proto,expert_id,active_bank_idx,final_verdict,disagreement_flag,expert_score_0,expert_score_1,expert_score_2,feat_0,feat_1,feat_2,feat_3,feat_4,feat_5,feat_6,feat_7,feat_8,feat_9,feat_10,feat_11,feat_12,feat_13,feat_14,feat_15,feat_16,feat_17\n",
+			  out_csv) == EOF) {
+			fprintf(stderr,
+				"og_loader: cannot write ringbuf csv header '%s': %s\n",
+				out_csv_path, strerror(errno));
+			fclose(out_csv);
+			if (out)
+				fclose(out);
+			close(fd);
+			return 1;
+		}
 	}
 
 	memset(&rctx, 0, sizeof(rctx));
 	rctx.out = out;
+	rctx.out_csv = out_csv;
 	rctx.events = 0;
 
 	memset(&ropts, 0, sizeof(ropts));
@@ -4678,7 +4914,10 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 	if (!rb) {
 		fprintf(stderr, "og_loader: cannot create ring buffer: %s\n",
 			strerror(errno));
-		fclose(out);
+		if (out)
+			fclose(out);
+		if (out_csv)
+			fclose(out_csv);
 		close(fd);
 		return 1;
 	}
@@ -4687,7 +4926,10 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 		fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
 			strerror(errno));
 		ring_buffer__free(rb);
-		fclose(out);
+		if (out)
+			fclose(out);
+		if (out_csv)
+			fclose(out_csv);
 		close(fd);
 		return 1;
 	}
@@ -4740,9 +4982,15 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 	}
 
 	ring_buffer__free(rb);
-	if (fclose(out) != 0) {
+	if (out && fclose(out) != 0) {
 		fprintf(stderr, "og_loader: cannot finish ringbuf output '%s': %s\n",
 			out_path, strerror(errno));
+		poll_failed = 1;
+	}
+	if (out_csv && fclose(out_csv) != 0) {
+		fprintf(stderr,
+			"og_loader: cannot finish ringbuf csv output '%s': %s\n",
+			out_csv_path, strerror(errno));
 		poll_failed = 1;
 	}
 	close(fd);
@@ -4752,7 +5000,15 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 
 	printf("{\"events\":%llu,\"duration_s\":%g,\"out\":",
 	       rctx.events, duration_s);
-	og_print_json_string(stdout, out_path);
+	if (out_path)
+		og_print_json_string(stdout, out_path);
+	else
+		printf("null");
+	printf(",\"out_csv\":");
+	if (out_csv_path)
+		og_print_json_string(stdout, out_csv_path);
+	else
+		printf("null");
 	printf("}\n");
 	return 0;
 }

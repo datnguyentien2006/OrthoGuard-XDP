@@ -314,6 +314,63 @@ static __always_inline int og_escalate_to_tier2(
 	return XDP_PASS;
 }
 
+/* Phase 4A live-horizon snapshot capture. When enforce_mode==0 and
+ * capture_horizons_mode==1 and pkt_count is a horizon in
+ * {min_pkts_to_eval, 6, 8, 12, 20} (a single boolean test, so a
+ * min_pkts_to_eval equal to a constant emits at most once per
+ * packet), reserve one og_suspect_event from suspect_ringbuf
+ * (sizeof(struct og_suspect_event)) and submit it with flags 0.
+ * Callers pass the already-computed feature vector (shared with the
+ * eval/escalate path, computed via og_compute_features18 with the
+ * canonical-key LAN lookup only when bidirectional_mode==1) and the
+ * clamped bank used for eval (model_gen_id clamped to 0..1).
+ * Capture mode bypasses the ring-buffer cooldown and token bucket
+ * entirely: no ringbuf_* counter is touched and last_ringbuf_ns is
+ * not altered. A NULL reserve skips silently with no counter
+ * change. Emission never affects verdict or drop behaviour (and is
+ * only enabled when enforce_mode==0). final_verdict is the flow's
+ * ever_flagged latch at the emission moment; expert_scores are
+ * {0,0,0} and disagreement_flag is 0 in capture events. */
+static __always_inline void og_capture_horizon_if_needed(
+	const struct og_rt_config *cfg, const struct og_flow_key *key,
+	const struct og_flow_state *st, const __s64 feat[18], __u32 bank,
+	__u64 ts)
+{
+	struct og_suspect_event *ev;
+	int i;
+	__u64 pc;
+
+	if (!cfg || !key || !st || !feat)
+		return;
+	if (cfg->enforce_mode != 0 || cfg->capture_horizons_mode != 1)
+		return;
+
+	pc = st->pkt_count;
+	if (pc != (__u64)cfg->min_pkts_to_eval && pc != 6 && pc != 8 &&
+	    pc != 12 && pc != 20)
+		return;
+
+	ev = bpf_ringbuf_reserve(&suspect_ringbuf,
+				 sizeof(struct og_suspect_event), 0);
+	if (!ev)
+		return;
+
+	ev->now_ns = ts;
+	ev->key = *key;
+#pragma unroll
+	for (i = 0; i < 18; i++)
+		ev->features[i] = feat[i];
+	ev->expert_id = st->expert_id;
+	ev->active_bank_idx = bank;
+	ev->expert_scores[0] = 0;
+	ev->expert_scores[1] = 0;
+	ev->expert_scores[2] = 0;
+	ev->pad = 0;
+	ev->final_verdict = st->ever_flagged ? 1 : 0;
+	ev->disagreement_flag = 0;
+	bpf_ringbuf_submit(ev, 0);
+}
+
 SEC("xdp")
 int orthoguard_tier1(struct xdp_md *ctx)
 {
@@ -463,14 +520,6 @@ int orthoguard_tier1(struct xdp_md *ctx)
 
 		og_update_flow_stats(suspect_st, pkt_len, ts, tcp_flags);
 
-		if (suspect_st->ever_flagged &&
-		    suspect_st->pkt_count >= cfg->min_pkts_to_eval &&
-		    cfg->enforce_mode == 1) {
-			if (met)
-				met->tier1_fast_drop++;
-			return XDP_DROP;
-		}
-
 		{
 			__s64 feat[18];
 			struct og_lan_reply_state *lan_st = NULL;
@@ -487,6 +536,19 @@ int orthoguard_tier1(struct xdp_md *ctx)
 							     &key);
 			og_compute_features18(suspect_st, lan_st,
 					      cfg->bidirectional_mode, feat);
+			/* Phase 4A capture after stats update, before the
+			 * enforce drop / tier2 escalation below; shares the
+			 * feat[] computed above. Emission does not affect
+			 * the verdict/drop behaviour. */
+			og_capture_horizon_if_needed(cfg, &key, suspect_st,
+						     feat, bank, ts);
+			if (suspect_st->ever_flagged &&
+			    suspect_st->pkt_count >= cfg->min_pkts_to_eval &&
+			    cfg->enforce_mode == 1) {
+				if (met)
+					met->tier1_fast_drop++;
+				return XDP_DROP;
+			}
 			return og_escalate_to_tier2(ctx, met, &key, feat,
 						    suspect_st, bank,
 						    OG_TIER1_REASON_NONE,
@@ -569,18 +631,15 @@ int orthoguard_tier1(struct xdp_md *ctx)
 
 	og_update_flow_stats(st, pkt_len, ts, tcp_flags);
 
-	/* Step C: below the evaluation threshold the packet passes on
-	 * the fast path. At or above it, latch the eval/flag counters
-	 * (unique_flows_eval on the first eval of this flow,
+	/* Step C: features are computed first (shared by capture and
+	 * eval) so Phase 4A horizon capture can run after the stats
+	 * update and before eval/drop logic, including horizons below
+	 * min_pkts_to_eval. Below the evaluation threshold the packet
+	 * then passes unevaluated and counts sub_threshold_pass (never
+	 * tier1_fast_pass). At or above it, latch the eval/flag
+	 * counters (unique_flows_eval on the first eval of this flow,
 	 * flow_flag_latched when the flow was already flagged before
-	 * this eval entry), compute features, and run tier1 unless
-	 * forced into tier2. */
-	if (st->pkt_count < cfg->min_pkts_to_eval) {
-		if (met)
-			met->tier1_fast_pass++;
-		return XDP_PASS;
-	}
-
+	 * this eval entry) and run tier1 unless forced into tier2. */
 	{
 		__s64 feat[18];
 		struct og_lan_reply_state *lan_st = NULL;
@@ -590,6 +649,21 @@ int orthoguard_tier1(struct xdp_md *ctx)
 		__u32 node_idx = 0;
 		int visit;
 
+		if (bank > 1)
+			bank = 1;
+		/* Canonical-key lookup, as in the suspect path. */
+		if (cfg->bidirectional_mode == 1)
+			lan_st = bpf_map_lookup_elem(&lan_reply_map, &key);
+		og_compute_features18(st, lan_st, cfg->bidirectional_mode, feat);
+
+		og_capture_horizon_if_needed(cfg, &key, st, feat, bank, ts);
+
+		if (st->pkt_count < cfg->min_pkts_to_eval) {
+			if (met)
+				met->sub_threshold_pass++;
+			return XDP_PASS;
+		}
+
 		if (!st->ever_evaluated) {
 			st->ever_evaluated = 1;
 			if (met)
@@ -598,13 +672,8 @@ int orthoguard_tier1(struct xdp_md *ctx)
 		if (latched_before && met)
 			met->flow_flag_latched++;
 
-		if (bank > 1)
-			bank = 1;
-		/* Canonical-key lookup, as in the suspect path. */
-		if (cfg->bidirectional_mode == 1)
-			lan_st = bpf_map_lookup_elem(&lan_reply_map, &key);
-		og_compute_features18(st, lan_st, cfg->bidirectional_mode, feat);
-
+		/* bank/lan_st/feat were computed above (shared with
+		 * capture) before the sub-threshold return. */
 		if (cfg->force_tier2_mode == 1) {
 			st->tier_state = OG_TIER_STATE_SUSPECT_ESCALATED;
 			if (bpf_map_update_elem(&suspect_flow_map, &key, st,

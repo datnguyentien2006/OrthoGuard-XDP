@@ -1,0 +1,34 @@
+===== phase4a-build-check: make clean && make all (WSL2) =====
+Sat Dec 12 09:15:16 +07 2026
+rm -f data_plane/vanilla_xdp.bpf.o data_plane/xdp_pass_noop.bpf.o data_plane/orthoguard_tier1.bpf.o data_plane/orthoguard_tier2.bpf.o data_plane/orthoguard_lan_rx.bpf.o data_plane/og_loader data_plane/c_tree_eval data_plane/c_og_eval
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/vanilla_xdp.bpf.c -o data_plane/vanilla_xdp.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/xdp_pass_noop.bpf.c -o data_plane/xdp_pass_noop.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_tier1.bpf.c -o data_plane/orthoguard_tier1.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_tier2.bpf.c -o data_plane/orthoguard_tier2.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_lan_rx.bpf.c -o data_plane/orthoguard_lan_rx.bpf.o
+gcc -O2 -Wall -Wextra -Werror  data_plane/og_loader.c -o data_plane/og_loader -lbpf  -lelf -lz
+gcc -O2 -Wall -Wextra -Werror data_plane/c_tree_eval.c -o data_plane/c_tree_eval
+gcc -O2 -Wall -Wextra -Werror data_plane/c_og_eval.c -o data_plane/c_og_eval
+BUILD_ALL_DONE
+total 592
+drwxrwxrwx 1 usertiendat usertiendat    512 Dec 12  2026 .
+drwxrwxrwx 1 usertiendat usertiendat    512 Dec 12 07:20 ..
+-rwxrwxrwx 1 usertiendat usertiendat      0 Dec 12 01:22 .gitkeep
+-rwxrwxrwx 1 usertiendat usertiendat  21008 Dec 12  2026 c_og_eval
+-rwxrwxrwx 1 usertiendat usertiendat  13909 Dec 12 06:57 c_og_eval.c
+-rwxrwxrwx 1 usertiendat usertiendat  16744 Dec 12  2026 c_tree_eval
+-rwxrwxrwx 1 usertiendat usertiendat   7883 Dec 12 02:36 c_tree_eval.c
+-rwxrwxrwx 1 usertiendat usertiendat   8297 Dec 12 06:11 common_defs.h
+-rwxrwxrwx 1 usertiendat usertiendat  19342 Dec 12 08:34 og_common.h
+-rwxrwxrwx 1 usertiendat usertiendat  92088 Dec 12  2026 og_loader
+-rwxrwxrwx 1 usertiendat usertiendat 140758 Dec 12 09:14 og_loader.c
+-rwxrwxrwx 1 usertiendat usertiendat   5990 Dec 12 06:23 orthoguard_lan_rx.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  18800 Dec 12 09:15 orthoguard_lan_rx.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat  22164 Dec 12 08:35 orthoguard_tier1.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  77864 Dec 12 09:15 orthoguard_tier1.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat   8683 Dec 12 06:21 orthoguard_tier2.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  59920 Dec 12 09:15 orthoguard_tier2.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat   9059 Dec 12 06:11 vanilla_xdp.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  34416 Dec 12 09:15 vanilla_xdp.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat    462 Dec 12 01:55 xdp_pass_noop.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat   4552 Dec 12 09:15 xdp_pass_noop.bpf.o

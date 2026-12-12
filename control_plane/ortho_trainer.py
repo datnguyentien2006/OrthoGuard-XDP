@@ -96,58 +96,156 @@ def _trunc_div10(total):
     return -((-total) // 10)
 
 
-def _best_split(X, y, allowed, lam, robust, min_samples_leaf):
+def family_sample_weights(families, y):
+    """Per-row family-balanced weights (float64) summing to n.
+
+    families is a per-row array of str labels (benign_normal,
+    benign_3g, slowloris, http_flood, tls_c2, ...); benign_* rows are
+    expected to have y == 0. Total weight is split evenly: benign
+    rows get n/2 in total and attack rows get n/2 in total (if one
+    side is absent its share goes to the other side so the sum stays
+    n). Within benign, benign_3g gets share 0.375 and benign_normal
+    0.625 of the benign total; if a benign family is absent its share
+    redistributes to the other benign family (so with no benign_3g
+    rows, benign_normal gets the whole benign half). Any other
+    benign_* label is counted in the benign_normal bucket. Within
+    attack, each present attack family gets an equal share of the
+    attack half (absent attack families are skipped and shares are
+    renormalized over the present families). Per-row weight is
+    family_target_total / family_count. Multiple horizon snapshots
+    of the same flow (pkt_count 5/6/8/12/20) are ordinary rows here.
+    """
+    fams = [str(f) for f in list(families)]
+    yy = np.asarray(y, dtype=np.int64).reshape(-1)
+    n = int(len(yy))
+    if n == 0:
+        return np.zeros((0,), dtype=np.float64)
+    if len(fams) != n:
+        raise ValueError("families/y length mismatch")
+    weights = np.zeros((n,), dtype=np.float64)
+    benign_idx = np.nonzero(yy == 0)[0]
+    attack_idx = np.nonzero(yy == 1)[0]
+    # Side totals: halves when both sides present, else all to present.
+    if len(benign_idx) and len(attack_idx):
+        benign_total = n / 2.0
+        attack_total = n / 2.0
+    elif len(benign_idx):
+        benign_total = float(n)
+        attack_total = 0.0
+    else:
+        benign_total = 0.0
+        attack_total = float(n)
+    # Benign buckets: benign_3g vs benign_normal (other benign_* -> normal).
+    def _benign_bucket(fam):
+        return "benign_3g" if fam == "benign_3g" else "benign_normal"
+    if len(benign_idx) and benign_total > 0:
+        buckets = {}
+        for i in benign_idx:
+            buckets.setdefault(_benign_bucket(fams[int(i)]), []).append(int(i))
+        has_3g = "benign_3g" in buckets
+        has_norm = "benign_normal" in buckets
+        targets = {}
+        if has_3g and has_norm:
+            targets["benign_3g"] = 0.375 * benign_total
+            targets["benign_normal"] = 0.625 * benign_total
+        elif has_3g:
+            targets["benign_3g"] = benign_total
+        else:
+            targets["benign_normal"] = benign_total
+        for key, idxs in buckets.items():
+            per = targets[key] / float(len(idxs))
+            for i in idxs:
+                weights[i] = per
+    if len(attack_idx) and attack_total > 0:
+        buckets = {}
+        for i in attack_idx:
+            buckets.setdefault(fams[int(i)], []).append(int(i))
+        per_family = attack_total / float(len(buckets))
+        for key, idxs in buckets.items():
+            per = per_family / float(len(idxs))
+            for i in idxs:
+                weights[i] = per
+    return weights.astype(np.float64, copy=False)
+
+
+def _best_split(X, y, allowed, lam, robust, min_samples_leaf, sample_weight=None):
     n = len(y)
     if n == 0:
         return None
-    total1 = int(y.sum())
-    parent_gini = _gini(n, total1)
+    # Weighted counts when sample_weight is given (benign purity and
+    # Gini use weight sums); min_samples_leaf/min_samples_split keep
+    # applying to RAW row counts. With sample_weight=None weights are
+    # all 1.0 and results are identical to the unweighted path.
+    if sample_weight is None:
+        w = np.ones((n,), dtype=np.float64)
+    else:
+        w = np.asarray(sample_weight, dtype=np.float64).reshape(-1)
+        if len(w) != n:
+            raise ValueError("sample_weight length mismatch")
+    total_w = float(w.sum())
+    if total_w <= 0:
+        return None
+    total1 = float((w * y.astype(np.float64)).sum())
+    total1_raw = int(y.sum())
+    parent_gini = _gini(total_w, total1)
     best = None  # (score, gain, feature, tau)
-    atk_all = np.sort(X[y == 1]) if total1 > 0 else None
+    atk_all = np.sort(X[y == 1]) if total1_raw > 0 else None
     for j in sorted(allowed):
         vals = X[:, j]
         order = np.argsort(vals, kind="mergesort")
         sv = vals[order]
         sy = y[order].astype(np.int64)
-        cum1 = np.cumsum(sy)
+        sw = w[order]
+        cum1 = np.cumsum(sw * sy.astype(np.float64))
+        cumw = np.cumsum(sw)
         bounds = np.nonzero(sv[:-1] < sv[1:])[0]
         if len(bounds) == 0:
             continue
         left_n = (bounds + 1).astype(np.float64)
+        left_w = cumw[bounds].astype(np.float64)
         left1 = cum1[bounds].astype(np.float64)
         right_n = float(n) - left_n
+        right_w = float(total_w) - left_w
         right1 = float(total1) - left1
-        valid = (left_n >= min_samples_leaf) & (right_n >= min_samples_leaf)
+        valid = ((left_n >= min_samples_leaf) & (right_n >= min_samples_leaf)
+                 & (left_w > 0) & (right_w > 0))
         if not np.any(valid):
             continue
         taus = sv[bounds].astype(np.int64)
-        if robust and total1 > 0:
-            atk = np.sort(X[y == 1, j].astype(np.int64))
+        if robust and total1_raw > 0:
+            atk_mask = (y == 1)
+            atk_vals = X[atk_mask, j].astype(np.int64)
+            atk_w = w[atk_mask]
+            atk_order = np.argsort(atk_vals, kind="mergesort")
+            atk = atk_vals[atk_order]
+            atk_pref = np.concatenate(([0.0], np.cumsum(atk_w[atk_order])))
             eps_up = EPS_UP[j]
             eps_down = EPS_DOWN[j]
+            # Moved ATTACK WEIGHTS in the danger band (searchsorted on
+            # sorted attack feature values + prefix weight sums).
             moved_from_left = (
-                np.searchsorted(atk, taus, side="right")
-                - np.searchsorted(atk, taus - eps_up, side="right"))
+                atk_pref[np.searchsorted(atk, taus, side="right")]
+                - atk_pref[np.searchsorted(atk, taus - eps_up, side="right")])
             moved_from_right = (
-                np.searchsorted(atk, taus + eps_down, side="right")
-                - np.searchsorted(atk, taus, side="right"))
-            benign_purity_left = (left_n - left1) / np.maximum(left_n, 1)
-            benign_purity_right = (right_n - right1) / np.maximum(right_n, 1)
+                atk_pref[np.searchsorted(atk, taus + eps_down, side="right")]
+                - atk_pref[np.searchsorted(atk, taus, side="right")])
+            benign_purity_left = (left_w - left1) / np.maximum(left_w, 1e-12)
+            benign_purity_right = (right_w - right1) / np.maximum(right_w, 1e-12)
             benign_is_right = benign_purity_right > benign_purity_left
             left1_p = np.where(benign_is_right,
                                left1 - moved_from_left,
                                left1 + moved_from_right)
-            left1_p = np.clip(left1_p, 0, left_n)
+            left1_p = np.clip(left1_p, 0, left_w)
         else:
             left1_p = left1
         right1_p = float(total1) - left1_p
         # Gini per child (vectorized).
         def _gini_arr(nn, n1):
-            p = np.where(nn > 0, n1 / np.maximum(nn, 1), 0.0)
+            p = np.where(nn > 0, n1 / np.maximum(nn, 1e-12), 0.0)
             return 2.0 * p * (1.0 - p)
-        gl = _gini_arr(left_n, left1_p)
-        gr = _gini_arr(right_n, right1_p)
-        weighted = (left_n * gl + right_n * gr) / float(n)
+        gl = _gini_arr(left_w, left1_p)
+        gr = _gini_arr(right_w, right1_p)
+        weighted = (left_w * gl + right_w * gr) / float(total_w)
         gain = parent_gini - weighted
         score = gain * (COST_BY_INDEX[j] ** lam)
         score = np.where(valid, score, -np.inf)
@@ -180,28 +278,43 @@ class CostAwareRobustTree:
         self.depth_edges_ = 0
         self.n_nodes_ = 0
 
-    def fit(self, X, y):
+    def fit(self, X, y, sample_weight=None):
         X = np.asarray(X, dtype=np.int64)
         y = np.asarray(y, dtype=np.int64).reshape(-1)
         if X.ndim != 2 or X.shape[1] != NUM_FEATURES:
             raise ValueError("X must have shape (n, 18)")
         if len(y) != len(X) or len(y) == 0:
             raise ValueError("X/y length mismatch or empty")
+        if sample_weight is None:
+            sw_all = np.ones((len(y),), dtype=np.float64)
+        else:
+            sw_all = np.asarray(sample_weight, dtype=np.float64).reshape(-1)
+            if len(sw_all) != len(y):
+                raise ValueError("sample_weight length mismatch")
+            if np.any(sw_all < 0):
+                raise ValueError("sample_weight must be non-negative")
+        self.sample_weight_ = sw_all if sample_weight is not None else None
         counter = [0]
 
-        def build(Xs, ys, depth, pre_counted=False):
+        def build(Xs, ys, ws, depth, pre_counted=False):
             if not pre_counted:
                 counter[0] += 1
             node = {"feature_id": 0, "is_leaf": 1, "threshold": 0,
                     "left": None, "right": None,
-                    "n": int(len(ys)), "n_attack": int(ys.sum())}
+                    "n": int(len(ys)), "n_attack": int(ys.sum()),
+                    "w_n": float(ws.sum()),
+                    "w_attack": float(ws[ys == 1].sum()) if len(ys) else 0.0}
+            # min_samples_split applies to RAW row counts (len(ys)).
             if (depth >= self.max_depth_edges
                     or len(ys) < self.min_samples_split
                     or counter[0] + 2 > self.max_nodes
-                    or len(np.unique(ys)) < 2):
+                    or len(np.unique(ys)) < 2
+                    or node["w_attack"] <= 0
+                    or node["w_n"] - node["w_attack"] <= 0):
                 return node
             best = _best_split(Xs, ys, self.allowed_features, self.lam,
-                               self.robust, self.min_samples_leaf)
+                               self.robust, self.min_samples_leaf,
+                               sample_weight=ws)
             if best is None or best[1] < self.min_gain:
                 return node
             _, _, j, tau = best
@@ -215,11 +328,11 @@ class CostAwareRobustTree:
             # Reserve both children against the budget up front so
             # max_nodes is a hard cap even when the left subtree is deep.
             counter[0] += 2
-            node["left"] = build(Xs[left_mask], ys[left_mask], depth + 1, pre_counted=True)
-            node["right"] = build(Xs[~left_mask], ys[~left_mask], depth + 1, pre_counted=True)
+            node["left"] = build(Xs[left_mask], ys[left_mask], ws[left_mask], depth + 1, pre_counted=True)
+            node["right"] = build(Xs[~left_mask], ys[~left_mask], ws[~left_mask], depth + 1, pre_counted=True)
             return node
 
-        nested = build(X, y, 0)
+        nested = build(X, y, sw_all, 0)
         flat = []
 
         def flatten(nd):
@@ -230,7 +343,9 @@ class CostAwareRobustTree:
                          "left_child": 0, "right_child": 0,
                          "threshold": int(nd["threshold"]),
                          "n": int(nd["n"]),
-                         "n_attack": int(nd["n_attack"])})
+                         "n_attack": int(nd["n_attack"]),
+                         "w_n": float(nd.get("w_n", float(nd["n"]))),
+                         "w_attack": float(nd.get("w_attack", float(nd["n_attack"])))})
             if not nd["is_leaf"]:
                 li = flatten(nd["left"])
                 ri = flatten(nd["right"])
@@ -250,6 +365,27 @@ class CostAwareRobustTree:
             return 0
         return 1 + max(CostAwareRobustTree._depth(nd["left"]),
                        CostAwareRobustTree._depth(nd["right"]))
+
+
+def _tier1_leaf_index(nodes, feat):
+    """Leaf index reached within TIER1_MAX_VISITS, or -1 on exhaustion."""
+    if not nodes:
+        return -1
+    idx = 0
+    for _ in range(TIER1_MAX_VISITS):
+        if idx < 0 or idx >= len(nodes):
+            return -1
+        node = nodes[idx]
+        if int(node.get("is_leaf", 0)):
+            return int(idx)
+        fid = int(node.get("feature_id", 0))
+        if fid < 0 or fid >= NUM_FEATURES:
+            return -1
+        if int(feat[fid]) <= int(node.get("threshold", 0)):
+            idx = int(node.get("left_child", 0))
+        else:
+            idx = int(node.get("right_child", 0))
+    return -1
 
 
 def eval_tier1_nodes(nodes, feat):
@@ -418,16 +554,37 @@ class OrthoGuardTrainer:
         self.tier1_nodes = []
         self.tier2_by_expert = {0: [], 1: [], 2: []}
         self.stats_ = {}
+        self.sample_weight_ = None
+        self.min_pkts_to_eval_ = 4
+        self.tier2_threshold_ = 0
+        self.calibration_ = None
 
     def _expert_subsets(self):
         e2 = [9, 10, 11, 14, 15, 16, 17] if self.bidir else [9, 10, 11, 14, 12, 13]
         return [[0, 1, 2, 3, 4, 12], [5, 6, 7, 8, 13, 0], e2]
 
-    def fit(self, X, y, expert_ids=None):
+    def fit(self, X, y, expert_ids=None, families=None, sample_weight=None):
         X = np.asarray(X, dtype=np.int64).copy()
         y = np.asarray(y, dtype=np.int64).reshape(-1)
         if X.ndim != 2 or X.shape[1] != NUM_FEATURES:
             raise ValueError("X must have shape (n, 18)")
+        if len(y) != len(X):
+            raise ValueError("X/y length mismatch")
+        weights = None
+        if sample_weight is not None:
+            weights = np.asarray(sample_weight, dtype=np.float64).reshape(-1)
+            if len(weights) != len(X):
+                raise ValueError("sample_weight length mismatch")
+            if np.any(weights < 0):
+                raise ValueError("sample_weight must be non-negative")
+        elif families is not None:
+            weights = family_sample_weights(families, y)
+        self.sample_weight_ = weights
+        weighted = weights is not None
+        # A fresh fit invalidates any prior calibration defaults.
+        self.min_pkts_to_eval_ = 4
+        self.tier2_threshold_ = 0
+        self.calibration_ = None
         if not self.bidir:
             X[:, 15] = 0
             X[:, 16] = 0
@@ -437,12 +594,17 @@ class OrthoGuardTrainer:
             max_depth_edges=3, allowed_features=list(range(NUM_FEATURES)),
             lam=self.lam, robust=True, min_gain=self.min_gain,
             min_samples_leaf=self.tier1_min_samples_leaf, max_nodes=32)
-        t1.fit(X, y)
+        t1.fit(X, y, sample_weight=weights)
         for node in t1.nodes_:
             if int(node["is_leaf"]):
                 n = int(node["n"])
                 na = int(node["n_attack"])
-                p_atk = (na / float(n)) if n else 0.0
+                if weighted:
+                    wn = float(node.get("w_n", float(n)))
+                    wa = float(node.get("w_attack", float(na)))
+                    p_atk = (wa / wn) if wn > 0 else 0.0
+                else:
+                    p_atk = (na / float(n)) if n else 0.0
                 p_ben = 1.0 - p_atk
                 if p_ben >= TIER1_P_BENIGN and n >= TIER1_N_MIN:
                     node["leaf_class"] = 0
@@ -464,14 +626,19 @@ class OrthoGuardTrainer:
                 max_depth_edges=9, allowed_features=list(subset),
                 lam=self.lam, robust=True, min_gain=self.min_gain,
                 min_samples_leaf=5, max_nodes=1024)
-            tree.fit(X, y)
+            tree.fit(X, y, sample_weight=weights)
             glob_nodes = []
             for node in tree.nodes_:
                 gn = dict(node)
                 if int(node["is_leaf"]):
                     n = int(node["n"])
                     na = int(node["n_attack"])
-                    p = (na / float(n)) if n else 0.0
+                    if weighted:
+                        wn = float(node.get("w_n", float(n)))
+                        wa = float(node.get("w_attack", float(na)))
+                        p = (wa / wn) if wn > 0 else 0.0
+                    else:
+                        p = (na / float(n)) if n else 0.0
                     gn["leaf_class"] = 1 if p > 0.5 else 0
                     gn["leaf_score"] = _leaf_score(p)
                 else:
@@ -485,6 +652,7 @@ class OrthoGuardTrainer:
             "tier1_depth_edges": int(t1.depth_edges_),
             "expert_nodes": [len(self.tier2_by_expert[e]) for e in range(3)],
             "bidir": int(self.bidir),
+            "weighted": bool(weighted),
         }
         return self
 
@@ -525,6 +693,265 @@ class OrthoGuardTrainer:
         return eval_tier2_all(self.tier2_by_expert, feat, expert_id,
                               sticky, threshold)
 
-    def predict_cascade(self, feat, expert_id, sticky=20, threshold=0):
+    def _cascade_predict_calibrated(self, feat, expert_id, min_pkts, threshold):
+        """Cascade final label for calibration: rows with pkt_count
+        below min_pkts are never evaluated live and predict benign
+        (0); evaluated rows go tier1 leaf0->0, leaf1->1, leaf2->tier2
+        consensus with the given vote threshold (sticky=20)."""
+        if int(feat[0]) < int(min_pkts):
+            return 0
+        t1 = eval_tier1_nodes(self.tier1_nodes, feat)
+        if t1 == 0:
+            return 0
+        if t1 == 1:
+            return 1
+        soft = eval_tier2_all(self.tier2_by_expert, feat, expert_id, 20, threshold)
+        return int(soft["is_attack"])
+
+    def calibrate(self, X_val, y_val, families_val, expert_ids_val, alpha_fpr=0.03):
+        """FPR-constrained calibration of tier1 purity + min_pkts and
+        tier2 vote threshold on validation rows. Assumes fit() done.
+        Tier1 labeling thresholds use TRAIN leaf stats stored on the
+        fitted tier1 nodes (weighted purity when fit was weighted,
+        else raw; identical when unweighted since w_n==n). Rows with
+        pkt_count < chosen min_pkts are unevaluated: they predict
+        benign and are excluded from FPR/recall numerators and
+        denominators (only evaluated rows count)."""
+        if self.tier1_tree is None or not self.tier1_nodes:
+            raise ValueError("calibrate requires a fitted trainer")
+        Xv = np.asarray(X_val, dtype=np.int64)
+        yv = np.asarray(y_val, dtype=np.int64).reshape(-1)
+        if Xv.ndim != 2 or Xv.shape[1] != NUM_FEATURES:
+            raise ValueError("X_val must have shape (n, 18)")
+        n_val = int(len(yv))
+        if len(Xv) != n_val or len(Xv) == 0:
+            raise ValueError("X_val/y_val length mismatch or empty")
+        fams = [str(f) for f in list(families_val)]
+        if len(fams) != n_val:
+            raise ValueError("families_val length mismatch")
+        if expert_ids_val is None:
+            exps = np.zeros((n_val,), dtype=np.int64)
+        else:
+            exps = np.asarray(expert_ids_val, dtype=np.int64).reshape(-1)
+            if len(exps) != n_val:
+                raise ValueError("expert_ids_val length mismatch")
+        alpha_fpr = float(alpha_fpr)
+        weighted = self.sample_weight_ is not None
+        nodes = self.tier1_nodes
+        # Precompute per-row tier1 leaf info (max 4 visits; exhaustion -> -1).
+        leaf_idx = []
+        for i in range(n_val):
+            leaf_idx.append(_tier1_leaf_index(nodes, Xv[i]))
+
+        def _leaf_purity(idx):
+            nd = nodes[idx]
+            n_raw = int(nd.get("n", 0))
+            if weighted:
+                wn = float(nd.get("w_n", float(n_raw)))
+                wa = float(nd.get("w_attack", float(nd.get("n_attack", 0))))
+                p_atk = (wa / wn) if wn > 0 else 0.0
+            else:
+                na = int(nd.get("n_attack", 0))
+                p_atk = (na / float(n_raw)) if n_raw else 0.0
+            return p_atk, 1.0 - p_atk, n_raw
+
+        def _label_for(idx, p):
+            if idx < 0 or idx >= len(nodes):
+                return 2
+            nd = nodes[idx]
+            if not int(nd.get("is_leaf", 0)):
+                return 2
+            p_atk, p_ben, n_raw = _leaf_purity(idx)
+            if p_ben >= p and n_raw >= TIER1_N_MIN:
+                return 0
+            if p_atk >= p and n_raw >= TIER1_N_MIN:
+                return 1
+            return 2
+
+        # --- Tier1 sweep: symmetric p x min_pkts in SPEED ---
+        tier1_candidates = []
+        for p in (0.90, 0.95, 0.97, 0.99):
+            for min_pkts in (5, 6):
+                evaluated = Xv[:, 0] >= min_pkts
+                eval_clean = evaluated & (yv == 0)
+                n_eval_clean = int(eval_clean.sum())
+                fastpass = 0
+                fastdrop = 0
+                escalate = 0
+                for i in range(n_val):
+                    if not eval_clean[i]:
+                        continue
+                    c = _label_for(leaf_idx[i], p)
+                    if c == 0:
+                        fastpass += 1
+                    elif c == 1:
+                        fastdrop += 1
+                    else:
+                        escalate += 1
+                fpr_fd = (fastdrop / float(n_eval_clean)) if n_eval_clean else 0.0
+                offload = (fastpass / float(n_eval_clean)) if n_eval_clean else 0.0
+                tier1_candidates.append({
+                    "p": float(p), "min_pkts": int(min_pkts),
+                    "evaluated_clean": n_eval_clean,
+                    "fastpass": int(fastpass), "fastdrop": int(fastdrop),
+                    "escalate": int(escalate),
+                    "fastdrop_fpr": float(fpr_fd),
+                    "offload_eval": float(offload),
+                    "feasible": bool(fpr_fd <= 0.01),
+                })
+        feasible_t1 = [c for c in tier1_candidates if c["feasible"]]
+        if feasible_t1:
+            # Max offload; tie-break higher p, then smaller min_pkts.
+            chosen_t1 = sorted(feasible_t1,
+                                 key=lambda c: (-c["offload_eval"], -c["p"], c["min_pkts"]))[0]
+            feasible_tier1 = True
+        else:
+            chosen_t1 = sorted(tier1_candidates,
+                                 key=lambda c: (c["fastdrop_fpr"], -c["offload_eval"], -c["p"], c["min_pkts"]))[0]
+            feasible_tier1 = False
+        chosen_p = float(chosen_t1["p"])
+        chosen_min_pkts = int(chosen_t1["min_pkts"])
+        # Apply chosen labeling to tier1 nodes (mutate leaf_class).
+        for idx, nd in enumerate(nodes):
+            if int(nd.get("is_leaf", 0)):
+                nd["leaf_class"] = _label_for(idx, chosen_p)
+            else:
+                nd["leaf_class"] = 0
+        self.min_pkts_to_eval_ = chosen_min_pkts
+
+        # --- Tier2 threshold sweep (sticky=20) ---
+        # Precompute per-row cascade components under chosen labeling:
+        # tier1 class and (for escalated evaluated rows) tier2 weighted
+        # score. Equivalent to _cascade_predict_calibrated per threshold:
+        # sub-threshold -> 0, leaf0 -> 0, leaf1 -> 1, leaf2 -> score>=t.
+        tier1_cls = []
+        tier2_score = []
+        for i in range(n_val):
+            if int(Xv[i, 0]) < chosen_min_pkts:
+                tier1_cls.append(2)
+                tier2_score.append(None)
+                continue
+            c = eval_tier1_nodes(nodes, Xv[i])
+            tier1_cls.append(int(c))
+            if c == 2:
+                soft = eval_tier2_all(self.tier2_by_expert, Xv[i], int(exps[i]), 20, 0)
+                tier2_score.append(int(soft["weighted_score"]))
+            else:
+                tier2_score.append(None)
+
+        evaluated_mask = Xv[:, 0] >= chosen_min_pkts
+        # Vectorized equivalent of _cascade_predict_calibrated per
+        # threshold: unevaluated -> 0, tier1 leaf0 -> 0, leaf1 -> 1,
+        # escalate -> tier2 weighted score >= thr (sticky=20 above).
+        fams_arr = np.array(fams, dtype=object)
+        t1_arr = np.array(tier1_cls, dtype=np.int64)
+        score_arr = np.array(
+            [s if s is not None else 0 for s in tier2_score], dtype=np.int64)
+        esc_mask = evaluated_mask & (t1_arr == 2)
+        base_pred = evaluated_mask & (t1_arr == 1)
+        idx_normal = np.nonzero(
+            evaluated_mask & (yv == 0) & (fams_arr == "benign_normal"))[0]
+        idx_3g = np.nonzero(
+            evaluated_mask & (yv == 0) & (fams_arr == "benign_3g"))[0]
+        idx_attack = np.nonzero(evaluated_mask & (yv == 1))[0]
+        # Per-family reporting over every attack family in val (0.0
+        # when a family has no evaluated rows).
+        attack_families_present = []
+        idx_by_fam = {}
+        for i in range(n_val):
+            if int(yv[i]) == 1 and fams[i] not in idx_by_fam:
+                attack_families_present.append(fams[i])
+                idx_by_fam[fams[i]] = np.nonzero(
+                    evaluated_mask & (yv == 1) & (fams_arr == fams[i]))[0]
+        tier2_candidates = []
+        for thr in range(-200, 301, 5):
+            pred = base_pred | (esc_mask & (score_arr >= int(thr)))
+            fpr_n = (float(pred[idx_normal].sum()) / float(len(idx_normal))) if len(idx_normal) else 0.0
+            fpr_3g = (float(pred[idx_3g].sum()) / float(len(idx_3g))) if len(idx_3g) else 0.0
+            per_fam = {}
+            atk_numer = 0
+            for fam in attack_families_present:
+                idx = idx_by_fam[fam]
+                num = int(pred[idx].sum()) if len(idx) else 0
+                per_fam[fam] = (num / float(len(idx))) if len(idx) else 0.0
+                atk_numer += num
+            atk_denom = int(len(idx_attack))
+            recall = (atk_numer / float(atk_denom)) if atk_denom else 0.0
+            tier2_candidates.append({
+                "threshold": int(thr),
+                "fpr_normal": float(fpr_n), "fpr_3g": float(fpr_3g),
+                "evaluated_normal": int(len(idx_normal)),
+                "evaluated_3g": int(len(idx_3g)),
+                "attack_recall": float(recall),
+                "evaluated_attack": int(atk_denom),
+                "per_family_recall": dict(per_fam),
+                "feasible": bool(fpr_n <= alpha_fpr and fpr_3g <= alpha_fpr),
+            })
+        feasible_t2 = [c for c in tier2_candidates if c["feasible"]]
+        if feasible_t2:
+            chosen_t2 = sorted(feasible_t2,
+                                 key=lambda c: (-c["attack_recall"], c["threshold"]))[0]
+            feasible_tier2 = True
+        else:
+            chosen_t2 = sorted(tier2_candidates,
+                                 key=lambda c: (max(c["fpr_normal"], c["fpr_3g"]),
+                                                -c["attack_recall"], c["threshold"]))[0]
+            feasible_tier2 = False
+        chosen_thr = int(chosen_t2["threshold"])
+        self.tier2_threshold_ = chosen_thr
+
+        # Val summary under chosen (p, min_pkts).
+        def _clean_summary(fam):
+            ev = 0
+            fp = 0
+            fd = 0
+            esc = 0
+            for i in range(n_val):
+                if not evaluated_mask[i] or int(yv[i]) != 0 or fams[i] != fam:
+                    continue
+                ev += 1
+                c = tier1_cls[i]
+                if c == 0:
+                    fp += 1
+                elif c == 1:
+                    fd += 1
+                else:
+                    esc += 1
+            return {"evaluated": int(ev), "fastpass": int(fp),
+                    "fastdrop": int(fd), "escalate": int(esc),
+                    "fpr_fastdrop": (fd / float(ev)) if ev else 0.0}
+
+        base = {
+            "min_pkts_to_eval": chosen_min_pkts,
+            "tier1_p_ben": chosen_p,
+            "tier1_p_atk": chosen_p,
+            "tier2_vote_threshold": chosen_thr,
+            "sticky_weight_x10": 20,
+            "feasible_tier1": bool(feasible_tier1),
+            "feasible_tier2": bool(feasible_tier2),
+            "val": {
+                "clean_normal": _clean_summary("benign_normal"),
+                "clean_3g": _clean_summary("benign_3g"),
+                "attack_recall": float(chosen_t2["attack_recall"]),
+                "per_family_recall": dict(chosen_t2["per_family_recall"]),
+            },
+        }
+        self.calibration_ = dict(base)
+        self.calibration_["tier1_candidates"] = tier1_candidates
+        self.calibration_["tier2_candidates"] = tier2_candidates
+        return base
+
+    def predict_cascade(self, feat, expert_id, sticky=None, threshold=None):
+        # Stored calibration defaults: min_pkts_to_eval_ (4 before
+        # calibration, 5/6 after) and tier2_threshold_ (0 before
+        # calibration). Explicit sticky/threshold args override.
+        # Sub-threshold rows return (2, 0, None, 0): not-evaluated pass
+        # (class slot 2 is a documented sentinel here, final label 0).
+        if sticky is None:
+            sticky = 20
+        if threshold is None:
+            threshold = int(getattr(self, "tier2_threshold_", 0))
+        if int(feat[0]) < int(getattr(self, "min_pkts_to_eval_", 4)):
+            return (2, 0, None, 0)
         return predict_cascade_nodes(self.tier1_nodes, self.tier2_by_expert,
                                      feat, expert_id, sticky, threshold)
