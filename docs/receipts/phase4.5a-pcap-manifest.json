@@ -19,7 +19,7 @@
       "packet_count": 75356,
       "sha256": "e09df1ac62d9753ed2360373915427432292192dc06e20572e45716a2932c8ce",
       "size_bytes": 16753738,
-      "source": "download",
+      "source": "disk-cache",
       "source_url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Normal-18/2017-09-05_capture-win4.pcap",
       "status": "ok",
       "tcp_count": 21378,
@@ -36,7 +36,20 @@
       "status": "ok",
       "tcp_count": 448,
       "udp_count": 49
+    },
+    {
+      "filename": "real_malware_ctu_tcp.pcap",
+      "icmp_count": 664,
+      "packet_count": 322505,
+      "sha256": "b89cd5931f62d87ceff266568c97c6e36e56dd0330813cacadbc14a6c5576a36",
+      "size_bytes": 58266506,
+      "source": "download",
+      "source_url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-42/botnet-capture-20110810-neris.pcap",
+      "status": "ok",
+      "tcp_count": 196799,
+      "tcp_verified_ge_2000": true,
+      "udp_count": 56079
     }
   ],
-  "generated_at": "2026-12-12T09:25:30.023995Z"
+  "generated_at": "2026-12-12T10:19:07.358575Z"
 }

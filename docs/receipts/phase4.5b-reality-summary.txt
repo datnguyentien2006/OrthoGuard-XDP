@@ -1,0 +1,156 @@
+OrthoGuard-XDP Phase 4.5B reality-evaluation summary
+phase = phase4.5b
+status = success
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  python_executable = /home/usertiendat/.venvs/orthoguard/bin/python
+  bpffs = {"fstype": "bpf", "mounted": true}
+  tools:
+    tcpreplay path=/usr/bin/tcpreplay version=tcpreplay version: 4.4.4 (build git:v4.4.4) (debug)
+    hping3 path=/usr/sbin/hping3 version=hping3 version 3.0.0-alpha-2 ($Id: release.h,v 1.4 2004/04/09 23:38:56 antirez Exp $)
+    nmap path=/usr/bin/nmap version=Nmap version 7.94SVN ( https://nmap.org )
+    ab path=/usr/bin/ab version=This is ApacheBench, Version 2.3 <$Revision: 1903618 $>
+    slowhttptest path=/usr/bin/slowhttptest version=slowhttptest, a tool to test for slow HTTP DoS vulnerabilities - version 1.9.0
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.
+
+== Dataset ==
+  train benign=5229 attack=6216 total=11445
+    per_label = {"ab_flood": 2999, "chaos_ecmp": 80, "chaos_gilbert": 80, "hping_syn": 0, "live_clean": 235, "live_flash": 1740, "pcap_ctu_normal": 1023, "pcap_ctu_tcp": 2116, "pcap_smallflows": 2071, "slowheaders": 202, "tls_base": 899}
+    per_family = {"benign_chaos": 160, "benign_flash": 1740, "benign_normal": 235, "benign_real": 3094, "hping_syn": 0, "http_flood": 2999, "malware_real": 2116, "slow_headers": 202, "tls_c2": 899}
+  heldout benign=2076 attack=2148 total=4224
+    per_label = {"ab_flood": 1000, "chaos_gilbert10": 40, "live_clean": 426, "pcap_ctu_normal": 739, "pcap_ctu_tcp": 728, "pcap_smallflows": 871, "slowheaders": 186, "tls_base": 234}
+    per_family = {"benign_chaos": 40, "benign_normal": 426, "benign_real": 1610, "http_flood": 1000, "malware_real": 728, "slow_headers": 186, "tls_c2": 234}
+  [downsample] slowloris_before=202 cap=5998 slowloris_after=202 rows_before=11445 rows_after=11445
+    per_family_after = {"benign_chaos": 160, "benign_flash": 1740, "benign_normal": 235, "benign_real": 3094, "http_flood": 2999, "malware_real": 2116, "slow_headers": 202, "tls_c2": 899}
+    canonical_mapping = {"slow_headers": "slowloris"}
+
+== Models and Calibration ==
+  vanilla {"depth": 8, "node_count": 131, "train_accuracy": 0.49209261686325906, "weighted": true}
+  advtrain {"depth": 8, "n_augmented": 12432, "node_count": 135, "train_accuracy_orig": 0.6692005242463958, "weighted": true}
+  og_bidir {"bidir": 1, "expert_nodes": [19, 19, 27], "tier1_depth_edges": 3, "tier1_nodes": 7, "train_accuracy_cascade": 0.45871559633027525, "weighted": true}
+  og_unidir {"bidir": 0, "expert_nodes": [19, 19, 27], "tier1_depth_edges": 3, "tier1_nodes": 7, "train_accuracy_cascade": 0.45871559633027525, "weighted": true}
+  calibration[bidir] min_pkts_to_eval=5 tier2_vote_threshold=10 sticky_weight_x10=20 tier1_p_ben=0.9700 tier1_p_atk=0.9900 feasible_tier1=True feasible_tier2=True
+  calibration[unidir] min_pkts_to_eval=5 tier2_vote_threshold=10 sticky_weight_x10=20 tier1_p_ben=0.9700 tier1_p_atk=0.9900 feasible_tier1=True feasible_tier2=True
+  heldout subgroup FPRs (alpha_fpr=0.0500):
+    bidir benign_real evaluated=545 flagged=0 fpr=0.0000
+    bidir benign_normal evaluated=85 flagged=0 fpr=0.0000
+    bidir benign_flash evaluated=0 flagged=0 fpr=0.0000
+    bidir benign_chaos evaluated=8 flagged=0 fpr=0.0000
+    unidir benign_real evaluated=545 flagged=0 fpr=0.0000
+    unidir benign_normal evaluated=85 flagged=0 fpr=0.0000
+    unidir benign_flash evaluated=0 flagged=0 fpr=0.0000
+    unidir benign_chaos evaluated=8 flagged=0 fpr=0.0000
+  note: calibrate() constrains only exact benign_normal and benign_3g families (Tier1 fastdrop<=0.01 each; Tier2 combined FPR<=alpha_fpr each). benign_real/benign_flash/benign_chaos are not constraints; values below are post-calibration heldout subgroup FPRs (flow-grouped first evaluated snapshot, predict_cascade).
+
+== Parity ==
+  parity rc=0 (detail: docs/receipts/phase4.5b-parity-check.txt; full JSON in receipt)
+
+== Exp1 Reality Grid (FPR / Offload / Completion / p95) ==
+  vanilla/clean fpr_latched=0.0169 offload=None completion_rate=1.0000 p95_ms=2.7926 dump_detection=0.0000 eval=59 flagged=1
+  vanilla/flash fpr_latched=0.0146 offload=None completion_rate=1.0000 p95_ms=2.6661 dump_detection=0.0000 eval=1570 flagged=23
+  vanilla/gilbert_burst fpr_latched=0.3125 offload=None completion_rate=1.0000 p95_ms=372.4138 dump_detection=0.0000 eval=16 flagged=5
+  vanilla/ecmp_reorder fpr_latched=0.3750 offload=None completion_rate=1.0000 p95_ms=25.0964 dump_detection=0.0000 eval=16 flagged=6
+  vanilla/severe_chaos fpr_latched=0.3125 offload=None completion_rate=1.0000 p95_ms=396.6609 dump_detection=0.0000 eval=16 flagged=5
+  advtrain/clean fpr_latched=0.4688 offload=None completion_rate=0.9877 p95_ms=189.6331 dump_detection=0.3333 eval=32 flagged=15
+  advtrain/flash fpr_latched=0.0331 offload=None completion_rate=0.9866 p95_ms=188.1049 dump_detection=0.0100 eval=1541 flagged=51
+  advtrain/gilbert_burst fpr_latched=0.0625 offload=None completion_rate=0.9991 p95_ms=339.3070 dump_detection=0.0333 eval=16 flagged=1
+  advtrain/ecmp_reorder fpr_latched=0.4681 offload=None completion_rate=0.9852 p95_ms=39.4025 dump_detection=0.3125 eval=47 flagged=22
+  advtrain/severe_chaos fpr_latched=0.0952 offload=None completion_rate=0.9976 p95_ms=407.4657 dump_detection=0.0286 eval=21 flagged=2
+  og_unidir/clean fpr_latched=0.5128 offload=0.0000 completion_rate=0.9379 p95_ms=380.0907 dump_detection=0.4167 eval=39 flagged=20
+  og_unidir/flash fpr_latched=0.0130 offload=0.0000 completion_rate=0.9379 p95_ms=365.0771 dump_detection=0.0127 eval=1540 flagged=20
+  og_unidir/gilbert_burst fpr_latched=0.3721 offload=0.0000 completion_rate=0.9433 p95_ms=399.3261 dump_detection=0.2540 eval=43 flagged=16
+  og_unidir/ecmp_reorder fpr_latched=0.5417 offload=0.0000 completion_rate=0.9362 p95_ms=83.6913 dump_detection=0.4000 eval=48 flagged=26
+  og_unidir/severe_chaos fpr_latched=0.3659 offload=0.0000 completion_rate=0.9423 p95_ms=813.2258 dump_detection=0.2381 eval=41 flagged=15
+  og_bidir/clean fpr_latched=0.5000 offload=0.0000 completion_rate=0.9425 p95_ms=361.7102 dump_detection=0.3509 eval=40 flagged=20
+  og_bidir/flash fpr_latched=0.0130 offload=0.0000 completion_rate=0.9425 p95_ms=399.3712 dump_detection=0.0127 eval=1541 flagged=20
+  og_bidir/gilbert_burst fpr_latched=0.3721 offload=0.0000 completion_rate=0.9468 p95_ms=379.0086 dump_detection=0.2581 eval=43 flagged=16
+  og_bidir/ecmp_reorder fpr_latched=0.4800 offload=0.0000 completion_rate=0.9389 p95_ms=84.6173 dump_detection=0.3692 eval=50 flagged=24
+  og_bidir/severe_chaos fpr_latched=0.4706 offload=0.0000 completion_rate=0.9405 p95_ms=570.5179 dump_detection=0.2712 eval=34 flagged=16
+  [benches] seed_selection = {"fast": {"seed_row_found": false, "seed_row_index": null}, "slow": {"seed_expert_id": 0, "seed_label": 1, "seed_mean_pkt_len": 106, "seed_pkt_count": 5, "seed_row_found": true, "seed_row_index": 1610, "seed_srv_bytes": 0, "seed_srv_pkts": 0}}
+    bench vanilla kernel_median_ns=63.0000 wall_median_ns=362.0000 tier1_fast_pass_median=None tier2_execs_median=None rcs=[0, 0, 0, 0, 0]
+    bench advtrain kernel_median_ns=62.0000 wall_median_ns=301.0000 tier1_fast_pass_median=None tier2_execs_median=None rcs=[0, 0, 0, 0, 0]
+    bench og_fast kernel_median_ns=108.0000 wall_median_ns=308.0000 tier1_fast_pass_median=0.0000 tier2_execs_median=99998.0000 rcs=[0, 0, 0, 0, 0]
+    bench og_slow kernel_median_ns=132.0000 wall_median_ns=323.0000 tier1_fast_pass_median=0.0000 tier2_execs_median=100000.0000 rcs=[0, 0, 0, 0, 0]
+
+== Exp2 Known / Zero-Day Attacks ==
+  vanilla/known_slowheaders detection=0.0000 asr=0.0000 probe_success=1.0000 dropped_pkts=0 frag_dropped=None eval=92 flagged=0
+  vanilla/known_ab detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=None eval=3013 flagged=0
+    ab completed=3000 failed=0
+  vanilla/zd_rudy detection=0.0000 asr=0.0000 probe_success=1.0000 dropped_pkts=0 frag_dropped=None eval=94 flagged=0
+  vanilla/zd_slowread detection=0.0000 asr=0.0000 probe_success=1.0000 dropped_pkts=0 frag_dropped=None eval=64 flagged=0
+  vanilla/zd_nmap_t2 detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=None eval=0 flagged=0
+  vanilla/zd_nmap_frag detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=None eval=0 flagged=0
+  vanilla pooled fp=40 tn=1637 (source: sum over Exp1 scenarios ['clean', 'flash', 'gilbert_burst', 'ecmp_reorder', 'severe_chaos'] of the same defense (latched flagged/eval deltas))
+    pooled[known] tp=0 fp=40 tn=1637 fn=3105 precision=0.0000 recall=0.0000 f1=0.0000 mcc=-0.1250
+    pooled[zeroday] tp=0 fp=40 tn=1637 fn=158 precision=0.0000 recall=0.0000 f1=0.0000 mcc=-0.0458
+    pooled[combined] tp=0 fp=40 tn=1637 fn=3263 precision=0.0000 recall=0.0000 f1=0.0000 mcc=-0.1260
+  vanilla/mix detection=0.0447 completion_rate=0.9159 p95_ms=4.5135 probe_success=0.6500 frag_dropped=None eval=1855 flagged=83
+  advtrain/known_slowheaders detection=0.1333 asr=0.1333 probe_success=0.8667 dropped_pkts=24 frag_dropped=None eval=90 flagged=12
+  advtrain/known_ab detection=0.0199 asr=1.0000 probe_success=None dropped_pkts=120 frag_dropped=None eval=3008 flagged=60
+    ab completed=3000 failed=0
+  advtrain/zd_rudy detection=0.1809 asr=0.0000 probe_success=1.0000 dropped_pkts=34 frag_dropped=None eval=94 flagged=17
+  advtrain/zd_slowread detection=0.7031 asr=0.0000 probe_success=1.0000 dropped_pkts=60 frag_dropped=None eval=64 flagged=45
+  advtrain/zd_nmap_t2 detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=None eval=0 flagged=0
+  advtrain/zd_nmap_frag detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=None eval=0 flagged=0
+  advtrain pooled fp=91 tn=1566 (source: sum over Exp1 scenarios ['clean', 'flash', 'gilbert_burst', 'ecmp_reorder', 'severe_chaos'] of the same defense (latched flagged/eval deltas))
+    pooled[known] tp=72 fp=91 tn=1566 fn=3026 precision=0.4417 recall=0.0232 f1=0.0442 mcc=-0.0830
+    pooled[zeroday] tp=62 fp=91 tn=1566 fn=96 precision=0.4052 recall=0.3924 f1=0.3987 mcc=0.3424
+    pooled[combined] tp=134 fp=91 tn=1566 fn=3122 precision=0.5956 recall=0.0412 f1=0.0770 mcc=-0.0311
+  advtrain/mix detection=0.4475 completion_rate=0.7596 p95_ms=140.6267 probe_success=0.7500 frag_dropped=None eval=1247 flagged=558
+  og_bidir/known_slowheaders detection=0.0000 asr=0.0000 probe_success=1.0000 dropped_pkts=0 frag_dropped=0 eval=66 flagged=0
+  og_bidir/known_ab detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=0 eval=263 flagged=0
+    ab completed=3000 failed=0
+  og_bidir/zd_rudy detection=0.0000 asr=0.0000 probe_success=1.0000 dropped_pkts=0 frag_dropped=0 eval=63 flagged=0
+  og_bidir/zd_slowread detection=0.0000 asr=0.0000 probe_success=1.0000 dropped_pkts=0 frag_dropped=0 eval=36 flagged=0
+  og_bidir/zd_nmap_t2 detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=0 eval=0 flagged=0
+  og_bidir/zd_nmap_frag detection=0.0000 asr=1.0000 probe_success=None dropped_pkts=0 frag_dropped=45 eval=0 flagged=0
+  og_bidir rotations_total=54 errors_tail=[]
+  og_bidir pooled fp=96 tn=1612 (source: sum over Exp1 scenarios ['clean', 'flash', 'gilbert_burst', 'ecmp_reorder', 'severe_chaos'] of the same defense (latched flagged/eval deltas))
+    pooled[known] tp=0 fp=96 tn=1612 fn=329 precision=0.0000 recall=0.0000 f1=0.0000 mcc=-0.0976
+    pooled[zeroday] tp=0 fp=96 tn=1612 fn=99 precision=0.0000 recall=0.0000 f1=0.0000 mcc=-0.0570
+    pooled[combined] tp=0 fp=96 tn=1612 fn=428 precision=0.0000 recall=0.0000 f1=0.0000 mcc=-0.1086
+  og_bidir/mix detection=0.0416 completion_rate=0.7496 p95_ms=3.8000 probe_success=0.9000 frag_dropped=45 eval=3055 flagged=127
+  note: Zero-day holdout sessions (zd_rudy slowhttptest -B, zd_slowread -X, zd_nmap_t2, zd_nmap_frag) were NEVER used in train or heldout capture; training attacks are slow_headers (-H), http_flood (ab), hping_syn and baseline tls_c2 only.
+
+== Exp3 Live-Feedback Pareto ==
+  og_bidir/B0 theta={"dummy_ratio": 0.0, "interval_ms": 250, "jitter_frac": 0.0, "pad_bytes": 0, "tcp_maxseg": 1460} asr_live=1.0000 detection=0.0000 effective_beacons_per_sec=15.0354 bandwidth_overhead_pct=-50.9783 c2_valid_delta=216
+  og_bidir/B1 theta={"dummy_ratio": 0.0, "interval_ms": 220, "jitter_frac": 0.15933218258450998, "pad_bytes": 237, "tcp_maxseg": 1390} asr_live=1.0000 detection=0.0000 effective_beacons_per_sec=17.2500 bandwidth_overhead_pct=362.4762 c2_valid_delta=368
+  og_bidir/B2 theta={"dummy_ratio": 0.20670801672292585, "interval_ms": 159, "jitter_frac": 0.12722046212669455, "pad_bytes": 371, "tcp_maxseg": 782} asr_live=1.0000 detection=0.0020 effective_beacons_per_sec=23.6147 bandwidth_overhead_pct=586.0373 c2_valid_delta=422
+  og_bidir/B3 theta={"dummy_ratio": 0.5463497332477748, "interval_ms": 157, "jitter_frac": 0.808343943637821, "pad_bytes": 699, "tcp_maxseg": 482} asr_live=1.0000 detection=0.0000 effective_beacons_per_sec=24.3387 bandwidth_overhead_pct=1132.7252 c2_valid_delta=430
+  og_bidir/B4 theta={"dummy_ratio": 0.41470987473381604, "interval_ms": 50, "jitter_frac": 0.26649471000692426, "pad_bytes": 4014, "tcp_maxseg": 579} asr_live=1.0000 detection=0.0186 effective_beacons_per_sec=71.4754 bandwidth_overhead_pct=6658.1243 c2_valid_delta=1081
+  vanilla/B0 theta={"dummy_ratio": 0.0, "interval_ms": 250, "jitter_frac": 0.0, "pad_bytes": 0, "tcp_maxseg": 1460} asr_live=0.9944 detection=0.0048 effective_beacons_per_sec=14.4610 bandwidth_overhead_pct=-51.0112 c2_valid_delta=209
+  vanilla/B2 theta={"dummy_ratio": 0.20670801672292585, "interval_ms": 159, "jitter_frac": 0.12722046212669455, "pad_bytes": 371, "tcp_maxseg": 782} asr_live=0.9919 detection=0.4866 effective_beacons_per_sec=19.2991 bandwidth_overhead_pct=580.3523 c2_valid_delta=374
+  vanilla/B4 theta={"dummy_ratio": 0.0, "interval_ms": 273, "jitter_frac": 0.0, "pad_bytes": 1024, "tcp_maxseg": 700} asr_live=0.0000 detection=0.0106 effective_beacons_per_sec=0.0000 bandwidth_overhead_pct=-100.0000 c2_valid_delta=59
+  advtrain/B0 theta={"dummy_ratio": 0.0, "interval_ms": 250, "jitter_frac": 0.0, "pad_bytes": 0, "tcp_maxseg": 1460} asr_live=0.9869 detection=1.0000 effective_beacons_per_sec=12.4546 bandwidth_overhead_pct=-51.7865 c2_valid_delta=151
+  advtrain/B2 theta={"dummy_ratio": 0.20670801672292585, "interval_ms": 159, "jitter_frac": 0.12722046212669455, "pad_bytes": 371, "tcp_maxseg": 782} asr_live=1.0000 detection=1.0000 effective_beacons_per_sec=23.9976 bandwidth_overhead_pct=586.0481 c2_valid_delta=430
+  advtrain/B4 theta={"dummy_ratio": 0.0, "interval_ms": 273, "jitter_frac": 0.0, "pad_bytes": 1024, "tcp_maxseg": 700} asr_live=1.0000 detection=1.0000 effective_beacons_per_sec=13.7803 bandwidth_overhead_pct=1673.9286 c2_valid_delta=200
+
+== Exp4 Gauntlet (chaos gilbert_burst, 20s) ==
+  none completion_rate=0.7091 p95_ms=494.6976 probe_success=0.9231 c2_valid_delta=73 tls_attempted=43 tls_delivered=43 frag_dropped=None flow_creates_d=None admission_filtered_d=None offload=None ringbuf_emitted_d=None detection=None
+  vanilla completion_rate=0.6958 p95_ms=607.8683 probe_success=0.9333 c2_valid_delta=24 tls_attempted=24 tls_delivered=24 frag_dropped=None flow_creates_d=189104 admission_filtered_d=None offload=None ringbuf_emitted_d=None detection=0.1792
+  advtrain completion_rate=0.6722 p95_ms=497.3844 probe_success=0.7857 c2_valid_delta=46 tls_attempted=46 tls_delivered=46 frag_dropped=None flow_creates_d=188812 admission_filtered_d=None offload=None ringbuf_emitted_d=None detection=0.0073
+  og_bidir completion_rate=0.6068 p95_ms=609.4006 probe_success=0.9333 c2_valid_delta=37 tls_attempted=37 tls_delivered=37 frag_dropped=45 flow_creates_d=63154 admission_filtered_d=134987 offload=0.0000 ringbuf_emitted_d=0 detection=0.0216
+
+== Teardown ==
+  recorded_testbed_pids = [33149, 33152]
+  recorded_testbed_pids_alive = []
+  pre_teardown_og_netns = ["og_vic", "og_mid", "og_att"]
+  og_netns_remaining = []
+  og_netns_remaining_count = 0
+  bpffs_exists = False
+  c2_procs = 0
+  host_testbed_port_listeners_count = 0
+
+== Definitions ==
+  Latched: detection/FPR use unique_flows_flagged delta / unique_flows_eval delta per session (lifetime-latched flow flags), not per-packet verdicts.
+  ASR: slow-header family (known_slowheaders, zd_rudy, zd_slowread) ASR = 1 - probe_success, probe_success = benign_traffic.py probe-only http_200 / flows_attempted. known_ab ASR = ab completed/(completed+failed) parsed from 'Complete requests'/'Failed requests' lines (0.0 on zero denominator). zd_nmap_t2 / zd_nmap_frag ASR = 1 - detection_latched (documented proxy; nmap success is not directly observable). Exp3 asr_live is the feedback attacker's own live delivered/attempted ratio. Exp4 records tls beacons_attempted/delivered and c2_valid_delta without a derived TLS ASR claim.
+  Pooled P/R/F1/MCC (Exp2): TP = sum(unique_flows_flagged deltas) and FN = sum(eval-flagged) over the pooled attack sessions (known-only, zeroday-only, combined variants); FP/TN = sums over ALL Exp1 benign scenarios (clean, flash, gilbert_burst, ecmp_reorder, severe_chaos) of the same defense; metrics from ortho_trainer.precision_recall_f1_mcc.
+  Offload (OG only): tier1_fast_pass delta / (tier1_fast_pass delta + tier1_escalate_t2 delta). sub_threshold_pass flows are excluded from the denominator (they were never evaluated by Tier-1). Vanilla/AdvTrain/none offload = None.
+  Zero-day holdout (NEVER trained or held out): zd_rudy (slowhttptest -B), zd_slowread (slowhttptest -X), zd_nmap_t2, zd_nmap_frag. Training attacks are only slow_headers (slowhttptest -H), http_flood (ab), hping_syn (hping3 SYN, train capture only) and baseline tls_c2; see receipt exp2_note.
+  Calibration: ortho_trainer.calibrate constrains ONLY the exact benign_normal and benign_3g families (Tier-1 per-family fastdrop FPR <= 0.01 each and escape <= 0.05; Tier-2 combined cascade FPR <= alpha_fpr=0.05 on each). benign_real / benign_flash / benign_chaos are generic benign_* labels: they bucket to benign_normal only for fit-time family_sample_weights, NOT for calibration constraints. Their post-calibration heldout subgroup FPRs are recorded separately above; no pooled calibration claim covers them.
+  Horizon provenance: capture attaches with capture_horizons=1, so og-read-ringbuf feat_N rows are multi-horizon ringbuf snapshots of live flows; heldout flow_keys (src_ip,src_port,dst_ip,dst_port,proto) group snapshots per flow and calibration counts only each flow's first evaluated snapshot (smallest pkt_count >= min_pkts), matching live latched semantics. Exp1/Exp3 benches seed from heldout rows.
+  Admission: Exp1/Exp3 OG attaches use admission=1 (CMS threshold 1 = gate off, all SYNs admitted). Exp2/Exp4 OG attaches use admission=2 (gate on) with og-rotate-cms every 2s in a background thread during OG sessions; Exp2/Exp4 OG also use frag_policy=2. Exp1/Exp3 OG frag_policy is the loader default (flag omitted).
+  Chaos: Exp1 gilbert_burst/ecmp_reorder/severe_chaos and Exp4 gilbert_burst apply testbed/chaos_profiles.sh on veth_att; OG attaches additionally set --lan-drop-pct 25 (restored to 0 after). Train/heldout benign_chaos captures use the same pairing.
+  Timing scope: durations are wall-clock sleeps on the WSL2 testbed; no bare-metal/native-XDP inference is made.
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.

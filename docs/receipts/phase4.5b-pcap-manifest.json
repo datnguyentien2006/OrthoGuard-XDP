@@ -1,0 +1,19 @@
+{
+  "citation": "Stratosphere Laboratory MCFP datasets (CTU-Normal / CTU-Malware-Capture-Botnet), https://mcfp.felk.cvut.cz/publicDatasets/ ; Tcpreplay sample captures https://tcpreplay.appneta.com/ (smallFlows.pcap)",
+  "files": [
+    {
+      "filename": "real_malware_ctu_tcp.pcap",
+      "icmp_count": 664,
+      "packet_count": 322505,
+      "sha256": "b89cd5931f62d87ceff266568c97c6e36e56dd0330813cacadbc14a6c5576a36",
+      "size_bytes": 58266506,
+      "source": "download",
+      "source_url": "https://mcfp.felk.cvut.cz/publicDatasets/CTU-Malware-Capture-Botnet-42/botnet-capture-20110810-neris.pcap",
+      "status": "ok",
+      "tcp_count": 196799,
+      "tcp_verified_ge_2000": true,
+      "udp_count": 56079
+    }
+  ],
+  "generated_at": "2026-12-12T10:19:07.358575Z"
+}

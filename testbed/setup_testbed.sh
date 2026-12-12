@@ -11,6 +11,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OG_DIR="/tmp/og_testbed"
 CERT_DIR="/tmp/og_testbed/certs"
 NGINX_DIR="/tmp/og_testbed/nginx"
+WWW_DIR="/tmp/og_testbed/www"
 
 # 0) Idempotent re-setup: best-effort teardown of any previous testbed.
 if [ -f "$REPO_ROOT/testbed/teardown_testbed.sh" ]; then
@@ -30,7 +31,12 @@ echo "[setup] bpffs:"
 findmnt /sys/fs/bpf || echo "[setup] WARNING: /sys/fs/bpf not mounted after mount attempt"
 
 # 1) Runtime directories. Everything lives under /tmp/og_testbed.
-mkdir -p "$NGINX_DIR" "$CERT_DIR"
+mkdir -p "$NGINX_DIR" "$CERT_DIR" "$WWW_DIR/assets"
+
+# 1b) Phase 4.5B static asset profiles under the nginx www root
+# (idempotent; generated before the nginx start in step 5).
+[ -s "$WWW_DIR/assets/medium.bin" ] || head -c 51200 /dev/zero > "$WWW_DIR/assets/medium.bin"
+[ -s "$WWW_DIR/assets/large.bin" ] || head -c 262144 /dev/zero > "$WWW_DIR/assets/large.bin"
 
 # 2) Self-signed victim certificate (idempotent).
 if [ ! -s "$CERT_DIR/victim.crt" ] || [ ! -s "$CERT_DIR/victim.key" ]; then

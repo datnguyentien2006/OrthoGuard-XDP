@@ -7,11 +7,15 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 4.5A executed; Phase 4.5B not started.** Phases 0–4B as before,
-> plus Phase 4.5A (real public PCAP acquisition + provenance, third-party
-> attack tools, rotating 2-bank CMS, IPv4 ihl/fragmentation hardening,
-> wildcard-victim PCAP mode, LAN asymmetric-drop injection, tc-netem
-> chaos profiles).
+> **Phase 4.5B executed; Phase 5 not started.** Phases 0–4.5A as before,
+> plus Phase 4.5B (TCP-heavy real malware PCAP, tier1 ingress-only
+> restriction, multi-profile benign + live-feedback adaptive attacker,
+> mixed PCAP+chaos training, third-party zero-day and skewed
+> base-rate evaluation, live Pareto study, multi-vector chaos gauntlet).
+> Phase 4.5A (below in history) added real public PCAP acquisition +
+> provenance, third-party attack tools, rotating 2-bank CMS, IPv4
+> ihl/fragmentation hardening, wildcard-victim PCAP mode, LAN
+> asymmetric-drop injection, and tc-netem chaos profiles.
 > All live runs are **WSL2 with generic/SKB XDP on `veth`**
 > — no native-XDP or line-rate claim is made (Standing Rule 9).
 > Design and evidence discipline:
@@ -56,6 +60,11 @@ scripts/env_probe.sh            read-only host probe (Phase 0)
 scripts/fetch_real_pcaps.sh     real public PCAP fetcher (Phase 4.5A, .pcap only)
 testbed/chaos_profiles.sh       tc-netem chaos profiles for og_att (Phase 4.5A)
 experiments/run_phase45a_verify.py  Phase 4.5A Tests 4.5A-1..4 (PCAP/CMS/frag/chaos)
+experiments/run_phase45b_reality.py Phase 4.5B mixed training + Exp 4.5B-1..4
+attack_engine/live_multi_benign.py  multi-profile benign + flash/noise (4.5B)
+attack_engine/live_feedback_attacker.py live closed-loop adaptive TLS (4.5B)
+control_plane/test_phase45b_trainer.py ingress-tier1/MCC units + parity (4.5B)
+models/phase45b/                 mixed-corpus trained models + calibration + heldout
 datasets/                       real PCAPs (git-ignored; see datasets/README.md)
 docs/project-memory.md          canonical architecture + 9 Anti-Paperware Standing Rules
 docs/receipts/                  evidence receipts (see below)
@@ -100,6 +109,10 @@ and `/tmp/og_testbed/`; only the two RQ1 receipts are committed evidence.
 | `docs/receipts/phase4.5a-pcap-manifest.json` | Phase 4.5A PCAP provenance manifest (URLs, SHA256, sizes, counts) |
 | `docs/receipts/phase4.5a-verify.json` | Phase 4.5A full structured receipt (Tests 4.5A-1..4, teardown) |
 | `docs/receipts/phase4.5a-summary.txt` | Phase 4.5A human-readable summary + definitions + Rule 9 disclaimer |
+| `docs/receipts/phase4.5b-pcap-manifest.json` | Phase 4.5B TCP-heavy malware PCAP provenance (Botnet-42 Neris) |
+| `docs/receipts/phase4.5b-parity-check.txt` | Phase 4.5B parity re-check (unit + 4224 held-out rows x4 models) |
+| `docs/receipts/phase4.5b-reality-eval.json` | Phase 4.5B full structured receipt (capture, training, Exp 4.5B-1..4, teardown) |
+| `docs/receipts/phase4.5b-reality-summary.txt` | Phase 4.5B human-readable summary + definitions + Rule 9 disclaimer |
 
 From the Phase 0.5 receipt: clang/LLVM 18.1.3, libbpf 1.3.0
 (`pkg-config`), `/usr/include/bpf/bpf_helpers.h`, nginx 1.24.0, ethtool 6.7,
@@ -460,6 +473,78 @@ All numbers from `docs/receipts/phase4.5a-summary.txt` / `.json`,
 - **Teardown verification:** recorded pids dead, 0 `og_*` netns, no
   `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 host testbed-port listeners.
 
+## Phase 4.5B reality results (Exp 4.5B-1..4) — largely negative, honestly reported
+
+All numbers from `docs/receipts/phase4.5b-reality-summary.txt` / `.json`
+and `phase4.5b-pcap-manifest.json` (models in `models/phase45b/`).
+
+- **TCP malware PCAP:** Botnet-42 Neris `botnet-capture-20110810-neris.pcap`,
+  58,266,506 B, sha256 `b89cd593…`, 322,505 pkts (TCP 196,799 /
+  UDP 56,079 / ICMP 664), `tcp_verified_ge_2000=true`.
+- **Dataset/models:** train benign 5,229 / attack 6,216 (real benign
+  3,094, flash 1,740, live normal 235, chaos 160; ab flood 2,999,
+  malware_real 2,116, tls 899, slow_headers 202, hping_syn **0 rows**),
+  heldout benign 2,076 / attack 2,148. Weighted train accuracy:
+  vanilla 0.4921, advtrain 0.6692, OG cascade 0.4587 (both) — the
+  mixed horizon corpus is barely separable. Calibration α=0.05:
+  both variants min_pkts 5 / threshold 10 / sticky 20, feasible.
+  Parity **4,224 rows, 0 mismatches ×4** (`phase4.5b-parity-check.txt`).
+  Exported bidir tier1 splits only on features {3,7,10} ⊂ 0..14 —
+  ingress restriction verified in-model (unit: both variants).
+- **Exp 4.5B-1 (FPR / offload / completion / p95):** **offload remains
+  0.0000 in every OG cell** (clean/flash/chaos) and og_fast bench
+  `seed_row_found=False` (tier2_execs 99,998): no tier1 leaf reaches
+  calibrated clear-benign purity on this corpus, so the ingress-only
+  restriction alone does NOT unlock live offload. Latched FPR:
+  vanilla clean 0.0169 (1/59), flash 0.0146, chaos 0.3125-0.3750
+  (eval 16 each); advtrain clean 0.4688 (15/32), flash 0.0331,
+  gilbert 0.0625, ecmp 0.4681, severe 0.0952;
+  og_unidir clean 0.5128 (20/39), flash 0.0130 (20/1540), chaos
+  0.3659-0.5417; og_bidir clean 0.5000 (20/40), flash 0.0130
+  (20/1541), gilbert 0.3721, ecmp 0.4800, severe 0.4706 (chaos eval
+  counts only 16-50 flows). Completion (live_multi): vanilla ~1.0000
+  clean, advtrain 0.9877 clean, OG 0.94 clean (enforcement drops
+  flagged benign flows); p95 clean vanilla 2.79 ms / advtrain
+  189.63 ms / OG 362-380 ms (flagged-flow drops stall downloads),
+  chaos p95 25-813 ms by defense/scenario.
+  Benches (kernel median ns): vanilla 63, advtrain 62, og_fast 108
+  (escalates), og_slow 132 (tier2_execs 100,000).
+- **Exp 4.5B-2 zero-day:** slowhttptest family (probe-based ASR =
+  1−probe_success): vanilla/OG detection 0.0000 everywhere (probe
+  1.0000, ASR 0.0000 — 30-60 conns do not saturate the 64-worker
+  victim, so ASR measures probe survival, not blocking); advtrain
+  detects zd_slowread 0.7031 (45/64) and zd_rudy 0.1809 yet probe
+  still 1.0000 (ASR 0.0000), known slowheaders 0.1333. nmap -T2/-f:
+  detection 0.0000, eval 0 (SYNs never reach min_pkts=5; ASR =
+  1−detection proxy = 1.0000; OG frag_dropped Δ45 under -f).
+  Known ab: ASR 1.0000 everywhere (3,000 completed); detection
+  vanilla/OG 0.0000, advtrain 0.0199 (120 dropped pkts).
+  Pooled (attack sessions vs all Exp1 benign): vanilla combined
+  MCC −0.1260; advtrain known MCC −0.0830, zeroday
+  P/R/F1/MCC 0.4052/0.3924/0.3987/+0.3424, combined −0.0311;
+  OG combined MCC −0.1086. Mix sessions (concurrency-20 benign):
+  completion vanilla 0.9159 / advtrain 0.7596 / OG 0.7496.
+- **Exp 4.5B-3 live-feedback Pareto (OG-Bidir):** B0 ASR 1.0000 det
+  0.0000 eff 15.04/s overhead −51.0%; B1 1.0000/0.0000/17.25/+362.5%
+  (mss1390 pad237); B2 1.0000/0.0020/23.61/+586.0% (mss782 pad371
+  dummy0.21); B3 1.0000/0.0000/24.34/+1132.7% (mss482 pad699);
+  B4 1.0000/0.0186/71.48/+6658.1% (mss579 pad4014 int50ms).
+  Vanilla B0 ASR 0.9944 det 0.0048; B2 det 0.4866 yet confirmation
+  ASR 0.9919; B4 ASR 0.0000 (live confirmation delivered 0/24, all
+  live beacons errored).
+  AdvTrain B0/B2/B4 det 1.0000 with confirmation ASR ~1 (per-beacon
+  new flows flag only after the single appdata packet is already
+  delivered — see Honesty).
+- **Exp 4.5B-4 gauntlet (20s):** completion none 0.7091 / vanilla
+  0.6958 / advtrain 0.6722 / OG 0.6068; probe 0.9231/0.9333/0.7857/
+  0.9333; C2 delivered (delta) 73/24/46/37 (evasive TLS not blocked
+  by any learned defense); OG frag_dropped Δ45, flow_creates Δ63,154
+  vs vanilla Δ189,104, admission_filtered Δ134,987 (rotating CMS),
+  ringbuf_emitted Δ0, offload 0.0000. Enforcement *reduces* benign
+  completion vs no-defense (false-flag drops under chaos).
+- **Teardown verification:** recorded pids dead, 0 `og_*` netns, no
+  `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 host testbed-port listeners.
+
 ## Honesty Lists
 
 ### Verified
@@ -527,10 +612,16 @@ All numbers from `docs/receipts/phase4.5a-summary.txt` / `.json`,
   p_atk 0.99, feasible tier1/tier2 on heldout) and all-zero teardown.
 - Phase 4.5A build is warning-clean (`phase4.5a-build-check.txt`); every
   Test 4.5A-1..4 number above matches `phase4.5a-summary.txt` / `.json`
-  (`status = success`) and `phase4.5a-pcap-manifest.json` (3/3 files
-  ok), including verifier counts (`phase4.5a-verifier-check.txt`:
+  (`status = success`) and `phase4.5a-pcap-manifest.json` (now 4/4
+  files ok; the 4th TCP entry was added in Phase 4.5B), including
+  verifier counts (`phase4.5a-verifier-check.txt`:
   tier1 3637/1479, tier2 5693/1303, lan_rx 538/290, vanilla 1222/516
   processed/nr insns) and all-zero teardown.
+- Phase 4.5B standalone parity re-check is 4224 rows / 0 mismatches for
+  all four mixed-corpus models (`phase4.5b-parity-check.txt`, incl.
+  units); every Exp 4.5B-1..4 number above matches
+  `phase4.5b-reality-summary.txt` / `.json` (`status = success`),
+  including tier1-ingress unit evidence and all-zero teardown.
 
 ### Unverified-or-Mock
 
@@ -650,19 +741,48 @@ All numbers from `docs/receipts/phase4.5a-summary.txt` / `.json`,
   counts (151-207 attempted under severe/gilbert profiles vs 23,702
   baseline) — read with p95 latency (1173-1623 ms) and attempt
   counts, not as loss immunity.
+- Phase 4.5B measured caveats (negative results reported plainly):
+  the tier1 ingress-only restriction is verified structurally (unit
+  allowed_features 0..14; exported bidir tier1 splits only on {3,7,10}) but
+  live offload is STILL 0.0000 everywhere and og_fast seed not found —
+  no tier1 leaf reaches calibrated clear-benign purity (p_ben 0.97)
+  on heldout or live flows, so we do NOT claim the fast-path is
+  unlocked. Mixed-corpus models are weak (weighted train accuracy
+  0.46-0.67; combined pooled MCC −0.13..−0.03, zeroday advtrain
+  +0.3424): heldout subgroup FPRs are 0.0000 (flow-grouped
+  first-eval snapshots) yet live clean FPR reaches 0.5128
+  (og_unidir) on small evaluated counts (clean evals 32-59 flows) —
+  snapshot/live distribution shift, disclosed. Calibration
+  constrains only exact benign_normal (benign_3g absent);
+  benign_real/flash/chaos subgroups are recorded, not constrained.
+  hping_syn contributed 0 training rows (single-SYN flows never
+  reach the pkt_count=5 horizon). Chaos-scenario eval counts are
+  tiny (16-50 flows) so those FPRs are noisy. Zero-day slowhttptest
+  cells in the first 4.5B run targeted closed port 80 and were
+  discarded; final receipts use :8080 (RUDY /upload, Slow-Read
+  /assets/large.bin) after QA caught the URLs. Zero-day slowhttptest
+  ASR 0.0000 means the probe survived (connections below the
+  64-worker saturation point), not that attacks were blocked;
+  nmap ASR is the documented 1-detection proxy with eval=0
+  (sub-threshold scans are never evaluated). Exp3 detection is
+  whole-run latched (includes probe rounds); advtrain det 1.0000
+  (B0/B2/B4) with confirmation ASR ~1 reflects per-beacon connection
+  churn (flag lands after the sole appdata packet). Files
+  attack_engine/live_multi_benign.py +
+  attack_engine/live_feedback_attacker.py were primary-authored
+  after two silent subagent drops (disclosed); primary also fixed
+  capture wildcard attach, :8080 tool URLs (victim listens on 8080,
+  not 80), and www asset paths between failed runs — final receipts
+  are from the successful run.
 
 ### Not-done-or-Blocked
 
-- Phase 4.5B (real-world mixed-PCAP training under chaos profiles,
-  third-party tool attack evaluation): **not started**. Phase 4.5A
-  verified the primitives live; no real-PCAP-trained model exists yet.
-- Phase 5+ (continual-learning poisoning with label-noise sweeps
-  and canary rollback, Tier-1 clear-leaf retraining so evaluated
-  clean traffic actually fast-paths live (seeded bench proves the
-  leaf exists only with srv features pre-populated), bidirectional
-  enforcement evaluation): **not started**. Phase 4B EoT is a
-  white-box budget sweep against the current models, not a
-  continual-update evaluation.
+- Phase 5 (continual-learning poisoning with label-noise sweeps and
+  canary rollback on top of the 4.5B mixed corpus, whose weak static
+  models motivate it; Tier-1 clear-leaf retraining so evaluated clean
+  traffic actually fast-paths live — 4.5B ingress-only restriction
+  alone did not unlock offload; bidirectional enforcement
+evaluation): **not started**.
 - Still missing on this host (per Phase 0.5 receipt): `bpftool` (not
   required by design), `wrk`/`hey` load generators, `perf`, `scapy`,
   `bcc`, LaTeX toolchain. Phase 1 agents therefore use stdlib socket code

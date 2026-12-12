@@ -455,6 +455,35 @@ def eval_tier2_all(nodes_by_expert, feat, expert_id, sticky=20, threshold=0):
             "expert_scores": scores, "expert_classes": clss}
 
 
+def precision_recall_f1_mcc(tp, fp, tn, fn):
+    """Precision/recall/F1/MCC from binary confusion counts.
+
+    Denominators: precision uses tp+fp (predicted positives),
+    recall uses tp+fn (actual positives), F1 is the harmonic mean
+    of precision and recall (0.0 when precision+recall == 0), and
+    MCC uses sqrt((tp+fp)(tp+fn)(tn+fp)(tn+fn)). Any zero
+    denominator yields 0.0 for that metric.
+    """
+    tp = float(tp)
+    fp = float(fp)
+    tn = float(tn)
+    fn = float(fn)
+    precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = (2.0 * precision * recall / (precision + recall)
+          if (precision + recall) > 0 else 0.0)
+    denom_sq = (tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
+    mcc = ((tp * tn - fp * fn) / math.sqrt(denom_sq)
+           if denom_sq > 0 else 0.0)
+    return {"precision": float(precision), "recall": float(recall),
+            "f1": float(f1), "mcc": float(mcc)}
+
+
+def mcc_from_counts(tp, fp, tn, fn):
+    """MCC float from tp/fp/tn/fn (0.0 on a zero denominator)."""
+    return float(precision_recall_f1_mcc(tp, fp, tn, fn)["mcc"])
+
+
 def predict_cascade_nodes(tier1_nodes, tier2_by_expert, feat, expert_id,
                           sticky=20, threshold=0):
     t1 = eval_tier1_nodes(tier1_nodes, feat)
@@ -631,8 +660,15 @@ class OrthoGuardTrainer:
             X[:, 16] = 0
             X[:, 17] = 0
         # Tier 1 (max 3 edges = 4 visits, eval bound in BPF).
+        # Phase 4.5B tier1 restricted to ingress features 0..14
+        # (15..17 bidirectional srv features excluded -- they are
+        # ~0 at live pkt_count=5 first evaluation and collapse
+        # under asymmetric routing; they remain available to
+        # Tier-2 expert 2 when bidir=1 via _expert_subsets).
+        # Backward-compat: exported tier1 CSV node feature ids
+        # remain global ids 0..14, loader/BPF unchanged.
         t1 = CostAwareRobustTree(
-            max_depth_edges=3, allowed_features=list(range(NUM_FEATURES)),
+            max_depth_edges=3, allowed_features=list(range(15)),
             lam=self.lam_t1, robust=True, min_gain=self.min_gain,
             min_samples_leaf=self.tier1_min_samples_leaf, max_nodes=32)
         t1.fit(X, y, sample_weight=weights)
