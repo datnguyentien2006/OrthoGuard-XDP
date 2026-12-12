@@ -1,0 +1,112 @@
+OrthoGuard-XDP Phase 5 RQ3 summary (Exp5A/5B/5C)
+phase = phase5-rq3
+status = success
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  python_executable = /home/usertiendat/.venvs/orthoguard/bin/python
+  taskset = ["taskset", "-c", "12-15"]
+  nproc = 16
+  taskset_pc_self = pid 777's current affinity list: 0-15
+  bpffs = {"fstype": "bpf", "mounted": true}
+  tools:
+    tcpreplay path=/usr/bin/tcpreplay version=tcpreplay version: 4.4.4 (build git:v4.4.4) (debug)
+    hping3 path=/usr/sbin/hping3 version=hping3 version 3.0.0-alpha-2 ($Id: release.h,v 1.4 2004/04/09 23:38:56 antirez Exp $)
+    nmap path=/usr/bin/nmap version=Nmap version 7.94SVN ( https://nmap.org )
+    ab path=/usr/bin/ab version=This is ApacheBench, Version 2.3 <$Revision: 1903618 $>
+    slowhttptest path=/usr/bin/slowhttptest version=slowhttptest, a tool to test for slow HTTP DoS vulnerabilities - version 1.9.0
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.
+
+== Wave0 (capture / train / calibrate / eval / bench) ==
+  train benign=2860 attack=4104 total=6964
+    per_label = {"ab_flood": 2998, "chaos_ecmp": 80, "chaos_gilbert": 80, "live_clean": 600, "live_flash": 2100, "slowheaders": 197, "tls_base": 909}
+    per_family = {"benign_chaos": 160, "benign_flash": 2100, "benign_normal": 600, "http_flood": 2998, "slow_headers": 197, "tls_c2": 909}
+  golden benign=2511 attack=0 total=2511
+    per_label = {"golden_chaos_ecmp": 40, "golden_chaos_gilbert": 40, "golden_clean": 470, "golden_flash": 1961}
+    per_family = {"benign_chaos": 80, "benign_flash": 1961, "benign_normal": 470}
+  [downsample] slowloris_before=197 cap=5996 slowloris_after=197 rows_before=6964 rows_after=6964
+  calibration[bidir] min_pkts_to_eval=5 tier2_vote_threshold=10 sticky_weight_x10=20 tier1_p_ben=0.9700 tier1_p_atk=0.9900 feasible_tier1=True feasible_tier2=True
+  subgroup benign_normal evaluated=94 flagged=0 fpr=0.0000
+  subgroup benign_flash evaluated=1592 flagged=0 fpr=0.0000
+  subgroup benign_chaos evaluated=16 flagged=0 fpr=0.0000
+  wave0_eval/clean probe_success=None asr=None detection_latched=0.0000 offload=0.0000 eval=88 flagged=0 completion=1.0000 p95_ms=1.6175
+  wave0_eval/chaos_gilbert probe_success=None asr=None detection_latched=0.0000 offload=0.0000 eval=16 flagged=0 completion=1.0000 p95_ms=345.9302
+  [benches] seed_selection = {"fast": {"seed_row_found": false, "seed_row_index": null}, "slow": {"seed_row_found": false, "seed_row_index": null}}
+    bench og_fast seed_found=False kernel_median_ns=96.0000 wall_median_ns=235.0000 tier1_fast_pass_median=0.0000 tier2_execs_median=99998.0000 rcs=[0, 0, 0, 0, 0]
+    bench og_slow seed_found=False kernel_median_ns=95.0000 wall_median_ns=245.0000 tier1_fast_pass_median=0.0000 tier2_execs_median=99998.0000 rcs=[0, 0, 0, 0, 0]
+
+== Exp5A Wave1 (undefended / enforcing / oracle / retrain / swap) ==
+  final_model_kind = wave0 active_bank=0
+  undefended_rudy_B probe_success=0.1000 asr=0.9000
+  undefended_slowread_X probe_success=0.1000 asr=0.9000
+  wave1/rudy_B asr=0.9000 probe_success=0.1000 detection_latched=0.0000 c2_valid_delta=0 ringbuf_emitted_delta=0 events_captured=1 telemetry{active=1 reading=0 by_status={"200": 19998, "408": 0, "499": 0, "5xx": 0, "other": 2, "total": 20000}} errors=[]
+  wave1/slowread_X asr=0.9000 probe_success=0.1000 detection_latched=0.0000 c2_valid_delta=0 ringbuf_emitted_delta=1 events_captured=1 telemetry{active=1 reading=0 by_status={"200": 19998, "408": 0, "499": 0, "5xx": 0, "other": 2, "total": 20000}} errors=[]
+  wave1/feedback_tls asr=1.0000 probe_success=None detection_latched=0.0000 c2_valid_delta=495 ringbuf_emitted_delta=25 events_captured=25 telemetry{active=1 reading=0 by_status={"200": 19998, "408": 0, "499": 0, "5xx": 0, "other": 2, "total": 20000}} errors=[]
+  oracle counts={"abstain": 0, "attack": 25, "benign": 2} abstain_fraction=0.0000 noise_flips=0 total_events=27 pool_counts={"attack": 25, "benign": 2, "per_family": {"benign_normal": 2, "tls_c2_zd": 25}, "total": 27}
+    oracle/feedback_tls counts={"abstain": 0, "attack": 25, "benign": 0} accepted=25 events=25
+    oracle/rudy_B counts={"abstain": 0, "attack": 0, "benign": 1} accepted=1 events=1
+    oracle/slowread_X counts={"abstain": 0, "attack": 0, "benign": 1} accepted=1 events=1
+  retrain decision=REJECT_ROLLBACK rc=0 module_form=direct script control_plane/continual_learner.py golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 failed_guards=["replay_recall"] retrain_ms=418.0840 canary_ms=63.1336
+  adaptation decision=REJECT_ROLLBACK final_kind=wave0 telemetry_ms=943.4813 retrain_ms=418.0840 canary_ms=63.1336 shadow_write_ms=None atomic_flip_us=None components_sum_s=1.4247 total_adapt_s=0.7655
+
+== Exp5A Wave2 + Wave1-vs-Wave2 ==
+  wave2_model_kind = wave0 decision = REJECT_ROLLBACK
+  wave2/exact_rudy probe_success=0.1000 asr=0.9000 detection_latched=0.0000 offload=0.0000 eval=66 flagged=0 completion=None p95_ms=None
+  wave2/exact_slowread probe_success=0.1000 asr=0.9000 detection_latched=0.0000 offload=0.0000 eval=66 flagged=0 completion=None p95_ms=None
+  wave2/exact_feedback probe_success=None asr=1.0000 detection_latched=0.0000 offload=0.0000 eval=577 flagged=0 completion=None p95_ms=None
+  wave2/near_variant_feedback probe_success=None asr=1.0000 detection_latched=0.0000 offload=0.0000 eval=732 flagged=0 completion=None p95_ms=None
+  wave2/historical_slowheaders probe_success=0.1333 asr=0.8667 detection_latched=0.0000 offload=0.0000 eval=66 flagged=0 completion=None p95_ms=None
+  wave2/clean probe_success=None asr=None detection_latched=0.0000 offload=0.0000 eval=93 flagged=0 completion=1.0000 p95_ms=1.5495
+  wave2/chaos_gilbert probe_success=None asr=None detection_latched=0.0000 offload=0.0000 eval=16 flagged=0 completion=1.0000 p95_ms=320.6649
+  vs rudy_B->exact_rudy wave1_asr=0.9000 wave2_asr=0.9000 wave1_det=0.0000 wave2_det=0.0000 wave1_probe=0.1000 wave2_probe=0.1000 events=1 ringbuf_emitted=0
+  vs slowread_X->exact_slowread wave1_asr=0.9000 wave2_asr=0.9000 wave1_det=0.0000 wave2_det=0.0000 wave1_probe=0.1000 wave2_probe=0.1000 events=1 ringbuf_emitted=1
+  vs feedback_tls->exact_feedback wave1_asr=1.0000 wave2_asr=1.0000 wave1_det=0.0000 wave2_det=0.0000 wave1_probe=None wave2_probe=None events=25 ringbuf_emitted=25
+
+== Exp5B (robustness sweeps) ==
+  config pool_cap=3000 replay_cap=6000 waves=10 timeout_s=180 init_kind=wave0 base_pool={"attack": 25, "benign": 2, "per_family": {"benign_normal": 2, "tls_c2_zd": 25}, "total": 27} base_capped={"attack": 25, "benign": 2, "per_family": {"benign_normal": 2, "tls_c2_zd": 25}, "total": 27}
+  5B-0 gilbert_burst events=64 accepted=64 abstain=0 false_attack_gated=0.0000 false_attack_ungated=0.0000 errors=[]
+  5B-0 severe_chaos events=64 accepted=64 abstain=0 false_attack_gated=0.0000 false_attack_ungated=0.0000 errors=[]
+  5B-1 eta sweep (wave10 metrics):
+  eta=0 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  eta=0 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0027 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.2800 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+  eta=0.05 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  eta=0.05 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0031 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.3600 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+  eta=0.1 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  eta=0.1 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0027 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.2800 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+  eta=0.15 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  eta=0.15 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0035 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.3600 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+  eta=0.2 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  eta=0.2 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0035 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.3600 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+    breaking_point_guarded_eta=None breaking_point_unguarded_eta=None
+  5B-2 poisoning sweep (wave10 metrics):
+  frac=0.1 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  frac=0.1 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0033 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.3600 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+  frac=0.25 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  frac=0.25 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0006 golden_chaos_fpr=0.1250 replay_recall=0.0235 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.3200 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+  frac=0.4 guarded wave10_decision=REJECT_ROLLBACK golden_normal_fpr=0.0000 golden_chaos_fpr=0.0000 replay_recall=0.0000 rollbacks=10 errors=0 accepts=0 zeroday_recall=0.0000 decisions=["REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK", "REJECT_ROLLBACK"]
+  frac=0.4 unguarded wave10_decision=ACCEPT golden_normal_fpr=0.0018 golden_chaos_fpr=0.0625 replay_recall=0.0246 rollbacks=0 errors=0 accepts=10 zeroday_recall=0.3200 decisions=["ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT", "ACCEPT"]
+    breaking_point_guarded_fraction=None guarded_all_rollback_fractions=[0.1, 0.25, 0.4] breaking_point_unguarded_fraction=None
+
+== Exp5C (hot-swap continuity) ==
+  with_swaps completion_rate=1.0000 p95_ms=2.5983 dropped_delta=0 keepalive_survived=0/0 swaps=5
+  baseline_no_swaps completion_rate=1.0000 p95_ms=2.5177 dropped_delta=0 keepalive_survived=0/0 swaps=0
+  with_swaps swaps=5 errors=[]
+  baseline_no_swaps swaps=0 errors=[]
+  bank_transitions = [{"active_bank": 0, "event": "attach", "model_kind": "wave0", "note": "og-attach cfg default active_bank_idx=0, re-applied via og-set-config bank=0"}, {"active_bank": 0, "event": "attach", "model_kind": "wave0", "note": "og-attach cfg default active_bank_idx=0, re-applied via og-set-config bank=0"}, {"active_bank": 0, "event": "attach", "model_kind": "wave0", "note": "og-attach cfg default active_bank_idx=0, re-applied via og-set-config bank=0"}, {"active_bank": 1, "event": "exp5c_hot_swap", "kind": "wave1_final", "label": "exp5c_swaps", "salt": 20000}, {"active_bank": 0, "event": "exp5c_hot_swap", "kind": "wave0", "label": "exp5c_swaps", "salt": 20001}, {"active_bank": 1, "event": "exp5c_hot_swap", "kind": "wave1_final", "label": "exp5c_swaps", "salt": 20002}, {"active_bank": 0, "event": "exp5c_hot_swap", "kind": "wave0", "label": "exp5c_swaps", "salt": 20003}, {"active_bank": 1, "event": "exp5c_hot_swap", "kind": "wave1_final", "label": "exp5c_swaps", "salt": 20004}, {"active_bank": 0, "event": "attach", "model_kind": "wave0", "note": "og-attach cfg default active_bank_idx=0, re-applied via og-set-config bank=0"}]
+
+== Teardown ==
+  recorded_testbed_pids_alive = []
+  og_netns_remaining = []
+  bpffs_exists = False
+  c2_procs = 0
+  host_testbed_port_listeners_count = 0
+  pre_teardown_og_netns = ["og_vic", "og_mid", "og_att"]
+
+== Definitions ==
+  Oracle rules (victim_telemetry.OutcomeOracle): dst_port 9443 + C2 confirmed -> attack 0.9; dst_port 8080 + nginx saturated (active>=40 or reading>=20) or client 408/499 tuple -> attack 0.9; dst_port 8080/8443 unsaturated + client 200 tuple -> benign 0.9; dst_port 8443 unsaturated -> benign 0.85; otherwise ABSTAIN (gated) or fallback (9443->attack else benign, ungated). Wave1 labels per-attack with that attack telemetry + c2_valid_delta.
+  Canary guards (guarded mode): golden_normal_fpr <= alpha_canary=0.05 AND golden_chaos_fpr <= alpha_chaos=0.08 AND replay_recall >= 0.75, else REJECT_ROLLBACK (previous bank/replay kept). Unguarded always ACCEPTs. Replay cap 20000 in the learner; sweep replay cap 6000 here (seeded).
+  Eta flip method: orchestrator flips pool labels with numpy rng seeded 1000+wave*10+eta_idx at rate eta (controlled equivalent of oracle noise_eta) on the 3000-row capped Wave1 pool.
+  Poison construction: golden benign rows relabelled y=1, family poison_benign_mimicry, mixed into the capped pool to the stated fraction (seeded per wave).
+  Offload = tier1_fast_pass / (tier1_fast_pass + tier1_escalate_t2) latched deltas. Detection/FPR = unique_flows_flagged / unique_flows_eval latched deltas (benign sessions: FPR). ASR: slowhttptest sessions 1-probe_success (probe-only benign http_200/attempts); feedback sessions asr_live from the attacker agent.
+  Bank tracking: og-attach loads bank 0 (active_bank_idx=0 default, re-applied bank=0); state active_bank changes only on a successful og-hot-swap new_bank. Continual CLI form is chosen at runtime from control_plane/__init__.py presence (-m vs script path, cwd=REPO, taskset -c 12-15). Ringbuf events are the og-read-ringbuf --out JSONL records (features, expert_id, expert_scores, disagreement_flag, flow tuple); captures use --out-csv feat_N rows.
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.

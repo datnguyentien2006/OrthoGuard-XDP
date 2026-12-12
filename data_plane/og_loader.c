@@ -34,6 +34,10 @@
  *             [--victim-ip A.B.C.D]
  *   og-rotate-cms <pin_dir>
  *   og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]
+ *             [--pace-us N]
+ *   og-hot-swap <pin_dir> --shadow-bank 0|1 --tier1 <csv> --tier2 <csv>
+ *             [--tier2-thr <int>] [--sticky-weight <int>]
+ *             [--new-salt <u32>] [--pace-us N]
  *   og-clear-state <pin_dir>
  *     Explicit full reset with JSON deleted/zeroed summary;
  *     legacy clear-flows is unchanged (its existing OG-map
@@ -288,11 +292,12 @@ static void og_usage(const char *prog)
 		"  %s og-detach <wan> <lan|-> <pin_dir> [--netns name-or-path]\n"
 		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N] [--capture-horizons 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100]\n"
 		"  %s og-rotate-cms <pin_dir>\n"
-		"  %s og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]\n"
+		"  %s og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv] [--pace-us N]\n"
+		"  %s og-hot-swap <pin_dir> --shadow-bank 0|1 --tier1 <csv> --tier2 <csv> [--tier2-thr <int>] [--sticky-weight <int>] [--new-salt <u32>] [--pace-us N]\n"
 		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N] [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]\n"
 		"  %s og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>] [--out-csv <csv>]\n",
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog,
-		prog, prog, prog, prog, prog);
+		prog, prog, prog, prog, prog, prog);
 }
 
 static int og_join_path(char *out, size_t out_sz, const char *dir,
@@ -872,14 +877,37 @@ static int og_parse_tier2_csv(const char *path,
 	return 0;
 }
 
-/* Zero one bank slice of tier1_nodes, then write the parsed rows. */
+/* Pace helper for the tier bank writers below: after every 16
+ * successful bpf_map_update_elem calls, sleep pace_us microseconds
+ * (when pace_us > 0) and reset the counter. Callers keep one counter
+ * across the zero-fill and node-write loops of a single bank write,
+ * so the pause is taken every 16 updates overall, not per loop.
+ * pace_us == 0 (the default) never sleeps and preserves the
+ * previous unpaced timing exactly. */
+static void og_pace_after_update(unsigned int *updates_since_pace,
+				 unsigned int pace_us)
+{
+	(*updates_since_pace)++;
+	if (*updates_since_pace >= 16U) {
+		*updates_since_pace = 0;
+		if (pace_us > 0)
+			(void)usleep((useconds_t)pace_us);
+	}
+}
+
+/* Zero one bank slice of tier1_nodes, then write the parsed rows.
+ * Bank layout: base = bank * OG_TIER1_MAX_NODES. pace_us is applied
+ * after every 16 updates (zero-fill and node writes share one
+ * counter); 0 means unpaced. */
 static int og_write_tier1_bank_fd(int fd, __u32 bank,
-				  const struct og_dt_node *nodes, int num)
+				  const struct og_dt_node *nodes, int num,
+				  unsigned int pace_us)
 {
 	struct og_dt_node zero_node;
 	__u32 base = bank * OG_TIER1_MAX_NODES;
 	__u32 k;
 	int i;
+	unsigned int updates_since_pace = 0;
 
 	memset(&zero_node, 0, sizeof(zero_node));
 	for (k = 0; k < (__u32)OG_TIER1_MAX_NODES; k++) {
@@ -891,6 +919,7 @@ static int og_write_tier1_bank_fd(int fd, __u32 bank,
 				(unsigned int)idx, strerror(errno));
 			return -1;
 		}
+		og_pace_after_update(&updates_since_pace, pace_us);
 	}
 	for (i = 0; i < num; i++) {
 		__u32 idx = base + (__u32)i;
@@ -901,16 +930,22 @@ static int og_write_tier1_bank_fd(int fd, __u32 bank,
 				(unsigned int)idx, strerror(errno));
 			return -1;
 		}
+		og_pace_after_update(&updates_since_pace, pace_us);
 	}
 	return 0;
 }
 
-/* Zero one bank slice of tier2_nodes (3 experts x 1024), then write. */
+/* Zero one bank slice of tier2_nodes (3 experts x 1024), then write.
+ * Bank layout: base = bank * (OG_NUM_EXPERTS *
+ * OG_TIER2_MAX_NODES_PER_EXPERT), per-expert slice at base +
+ * expert * OG_TIER2_MAX_NODES_PER_EXPERT. pace_us is applied after
+ * every 16 updates (zero-fill and node writes share one counter,
+ * carried across experts); 0 means unpaced. */
 static int og_write_tier2_bank_fd(
 	int fd, __u32 bank,
 	const struct og_dt_node nodes[OG_NUM_EXPERTS]
 				      [OG_TIER2_MAX_NODES_PER_EXPERT],
-	const int counts[OG_NUM_EXPERTS])
+	const int counts[OG_NUM_EXPERTS], unsigned int pace_us)
 {
 	struct og_dt_node zero_node;
 	__u32 base = bank * (OG_NUM_EXPERTS * OG_TIER2_MAX_NODES_PER_EXPERT);
@@ -918,6 +953,7 @@ static int og_write_tier2_bank_fd(
 	__u32 k;
 	int e;
 	int i;
+	unsigned int updates_since_pace = 0;
 
 	memset(&zero_node, 0, sizeof(zero_node));
 	for (k = 0; k < total; k++) {
@@ -929,6 +965,7 @@ static int og_write_tier2_bank_fd(
 				(unsigned int)idx, strerror(errno));
 			return -1;
 		}
+		og_pace_after_update(&updates_since_pace, pace_us);
 	}
 	for (e = 0; e < OG_NUM_EXPERTS; e++) {
 		for (i = 0; i < counts[e]; i++) {
@@ -943,6 +980,7 @@ static int og_write_tier2_bank_fd(
 					(unsigned int)idx, strerror(errno));
 				return -1;
 			}
+			og_pace_after_update(&updates_since_pace, pace_us);
 		}
 	}
 	return 0;
@@ -3943,7 +3981,7 @@ static int og_cmd_og_attach(int argc, char **argv)
 		map = bpf_object__find_map_by_name(ld1.obj, "tier1_nodes");
 		fd = map ? bpf_map__fd(map) : -1;
 		if (fd < 0 ||
-		    og_write_tier1_bank_fd(fd, 0, tier1_nodes, num_tier1) != 0) {
+		    og_write_tier1_bank_fd(fd, 0, tier1_nodes, num_tier1, 0) != 0) {
 			retcode = 1;
 			goto out;
 		}
@@ -3953,7 +3991,7 @@ static int og_cmd_og_attach(int argc, char **argv)
 		fd = map ? bpf_map__fd(map) : -1;
 		if (fd < 0 ||
 		    og_write_tier2_bank_fd(fd, 0, tier2_nodes,
-					   tier2_counts) != 0) {
+					   tier2_counts, 0) != 0) {
 			retcode = 1;
 			goto out;
 		}
@@ -4349,6 +4387,8 @@ static int og_cmd_og_load_models(int argc, char **argv)
 	const char *tier1_path = NULL;
 	const char *tier2_path = NULL;
 	long long bank = -1;
+	long long pace_us_ll = 0;
+	unsigned int pace_us = 0;
 	int bank_set = 0;
 	int i;
 	struct og_dt_node tier1_nodes[OG_TIER1_MAX_NODES];
@@ -4387,6 +4427,14 @@ static int og_cmd_og_load_models(int argc, char **argv)
 				return 2;
 			}
 			tier2_path = argv[++i];
+		} else if (strcmp(argv[i], "--pace-us") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &pace_us_ll) != 0 ||
+			    pace_us_ll < 0 || pace_us_ll > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			pace_us = (unsigned int)pace_us_ll;
 		} else if (strncmp(argv[i], "--", 2) == 0 || pin_dir != NULL) {
 			og_usage(argv[0]);
 			return 2;
@@ -4416,7 +4464,7 @@ static int og_cmd_og_load_models(int argc, char **argv)
 		if (fd < 0)
 			return 1;
 		if (og_write_tier1_bank_fd(fd, (__u32)bank, tier1_nodes,
-					   num_tier1) != 0) {
+					   num_tier1, pace_us) != 0) {
 			close(fd);
 			return 1;
 		}
@@ -4428,7 +4476,7 @@ static int og_cmd_og_load_models(int argc, char **argv)
 		if (fd < 0)
 			return 1;
 		if (og_write_tier2_bank_fd(fd, (__u32)bank, tier2_nodes,
-					   tier2_counts) != 0) {
+					   tier2_counts, pace_us) != 0) {
 			close(fd);
 			return 1;
 		}
@@ -4439,6 +4487,245 @@ static int og_cmd_og_load_models(int argc, char **argv)
 
 	printf("{\"bank\":%lld,\"tier1_nodes_written\":%d,\"tier2_nodes_written\":%d}\n",
 	       bank, tier1_written, tier2_written);
+	return 0;
+}
+
+/* og-hot-swap: stage a new tier1+tier2 model pair into the shadow
+ * (inactive) bank, then flip og_config_map.active_bank_idx to it
+ * with a single config-map write. The shadow bank must differ from
+ * the active bank read from og_config_map[0]; a request naming the
+ * active bank is refused before any map write. Stage 1 parses both
+ * CSVs with the same parsers og-load-models uses and writes them
+ * with the same bank writers (identical tier1 base and tier2
+ * per-expert offsets), paced after every 16 updates when --pace-us
+ * is given; any stage-1 failure leaves the config untouched. Stage 2
+ * applies the optional tier2-threshold / sticky-weight / epoch-salt
+ * overrides and publishes the shadow bank. On success exactly one
+ * JSON line is printed: shadow_write_ms is stage-1 milliseconds as
+ * a double (%.3f), atomic_flip_us is the stage-2 flip in integer
+ * microseconds. */
+static int og_cmd_og_hot_swap(int argc, char **argv)
+{
+	const char *pin_dir = NULL;
+	const char *tier1_path = NULL;
+	const char *tier2_path = NULL;
+	long long shadow_bank_ll = -1;
+	long long tier2_thr = 0;
+	long long sticky_weight = 0;
+	long long new_salt = 0;
+	long long pace_us_ll = 0;
+	unsigned int pace_us = 0;
+	unsigned int old_bank;
+	unsigned int new_bank;
+	unsigned int tier1_nodes_written = 0;
+	unsigned int tier2_nodes_written = 0;
+	int shadow_bank_set = 0;
+	int tier2_thr_set = 0;
+	int sticky_set = 0;
+	int new_salt_set = 0;
+	int i;
+	int e;
+	struct og_rt_config cfg;
+	struct timespec t0;
+	struct timespec t1;
+	struct timespec t2;
+	struct og_dt_node tier1_nodes[OG_TIER1_MAX_NODES];
+	static struct og_dt_node tier2_nodes[OG_NUM_EXPERTS]
+					       [OG_TIER2_MAX_NODES_PER_EXPERT];
+	int tier2_counts[OG_NUM_EXPERTS];
+	int num_tier1 = 0;
+	int cfg_fd;
+	int tier1_fd;
+	int tier2_fd;
+	int flip_ret;
+	double shadow_write_ms;
+	long long atomic_flip_us;
+
+	for (e = 0; e < OG_NUM_EXPERTS; e++)
+		tier2_counts[e] = 0;
+
+	for (i = 2; i < argc; i++) {
+		if (strcmp(argv[i], "--shadow-bank") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &shadow_bank_ll) != 0 ||
+			    shadow_bank_ll < 0 || shadow_bank_ll > 1) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			shadow_bank_set = 1;
+		} else if (strcmp(argv[i], "--tier1") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			tier1_path = argv[++i];
+		} else if (strcmp(argv[i], "--tier2") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			tier2_path = argv[++i];
+		} else if (strcmp(argv[i], "--tier2-thr") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &tier2_thr) != 0 ||
+			    tier2_thr < INT_MIN || tier2_thr > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			tier2_thr_set = 1;
+		} else if (strcmp(argv[i], "--sticky-weight") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &sticky_weight) != 0 ||
+			    sticky_weight < INT_MIN || sticky_weight > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			sticky_set = 1;
+		} else if (strcmp(argv[i], "--new-salt") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &new_salt) != 0 ||
+			    new_salt < 0 || new_salt > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			new_salt_set = 1;
+		} else if (strcmp(argv[i], "--pace-us") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &pace_us_ll) != 0 ||
+			    pace_us_ll < 0 || pace_us_ll > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			pace_us = (unsigned int)pace_us_ll;
+		} else if (strncmp(argv[i], "--", 2) == 0 || pin_dir != NULL) {
+			og_usage(argv[0]);
+			return 2;
+		} else {
+			pin_dir = argv[i];
+		}
+	}
+
+	if (pin_dir == NULL || !shadow_bank_set ||
+	    tier1_path == NULL || tier2_path == NULL) {
+		og_usage(argv[0]);
+		return 2;
+	}
+
+	/* Refuse to overwrite the active bank before opening the tier
+	 * maps or writing anything: the only map touched so far is a
+	 * read of og_config_map[0]. */
+	cfg_fd = og_open_pinned(pin_dir, "og_config_map");
+	if (cfg_fd < 0)
+		return 1;
+	{
+		__u32 k = 0;
+
+		if (bpf_map_lookup_elem(cfg_fd, &k, &cfg) != 0) {
+			fprintf(stderr, "og_loader: cannot read og_config_map: %s\n",
+				strerror(errno));
+			close(cfg_fd);
+			return 1;
+		}
+	}
+	old_bank = cfg.active_bank_idx & 1U;
+	new_bank = (unsigned int)shadow_bank_ll;
+	if (new_bank == old_bank) {
+		fprintf(stderr,
+			"og_loader: og-hot-swap: refusing to overwrite active bank %u: --shadow-bank %u is the active bank; no maps written\n",
+			old_bank, new_bank);
+		close(cfg_fd);
+		return 1;
+	}
+
+	/* Stage 1: parse both models, then write the shadow bank. Any
+	 * failure here returns without flipping og_config_map. */
+	if (clock_gettime(CLOCK_MONOTONIC, &t0) != 0) {
+		fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
+			strerror(errno));
+		close(cfg_fd);
+		return 1;
+	}
+	if (og_parse_tier1_csv(tier1_path, tier1_nodes, OG_TIER1_MAX_NODES,
+			       &num_tier1) != 0) {
+		close(cfg_fd);
+		return 1;
+	}
+	if (og_parse_tier2_csv(tier2_path, tier2_nodes, tier2_counts) != 0) {
+		close(cfg_fd);
+		return 1;
+	}
+	tier1_fd = og_open_pinned(pin_dir, "tier1_nodes");
+	if (tier1_fd < 0) {
+		close(cfg_fd);
+		return 1;
+	}
+	tier2_fd = og_open_pinned(pin_dir, "tier2_nodes");
+	if (tier2_fd < 0) {
+		close(tier1_fd);
+		close(cfg_fd);
+		return 1;
+	}
+	if (og_write_tier1_bank_fd(tier1_fd, (__u32)new_bank, tier1_nodes,
+				   num_tier1, pace_us) != 0) {
+		close(tier2_fd);
+		close(tier1_fd);
+		close(cfg_fd);
+		return 1;
+	}
+	tier1_nodes_written = (unsigned int)num_tier1;
+	if (og_write_tier2_bank_fd(tier2_fd, (__u32)new_bank, tier2_nodes,
+				   tier2_counts, pace_us) != 0) {
+		close(tier2_fd);
+		close(tier1_fd);
+		close(cfg_fd);
+		return 1;
+	}
+	for (e = 0; e < OG_NUM_EXPERTS; e++)
+		tier2_nodes_written += (unsigned int)tier2_counts[e];
+
+	/* Stage 2: one config-map write flips the active bank (plus any
+	 * requested threshold/weight/salt overrides). */
+	if (clock_gettime(CLOCK_MONOTONIC, &t1) != 0) {
+		fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
+			strerror(errno));
+		close(tier2_fd);
+		close(tier1_fd);
+		close(cfg_fd);
+		return 1;
+	}
+	cfg.active_bank_idx = (__u32)new_bank;
+	if (tier2_thr_set)
+		cfg.tier2_vote_threshold = (__u32)tier2_thr;
+	if (sticky_set)
+		cfg.sticky_weight_x10 = (__u32)(__s32)sticky_weight;
+	if (new_salt_set)
+		cfg.epoch_salt = (__u32)new_salt;
+	/* t2 is taken immediately after the single config write, before
+	 * branching on its result, so a (not expected) clock failure here
+	 * after a successful flip cannot turn a completed flip into a
+	 * reported failure; t2 then falls back to t1 (flip_us == 0). */
+	flip_ret = og_write_rt_config_fd(cfg_fd, &cfg);
+	if (clock_gettime(CLOCK_MONOTONIC, &t2) != 0)
+		t2 = t1;
+	if (flip_ret != 0) {
+		close(tier2_fd);
+		close(tier1_fd);
+		close(cfg_fd);
+		return 1;
+	}
+
+	shadow_write_ms = (double)(t1.tv_sec - t0.tv_sec) * 1000.0 +
+			(double)(t1.tv_nsec - t0.tv_nsec) / 1000000.0;
+	atomic_flip_us = (long long)(t2.tv_sec - t1.tv_sec) * 1000000LL +
+			(long long)(t2.tv_nsec - t1.tv_nsec) / 1000LL;
+
+	close(tier2_fd);
+	close(tier1_fd);
+	close(cfg_fd);
+
+	printf("{\"old_bank\": %u, \"new_bank\": %u, \"tier1_nodes_written\": %u, \"tier2_nodes_written\": %u, \"pace_us\": %u, \"shadow_write_ms\": %.3f, \"atomic_flip_us\": %lld}\n",
+	       old_bank, new_bank, tier1_nodes_written, tier2_nodes_written,
+	       pace_us, shadow_write_ms, atomic_flip_us);
 	return 0;
 }
 
@@ -4708,7 +4995,7 @@ static int og_cmd_og_bench(int argc, char **argv)
 		map = bpf_object__find_map_by_name(ld1.obj, "tier1_nodes");
 		if (!map ||
 		    og_write_tier1_bank_fd(bpf_map__fd(map), 0, tier1_nodes,
-					   num_tier1) != 0) {
+					   num_tier1, 0) != 0) {
 			retcode = 1;
 			goto out;
 		}
@@ -4718,7 +5005,7 @@ static int og_cmd_og_bench(int argc, char **argv)
 		map = bpf_object__find_map_by_name(ld1.obj, "tier2_nodes");
 		if (!map ||
 		    og_write_tier2_bank_fd(bpf_map__fd(map), 0, tier2_nodes,
-					   tier2_counts) != 0) {
+					   tier2_counts, 0) != 0) {
 			retcode = 1;
 			goto out;
 		}
@@ -5275,6 +5562,8 @@ int main(int argc, char **argv)
 	if (strcmp(argv[1], "og-load-models") == 0 ||
 	    strcmp(argv[1], "og-load-model") == 0)
 		return og_cmd_og_load_models(argc, argv);
+	if (strcmp(argv[1], "og-hot-swap") == 0)
+		return og_cmd_og_hot_swap(argc, argv);
 	if (strcmp(argv[1], "og-set-config") == 0)
 		return og_cmd_og_set_config(argc, argv);
 	if (strcmp(argv[1], "og-rotate-cms") == 0)
