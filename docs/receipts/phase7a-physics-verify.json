@@ -1,0 +1,1022 @@
+{
+  "environment": {
+    "netns_list": [
+      "og_vic",
+      "og_mid",
+      "og_att"
+    ],
+    "netns_list_rc": 0,
+    "nproc": 16,
+    "nsenter_methods": {
+      "og_att": "nsenter --net=/var/run/netns/og_att (fallback: no pid found in og_att)",
+      "og_mid": "nsenter --net=/var/run/netns/og_mid (fallback: no pid found in og_mid)",
+      "og_vic": "nsenter -t 625 -n"
+    },
+    "uname": "Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux"
+  },
+  "errors": {
+    "top_error": null
+  },
+  "phase": {
+    "contract": "runs after testbed/setup_testbed.sh; testbed up, no XDP attached by this script",
+    "generated_unix": 1797096747,
+    "name": "phase7a-physics",
+    "python": "/home/usertiendat/.venvs/orthoguard/bin/python",
+    "repo": "/mnt/c/OrthoGuard-XDP",
+    "sys_executable": "/home/usertiendat/.venvs/orthoguard/bin/python"
+  },
+  "summary": {
+    "all_pass": true,
+    "failed": [],
+    "runtime_s": 63.279
+  },
+  "tests": {
+    "7A-1": {
+      "checks": {
+        "curl6_200": true,
+        "max_frame_len_le_1514": true,
+        "mtu_1500_all": true,
+        "offloads_off_all": true,
+        "ping6_zero_loss": true,
+        "tcp_segments_ge_150": true
+      },
+      "curl6": {
+        "http_code": 200,
+        "rc": 0,
+        "stderr_tail": "",
+        "timeout": false
+      },
+      "errors": [],
+      "ethtool_mtu": {
+        "og_att:veth_att": {
+          "ethtool_rc": 0,
+          "features": {
+            "generic-receive-offload": "off",
+            "generic-segmentation-offload": "off",
+            "tcp-segmentation-offload": "off"
+          },
+          "matched_lines": [
+            "tcp-segmentation-offload: off",
+            "generic-segmentation-offload: off",
+            "generic-receive-offload: off"
+          ],
+          "mtu": 1500,
+          "mtu_rc": 0,
+          "offload_off": {
+            "generic-receive-offload": true,
+            "generic-segmentation-offload": true,
+            "tcp-segmentation-offload": true
+          }
+        },
+        "og_mid:veth_lan": {
+          "ethtool_rc": 0,
+          "features": {
+            "generic-receive-offload": "off",
+            "generic-segmentation-offload": "off",
+            "tcp-segmentation-offload": "off"
+          },
+          "matched_lines": [
+            "tcp-segmentation-offload: off",
+            "generic-segmentation-offload: off",
+            "generic-receive-offload: off"
+          ],
+          "mtu": 1500,
+          "mtu_rc": 0,
+          "offload_off": {
+            "generic-receive-offload": true,
+            "generic-segmentation-offload": true,
+            "tcp-segmentation-offload": true
+          }
+        },
+        "og_mid:veth_wan": {
+          "ethtool_rc": 0,
+          "features": {
+            "generic-receive-offload": "off",
+            "generic-segmentation-offload": "off",
+            "tcp-segmentation-offload": "off"
+          },
+          "matched_lines": [
+            "tcp-segmentation-offload: off",
+            "generic-segmentation-offload: off",
+            "generic-receive-offload: off"
+          ],
+          "mtu": 1500,
+          "mtu_rc": 0,
+          "offload_off": {
+            "generic-receive-offload": true,
+            "generic-segmentation-offload": true,
+            "tcp-segmentation-offload": true
+          }
+        },
+        "og_vic:veth_vic": {
+          "ethtool_rc": 0,
+          "features": {
+            "generic-receive-offload": "off",
+            "generic-segmentation-offload": "off",
+            "tcp-segmentation-offload": "off"
+          },
+          "matched_lines": [
+            "tcp-segmentation-offload: off",
+            "generic-segmentation-offload: off",
+            "generic-receive-offload: off"
+          ],
+          "mtu": 1500,
+          "mtu_rc": 0,
+          "offload_off": {
+            "generic-receive-offload": true,
+            "generic-segmentation-offload": true,
+            "tcp-segmentation-offload": true
+          }
+        }
+      },
+      "gso_frame_check": {
+        "asset_path": "/tmp/og_testbed/www/assets/large.bin",
+        "asset_size": 262144,
+        "asset_url": "/assets/large.bin",
+        "download_results": [
+          {
+            "http_code": 200,
+            "rc": 0,
+            "size_download": 262144,
+            "stderr_tail": "",
+            "timeout": false
+          }
+        ],
+        "downloads": 1,
+        "expected_segments_floor_0.8": 143.6405479452055,
+        "max_frame_len_le_1514": true,
+        "pcap": {
+          "bytes_consumed": 246644,
+          "endianness": "<",
+          "exists": true,
+          "file_bytes": 246644,
+          "frames_over_1514": 0,
+          "ipv4_frames": 217,
+          "linktype": 1,
+          "magic_hex": "d4c3b2a1",
+          "max_frame_len": 1514,
+          "packet_count": 217,
+          "path": "/tmp/og_testbed/large_dl.pcap",
+          "port_frames": {
+            "8443": 0,
+            "9443": 0
+          },
+          "snaplen": 262144,
+          "tcp_frames_ipv4_proto6": 217,
+          "tcp_payload_segments": 162,
+          "truncated_records": 0,
+          "ts_resolution": "us"
+        },
+        "pcap_path": "/tmp/og_testbed/large_dl.pcap",
+        "tcp_segments_ge_150": true,
+        "tcpdump_alive_after_1s": true,
+        "tcpdump_rc": 0
+      },
+      "pass": true,
+      "ping6": {
+        "loss_pct": 0.0,
+        "rc": 0,
+        "received": 3,
+        "stderr_tail": "",
+        "timeout": false,
+        "transmitted": 3
+      },
+      "status": "pass"
+    },
+    "7A-2": {
+      "benign_probe_argv": [
+        "/home/usertiendat/.venvs/orthoguard/bin/python",
+        "/mnt/c/OrthoGuard-XDP/attack_engine/benign_traffic.py",
+        "--probe-only",
+        "--target",
+        "10.10.2.2",
+        "--duration",
+        "10",
+        "--source-ip",
+        "10.10.1.2",
+        "--seed",
+        "42",
+        "--probe-interval",
+        "0.5"
+      ],
+      "criteria": {
+        "forensic_408_499_ok": false,
+        "probe_lt_0.50": true,
+        "reading_ge_50": false
+      },
+      "errors": [],
+      "forensic": {
+        "any_408_499_with_remote_port_and_request_time": false,
+        "candidates": [
+          "/tmp/og_testbed/nginx/access.log",
+          "/tmp/og_testbed/nginx/access.log"
+        ],
+        "count_408": 0,
+        "count_499": 0,
+        "info": {
+          "exists": true,
+          "lines_read": 66,
+          "path": "/tmp/og_testbed/nginx/access.log",
+          "start_line": 5,
+          "truncated": false
+        },
+        "lines_parsed": 66,
+        "path": "/tmp/og_testbed/nginx/access.log",
+        "samples": []
+      },
+      "forensic_before_rudy_window": {
+        "error": null,
+        "exists": true,
+        "line_count": 5,
+        "path": "/tmp/og_testbed/nginx/access.log"
+      },
+      "paced_upload": {
+        "bytes_match": true,
+        "bytes_read": 65536,
+        "rc": 0,
+        "response": {
+          "bytes_read": 65536,
+          "status": "ok"
+        },
+        "response_body_tail": "{\"status\":\"ok\",\"bytes_read\":65536}",
+        "sent": 65536,
+        "status": 200,
+        "stderr_tail": "",
+        "timeout": false
+      },
+      "paced_upload_ok": true,
+      "pass": true,
+      "probe": {
+        "errors": 19,
+        "flows_attempted": 20,
+        "flows_completed": 1,
+        "http_200": 1,
+        "nginx_active_max": 0,
+        "probe_samples_count": 0,
+        "probe_success": 0.05,
+        "reading_max_from_probe": null,
+        "stderr_tail": ""
+      },
+      "probe_rc": 0,
+      "slowhttptest": {
+        "rc": 0,
+        "stderr_tail": "",
+        "stdout_tail": "ookie:\u001b[1;34m                           \n\u001b[0;34mContent-Length header value:\u001b[1;34m      4096\n\u001b[0;34mfollow up data max size:\u001b[1;34m          66\n\u001b[0;34minterval between follow up data:\u001b[1;34m  10 seconds\n\u001b[0;34mconnections per seconds:\u001b[1;34m          50\n\u001b[0;34mprobe connection timeout:\u001b[1;34m         5 seconds\n\u001b[0;34mtest duration:\u001b[1;34m                    12 seconds\n\u001b[0;34musing proxy:\u001b[1;34m                      no proxy \n\n\u001b[0mSun Dec 13 00:32:49 2026:\u001b[1;32m\nslow HTTP test status on \u001b[0;32m15\u001b[1;32mth second:\n\n\u001b[1;32minitializing:\u001b[1;32m        0\n\u001b[1;32mpending:     \u001b[1;32m        0\n\u001b[1;32mconnected:   \u001b[1;32m        59\n\u001b[1;32merror:       \u001b[1;32m        0\n\u001b[1;32mclosed:      \u001b[1;32m        41\n\u001b[1;32mservice available:\u001b[1;32m   \u001b[1;31mNO\u001b[0m\n\u001b[0mSun Dec 13 00:32:49 2026:\u001b[0;36m\nTest ended on 15th second\nExit status:\u001b[1;36m Hit test time limit\n\u001b[0m\u001b[0;36mCSV report saved to \u001b[1;36mslow_2026-12-13_00-32-33.csv\n\u001b[0m\u001b[0;36mHTML report saved to \u001b[1;36mslow_2026-12-13_00-32-33.html\n\u001b[0m",
+        "timeout": false
+      },
+      "slowhttptest_argv": [
+        "slowhttptest",
+        "-B",
+        "-c",
+        "100",
+        "-g",
+        "-i",
+        "10",
+        "-r",
+        "50",
+        "-t",
+        "POST",
+        "-u",
+        "http://10.10.2.2:8080/upload",
+        "-l",
+        "12"
+      ],
+      "slowhttptest_help": {
+        "rc": 1,
+        "stderr_tail": "",
+        "stdout_tail": "of each randomized name/value pair of\n                   followup data per tick, e.g. -x 2 generates\n                   X-xx: xx for header or &xx=xx for body, where x\n                   is random character (32)\n  -f content-type  value of Content-type header (application/x-www-form-urlencoded)\n  -m accept        value of Accept header (text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5)\n\nProbe/Proxy options:\n\n  -d host:port     all traffic directed through HTTP proxy at host:port (off)\n  -e host:port     probe traffic directed through HTTP proxy at host:port (off)\n  -p seconds       timeout to wait for HTTP response on probe connection,\n                   after which server is considered inaccessible (5)\n  -j cookies       value of Cookie header (ex.: -j \"user_id=1001; timeout=9000\")\n\nRange attack specific options:\n\n  -a start        left boundary of range in range header (5)\n  -b bytes        limit for range header right boundary values (2000)\n\nSlow read specific options:\n\n  -k num          number of times to repeat same request in the connection. Use to\n                  multiply response size if server supports persistent connections (1)\n  -n seconds      interval between read operations from recv buffer in seconds (1)\n  -w bytes        start of the range advertised window size would be picked from (1)\n  -y bytes        end of the range advertised window size would be picked from (512)\n  -z bytes        bytes to slow read from receive buffer with single read() call (5)\n"
+      },
+      "status": "pass",
+      "stub_status": {
+        "active_max": null,
+        "last_fetch": {
+          "active": null,
+          "available": false,
+          "reading": null,
+          "status": "unavailable",
+          "tried": [
+            {
+              "http_code": 0,
+              "path": "/stub_status",
+              "rc": 56,
+              "stub_parsed": false
+            },
+            {
+              "http_code": 0,
+              "path": "/nginx_status",
+              "rc": 56,
+              "stub_parsed": false
+            }
+          ],
+          "waiting": null,
+          "writing": null
+        },
+        "note": "stub_status unavailable: no /stub_status or /nginx_status response parsed as stub_status output during the window",
+        "reading_max": null,
+        "samples": [],
+        "samples_count": 0,
+        "status": "unavailable"
+      }
+    },
+    "7A-3a": {
+      "clients": {
+        "ack_ok_total": 100,
+        "count": 20,
+        "handshakes_ok_client_side": 20,
+        "per_client": [
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          },
+          {
+            "ack_ok": 5,
+            "error": "",
+            "handshake_ok": true,
+            "sent_ok": 5
+          }
+        ],
+        "sent_ok_total": 100
+      },
+      "criteria": {
+        "beacons_received_100": true,
+        "handshakes_ok_ge_20": true
+      },
+      "errors": [],
+      "pass": true,
+      "server_argv": [
+        "/home/usertiendat/.venvs/orthoguard/bin/python",
+        "/mnt/c/OrthoGuard-XDP/testbed/tls_c2_server.py",
+        "--mode",
+        "raw-tls",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        "19444",
+        "--cert",
+        "/tmp/og_testbed/certs/victim.crt",
+        "--key",
+        "/tmp/og_testbed/certs/victim.key",
+        "--stats",
+        "/tmp/og_testbed/phase7a_deadlock_stats.json"
+      ],
+      "server_exited_early": false,
+      "server_listening_seen": true,
+      "server_rc": 0,
+      "server_stats": {
+        "active_connections": 5,
+        "beacons_received": 100,
+        "client_tuples_count": 30,
+        "connections_accepted": 30,
+        "first_ts": 1797096768.7019742,
+        "handshakes_failed": 5,
+        "handshakes_ok": 20,
+        "invalid": 0,
+        "last_ts": 1797096768.8198693,
+        "mode": "raw-tls",
+        "received_seqs_count": 100,
+        "total": 100,
+        "unique_client_tuples": 30,
+        "valid": 100,
+        "valid_beacons": 100
+      },
+      "server_stderr_tail": "",
+      "stall_sockets": {
+        "errors": [],
+        "garbage_opened": 5,
+        "silent_opened": 5
+      },
+      "stats_wait_elapsed_s": 0.263,
+      "status": "pass"
+    },
+    "7A-3b": {
+      "criteria": {
+        "c2_attempted_gt_0": true,
+        "c2_delivered_gt_0": true,
+        "http2_200": true,
+        "port8443_gt_0": true,
+        "port9443_eq_0": true,
+        "sse_frames_gt_0": true
+      },
+      "errors": [],
+      "http2": {
+        "http_code": 200,
+        "http_version": "2",
+        "rc": 0,
+        "stderr_tail": "",
+        "timeout": false
+      },
+      "http2_argv": [
+        "curl",
+        "--http2",
+        "-k",
+        "-s",
+        "-o",
+        "/dev/null",
+        "-w",
+        "%{http_code} %{http_version}",
+        "--max-time",
+        "15",
+        "--resolve",
+        "www.victim.local:8443:10.10.2.2",
+        "https://www.victim.local:8443/api/small"
+      ],
+      "https_c2": {
+        "fallback": null,
+        "primary": {
+          "parsed": {
+            "beacons_attempted": 144,
+            "beacons_delivered": 144,
+            "beacons_per_conn": 3,
+            "bytes_sent": 22356,
+            "clients": 2,
+            "connections": 48,
+            "delivered_ratio": 1.0,
+            "duration_s": 6.000485184000006,
+            "errors": 0,
+            "jitter_ms": 0.0,
+            "maxseg": 0,
+            "mode": "baseline",
+            "padding_bytes": 0,
+            "port": 8443,
+            "sni": "c2.victim.local",
+            "target": "10.10.2.2",
+            "transport": "https-c2"
+          },
+          "rc": 0,
+          "timeout": false
+        }
+      },
+      "https_c2_argv": [
+        "/home/usertiendat/.venvs/orthoguard/bin/python",
+        "/mnt/c/OrthoGuard-XDP/attack_engine/attack_tls_c2.py",
+        "--transport",
+        "https-c2",
+        "--host",
+        "10.10.2.2",
+        "--port",
+        "8443",
+        "--sni",
+        "c2.victim.local",
+        "--duration",
+        "6",
+        "--clients",
+        "2",
+        "--beacons-per-conn",
+        "3",
+        "--source-ip",
+        "10.10.1.2",
+        "--seed",
+        "42"
+      ],
+      "https_c2_summary": {
+        "beacons_attempted": 144,
+        "beacons_delivered": 144,
+        "connections": 48,
+        "errors": 0
+      },
+      "pass": true,
+      "sse": {
+        "body_tail": "data: {\"seq\":0,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\ndata: {\"seq\":1,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\ndata: {\"seq\":2,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\ndata: {\"seq\":3,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\n",
+        "frames_data_lines": 4,
+        "nonempty_lines": 4,
+        "rc": 0,
+        "stderr_tail": "",
+        "timeout": false
+      },
+      "sse_argv": [
+        "curl",
+        "-sN",
+        "--max-time",
+        "10",
+        "http://10.10.2.2:8080/sse?events=4&interval_ms=500"
+      ],
+      "status": "pass",
+      "tcpdump_alive_after_1s": true,
+      "tcpdump_pcap": {
+        "bytes_consumed": 267510,
+        "endianness": "<",
+        "exists": true,
+        "file_bytes": 267510,
+        "frames_over_1514": 0,
+        "ipv4_frames": 981,
+        "linktype": 1,
+        "magic_hex": "d4c3b2a1",
+        "max_frame_len": 1508,
+        "packet_count": 981,
+        "path": "/tmp/og_testbed/phase7a_shared_port.pcap",
+        "port_frames": {
+          "8443": 981,
+          "9443": 0
+        },
+        "snaplen": 262144,
+        "tcp_frames_ipv4_proto6": 981,
+        "tcp_payload_segments": 539,
+        "truncated_records": 0,
+        "ts_resolution": "us"
+      },
+      "tcpdump_rc": 0
+    },
+    "7A-4": {
+      "criteria": {
+        "eot_cpu_lt_15_and_no_blockingioerror": true,
+        "slowloris_cpu_lt_15_and_no_blockingioerror": true
+      },
+      "eot_adaptive": {
+        "argv": [
+          "/home/usertiendat/.venvs/orthoguard/bin/python",
+          "/mnt/c/OrthoGuard-XDP/attack_engine/eot_adaptive_attacker.py",
+          "--family",
+          "slowloris",
+          "--budget",
+          "B0",
+          "--duration",
+          "16",
+          "--target",
+          "10.10.2.2",
+          "--port",
+          "8080",
+          "--source-ip",
+          "10.10.1.2",
+          "--seed",
+          "42",
+          "--candidates",
+          "40"
+        ],
+        "blockingioerror_count": 0,
+        "cpu_pct": 10.601,
+        "first_ticks": 0,
+        "hz": 100,
+        "last_ticks": 174,
+        "parsed": {
+          "budget": "B0",
+          "duration_s": 16.00632796,
+          "family": "slowloris",
+          "live": {
+            "active_at_end": 38,
+            "bytes_sent": 76309,
+            "conns_failed": 747,
+            "conns_opened": 785,
+            "failed_attempts": 0,
+            "keepalives_sent": 413,
+            "replacements": 625,
+            "send_errors": 0
+          },
+          "objective": {
+            "J": -196.0,
+            "gamma": 100.0,
+            "mean_weighted": -196.0,
+            "per_expert_weighted": [
+              -196,
+              -145,
+              -247
+            ],
+            "tier1_fastdrop": false
+          },
+          "seed": 42,
+          "simulated": {
+            "features": [
+              6,
+              564,
+              94,
+              54,
+              174,
+              6012000,
+              1002000,
+              2000,
+              2000000,
+              1,
+              4,
+              5,
+              120,
+              1998000,
+              5,
+              0,
+              0,
+              600
+            ],
+            "per_expert_classes": [
+              0,
+              0,
+              0
+            ],
+            "per_expert_scores": [
+              -196,
+              -145,
+              -247
+            ],
+            "tier1_class": 2
+          },
+          "theta": {
+            "conns": 160,
+            "header_pad_bytes": 0,
+            "init_burst_headers": 1,
+            "jitter_frac": 0.0,
+            "send_interval_ms": 2000.0
+          }
+        },
+        "pid": 863,
+        "rc": 0,
+        "sampled_wall_s": 16.413,
+        "samples_count": 42,
+        "stderr_tail": "",
+        "timeout": false,
+        "traceback_count": 0,
+        "wall_s": 16.814
+      },
+      "errors": [],
+      "pass": true,
+      "slowloris": {
+        "argv": [
+          "/home/usertiendat/.venvs/orthoguard/bin/python",
+          "/mnt/c/OrthoGuard-XDP/attack_engine/attack_slowloris.py",
+          "--mode",
+          "baseline",
+          "--conns",
+          "160",
+          "--duration",
+          "6",
+          "--target",
+          "10.10.2.2",
+          "--port",
+          "8080",
+          "--source-ip",
+          "10.10.1.2",
+          "--seed",
+          "42"
+        ],
+        "blockingioerror_count": 0,
+        "cpu_pct": 1.499,
+        "first_ticks": 0,
+        "hz": 100,
+        "last_ticks": 9,
+        "parsed": {
+          "active_at_end": 59,
+          "bytes_sent": 7376,
+          "conns_failed": 326,
+          "conns_opened": 385,
+          "conns_requested": 160,
+          "duration_s": 6.008730050000004,
+          "failed_attempts": 0,
+          "keepalives_sent": 152,
+          "mode": "baseline",
+          "replacements": 225,
+          "send_errors": 0
+        },
+        "pid": 862,
+        "rc": 0,
+        "sampled_wall_s": 6.004,
+        "samples_count": 16,
+        "stderr_tail": "",
+        "timeout": false,
+        "traceback_count": 0,
+        "wall_s": 6.404
+      },
+      "status": "pass"
+    },
+    "7A-5": {
+      "criteria": {
+        "chunked_completion_eq_attempts": true,
+        "forensic_bucket_each_gt_0": true,
+        "http2_completion_eq_attempts": true,
+        "hygiene_rc0": true,
+        "live_multi_completion_eq_attempts": true,
+        "sse_completion_eq_attempts": true
+      },
+      "errors": [],
+      "forensic_new_lines": {
+        "buckets": {
+          "api_assets": 19995,
+          "chunked_upload": 1,
+          "http2": 3,
+          "other": 0,
+          "sse": 1
+        },
+        "candidates": [
+          "/tmp/og_testbed/nginx/access.log",
+          "/tmp/og_testbed/nginx/access.log"
+        ],
+        "info": {
+          "exists": true,
+          "lines_read": 20000,
+          "path": "/tmp/og_testbed/nginx/access.log",
+          "start_line": 373,
+          "truncated": true
+        },
+        "lines_parsed": 20000
+      },
+      "forensic_path": "/tmp/og_testbed/nginx/access.log",
+      "forensic_snapshot_before": {
+        "error": null,
+        "exists": true,
+        "line_count": 373,
+        "path": "/tmp/og_testbed/nginx/access.log"
+      },
+      "hygiene_unit": {
+        "exists": true,
+        "pass": true,
+        "path": "/mnt/c/OrthoGuard-XDP/control_plane/test_phase7a_hygiene.py",
+        "rc": 0,
+        "stderr_tail": "",
+        "stdout_tail": "names\": [\"_accept_loop\", \"_readline\", \"_send_http\", \"handle_https_client\", \"handle_raw_client\", \"serve\"], \"handler_names\": [\"handle_https_client\", \"handle_raw_client\"], \"imported_without_calling_main\": true, \"max_constants\": {\"MAX_LINE_BYTES\": 65536}, \"missing_attrs\": [], \"missing_legacy_stats_keys\": [], \"pass\": true, \"path\": \"/mnt/c/OrthoGuard-XDP/testbed/tls_c2_server.py\", \"stats_error\": null, \"stats_key_constants\": {}, \"stats_keys\": [\"active_connections\", \"beacons_received\", \"client_tuples\", \"connections_accepted\", \"first_ts\", \"handshakes_failed\", \"handshakes_ok\", \"invalid\", \"last_ts\", \"mode\", \"received_seqs\", \"total\", \"unique_client_tuples\", \"valid\", \"valid_beacons\"]}, \"upload_sink_contract\": {\"attrs_scanned\": [\"_BadRequest\", \"_ClientDisconnected\", \"_HEADER_TERMINATOR\", \"_READ_CHUNK\", \"_STATUS_TEXT\", \"_handle_client\", \"_handle_sse\", \"_parse_request_header\", \"_query_int\", \"_read_chunked_body\", \"_read_content_length_body\", \"_read_exactly\", \"_read_line\", \"_read_request_body\", \"_run\", \"_send_json\", \"_sse_payload\", \"argparse\", \"asyncio\", \"build_parser\", \"json\", \"main\", \"parse_qs\", \"random\", \"sys\", \"urlsplit\"], \"coroutine_names\": [\"_handle_client\", \"_handle_sse\", \"_read_chunked_body\", \"_read_content_length_body\", \"_read_exactly\", \"_read_line\", \"_read_request_body\", \"_run\", \"_send_json\"], \"handler_names\": [], \"imported_without_calling_main\": true, \"pass\": true, \"path\": \"/mnt/c/OrthoGuard-XDP/testbed/upload_sink.py\", \"stats_constants_nonempty\": true, \"stats_key_constants\": {}}}}\n",
+        "timeout": false
+      },
+      "pass": true,
+      "profiles": {
+        "api_assets_live_multi": {
+          "argv": [
+            "/home/usertiendat/.venvs/orthoguard/bin/python",
+            "/mnt/c/OrthoGuard-XDP/attack_engine/live_multi_benign.py",
+            "--duration",
+            "6",
+            "--target",
+            "10.10.2.2",
+            "--source-ips",
+            "10.10.1.2",
+            "--seed",
+            "42",
+            "--concurrency",
+            "4"
+          ],
+          "attempted": 31356,
+          "completed": 31356,
+          "completion_rate": 1.0,
+          "pass": true,
+          "per_profile": {
+            "chunked_upload": {
+              "attempted": 0,
+              "completed": 0,
+              "error_count": 0,
+              "errors": [],
+              "errors_list": [],
+              "median_ms": 0.0,
+              "p95_ms": 0.0,
+              "total": 0
+            },
+            "http2": {
+              "attempted": 0,
+              "completed": 0,
+              "error_count": 0,
+              "errors": [],
+              "errors_list": [],
+              "median_ms": 0.0,
+              "p95_ms": 0.0,
+              "total": 0
+            },
+            "large": {
+              "attempted": 3214,
+              "completed": 3214,
+              "error_count": 0,
+              "errors": 0,
+              "errors_list": [],
+              "median_ms": 1.1694894999934036,
+              "p95_ms": 1.9703140000046915,
+              "total": 3214
+            },
+            "medium": {
+              "attempted": 6349,
+              "completed": 6349,
+              "error_count": 0,
+              "errors": 0,
+              "errors_list": [],
+              "median_ms": 1.0975309999992078,
+              "p95_ms": 1.8256900000039877,
+              "total": 6349
+            },
+            "small": {
+              "attempted": 12442,
+              "completed": 12442,
+              "error_count": 0,
+              "errors": 0,
+              "errors_list": [],
+              "median_ms": 0.522212500008834,
+              "p95_ms": 1.067054000003509,
+              "total": 12442
+            },
+            "sse": {
+              "attempted": 0,
+              "completed": 0,
+              "error_count": 0,
+              "errors": [],
+              "errors_list": [],
+              "median_ms": 0.0,
+              "p95_ms": 0.0,
+              "total": 0
+            },
+            "tls": {
+              "attempted": 9351,
+              "completed": 9351,
+              "error_count": 0,
+              "errors": 0,
+              "errors_list": [],
+              "median_ms": 0.5421930000011344,
+              "p95_ms": 1.073024999996619,
+              "total": 9351
+            }
+          },
+          "rc": 0,
+          "stderr_tail": "",
+          "timeout": false
+        },
+        "chunked_upload": {
+          "attempted": 1,
+          "completed": 1,
+          "pass": true,
+          "result": {
+            "bytes_match": true,
+            "bytes_read": 32768,
+            "rc": 0,
+            "response": {
+              "bytes_read": 32768,
+              "status": "ok"
+            },
+            "response_body_tail": "{\"status\":\"ok\",\"bytes_read\":32768}",
+            "sent": 32768,
+            "status": 200,
+            "stderr_tail": "",
+            "timeout": false
+          }
+        },
+        "http2": {
+          "attempted": 3,
+          "completed": 3,
+          "pass": true,
+          "results": [
+            {
+              "http_code": 200,
+              "http_version": "2",
+              "rc": 0,
+              "stderr_tail": "",
+              "timeout": false
+            },
+            {
+              "http_code": 200,
+              "http_version": "2",
+              "rc": 0,
+              "stderr_tail": "",
+              "timeout": false
+            },
+            {
+              "http_code": 200,
+              "http_version": "2",
+              "rc": 0,
+              "stderr_tail": "",
+              "timeout": false
+            }
+          ]
+        },
+        "sse": {
+          "attempted": 1,
+          "completed": 1,
+          "frames_data_lines": 4,
+          "pass": true,
+          "result": {
+            "body_tail": "data: {\"seq\":0,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\ndata: {\"seq\":1,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\ndata: {\"seq\":2,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\ndata: {\"seq\":3,\"event\":\"sse\",\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}\n\n",
+            "frames_data_lines": 4,
+            "nonempty_lines": 4,
+            "rc": 0,
+            "stderr_tail": "",
+            "timeout": false
+          }
+        }
+      },
+      "status": "pass"
+    }
+  },
+  "tools": {
+    "curl": {
+      "first_line": "curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10",
+      "path": "/usr/bin/curl",
+      "rc": 0
+    },
+    "ethtool": {
+      "first_line": "ethtool version 6.7",
+      "path": "/usr/sbin/ethtool",
+      "rc": 0
+    },
+    "ping6": {
+      "first_line": "ping from iputils 20240117",
+      "path": "/usr/bin/ping6",
+      "rc": 0
+    },
+    "slowhttptest": {
+      "first_line": "slowhttptest, a tool to test for slow HTTP DoS vulnerabilities - version 1.9.0",
+      "path": "/usr/bin/slowhttptest",
+      "rc": 1
+    },
+    "tcpdump": {
+      "first_line": "tcpdump version 4.99.4",
+      "path": "/usr/bin/tcpdump",
+      "rc": 0
+    }
+  }
+}

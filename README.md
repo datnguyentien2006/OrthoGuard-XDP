@@ -7,7 +7,7 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 6 (final) executed and committed; no further phases planned.** Phases 0–5B as before, plus
+> **Phase 7A (v2 Wave 1 infrastructure) executed; Phases 0–6 as before.** Phase 7A (below) fixes testbed physics/seeds/traffic with zero `*.bpf.c` changes; Wave 2 (kernel v2 redesign) not started. Previously: **Phase 6 (final) executed and committed.** Phases 0–5B as before, plus
 > Phase 6 (RQ4 systems/CPU-isolation benchmarks, receipt-driven publication
 > figures, reproducible artifact package, complete IEEE manuscript).
 > Phase 5B (below in history) re-verified Phase 5 with root-cause fixes:
@@ -51,7 +51,7 @@ offloads. The manuscript is `paper/orthoguard_xdp_paper.tex`
 reproduction entry point is `scripts/reproduce_all.sh`
 (see `ARTIFACT.md`).
 
-### Master verified results (Phases 0–6)
+### Master verified results (Phases 0–6 + 7A)
 
 | Phase | Deliverable | Key verified result (receipt) |
 |---|---|---|
@@ -754,10 +754,53 @@ All numbers from `docs/receipts/phase5b-rq3-summary.txt` / `.json`,
 - **Teardown (both tracks):** pids dead, 0 netns, no pins, 0 C2,
   0 listeners.
 
+## Phase 7A (v2 Wave 1) testbed physics integrity (Tests 7A-1..7A-5)
+
+Infrastructure-only wave (zero `*.bpf.c` changes): GSO/TSO/GRO off +
+MTU 1500 on all 4 veths, dual-stack IPv6 ULA, real `/upload` sink
+(`testbed/upload_sink.py` on 127.0.0.1:18081), deadlock-free
+`tls_c2_server.py` (https-backend on 127.0.0.1:19443; raw-tls with
+per-connection handshake timeout), shared-port `:8443` HTTPS/HTTP2 +
+Malleable C2 vhosts in one nginx, selector busy-spin fixes with
+paced replenishment in the slowloris-class attackers, modern benign
+profiles (`http2`/`sse`/`chunked_upload`), and strict seed hygiene
+(`control_plane/seed_hygiene.py`: train 104729 / calibration 224737 /
+golden 350377 / eval 479909 / chaos 611953, disjoint flow splits).
+Measured (`phase7a-physics-summary.txt`, all pass, no XDP attached):
+
+- **7A-1:** gso/tso/gro off and MTU 1500 on all 4 endpoints; ping6
+  fd00:10:2::2 3/3 (0% loss); curl-6 :8443 200; 256 KiB download
+  max_frame_len 1514, 162 TCP payload segments, 0 frames >1514.
+- **7A-2:** paced upload 65536 B `bytes_read` exact match; RUDY
+  `slowhttptest -B -c 100` held the body (probe_success 0.0500);
+  no 408 line landed inside the 12 s window (15 s body timeout).
+- **7A-3:** 10 stalled sockets (5 silent + 5 garbage) vs 20 TLS
+  clients x 5 beacons = 100/100 received, handshakes_ok 20;
+  shared :8443 http2 200 (HTTP/2) + SSE 4 frames + https-c2
+  144/144 delivered; wire frames port 8443 = 981, port 9443 = 0.
+- **7A-4:** CPU slowloris 1.4990% (6 s), EoT 10.6010% (16 s window;
+  process ticks from spawn, startup included) — both < 15%, 0
+  BlockingIOError. Attackers pace reconnects ~40/s (receipt
+  replacements 225 / 625 respectively).
+- **7A-5:** http2 3/3, sse 1/1, chunked_upload 1/1, legacy
+  api/assets 31356/31356; hygiene unit pass
+  (`phase7a-unit-check.txt`).
+
 ## Honesty Lists
 
 ### Verified
 
+- Phase 7A physics (7A-1..7A-5 all pass, `phase7a-physics-summary.txt`/
+  `.json`): offloads off/MTU 1500 x4, IPv6 ping6 0% loss + curl6 200,
+  max_frame_len 1514 with 162 payload segments, upload bytes_read
+  exact, RUDY probe 0.0500, TLS deadlock 100/100, shared :8443
+  (9443 frames 0), attacker CPU 1.4990%/10.6010% with 0
+  BlockingIOError, modern benign completion; unit hygiene in
+  `phase7a-unit-check.txt`; capability probe in
+  `phase7a-env-check.txt`; clean teardown in
+  `phase7a-teardown-check.txt` (0 netns, no lingering backends,
+  /tmp/og_testbed removed). Receipts named
+  `phase7a-physics-summary.txt` + `phase7a-physics-verify.json`.
 - Phase 0/0.5 governance, toolchain installation (simulate `0 to remove`,
   root bridge `uid=0(root)`), and venv contents — backed by
   `phase0.5-setup-check.txt`; Phase 0 probe/config claims backed by
@@ -844,6 +887,12 @@ All numbers from `docs/receipts/phase5b-rq3-summary.txt` / `.json`,
 
 ### Unverified-or-Mock
 
+- Phase 7A development observation (not receipt-backed, values NOT
+  claimed): during 7A-4 bring-up, before reconnect pacing, the
+  160-conn slowloris agents churned accept/close against the
+  64-worker_connection nginx at high CPU; that first physics
+  receipt was overwritten by the passing rerun. Only the final
+  receipt values (CPU %, replacements) are claimed.
 - Detection rates are **final-dump verdict fractions** with per-packet,
   unlatched tree evaluation: enforced-baseline Slowloris shows final
   detection 0.0000 despite 990 dropped packets / 110 send errors, because

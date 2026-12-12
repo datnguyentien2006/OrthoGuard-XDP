@@ -1,0 +1,562 @@
+OrthoGuard-XDP Phase 7A physics verification summary
+phase = phase7a-physics
+all_pass = True
+failed_tests = []
+runtime_s = 63.2790
+  python = /home/usertiendat/.venvs/orthoguard/bin/python
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with no XDP attached by this script; no line-rate or native-XDP claim is made from these results.
+
+== 7A-1 status=pass pass=True ==
+  7A-1.pass = True
+  7A-1.status = pass
+  7A-1.checks.offloads_off_all = True
+  7A-1.checks.mtu_1500_all = True
+  7A-1.checks.ping6_zero_loss = True
+  7A-1.checks.curl6_200 = True
+  7A-1.checks.max_frame_len_le_1514 = True
+  7A-1.checks.tcp_segments_ge_150 = True
+  7A-1.ethtool_mtu.og_att:veth_att.ethtool_rc = 0
+  7A-1.ethtool_mtu.og_att:veth_att.features.tcp-segmentation-offload = off
+  7A-1.ethtool_mtu.og_att:veth_att.features.generic-segmentation-offload = off
+  7A-1.ethtool_mtu.og_att:veth_att.features.generic-receive-offload = off
+  7A-1.ethtool_mtu.og_att:veth_att.offload_off.generic-segmentation-offload = True
+  7A-1.ethtool_mtu.og_att:veth_att.offload_off.tcp-segmentation-offload = True
+  7A-1.ethtool_mtu.og_att:veth_att.offload_off.generic-receive-offload = True
+  7A-1.ethtool_mtu.og_att:veth_att.matched_lines[0] = tcp-segmentation-offload: off
+  7A-1.ethtool_mtu.og_att:veth_att.matched_lines[1] = generic-segmentation-offload: off
+  7A-1.ethtool_mtu.og_att:veth_att.matched_lines[2] = generic-receive-offload: off
+  7A-1.ethtool_mtu.og_att:veth_att.mtu = 1500
+  7A-1.ethtool_mtu.og_att:veth_att.mtu_rc = 0
+  7A-1.ethtool_mtu.og_mid:veth_wan.ethtool_rc = 0
+  7A-1.ethtool_mtu.og_mid:veth_wan.features.tcp-segmentation-offload = off
+  7A-1.ethtool_mtu.og_mid:veth_wan.features.generic-segmentation-offload = off
+  7A-1.ethtool_mtu.og_mid:veth_wan.features.generic-receive-offload = off
+  7A-1.ethtool_mtu.og_mid:veth_wan.offload_off.generic-segmentation-offload = True
+  7A-1.ethtool_mtu.og_mid:veth_wan.offload_off.tcp-segmentation-offload = True
+  7A-1.ethtool_mtu.og_mid:veth_wan.offload_off.generic-receive-offload = True
+  7A-1.ethtool_mtu.og_mid:veth_wan.matched_lines[0] = tcp-segmentation-offload: off
+  7A-1.ethtool_mtu.og_mid:veth_wan.matched_lines[1] = generic-segmentation-offload: off
+  7A-1.ethtool_mtu.og_mid:veth_wan.matched_lines[2] = generic-receive-offload: off
+  7A-1.ethtool_mtu.og_mid:veth_wan.mtu = 1500
+  7A-1.ethtool_mtu.og_mid:veth_wan.mtu_rc = 0
+  7A-1.ethtool_mtu.og_mid:veth_lan.ethtool_rc = 0
+  7A-1.ethtool_mtu.og_mid:veth_lan.features.tcp-segmentation-offload = off
+  7A-1.ethtool_mtu.og_mid:veth_lan.features.generic-segmentation-offload = off
+  7A-1.ethtool_mtu.og_mid:veth_lan.features.generic-receive-offload = off
+  7A-1.ethtool_mtu.og_mid:veth_lan.offload_off.generic-segmentation-offload = True
+  7A-1.ethtool_mtu.og_mid:veth_lan.offload_off.tcp-segmentation-offload = True
+  7A-1.ethtool_mtu.og_mid:veth_lan.offload_off.generic-receive-offload = True
+  7A-1.ethtool_mtu.og_mid:veth_lan.matched_lines[0] = tcp-segmentation-offload: off
+  7A-1.ethtool_mtu.og_mid:veth_lan.matched_lines[1] = generic-segmentation-offload: off
+  7A-1.ethtool_mtu.og_mid:veth_lan.matched_lines[2] = generic-receive-offload: off
+  7A-1.ethtool_mtu.og_mid:veth_lan.mtu = 1500
+  7A-1.ethtool_mtu.og_mid:veth_lan.mtu_rc = 0
+  7A-1.ethtool_mtu.og_vic:veth_vic.ethtool_rc = 0
+  7A-1.ethtool_mtu.og_vic:veth_vic.features.tcp-segmentation-offload = off
+  7A-1.ethtool_mtu.og_vic:veth_vic.features.generic-segmentation-offload = off
+  7A-1.ethtool_mtu.og_vic:veth_vic.features.generic-receive-offload = off
+  7A-1.ethtool_mtu.og_vic:veth_vic.offload_off.generic-segmentation-offload = True
+  7A-1.ethtool_mtu.og_vic:veth_vic.offload_off.tcp-segmentation-offload = True
+  7A-1.ethtool_mtu.og_vic:veth_vic.offload_off.generic-receive-offload = True
+  7A-1.ethtool_mtu.og_vic:veth_vic.matched_lines[0] = tcp-segmentation-offload: off
+  7A-1.ethtool_mtu.og_vic:veth_vic.matched_lines[1] = generic-segmentation-offload: off
+  7A-1.ethtool_mtu.og_vic:veth_vic.matched_lines[2] = generic-receive-offload: off
+  7A-1.ethtool_mtu.og_vic:veth_vic.mtu = 1500
+  7A-1.ethtool_mtu.og_vic:veth_vic.mtu_rc = 0
+  7A-1.ping6.rc = 0
+  7A-1.ping6.timeout = False
+  7A-1.ping6.transmitted = 3
+  7A-1.ping6.received = 3
+  7A-1.ping6.loss_pct = 0.0000
+  7A-1.ping6.stderr_tail = 
+  7A-1.curl6.rc = 0
+  7A-1.curl6.http_code = 200
+  7A-1.curl6.timeout = False
+  7A-1.curl6.stderr_tail = 
+  7A-1.gso_frame_check.asset_path = /tmp/og_testbed/www/assets/large.bin
+  7A-1.gso_frame_check.asset_size = 262144
+  7A-1.gso_frame_check.asset_url = /assets/large.bin
+  7A-1.gso_frame_check.downloads = 1
+  7A-1.gso_frame_check.download_results[0].rc = 0
+  7A-1.gso_frame_check.download_results[0].timeout = False
+  7A-1.gso_frame_check.download_results[0].http_code = 200
+  7A-1.gso_frame_check.download_results[0].size_download = 262144
+  7A-1.gso_frame_check.download_results[0].stderr_tail = 
+  7A-1.gso_frame_check.pcap_path = /tmp/og_testbed/large_dl.pcap
+  7A-1.gso_frame_check.tcpdump_alive_after_1s = True
+  7A-1.gso_frame_check.tcpdump_rc = 0
+  7A-1.gso_frame_check.pcap.path = /tmp/og_testbed/large_dl.pcap
+  7A-1.gso_frame_check.pcap.exists = True
+  7A-1.gso_frame_check.pcap.file_bytes = 246644
+  7A-1.gso_frame_check.pcap.magic_hex = d4c3b2a1
+  7A-1.gso_frame_check.pcap.endianness = <
+  7A-1.gso_frame_check.pcap.ts_resolution = us
+  7A-1.gso_frame_check.pcap.snaplen = 262144
+  7A-1.gso_frame_check.pcap.linktype = 1
+  7A-1.gso_frame_check.pcap.packet_count = 217
+  7A-1.gso_frame_check.pcap.truncated_records = 0
+  7A-1.gso_frame_check.pcap.max_frame_len = 1514
+  7A-1.gso_frame_check.pcap.frames_over_1514 = 0
+  7A-1.gso_frame_check.pcap.ipv4_frames = 217
+  7A-1.gso_frame_check.pcap.tcp_frames_ipv4_proto6 = 217
+  7A-1.gso_frame_check.pcap.tcp_payload_segments = 162
+  7A-1.gso_frame_check.pcap.port_frames.8443 = 0
+  7A-1.gso_frame_check.pcap.port_frames.9443 = 0
+  7A-1.gso_frame_check.pcap.bytes_consumed = 246644
+  7A-1.gso_frame_check.expected_segments_floor_0.8 = 143.6405
+  7A-1.gso_frame_check.max_frame_len_le_1514 = True
+  7A-1.gso_frame_check.tcp_segments_ge_150 = True
+
+== 7A-2 status=pass pass=True ==
+  7A-2.pass = True
+  7A-2.status = pass
+  7A-2.paced_upload.rc = 0
+  7A-2.paced_upload.timeout = False
+  7A-2.paced_upload.status = 200
+  7A-2.paced_upload.sent = 65536
+  7A-2.paced_upload.bytes_read = 65536
+  7A-2.paced_upload.bytes_match = True
+  7A-2.paced_upload.response.bytes_read = 65536
+  7A-2.paced_upload.response.status = ok
+  7A-2.paced_upload.response_body_tail = {"status":"ok","bytes_read":65536}
+  7A-2.paced_upload.stderr_tail = 
+  7A-2.paced_upload_ok = True
+  7A-2.slowhttptest_help.rc = 1
+  7A-2.slowhttptest_help.stdout_tail = of each randomized name/value pair of
+                   followup data per tick, e.g. -x 2 generates
+                   X-xx: xx for header or &xx=xx for body, where x
+                   is random character (32)
+  -f content-type  value of Content-type header (application/x-www-form-urlencoded)
+  -m accept        value of Accept header (text/html;q=0.9,text/plain;q=0.8,image/png,*/*;q=0.5)
+
+Probe/Proxy options:
+
+  -d host:port     all traffic directed through HTTP proxy at host:port (off)
+  -e host:port     probe traffic directed through HTTP proxy at host:port (off)
+  -p seconds       timeout
+  7A-2.slowhttptest_help.stderr_tail = 
+  7A-2.slowhttptest_argv = [list len=15 first=slowhttptest]
+  7A-2.forensic_before_rudy_window.path = /tmp/og_testbed/nginx/access.log
+  7A-2.forensic_before_rudy_window.exists = True
+  7A-2.forensic_before_rudy_window.line_count = 5
+  7A-2.forensic_before_rudy_window.error = None
+  7A-2.benign_probe_argv = [list len=13 first=/home/usertiendat/.venvs/orthoguard/bin/python]
+  7A-2.slowhttptest.rc = 0
+  7A-2.slowhttptest.timeout = False
+  7A-2.slowhttptest.stdout_tail = ookie:[1;34m                           
+[0;34mContent-Length header value:[1;34m      4096
+[0;34mfollow up data max size:[1;34m          66
+[0;34minterval between follow up data:[1;34m  10 seconds
+[0;34mconnections per seconds:[1;34m          50
+[0;34mprobe connection timeout:[1;34m         5 seconds
+[0;34mtest duration:[1;34m                    12 seconds
+[0;34musing proxy:[1;34m                      no proxy 
+
+[0mSun Dec 13 00:32:49 2026:[1;32m
+slow HTTP test status on [0;32m15[1;32mth second:
+
+[1;32minitializing:[1;32m        0
+[1;32mpending:     [1;32m        0
+[1;3
+  7A-2.slowhttptest.stderr_tail = 
+  7A-2.probe_rc = 0
+  7A-2.probe.flows_attempted = 20
+  7A-2.probe.flows_completed = 1
+  7A-2.probe.http_200 = 1
+  7A-2.probe.errors = 19
+  7A-2.probe.probe_success = 0.0500
+  7A-2.probe.probe_samples_count = 0
+  7A-2.probe.reading_max_from_probe = None
+  7A-2.probe.nginx_active_max = 0
+  7A-2.probe.stderr_tail = 
+  7A-2.stub_status.samples_count = 0
+  7A-2.stub_status.reading_max = None
+  7A-2.stub_status.active_max = None
+  7A-2.stub_status.last_fetch.available = False
+  7A-2.stub_status.last_fetch.status = unavailable
+  7A-2.stub_status.last_fetch.tried[0].path = /stub_status
+  7A-2.stub_status.last_fetch.tried[0].rc = 56
+  7A-2.stub_status.last_fetch.tried[0].http_code = 0
+  7A-2.stub_status.last_fetch.tried[0].stub_parsed = False
+  7A-2.stub_status.last_fetch.tried[1].path = /nginx_status
+  7A-2.stub_status.last_fetch.tried[1].rc = 56
+  7A-2.stub_status.last_fetch.tried[1].http_code = 0
+  7A-2.stub_status.last_fetch.tried[1].stub_parsed = False
+  7A-2.stub_status.last_fetch.active = None
+  7A-2.stub_status.last_fetch.reading = None
+  7A-2.stub_status.last_fetch.writing = None
+  7A-2.stub_status.last_fetch.waiting = None
+  7A-2.stub_status.status = unavailable
+  7A-2.stub_status.note = stub_status unavailable: no /stub_status or /nginx_status response parsed as stub_status output during the window
+  7A-2.forensic.path = /tmp/og_testbed/nginx/access.log
+  7A-2.forensic.candidates[0] = /tmp/og_testbed/nginx/access.log
+  7A-2.forensic.candidates[1] = /tmp/og_testbed/nginx/access.log
+  7A-2.forensic.info.path = /tmp/og_testbed/nginx/access.log
+  7A-2.forensic.info.start_line = 5
+  7A-2.forensic.info.lines_read = 66
+  7A-2.forensic.info.truncated = False
+  7A-2.forensic.info.exists = True
+  7A-2.forensic.lines_parsed = 66
+  7A-2.forensic.count_408 = 0
+  7A-2.forensic.count_499 = 0
+  7A-2.forensic.any_408_499_with_remote_port_and_request_time = False
+  7A-2.criteria.probe_lt_0.50 = True
+  7A-2.criteria.reading_ge_50 = False
+  7A-2.criteria.forensic_408_499_ok = False
+
+== 7A-3a status=pass pass=True ==
+  7A-3a.pass = True
+  7A-3a.status = pass
+  7A-3a.server_argv = [list len=14 first=/home/usertiendat/.venvs/orthoguard/bin/python]
+  7A-3a.server_listening_seen = True
+  7A-3a.server_exited_early = False
+  7A-3a.stats_wait_elapsed_s = 0.2630
+  7A-3a.stall_sockets.silent_opened = 5
+  7A-3a.stall_sockets.garbage_opened = 5
+  7A-3a.clients.count = 20
+  7A-3a.clients.handshakes_ok_client_side = 20
+  7A-3a.clients.sent_ok_total = 100
+  7A-3a.clients.ack_ok_total = 100
+  7A-3a.clients.per_client = [list len=20 first={"ack_ok": 5, "error": "", "handshake_ok": true, "sent_ok": 5}]
+  7A-3a.server_stats.mode = raw-tls
+  7A-3a.server_stats.connections_accepted = 30
+  7A-3a.server_stats.handshakes_ok = 20
+  7A-3a.server_stats.handshakes_failed = 5
+  7A-3a.server_stats.beacons_received = 100
+  7A-3a.server_stats.unique_client_tuples = 30
+  7A-3a.server_stats.active_connections = 5
+  7A-3a.server_stats.valid = 100
+  7A-3a.server_stats.valid_beacons = 100
+  7A-3a.server_stats.invalid = 0
+  7A-3a.server_stats.total = 100
+  7A-3a.server_stats.first_ts = 1797096768.7020
+  7A-3a.server_stats.last_ts = 1797096768.8199
+  7A-3a.server_stats.client_tuples_count = 30
+  7A-3a.server_stats.received_seqs_count = 100
+  7A-3a.server_rc = 0
+  7A-3a.server_stderr_tail = 
+  7A-3a.criteria.beacons_received_100 = True
+  7A-3a.criteria.handshakes_ok_ge_20 = True
+
+== 7A-3b status=pass pass=True ==
+  7A-3b.pass = True
+  7A-3b.status = pass
+  7A-3b.http2_argv = [list len=13 first=curl]
+  7A-3b.sse_argv[0] = curl
+  7A-3b.sse_argv[1] = -sN
+  7A-3b.sse_argv[2] = --max-time
+  7A-3b.sse_argv[3] = 10
+  7A-3b.sse_argv[4] = http://10.10.2.2:8080/sse?events=4&interval_ms=500
+  7A-3b.https_c2_argv = [list len=20 first=/home/usertiendat/.venvs/orthoguard/bin/python]
+  7A-3b.tcpdump_alive_after_1s = True
+  7A-3b.tcpdump_rc = 0
+  7A-3b.http2.rc = 0
+  7A-3b.http2.timeout = False
+  7A-3b.http2.http_code = 200
+  7A-3b.http2.http_version = 2
+  7A-3b.http2.stderr_tail = 
+  7A-3b.sse.rc = 0
+  7A-3b.sse.timeout = False
+  7A-3b.sse.frames_data_lines = 4
+  7A-3b.sse.nonempty_lines = 4
+  7A-3b.sse.body_tail = data: {"seq":0,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":1,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":2,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":3,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+
+  7A-3b.sse.stderr_tail = 
+  7A-3b.https_c2.primary.rc = 0
+  7A-3b.https_c2.primary.timeout = False
+  7A-3b.https_c2.primary.parsed.beacons_attempted = 144
+  7A-3b.https_c2.primary.parsed.beacons_delivered = 144
+  7A-3b.https_c2.primary.parsed.beacons_per_conn = 3
+  7A-3b.https_c2.primary.parsed.bytes_sent = 22356
+  7A-3b.https_c2.primary.parsed.clients = 2
+  7A-3b.https_c2.primary.parsed.connections = 48
+  7A-3b.https_c2.primary.parsed.delivered_ratio = 1.0000
+  7A-3b.https_c2.primary.parsed.duration_s = 6.0005
+  7A-3b.https_c2.primary.parsed.errors = 0
+  7A-3b.https_c2.primary.parsed.jitter_ms = 0.0000
+  7A-3b.https_c2.primary.parsed.maxseg = 0
+  7A-3b.https_c2.primary.parsed.mode = baseline
+  7A-3b.https_c2.primary.parsed.padding_bytes = 0
+  7A-3b.https_c2.primary.parsed.port = 8443
+  7A-3b.https_c2.primary.parsed.sni = c2.victim.local
+  7A-3b.https_c2.primary.parsed.target = 10.10.2.2
+  7A-3b.https_c2.primary.parsed.transport = https-c2
+  7A-3b.https_c2.fallback = None
+  7A-3b.https_c2_summary.beacons_attempted = 144
+  7A-3b.https_c2_summary.beacons_delivered = 144
+  7A-3b.https_c2_summary.errors = 0
+  7A-3b.https_c2_summary.connections = 48
+  7A-3b.tcpdump_pcap.path = /tmp/og_testbed/phase7a_shared_port.pcap
+  7A-3b.tcpdump_pcap.exists = True
+  7A-3b.tcpdump_pcap.file_bytes = 267510
+  7A-3b.tcpdump_pcap.magic_hex = d4c3b2a1
+  7A-3b.tcpdump_pcap.endianness = <
+  7A-3b.tcpdump_pcap.ts_resolution = us
+  7A-3b.tcpdump_pcap.snaplen = 262144
+  7A-3b.tcpdump_pcap.linktype = 1
+  7A-3b.tcpdump_pcap.packet_count = 981
+  7A-3b.tcpdump_pcap.truncated_records = 0
+  7A-3b.tcpdump_pcap.max_frame_len = 1508
+  7A-3b.tcpdump_pcap.frames_over_1514 = 0
+  7A-3b.tcpdump_pcap.ipv4_frames = 981
+  7A-3b.tcpdump_pcap.tcp_frames_ipv4_proto6 = 981
+  7A-3b.tcpdump_pcap.tcp_payload_segments = 539
+  7A-3b.tcpdump_pcap.port_frames.8443 = 981
+  7A-3b.tcpdump_pcap.port_frames.9443 = 0
+  7A-3b.tcpdump_pcap.bytes_consumed = 267510
+  7A-3b.criteria.http2_200 = True
+  7A-3b.criteria.sse_frames_gt_0 = True
+  7A-3b.criteria.c2_attempted_gt_0 = True
+  7A-3b.criteria.c2_delivered_gt_0 = True
+  7A-3b.criteria.port8443_gt_0 = True
+  7A-3b.criteria.port9443_eq_0 = True
+
+== 7A-4 status=pass pass=True ==
+  7A-4.pass = True
+  7A-4.status = pass
+  7A-4.slowloris.argv = [list len=16 first=/home/usertiendat/.venvs/orthoguard/bin/python]
+  7A-4.slowloris.rc = 0
+  7A-4.slowloris.timeout = False
+  7A-4.slowloris.pid = 862
+  7A-4.slowloris.hz = 100
+  7A-4.slowloris.wall_s = 6.4040
+  7A-4.slowloris.sampled_wall_s = 6.0040
+  7A-4.slowloris.samples_count = 16
+  7A-4.slowloris.first_ticks = 0
+  7A-4.slowloris.last_ticks = 9
+  7A-4.slowloris.cpu_pct = 1.4990
+  7A-4.slowloris.blockingioerror_count = 0
+  7A-4.slowloris.traceback_count = 0
+  7A-4.slowloris.parsed.active_at_end = 59
+  7A-4.slowloris.parsed.bytes_sent = 7376
+  7A-4.slowloris.parsed.conns_failed = 326
+  7A-4.slowloris.parsed.conns_opened = 385
+  7A-4.slowloris.parsed.conns_requested = 160
+  7A-4.slowloris.parsed.duration_s = 6.0087
+  7A-4.slowloris.parsed.failed_attempts = 0
+  7A-4.slowloris.parsed.keepalives_sent = 152
+  7A-4.slowloris.parsed.mode = baseline
+  7A-4.slowloris.parsed.replacements = 225
+  7A-4.slowloris.parsed.send_errors = 0
+  7A-4.slowloris.stderr_tail = 
+  7A-4.eot_adaptive.argv = [list len=18 first=/home/usertiendat/.venvs/orthoguard/bin/python]
+  7A-4.eot_adaptive.rc = 0
+  7A-4.eot_adaptive.timeout = False
+  7A-4.eot_adaptive.pid = 863
+  7A-4.eot_adaptive.hz = 100
+  7A-4.eot_adaptive.wall_s = 16.8140
+  7A-4.eot_adaptive.sampled_wall_s = 16.4130
+  7A-4.eot_adaptive.samples_count = 42
+  7A-4.eot_adaptive.first_ticks = 0
+  7A-4.eot_adaptive.last_ticks = 174
+  7A-4.eot_adaptive.cpu_pct = 10.6010
+  7A-4.eot_adaptive.blockingioerror_count = 0
+  7A-4.eot_adaptive.traceback_count = 0
+  7A-4.eot_adaptive.parsed.budget = B0
+  7A-4.eot_adaptive.parsed.duration_s = 16.0063
+  7A-4.eot_adaptive.parsed.family = slowloris
+  7A-4.eot_adaptive.parsed.live.active_at_end = 38
+  7A-4.eot_adaptive.parsed.live.bytes_sent = 76309
+  7A-4.eot_adaptive.parsed.live.conns_failed = 747
+  7A-4.eot_adaptive.parsed.live.conns_opened = 785
+  7A-4.eot_adaptive.parsed.live.failed_attempts = 0
+  7A-4.eot_adaptive.parsed.live.keepalives_sent = 413
+  7A-4.eot_adaptive.parsed.live.replacements = 625
+  7A-4.eot_adaptive.parsed.live.send_errors = 0
+  7A-4.eot_adaptive.parsed.objective.J = -196.0000
+  7A-4.eot_adaptive.parsed.objective.gamma = 100.0000
+  7A-4.eot_adaptive.parsed.objective.mean_weighted = -196.0000
+  7A-4.eot_adaptive.parsed.objective.per_expert_weighted[0] = -196
+  7A-4.eot_adaptive.parsed.objective.per_expert_weighted[1] = -145
+  7A-4.eot_adaptive.parsed.objective.per_expert_weighted[2] = -247
+  7A-4.eot_adaptive.parsed.objective.tier1_fastdrop = False
+  7A-4.eot_adaptive.parsed.seed = 42
+  7A-4.eot_adaptive.parsed.simulated.features = [list len=18 first=6]
+  7A-4.eot_adaptive.parsed.simulated.per_expert_classes[0] = 0
+  7A-4.eot_adaptive.parsed.simulated.per_expert_classes[1] = 0
+  7A-4.eot_adaptive.parsed.simulated.per_expert_classes[2] = 0
+  7A-4.eot_adaptive.parsed.simulated.per_expert_scores[0] = -196
+  7A-4.eot_adaptive.parsed.simulated.per_expert_scores[1] = -145
+  7A-4.eot_adaptive.parsed.simulated.per_expert_scores[2] = -247
+  7A-4.eot_adaptive.parsed.simulated.tier1_class = 2
+  7A-4.eot_adaptive.parsed.theta.conns = 160
+  7A-4.eot_adaptive.parsed.theta.header_pad_bytes = 0
+  7A-4.eot_adaptive.parsed.theta.init_burst_headers = 1
+  7A-4.eot_adaptive.parsed.theta.jitter_frac = 0.0000
+  7A-4.eot_adaptive.parsed.theta.send_interval_ms = 2000.0000
+  7A-4.eot_adaptive.stderr_tail = 
+  7A-4.criteria.slowloris_cpu_lt_15_and_no_blockingioerror = True
+  7A-4.criteria.eot_cpu_lt_15_and_no_blockingioerror = True
+
+== 7A-5 status=pass pass=True ==
+  7A-5.pass = True
+  7A-5.status = pass
+  7A-5.forensic_snapshot_before.path = /tmp/og_testbed/nginx/access.log
+  7A-5.forensic_snapshot_before.exists = True
+  7A-5.forensic_snapshot_before.line_count = 373
+  7A-5.forensic_snapshot_before.error = None
+  7A-5.forensic_path = /tmp/og_testbed/nginx/access.log
+  7A-5.profiles.http2.attempted = 3
+  7A-5.profiles.http2.completed = 3
+  7A-5.profiles.http2.results[0].rc = 0
+  7A-5.profiles.http2.results[0].timeout = False
+  7A-5.profiles.http2.results[0].http_code = 200
+  7A-5.profiles.http2.results[0].http_version = 2
+  7A-5.profiles.http2.results[0].stderr_tail = 
+  7A-5.profiles.http2.results[1].rc = 0
+  7A-5.profiles.http2.results[1].timeout = False
+  7A-5.profiles.http2.results[1].http_code = 200
+  7A-5.profiles.http2.results[1].http_version = 2
+  7A-5.profiles.http2.results[1].stderr_tail = 
+  7A-5.profiles.http2.results[2].rc = 0
+  7A-5.profiles.http2.results[2].timeout = False
+  7A-5.profiles.http2.results[2].http_code = 200
+  7A-5.profiles.http2.results[2].http_version = 2
+  7A-5.profiles.http2.results[2].stderr_tail = 
+  7A-5.profiles.http2.pass = True
+  7A-5.profiles.sse.attempted = 1
+  7A-5.profiles.sse.completed = 1
+  7A-5.profiles.sse.frames_data_lines = 4
+  7A-5.profiles.sse.result.rc = 0
+  7A-5.profiles.sse.result.timeout = False
+  7A-5.profiles.sse.result.frames_data_lines = 4
+  7A-5.profiles.sse.result.nonempty_lines = 4
+  7A-5.profiles.sse.result.body_tail = data: {"seq":0,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":1,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":2,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":3,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+
+  7A-5.profiles.sse.result.stderr_tail = 
+  7A-5.profiles.sse.pass = True
+  7A-5.profiles.chunked_upload.attempted = 1
+  7A-5.profiles.chunked_upload.completed = 1
+  7A-5.profiles.chunked_upload.result.rc = 0
+  7A-5.profiles.chunked_upload.result.timeout = False
+  7A-5.profiles.chunked_upload.result.status = 200
+  7A-5.profiles.chunked_upload.result.sent = 32768
+  7A-5.profiles.chunked_upload.result.bytes_read = 32768
+  7A-5.profiles.chunked_upload.result.bytes_match = True
+  7A-5.profiles.chunked_upload.result.response.bytes_read = 32768
+  7A-5.profiles.chunked_upload.result.response.status = ok
+  7A-5.profiles.chunked_upload.result.response_body_tail = {"status":"ok","bytes_read":32768}
+  7A-5.profiles.chunked_upload.result.stderr_tail = 
+  7A-5.profiles.chunked_upload.pass = True
+  7A-5.profiles.api_assets_live_multi.argv = [list len=12 first=/home/usertiendat/.venvs/orthoguard/bin/python]
+  7A-5.profiles.api_assets_live_multi.rc = 0
+  7A-5.profiles.api_assets_live_multi.timeout = False
+  7A-5.profiles.api_assets_live_multi.attempted = 31356
+  7A-5.profiles.api_assets_live_multi.completed = 31356
+  7A-5.profiles.api_assets_live_multi.completion_rate = 1.0000
+  7A-5.profiles.api_assets_live_multi.per_profile.chunked_upload.attempted = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.chunked_upload.completed = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.chunked_upload.error_count = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.chunked_upload.median_ms = 0.0000
+  7A-5.profiles.api_assets_live_multi.per_profile.chunked_upload.p95_ms = 0.0000
+  7A-5.profiles.api_assets_live_multi.per_profile.chunked_upload.total = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.http2.attempted = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.http2.completed = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.http2.error_count = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.http2.median_ms = 0.0000
+  7A-5.profiles.api_assets_live_multi.per_profile.http2.p95_ms = 0.0000
+  7A-5.profiles.api_assets_live_multi.per_profile.http2.total = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.large.attempted = 3214
+  7A-5.profiles.api_assets_live_multi.per_profile.large.completed = 3214
+  7A-5.profiles.api_assets_live_multi.per_profile.large.error_count = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.large.errors = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.large.median_ms = 1.1695
+  7A-5.profiles.api_assets_live_multi.per_profile.large.p95_ms = 1.9703
+  7A-5.profiles.api_assets_live_multi.per_profile.large.total = 3214
+  7A-5.profiles.api_assets_live_multi.per_profile.medium.attempted = 6349
+  7A-5.profiles.api_assets_live_multi.per_profile.medium.completed = 6349
+  7A-5.profiles.api_assets_live_multi.per_profile.medium.error_count = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.medium.errors = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.medium.median_ms = 1.0975
+  7A-5.profiles.api_assets_live_multi.per_profile.medium.p95_ms = 1.8257
+  7A-5.profiles.api_assets_live_multi.per_profile.medium.total = 6349
+  7A-5.profiles.api_assets_live_multi.per_profile.small.attempted = 12442
+  7A-5.profiles.api_assets_live_multi.per_profile.small.completed = 12442
+  7A-5.profiles.api_assets_live_multi.per_profile.small.error_count = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.small.errors = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.small.median_ms = 0.5222
+  7A-5.profiles.api_assets_live_multi.per_profile.small.p95_ms = 1.0671
+  7A-5.profiles.api_assets_live_multi.per_profile.small.total = 12442
+  7A-5.profiles.api_assets_live_multi.per_profile.sse.attempted = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.sse.completed = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.sse.error_count = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.sse.median_ms = 0.0000
+  7A-5.profiles.api_assets_live_multi.per_profile.sse.p95_ms = 0.0000
+  7A-5.profiles.api_assets_live_multi.per_profile.sse.total = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.tls.attempted = 9351
+  7A-5.profiles.api_assets_live_multi.per_profile.tls.completed = 9351
+  7A-5.profiles.api_assets_live_multi.per_profile.tls.error_count = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.tls.errors = 0
+  7A-5.profiles.api_assets_live_multi.per_profile.tls.median_ms = 0.5422
+  7A-5.profiles.api_assets_live_multi.per_profile.tls.p95_ms = 1.0730
+  7A-5.profiles.api_assets_live_multi.per_profile.tls.total = 9351
+  7A-5.profiles.api_assets_live_multi.pass = True
+  7A-5.profiles.api_assets_live_multi.stderr_tail = 
+  7A-5.hygiene_unit.path = /mnt/c/OrthoGuard-XDP/control_plane/test_phase7a_hygiene.py
+  7A-5.hygiene_unit.exists = True
+  7A-5.hygiene_unit.rc = 0
+  7A-5.hygiene_unit.timeout = False
+  7A-5.hygiene_unit.stdout_tail = names": ["_accept_loop", "_readline", "_send_http", "handle_https_client", "handle_raw_client", "serve"], "handler_names": ["handle_https_client", "handle_raw_client"], "imported_without_calling_main": true, "max_constants": {"MAX_LINE_BYTES": 65536}, "missing_attrs": [], "missing_legacy_stats_keys": [], "pass": true, "path": "/mnt/c/OrthoGuard-XDP/testbed/tls_c2_server.py", "stats_error": null, "stats_key_constants": {}, "stats_keys": ["active_connections", "beacons_received", "client_tuples", "connections_accepted", "first_ts", "handshakes_failed", "handshakes_ok", "invalid", "last_ts", "mod
+  7A-5.hygiene_unit.stderr_tail = 
+  7A-5.hygiene_unit.pass = True
+  7A-5.forensic_new_lines.info.path = /tmp/og_testbed/nginx/access.log
+  7A-5.forensic_new_lines.info.start_line = 373
+  7A-5.forensic_new_lines.info.lines_read = 20000
+  7A-5.forensic_new_lines.info.truncated = True
+  7A-5.forensic_new_lines.info.exists = True
+  7A-5.forensic_new_lines.lines_parsed = 20000
+  7A-5.forensic_new_lines.buckets.http2 = 3
+  7A-5.forensic_new_lines.buckets.sse = 1
+  7A-5.forensic_new_lines.buckets.chunked_upload = 1
+  7A-5.forensic_new_lines.buckets.api_assets = 19995
+  7A-5.forensic_new_lines.buckets.other = 0
+  7A-5.forensic_new_lines.candidates[0] = /tmp/og_testbed/nginx/access.log
+  7A-5.forensic_new_lines.candidates[1] = /tmp/og_testbed/nginx/access.log
+  7A-5.criteria.http2_completion_eq_attempts = True
+  7A-5.criteria.sse_completion_eq_attempts = True
+  7A-5.criteria.chunked_completion_eq_attempts = True
+  7A-5.criteria.live_multi_completion_eq_attempts = True
+  7A-5.criteria.hygiene_rc0 = True
+  7A-5.criteria.forensic_bucket_each_gt_0 = True
+
+== Environment ==
+  environment.uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  environment.nproc = 16
+  environment.netns_list[0] = og_vic
+  environment.netns_list[1] = og_mid
+  environment.netns_list[2] = og_att
+  environment.netns_list_rc = 0
+  environment.nsenter_methods.og_att = nsenter --net=/var/run/netns/og_att (fallback: no pid found in og_att)
+  environment.nsenter_methods.og_mid = nsenter --net=/var/run/netns/og_mid (fallback: no pid found in og_mid)
+  environment.nsenter_methods.og_vic = nsenter -t 625 -n
+
+== Tools ==
+  tools.curl.path = /usr/bin/curl
+  tools.curl.first_line = curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10
+  tools.curl.rc = 0
+  tools.ethtool.path = /usr/sbin/ethtool
+  tools.ethtool.first_line = ethtool version 6.7
+  tools.ethtool.rc = 0
+  tools.tcpdump.path = /usr/bin/tcpdump
+  tools.tcpdump.first_line = tcpdump version 4.99.4
+  tools.tcpdump.rc = 0
+  tools.slowhttptest.path = /usr/bin/slowhttptest
+  tools.slowhttptest.first_line = slowhttptest, a tool to test for slow HTTP DoS vulnerabilities - version 1.9.0
+  tools.slowhttptest.rc = 1
+  tools.ping6.path = /usr/bin/ping6
+  tools.ping6.first_line = ping from iputils 20240117
+  tools.ping6.rc = 0

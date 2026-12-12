@@ -1,0 +1,52 @@
+=== uname ===
+Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+16
+=== ethtool ===
+/usr/sbin/ethtool
+=== nginx -V ===
+nginx version: nginx/1.24.0 (Ubuntu)
+built with OpenSSL 3.0.13 30 Jan 2024
+TLS SNI support enabled
+configure arguments: --with-cc-opt='-g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/nginx-Yge79N/nginx-1.24.0=. -flto=auto -ffat-lto-objects -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -fcf-protection -fdebug-prefix-map=/build/nginx-Yge79N/nginx-1.24.0=/usr/src/nginx-1.24.0-2ubuntu7.21 -fPIC -Wdate-time -D_FORTIFY_SOURCE=3' --with-ld-opt='-Wl,-Bsymbolic-functions -flto=auto -ffat-lto-objects -Wl,-z,relro -Wl,-z,now -fPIC' --prefix=/usr/share/nginx --conf-path=/etc/nginx/nginx.conf --http-log-path=/var/log/nginx/access.log --error-log-path=stderr --lock-path=/var/lock/nginx.lock --pid-path=/run/nginx.pid --modules-path=/usr/lib/nginx/modules --http-client-body-temp-path=/var/lib/nginx/body --http-fastcgi-temp-path=/var/lib/nginx/fastcgi --http-proxy-temp-path=/var/lib/nginx/proxy --http-scgi-temp-path=/var/lib/nginx/scgi --http-uwsgi-temp-path=/var/lib/nginx/uwsgi --with-compat --with-debug --with-pcre-jit --with-http_ssl_module --with-http_stub_status_module --with-http_realip_module --with-http_auth_request_module --with-http_v2_module --with-http_dav_module --with-http_slice_module --with-threads --with-http_addition_module --with-http_flv_module --with-http_gunzip_module --with-http_gzip_static_module --with-http_mp4_module --with-http_random_index_module --with-http_secure_link_module --with-http_sub_module --with-mail_ssl_module --with-stream_ssl_module --with-stream_ssl_preread_module --with-stream_realip_module --with-http_geoip_module=dynamic --with-http_image_filter_module=dynamic --with-http_perl_module=dynamic --with-http_xslt_module=dynamic --with-mail=dynamic --with-stream=dynamic --with-stream_geoip_module=dynamic
+=== curl ===
+curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10
+Release-Date: 2023-12-06, security patched: 8.5.0-2ubuntu10.16
+Protocols: dict file ftp ftps gopher gophers http https imap imaps ldap ldaps mqtt pop3 pop3s rtmp rtsp scp sftp smb smbs smtp smtps telnet tftp
+Features: alt-svc AsynchDNS brotli GSS-API HSTS HTTP2 HTTPS-proxy IDN IPv6 Kerberos Largefile libz NTLM PSL SPNEGO SSL threadsafe TLS-SRP UnixSockets zstd
+=== venv ===
+3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]
+ModuleNotFoundError: No module named 'httpx'
+ModuleNotFoundError: No module named 'h2'
+ModuleNotFoundError: No module named 'scapy'
+=== tools ===
+tcpdump: /usr/bin/tcpdump
+slowhttptest: /usr/bin/slowhttptest
+ab: /usr/bin/ab
+curl: /usr/bin/curl
+ethtool: /usr/sbin/ethtool
+openssl: /usr/bin/openssl
+taskset: /usr/bin/taskset
+ping6: /usr/bin/ping6
+=== git ===
+6498e1e
+ M README.md
+ M attack_engine/attack_slowloris.py
+ M attack_engine/attack_tls_c2.py
+ M attack_engine/eot_adaptive_attacker.py
+ M attack_engine/live_feedback_attacker.py
+ M attack_engine/live_multi_benign.py
+ M docs/project-memory.md
+ M testbed/nginx_victim.conf
+ M testbed/setup_testbed.sh
+ M testbed/teardown_testbed.sh
+ M testbed/tls_c2_server.py
+?? control_plane/seed_hygiene.py
+?? control_plane/test_phase7a_hygiene.py
+?? docs/receipts/phase7a-env-check.txt
+?? docs/receipts/phase7a-physics-summary.txt
+?? docs/receipts/phase7a-physics-verify.json
+?? docs/receipts/phase7a-teardown-check.txt
+?? docs/receipts/phase7a-unit-check.txt
+?? experiments/run_phase7a_physics.py
+?? scripts/_phase7a_env_tmp.sh
+?? testbed/upload_sink.py

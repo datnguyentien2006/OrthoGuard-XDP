@@ -105,6 +105,7 @@ def main(argv=None):
     keepalives_sent = 0
     bytes_sent = 0
     send_errors = 0
+    next_attempt_ts = 0.0  # reconnect pacing: avoid accept/close churn vs a saturated server
 
     def new_attempt(now):
         nonlocal failed_attempts
@@ -152,6 +153,15 @@ def main(argv=None):
         conn.out += data
         bytes_sent += len(data)
 
+    def update_events(conn):
+        events = selectors.EVENT_WRITE if conn.state == 'connecting' else selectors.EVENT_READ
+        if conn.state != 'connecting' and conn.out:
+            events |= selectors.EVENT_WRITE
+        try:
+            sel.modify(conn.sock, events, conn)
+        except Exception:
+            pass
+
     def on_connected(conn, now):
         nonlocal conns_opened, replacements, reached_full
         conn.state = "open"
@@ -161,11 +171,6 @@ def main(argv=None):
             replacements += 1
         elif sum(1 for c in conns.values() if c.opened) >= args.conns:
             reached_full = True
-        try:
-            sel.modify(conn.sock,
-                       selectors.EVENT_READ | selectors.EVENT_WRITE, conn)
-        except Exception:
-            pass
         if args.mode == "baseline":
             queue_send(conn, b"GET / HTTP/1.1\r\n")
             conn.next_send = now + rng.uniform(1.5, 2.5)
@@ -173,6 +178,7 @@ def main(argv=None):
             queue_send(conn, evasive_initial_block(rng, args.target, args.port))
             conn.next_send = now + rng.uniform(0.8, 4.5)
             conn.tick = 1
+        update_events(conn)
 
     # Initial fill.
     while len(conns) < args.conns and not STOP.is_set() and time.monotonic() < deadline:
@@ -183,16 +189,21 @@ def main(argv=None):
         now = time.monotonic()
         if now >= deadline:
             break
-        # Replenish losses.
-        while len(conns) < args.conns and not STOP.is_set():
+        # Replenish losses (paced: max ~40 new attempts/s so a server at
+        # worker_connections capacity is held saturated without churn CPU).
+        while len(conns) < args.conns and not STOP.is_set() and now >= next_attempt_ts:
             if new_attempt(now) is None:
                 break
+            next_attempt_ts = time.monotonic() + 0.025
         # Next interesting time: earliest keepalive deadline.
         timeout = 0.05
         opened_conns = [c for c in conns.values() if c.opened]
+        wake_ts = next_attempt_ts if len(conns) < args.conns else None
         if opened_conns:
             nxt = min(c.next_send for c in opened_conns)
-            timeout = max(0.0, min(0.05, nxt - now))
+            wake_ts = nxt if wake_ts is None else min(wake_ts, nxt)
+        if wake_ts is not None:
+            timeout = max(0.01, wake_ts - now)
         events = sel.select(timeout)
         now = time.monotonic()
         for key, mask in events:
@@ -243,6 +254,7 @@ def main(argv=None):
                     send_errors += 1
                     drop(conn, was_opened=True)
                     continue
+                update_events(conn)
         # Due keepalives + flush pending output on open conns.
         now = time.monotonic()
         for conn in list(conns.values()):
@@ -272,6 +284,8 @@ def main(argv=None):
                 except OSError:
                     send_errors += 1
                     drop(conn, was_opened=True)
+                else:
+                    update_events(conn)
 
     active_at_end = sum(1 for c in conns.values() if c.opened)
     for conn in list(conns.values()):
