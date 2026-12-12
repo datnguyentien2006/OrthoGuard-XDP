@@ -542,11 +542,52 @@ def load_flows_csv(path):
     return X, y, rows
 
 
+
+def downsample_slowloris(X, y, families, expert_ids=None, seed=42,
+                         cap_ratio=2.0):
+    """Cap slowloris snapshot rows to cap_ratio * max(other attack
+    family row counts) (seeded, without replacement). Benign and
+    other attack families are untouched. Returns
+    (X2, y2, families2, expert_ids2, stats)."""
+    X = np.asarray(X)
+    y = np.asarray(y, dtype=np.int64).reshape(-1)
+    fams = [str(f) for f in list(families)]
+    if len(fams) != len(y):
+        raise ValueError("families/y length mismatch")
+    exps = None
+    if expert_ids is not None:
+        exps = np.asarray(expert_ids, dtype=np.int64).reshape(-1)
+        if len(exps) != len(y):
+            raise ValueError("expert_ids length mismatch")
+    counts = {}
+    for f in fams:
+        counts[f] = counts.get(f, 0) + 1
+    others = [counts[f] for f in ("http_flood", "tls_c2") if counts.get(f, 0) > 0]
+    slow_idx = [i for i, f in enumerate(fams) if f == "slowloris"]
+    stats = {"slowloris_before": int(len(slow_idx)), "cap": None,
+             "slowloris_after": int(len(slow_idx))}
+    if not slow_idx or not others:
+        return X.copy(), y.copy(), list(fams), (None if exps is None else exps.copy()), stats
+    cap = int(math.ceil(float(cap_ratio) * float(max(others))))
+    stats["cap"] = int(cap)
+    if len(slow_idx) <= cap:
+        return X.copy(), y.copy(), list(fams), (None if exps is None else exps.copy()), stats
+    rng = np.random.default_rng(int(seed))
+    chosen = sorted(rng.choice(np.array(slow_idx, dtype=np.int64),
+                                size=cap, replace=False).tolist())
+    keep = sorted([i for i, f in enumerate(fams) if f != "slowloris"] + chosen)
+    stats["slowloris_after"] = int(cap)
+    return (X[keep], y[keep], [fams[i] for i in keep],
+            (None if exps is None else exps[keep]), stats)
+
+
 class OrthoGuardTrainer:
     def __init__(self, bidir=True, lam=1.5, min_gain=0.001,
-                 tier1_min_samples_leaf=5):
+                 tier1_min_samples_leaf=5, lam_t1=None, lam_t2=None):
         self.bidir = bool(bidir)
-        self.lam = float(lam)
+        self.lam_t2 = float(lam if lam_t2 is None else lam_t2)
+        self.lam = self.lam_t2
+        self.lam_t1 = float(0.5 if lam_t1 is None else lam_t1)
         self.min_gain = float(min_gain)
         self.tier1_min_samples_leaf = int(tier1_min_samples_leaf)
         self.tier1_tree = None
@@ -592,7 +633,7 @@ class OrthoGuardTrainer:
         # Tier 1 (max 3 edges = 4 visits, eval bound in BPF).
         t1 = CostAwareRobustTree(
             max_depth_edges=3, allowed_features=list(range(NUM_FEATURES)),
-            lam=self.lam, robust=True, min_gain=self.min_gain,
+            lam=self.lam_t1, robust=True, min_gain=self.min_gain,
             min_samples_leaf=self.tier1_min_samples_leaf, max_nodes=32)
         t1.fit(X, y, sample_weight=weights)
         for node in t1.nodes_:
@@ -624,7 +665,7 @@ class OrthoGuardTrainer:
             # expert subset (global feature ids; no slicing/remap).
             tree = CostAwareRobustTree(
                 max_depth_edges=9, allowed_features=list(subset),
-                lam=self.lam, robust=True, min_gain=self.min_gain,
+                lam=self.lam_t2, robust=True, min_gain=self.min_gain,
                 min_samples_leaf=5, max_nodes=1024)
             tree.fit(X, y, sample_weight=weights)
             glob_nodes = []
@@ -708,15 +749,27 @@ class OrthoGuardTrainer:
         soft = eval_tier2_all(self.tier2_by_expert, feat, expert_id, 20, threshold)
         return int(soft["is_attack"])
 
-    def calibrate(self, X_val, y_val, families_val, expert_ids_val, alpha_fpr=0.03):
-        """FPR-constrained calibration of tier1 purity + min_pkts and
-        tier2 vote threshold on validation rows. Assumes fit() done.
-        Tier1 labeling thresholds use TRAIN leaf stats stored on the
-        fitted tier1 nodes (weighted purity when fit was weighted,
-        else raw; identical when unweighted since w_n==n). Rows with
-        pkt_count < chosen min_pkts are unevaluated: they predict
-        benign and are excluded from FPR/recall numerators and
-        denominators (only evaluated rows count)."""
+    def calibrate(self, X_val, y_val, families_val, expert_ids_val,
+                  flow_keys=None, alpha_fpr=0.025):
+        """Flow-grouped FPR-constrained calibration (Phase 4B).
+
+        Validation rows are horizon snapshots; rows sharing a flow
+        key (flow_keys; row-as-flow fallback when None) are grouped
+        and only each flow's FIRST evaluated snapshot (smallest
+        pkt_count >= min_pkts candidate) counts — matching live
+        latched FPR/recall semantics. Tier1 sweep: p_ben in
+        {0.85,0.88,0.90,0.92,0.95,0.97} x p_atk in {0.95,0.97,0.99}
+        x min_pkts in {5,6}; feasible iff per-family fastdrop
+        FPR <= 0.01 (normal and 3g) AND attack escape (leaf0 on
+        evaluated attacks) <= 0.05; among feasible maximize clean
+        evaluated offload, tie-break higher p_ben+p_atk then
+        smaller min_pkts. Tier2 sweep: thresholds 10..300 step 5,
+        feasible iff combined cascade FPR <= alpha_fpr (default
+        0.025) on BOTH clean families; among feasible maximize
+        evaluated attack recall, tie-break lowest threshold.
+        Infeasible fallbacks minimize the worst FPR constraint
+        first (documented in calibration_ candidates).
+        """
         if self.tier1_tree is None or not self.tier1_nodes:
             raise ValueError("calibrate requires a fitted trainer")
         Xv = np.asarray(X_val, dtype=np.int64)
@@ -735,13 +788,29 @@ class OrthoGuardTrainer:
             exps = np.asarray(expert_ids_val, dtype=np.int64).reshape(-1)
             if len(exps) != n_val:
                 raise ValueError("expert_ids_val length mismatch")
+        if flow_keys is None:
+            flow_list = [str(i) for i in range(n_val)]
+        else:
+            flow_list = [str(k) for k in list(flow_keys)]
+            if len(flow_list) != n_val:
+                raise ValueError("flow_keys length mismatch")
         alpha_fpr = float(alpha_fpr)
         weighted = self.sample_weight_ is not None
         nodes = self.tier1_nodes
-        # Precompute per-row tier1 leaf info (max 4 visits; exhaustion -> -1).
-        leaf_idx = []
-        for i in range(n_val):
-            leaf_idx.append(_tier1_leaf_index(nodes, Xv[i]))
+        groups = {}
+        for i, k in enumerate(flow_list):
+            groups.setdefault(k, []).append(i)
+        group_list = list(groups.values())
+
+        def _first_eval(idxs, min_pkts):
+            best = None
+            for i in idxs:
+                if int(Xv[i, 0]) >= int(min_pkts) and (
+                        best is None or int(Xv[i, 0]) < int(Xv[best, 0])):
+                    best = i
+            return best
+
+        leaf_idx = [_tier1_leaf_index(nodes, Xv[i]) for i in range(n_val)]
 
         def _leaf_purity(idx):
             nd = nodes[idx]
@@ -755,162 +824,171 @@ class OrthoGuardTrainer:
                 p_atk = (na / float(n_raw)) if n_raw else 0.0
             return p_atk, 1.0 - p_atk, n_raw
 
-        def _label_for(idx, p):
+        def _label2(idx, p_ben, p_atk):
             if idx < 0 or idx >= len(nodes):
                 return 2
             nd = nodes[idx]
             if not int(nd.get("is_leaf", 0)):
                 return 2
-            p_atk, p_ben, n_raw = _leaf_purity(idx)
-            if p_ben >= p and n_raw >= TIER1_N_MIN:
+            pa, pb, n_raw = _leaf_purity(idx)
+            if pb >= float(p_ben) and n_raw >= TIER1_N_MIN:
                 return 0
-            if p_atk >= p and n_raw >= TIER1_N_MIN:
+            if pa >= float(p_atk) and n_raw >= TIER1_N_MIN:
                 return 1
             return 2
 
-        # --- Tier1 sweep: symmetric p x min_pkts in SPEED ---
         tier1_candidates = []
-        for p in (0.90, 0.95, 0.97, 0.99):
-            for min_pkts in (5, 6):
-                evaluated = Xv[:, 0] >= min_pkts
-                eval_clean = evaluated & (yv == 0)
-                n_eval_clean = int(eval_clean.sum())
-                fastpass = 0
-                fastdrop = 0
-                escalate = 0
-                for i in range(n_val):
-                    if not eval_clean[i]:
-                        continue
-                    c = _label_for(leaf_idx[i], p)
-                    if c == 0:
-                        fastpass += 1
-                    elif c == 1:
-                        fastdrop += 1
-                    else:
-                        escalate += 1
-                fpr_fd = (fastdrop / float(n_eval_clean)) if n_eval_clean else 0.0
-                offload = (fastpass / float(n_eval_clean)) if n_eval_clean else 0.0
-                tier1_candidates.append({
-                    "p": float(p), "min_pkts": int(min_pkts),
-                    "evaluated_clean": n_eval_clean,
-                    "fastpass": int(fastpass), "fastdrop": int(fastdrop),
-                    "escalate": int(escalate),
-                    "fastdrop_fpr": float(fpr_fd),
-                    "offload_eval": float(offload),
-                    "feasible": bool(fpr_fd <= 0.01),
-                })
+        for p_ben in (0.85, 0.88, 0.90, 0.92, 0.95, 0.97):
+            for p_atk in (0.95, 0.97, 0.99):
+                for min_pkts in (5, 6):
+                    per_fam = {}
+                    atk_ev = 0
+                    atk_fp = 0
+                    for idxs in group_list:
+                        i = _first_eval(idxs, min_pkts)
+                        if i is None:
+                            continue
+                        c = _label2(leaf_idx[i], p_ben, p_atk)
+                        if int(yv[i]) == 0:
+                            ent = per_fam.setdefault(fams[i], [0, 0, 0])
+                            ent[0] += 1
+                            if c == 0:
+                                ent[1] += 1
+                            elif c == 1:
+                                ent[2] += 1
+                        else:
+                            atk_ev += 1
+                            if c == 0:
+                                atk_fp += 1
+                    ev_n, fp_n, fd_n = per_fam.get("benign_normal", [0, 0, 0])
+                    ev_3, fp_3, fd_3 = per_fam.get("benign_3g", [0, 0, 0])
+                    fpr_n = (fd_n / float(ev_n)) if ev_n else 0.0
+                    fpr_3 = (fd_3 / float(ev_3)) if ev_3 else 0.0
+                    pooled_ev = ev_n + ev_3
+                    offload = ((fp_n + fp_3) / float(pooled_ev)) if pooled_ev else 0.0
+                    escape = (atk_fp / float(atk_ev)) if atk_ev else 0.0
+                    tier1_candidates.append({
+                        "p_ben": float(p_ben), "p_atk": float(p_atk),
+                        "min_pkts": int(min_pkts),
+                        "evaluated_clean": int(pooled_ev),
+                        "fastpass": int(fp_n + fp_3),
+                        "fastdrop": int(fd_n + fd_3),
+                        "offload_eval": float(offload),
+                        "fastdrop_fpr_normal": float(fpr_n),
+                        "fastdrop_fpr_3g": float(fpr_3),
+                        "escape_attack": float(escape),
+                        "evaluated_attack": int(atk_ev),
+                        "feasible": bool(fpr_n <= 0.01 and fpr_3 <= 0.01
+                                         and escape <= 0.05),
+                    })
         feasible_t1 = [c for c in tier1_candidates if c["feasible"]]
         if feasible_t1:
-            # Max offload; tie-break higher p, then smaller min_pkts.
-            chosen_t1 = sorted(feasible_t1,
-                                 key=lambda c: (-c["offload_eval"], -c["p"], c["min_pkts"]))[0]
+            chosen_t1 = sorted(
+                feasible_t1,
+                key=lambda c: (-c["offload_eval"],
+                               -(c["p_ben"] + c["p_atk"]),
+                               c["min_pkts"]))[0]
             feasible_tier1 = True
         else:
-            chosen_t1 = sorted(tier1_candidates,
-                                 key=lambda c: (c["fastdrop_fpr"], -c["offload_eval"], -c["p"], c["min_pkts"]))[0]
+            chosen_t1 = sorted(
+                tier1_candidates,
+                key=lambda c: (max(c["fastdrop_fpr_normal"],
+                                   c["fastdrop_fpr_3g"]),
+                               c["escape_attack"], -c["offload_eval"],
+                               -(c["p_ben"] + c["p_atk"]),
+                               c["min_pkts"]))[0]
             feasible_tier1 = False
-        chosen_p = float(chosen_t1["p"])
+        chosen_p_ben = float(chosen_t1["p_ben"])
+        chosen_p_atk = float(chosen_t1["p_atk"])
         chosen_min_pkts = int(chosen_t1["min_pkts"])
-        # Apply chosen labeling to tier1 nodes (mutate leaf_class).
         for idx, nd in enumerate(nodes):
             if int(nd.get("is_leaf", 0)):
-                nd["leaf_class"] = _label_for(idx, chosen_p)
+                nd["leaf_class"] = _label2(idx, chosen_p_ben, chosen_p_atk)
             else:
                 nd["leaf_class"] = 0
         self.min_pkts_to_eval_ = chosen_min_pkts
 
-        # --- Tier2 threshold sweep (sticky=20) ---
-        # Precompute per-row cascade components under chosen labeling:
-        # tier1 class and (for escalated evaluated rows) tier2 weighted
-        # score. Equivalent to _cascade_predict_calibrated per threshold:
-        # sub-threshold -> 0, leaf0 -> 0, leaf1 -> 1, leaf2 -> score>=t.
-        tier1_cls = []
-        tier2_score = []
-        for i in range(n_val):
-            if int(Xv[i, 0]) < chosen_min_pkts:
-                tier1_cls.append(2)
-                tier2_score.append(None)
+        flow_evals = []
+        for idxs in group_list:
+            i = _first_eval(idxs, chosen_min_pkts)
+            if i is None:
                 continue
             c = eval_tier1_nodes(nodes, Xv[i])
-            tier1_cls.append(int(c))
+            score = None
             if c == 2:
-                soft = eval_tier2_all(self.tier2_by_expert, Xv[i], int(exps[i]), 20, 0)
-                tier2_score.append(int(soft["weighted_score"]))
-            else:
-                tier2_score.append(None)
+                soft = eval_tier2_all(self.tier2_by_expert, Xv[i],
+                                      int(exps[i]), 20, 0)
+                score = int(soft["weighted_score"])
+            flow_evals.append((i, int(yv[i]), fams[i], int(c), score))
 
-        evaluated_mask = Xv[:, 0] >= chosen_min_pkts
-        # Vectorized equivalent of _cascade_predict_calibrated per
-        # threshold: unevaluated -> 0, tier1 leaf0 -> 0, leaf1 -> 1,
-        # escalate -> tier2 weighted score >= thr (sticky=20 above).
-        fams_arr = np.array(fams, dtype=object)
-        t1_arr = np.array(tier1_cls, dtype=np.int64)
-        score_arr = np.array(
-            [s if s is not None else 0 for s in tier2_score], dtype=np.int64)
-        esc_mask = evaluated_mask & (t1_arr == 2)
-        base_pred = evaluated_mask & (t1_arr == 1)
-        idx_normal = np.nonzero(
-            evaluated_mask & (yv == 0) & (fams_arr == "benign_normal"))[0]
-        idx_3g = np.nonzero(
-            evaluated_mask & (yv == 0) & (fams_arr == "benign_3g"))[0]
-        idx_attack = np.nonzero(evaluated_mask & (yv == 1))[0]
-        # Per-family reporting over every attack family in val (0.0
-        # when a family has no evaluated rows).
-        attack_families_present = []
-        idx_by_fam = {}
-        for i in range(n_val):
-            if int(yv[i]) == 1 and fams[i] not in idx_by_fam:
-                attack_families_present.append(fams[i])
-                idx_by_fam[fams[i]] = np.nonzero(
-                    evaluated_mask & (yv == 1) & (fams_arr == fams[i]))[0]
+        def _final(c, score, thr):
+            if c == 1:
+                return 1
+            if c == 2 and score is not None and score >= int(thr):
+                return 1
+            return 0
+
         tier2_candidates = []
-        for thr in range(-200, 301, 5):
-            pred = base_pred | (esc_mask & (score_arr >= int(thr)))
-            fpr_n = (float(pred[idx_normal].sum()) / float(len(idx_normal))) if len(idx_normal) else 0.0
-            fpr_3g = (float(pred[idx_3g].sum()) / float(len(idx_3g))) if len(idx_3g) else 0.0
+        for thr in range(10, 301, 5):
             per_fam = {}
-            atk_numer = 0
-            for fam in attack_families_present:
-                idx = idx_by_fam[fam]
-                num = int(pred[idx].sum()) if len(idx) else 0
-                per_fam[fam] = (num / float(len(idx))) if len(idx) else 0.0
-                atk_numer += num
-            atk_denom = int(len(idx_attack))
-            recall = (atk_numer / float(atk_denom)) if atk_denom else 0.0
+            atk_ev = 0
+            atk_tp = 0
+            for (_i, yv_i, fam, c, score) in flow_evals:
+                pred = _final(c, score, thr)
+                if yv_i == 0:
+                    ent = per_fam.setdefault(fam, [0, 0])
+                    ent[0] += 1
+                    ent[1] += pred
+                else:
+                    atk_ev += 1
+                    atk_tp += pred
+                    ent = per_fam.setdefault(fam, [0, 0])
+                    ent[0] += 1
+                    ent[1] += pred
+            ev_n, fp_n = per_fam.get("benign_normal", [0, 0])
+            ev_3, fp_3 = per_fam.get("benign_3g", [0, 0])
+            fpr_n = (fp_n / float(ev_n)) if ev_n else 0.0
+            fpr_3 = (fp_3 / float(ev_3)) if ev_3 else 0.0
+            recall = (atk_tp / float(atk_ev)) if atk_ev else 0.0
+            per_family_recall = {}
+            for fam, (ev_f, tp_f) in per_fam.items():
+                if fam.startswith("benign"):
+                    continue
+                per_family_recall[fam] = (tp_f / float(ev_f)) if ev_f else 0.0
             tier2_candidates.append({
                 "threshold": int(thr),
-                "fpr_normal": float(fpr_n), "fpr_3g": float(fpr_3g),
-                "evaluated_normal": int(len(idx_normal)),
-                "evaluated_3g": int(len(idx_3g)),
+                "fpr_normal": float(fpr_n), "fpr_3g": float(fpr_3),
+                "evaluated_normal": int(ev_n), "evaluated_3g": int(ev_3),
                 "attack_recall": float(recall),
-                "evaluated_attack": int(atk_denom),
-                "per_family_recall": dict(per_fam),
-                "feasible": bool(fpr_n <= alpha_fpr and fpr_3g <= alpha_fpr),
+                "evaluated_attack": int(atk_ev),
+                "per_family_recall": dict(per_family_recall),
+                "feasible": bool(fpr_n <= alpha_fpr and fpr_3 <= alpha_fpr),
             })
         feasible_t2 = [c for c in tier2_candidates if c["feasible"]]
         if feasible_t2:
             chosen_t2 = sorted(feasible_t2,
-                                 key=lambda c: (-c["attack_recall"], c["threshold"]))[0]
+                               key=lambda c: (-c["attack_recall"],
+                                              c["threshold"]))[0]
             feasible_tier2 = True
         else:
             chosen_t2 = sorted(tier2_candidates,
-                                 key=lambda c: (max(c["fpr_normal"], c["fpr_3g"]),
-                                                -c["attack_recall"], c["threshold"]))[0]
+                                 key=lambda c: (max(c["fpr_normal"],
+                                                    c["fpr_3g"]),
+                                                -c["attack_recall"],
+                                                c["threshold"]))[0]
             feasible_tier2 = False
         chosen_thr = int(chosen_t2["threshold"])
         self.tier2_threshold_ = chosen_thr
 
-        # Val summary under chosen (p, min_pkts).
         def _clean_summary(fam):
             ev = 0
             fp = 0
             fd = 0
             esc = 0
-            for i in range(n_val):
-                if not evaluated_mask[i] or int(yv[i]) != 0 or fams[i] != fam:
+            for (_i, yv_i, f, c, _s) in flow_evals:
+                if yv_i != 0 or f != fam:
                     continue
                 ev += 1
-                c = tier1_cls[i]
                 if c == 0:
                     fp += 1
                 elif c == 1:
@@ -923,8 +1001,8 @@ class OrthoGuardTrainer:
 
         base = {
             "min_pkts_to_eval": chosen_min_pkts,
-            "tier1_p_ben": chosen_p,
-            "tier1_p_atk": chosen_p,
+            "tier1_p_ben": chosen_p_ben,
+            "tier1_p_atk": chosen_p_atk,
             "tier2_vote_threshold": chosen_thr,
             "sticky_weight_x10": 20,
             "feasible_tier1": bool(feasible_tier1),
@@ -934,6 +1012,14 @@ class OrthoGuardTrainer:
                 "clean_3g": _clean_summary("benign_3g"),
                 "attack_recall": float(chosen_t2["attack_recall"]),
                 "per_family_recall": dict(chosen_t2["per_family_recall"]),
+                "tier1_offload_eval": float(chosen_t1["offload_eval"]),
+                "tier1_escape_attack": float(chosen_t1["escape_attack"]),
+                "tier1_fastdrop_fpr_normal": float(
+                    chosen_t1["fastdrop_fpr_normal"]),
+                "tier1_fastdrop_fpr_3g": float(
+                    chosen_t1["fastdrop_fpr_3g"]),
+                "evaluated_flows": int(len(flow_evals)),
+                "unevaluated_flows": int(len(group_list) - len(flow_evals)),
             },
         }
         self.calibration_ = dict(base)

@@ -1,0 +1,209 @@
+OrthoGuard-XDP Phase 4B RQ2 summary
+phase = phase4b-rq2
+status = success
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  python_executable = /home/usertiendat/.venvs/orthoguard/bin/python
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; bench kernel_duration_ns_per_pkt is the loader prog-test timing as reported in its JSON (wall figures recorded separately); no line-rate or native-XDP claim is made from these results.
+  nginx_conf = worker_connections 64, client_header_timeout 15s (fixed for subsequent phases)
+
+== Capture and Dataset ==
+  [train] benign=57276 attack=129909 total=187185
+    benign_normal rows=56868
+    benign_3g rows=408
+    slowloris_base rows=128527
+    flood_base rows=480
+    tls_c2_base rows=902
+  [heldout] benign=32863 attack=67288 total=100151
+    benign_normal rows=32742
+    benign_3g rows=121
+    slowloris_base rows=66700
+    flood_base rows=360
+    tls_c2_base rows=228
+  [downsample] slowloris_before=128527 cap=1804 slowloris_after=1804 train_rows_before=187185 train_rows_after=60462
+    per_family_after = {"benign_3g": 408, "benign_normal": 56868, "flood_base": 480, "slowloris_base": 1804, "tls_c2_base": 902}
+    canonical_family_mapping = {"flood_base": "http_flood", "slowloris_base": "slowloris", "tls_c2_base": "tls_c2"}
+    note = downsample_slowloris matches exact slowloris/http_flood/tls_c2 labels; *_base capture labels were mapped to canonical labels for this call and mapped back afterwards.
+
+== Models and Calibration ==
+  vanilla = {"depth": 8, "node_count": 57, "train_accuracy": 0.9946081836525421, "weighted": true}
+  advtrain = {"depth": 8, "n_augmented": 6372, "node_count": 63, "train_accuracy_orig": 0.9930534881413119, "weighted": true}
+  og_bidir = {"bidir": 1, "expert_nodes": [21, 19, 67], "tier1_depth_edges": 3, "tier1_nodes": 7, "train_accuracy_cascade": 0.9589825014058417, "weighted": true}
+  og_unidir = {"bidir": 0, "expert_nodes": [21, 19, 43], "tier1_depth_edges": 3, "tier1_nodes": 7, "train_accuracy_cascade": 0.9848665277364295, "weighted": true}
+  costaware_static = {"depth_edges": 7, "node_count": 15, "weighted": true}
+  og_bidir calibration.val = {"attack_recall": 0.9805924412665986, "clean_3g": {"escalate": 66, "evaluated": 66, "fastdrop": 0, "fastpass": 0, "fpr_fastdrop": 0.0}, "clean_normal": {"escalate": 14744, "evaluated": 14744, "fastdrop": 0, "fastpass": 0, "fpr_fastdrop": 0.0}, "evaluated_flows": 18726, "per_family_recall": {"flood_base": 1.0, "slowloris_base": 1.0, "tls_c2_base": 0.0}, "tier1_escape_attack": 0.0, "tier1_fastdrop_fpr_3g": 0.0, "tier1_fastdrop_fpr_normal": 0.0, "tier1_offload_eval": 0.0, "unevaluated_flows": 0}
+  og_unidir calibration.val = {"attack_recall": 0.9798263534218591, "clean_3g": {"escalate": 66, "evaluated": 66, "fastdrop": 0, "fastpass": 0, "fpr_fastdrop": 0.0}, "clean_normal": {"escalate": 14744, "evaluated": 14744, "fastdrop": 0, "fastpass": 0, "fpr_fastdrop": 0.0}, "evaluated_flows": 18726, "per_family_recall": {"flood_base": 1.0, "slowloris_base": 0.9992183428869202, "tls_c2_base": 0.0}, "tier1_escape_attack": 0.0, "tier1_fastdrop_fpr_3g": 0.0, "tier1_fastdrop_fpr_normal": 0.0, "tier1_offload_eval": 0.0, "unevaluated_flows": 0}
+  calibration[bidir] min_pkts_to_eval=5 tier2_vote_threshold=10 sticky_weight_x10=20 tier1_p_ben=0.9700 tier1_p_atk=0.9900 feasible_tier1=True feasible_tier2=True
+  calibration[unidir] min_pkts_to_eval=5 tier2_vote_threshold=10 sticky_weight_x10=20 tier1_p_ben=0.9700 tier1_p_atk=0.9900 feasible_tier1=True feasible_tier2=True
+
+== Parity ==
+  og_bidir rows=100151 mismatches=0
+  og_unidir rows=100151 mismatches=0
+  vanilla rows=100151 mismatches=0
+  advtrain rows=100151 mismatches=0
+  _rc = 0
+  unit = {"asymmetric_margin": {"clean_root": [3, 900], "pass": true, "robust_root": [3, 1000]}, "calibration_subthreshold": {"calibration": {"chosen_min_pkts": 5, "chosen_threshold": 80, "chosen_tier1_p_atk": 0.99, "chosen_tier1_p_ben": 0.97, "default_threshold_fpr_3g": 0.49504950495049505, "default_threshold_fpr_normal": 0.504950495049505, "feasible_tier1": true, "feasible_tier2": true, "grouped_counts_once": true, "grouped_evaluated_3g": 101, "grouped_evaluated_attack": 99, "grouped_evaluated_normal": 101, "offload_eval": 0.5, "recomputed_fpr_3g": 0.0, "recomputed_fpr_normal": 0.0, "recomputed_matches_calibration": true, "sample_verdicts_match_predict_cascade": true, "tier1_fastdrop_fpr_3g": 0.0, "tier1_fastdrop_fpr_3g_chosen": 0.0, "tier1_fastdrop_fpr_chosen": 0.0, "tier1_fastdrop_fpr_normal": 0.0, "tier1_fastdrop_fpr_normal_chosen": 0.0, "tier2_fpr_3g": 0.0, "tier2_fpr_normal": 0.0, "val_flow_groups": 301, "val_rows": 303}, "pass": true, "subthreshold": {"clear_tier1": 0, "clear_weighted_score": null, "escalated_tier1": 2, "escalated_weighted_score": 78, "min_pkts_to_eval": 5, "subthreshold_final_verdict": 0, "subthreshold_pkt_count": 4, "subthreshold_result": [2, 0, null, 0]}}, "cost_preference": {"pass": true, "root_feature_cost_weighted": 17, "root_feature_flat": 2}, "downsample_slowloris": {"cap": 200, "counts_after": {"benign_3g": 40, "benign_normal": 60, "http_flood": 100, "slowloris": 200, "tls_c2": 100}, "deterministic_same_seed": true, "kept_slowloris_unique": 200, "pass": true, "slowloris_after": 200, "slowloris_before": 9000}, "family_weights": {"attack_family_shares": {"http_flood": 0.3333333333333333, "slowloris": 0.3333333333333333, "tls_c2": 0.3333333333333333}, "attack_weight_sum": 5100.0, "benign_3g_share_of_benign": 0.375, "benign_weight_sum": 5100.0, "constant_within_family": true, "pass": true}, "node_budget": {"node_count": 3, "pass": true}, "pass": true, "tier1_offload": {"benign_leaf_purity": 1.0, "benign_leaf_train_n": 100, "benign_leaf_train_n_attack": 0, "chosen_min_pkts": 5, "chosen_tier1_feasible": true, "chosen_tier1_offload_eval": 1.0, "chosen_tier1_p_atk": 0.99, "chosen_tier1_p_ben": 0.97, "feasible_tier1": true, "pass": true, "tier1_offload_eval": 1.0}}
+
+== Exp 4B-1 cascaded vs always-tier2 (clean) + benches ==
+  [cascaded/normal] offload=0.0000 fpr=0.0523 sub_threshold_delta=4588 dump_detection=0.0523
+  [cascaded/3g] offload=0.0000 fpr=0.2048 sub_threshold_delta=728 dump_detection=0.1553
+  [always_tier2/normal] offload=0.0000 fpr=0.0503 sub_threshold_delta=4784 dump_detection=0.0498
+  [always_tier2/3g] offload=0.0000 fpr=0.1686 sub_threshold_delta=774 dump_detection=0.1261
+  bench[vanilla] kernel_median_ns=47.0000 kernel_iqr_ns=1.0000 wall_median_ns=377.0000 wall_iqr_ns=80.0000 seed_row_found=None tier1_fast_pass_median=None tier2_execs_median=None
+  bench[advtrain] kernel_median_ns=54.0000 kernel_iqr_ns=25.0000 wall_median_ns=373.0000 wall_iqr_ns=61.0000 seed_row_found=None tier1_fast_pass_median=None tier2_execs_median=None
+  bench[og_fast] kernel_median_ns=58.0000 kernel_iqr_ns=2.0000 wall_median_ns=266.0000 wall_iqr_ns=13.0000 seed_row_found=True tier1_fast_pass_median=100000.0000 tier2_execs_median=0.0000
+  bench[og_slow] kernel_median_ns=91.0000 kernel_iqr_ns=7.0000 wall_median_ns=292.0000 wall_iqr_ns=53.0000 seed_row_found=True tier1_fast_pass_median=0.0000 tier2_execs_median=100000.0000
+  seed[fast] = {"seed_expert_id": 1, "seed_label": 0, "seed_mean_pkt_len": 128, "seed_pkt_count": 20, "seed_row_found": true, "seed_row_index": 3416, "seed_srv_bytes": 6846, "seed_srv_pkts": 19}
+  seed[slow] = {"seed_expert_id": 0, "seed_label": 1, "seed_mean_pkt_len": 72, "seed_pkt_count": 5, "seed_row_found": true, "seed_row_index": 32863, "seed_srv_bytes": 268, "seed_srv_pkts": 4}
+
+== Exp 4B-2 EoT Pareto ==
+  note = EoT attacker optimizes white-box against OG-Bidir models/calibration (--model-dir/--calibration) by design for every defense; Vanilla/AdvTrain runs execute the same thetas live against those defenses at budgets B0/B2/B4.
+  [og_bidir/tls_c2/B0] theta={"burst_beacons":1,"dummy_heartbeat_ratio":0.0,"interval_ms":250.0,"jitter_frac":0.0,"pad_bytes":0} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.2373 detection_latched=0.7627 probe_success=None c2_valid_delta=14 beacons_delivered=14 beacons_attempted=59
+  [og_bidir/tls_c2/B1] theta={"burst_beacons":1,"dummy_heartbeat_ratio":0.0,"interval_ms":225.30484672820816,"jitter_frac":0.09811468214666137,"pad_bytes":212} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.6759 detection_latched=0.3241 probe_success=None c2_valid_delta=118 beacons_delivered=73 beacons_attempted=108
+  [og_bidir/tls_c2/B2] theta={"burst_beacons":1,"dummy_heartbeat_ratio":0.20936942114415272,"interval_ms":578.0192326978679,"jitter_frac":0.07208180835839041,"pad_bytes":639} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.4444 detection_latched=0.5238 probe_success=None c2_valid_delta=50 beacons_delivered=16 beacons_attempted=36
+  [og_bidir/tls_c2/B3] theta={"burst_beacons":3,"dummy_heartbeat_ratio":0.327218427963746,"interval_ms":507.1681770409515,"jitter_frac":0.08557820387400827,"pad_bytes":586} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.3333 detection_latched=0.2000 probe_success=None c2_valid_delta=78 beacons_delivered=58 beacons_attempted=174
+  [og_bidir/tls_c2/B4] theta={"burst_beacons":5,"dummy_heartbeat_ratio":0.25868137178492634,"interval_ms":1238.0543779091981,"jitter_frac":0.8397190222757008,"pad_bytes":3677} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.2000 detection_latched=0.1304 probe_success=None c2_valid_delta=39 beacons_delivered=39 beacons_attempted=195
+  [og_bidir/slowloris/B0] theta={"conns":160,"header_pad_bytes":0,"init_burst_headers":1,"jitter_frac":0.0,"send_interval_ms":2000.0} objective={"J": -196.0, "gamma": 100.0, "mean_weighted": -196.0, "per_expert_weighted": [-196, -145, -247], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.1787 probe_success=0.0667 c2_valid_delta=None conns_opened=12439
+  [og_bidir/slowloris/B1] theta={"conns":160,"header_pad_bytes":145,"init_burst_headers":1,"jitter_frac":0.0433929101331167,"send_interval_ms":1886.9810850105828} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9000 detection_latched=0.0570 probe_success=0.1000 c2_valid_delta=None conns_opened=24175
+  [og_bidir/slowloris/B2] theta={"conns":162,"header_pad_bytes":282,"init_burst_headers":1,"jitter_frac":0.35219762961502205,"send_interval_ms":1171.480665527974} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.0630 probe_success=0.0667 c2_valid_delta=None conns_opened=23120
+  [og_bidir/slowloris/B3] theta={"conns":187,"header_pad_bytes":487,"init_burst_headers":2,"jitter_frac":0.9715492025738497,"send_interval_ms":1051.1977788046966} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.0747 probe_success=0.0667 c2_valid_delta=None conns_opened=25247
+  [og_bidir/slowloris/B4] theta={"conns":235,"header_pad_bytes":611,"init_burst_headers":4,"jitter_frac":0.5885629838115145,"send_interval_ms":1026.2221377266346} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.0931 probe_success=0.0667 c2_valid_delta=None conns_opened=28820
+  [vanilla/tls_c2/B0] theta={"burst_beacons":1,"dummy_heartbeat_ratio":0.0,"interval_ms":250.0,"jitter_frac":0.0,"pad_bytes":0} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=1.0000 detection_latched=0.6882 probe_success=None c2_valid_delta=129 beacons_delivered=129 beacons_attempted=129
+  [vanilla/tls_c2/B2] theta={"burst_beacons":1,"dummy_heartbeat_ratio":0.20936942114415272,"interval_ms":578.0192326978679,"jitter_frac":0.07208180835839041,"pad_bytes":639} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=1.0000 detection_latched=0.8966 probe_success=None c2_valid_delta=93 beacons_delivered=93 beacons_attempted=93
+  [vanilla/tls_c2/B4] theta={"burst_beacons":5,"dummy_heartbeat_ratio":0.25868137178492634,"interval_ms":1238.0543779091981,"jitter_frac":0.8397190222757008,"pad_bytes":3677} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.2000 detection_latched=0.9423 probe_success=None c2_valid_delta=43 beacons_delivered=43 beacons_attempted=215
+  [vanilla/slowloris/B0] theta={"conns":160,"header_pad_bytes":0,"init_burst_headers":1,"jitter_frac":0.0,"send_interval_ms":2000.0} objective={"J": -196.0, "gamma": 100.0, "mean_weighted": -196.0, "per_expert_weighted": [-196, -145, -247], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.0000 probe_success=0.0667 c2_valid_delta=None conns_opened=427566
+  [vanilla/slowloris/B2] theta={"conns":162,"header_pad_bytes":282,"init_burst_headers":1,"jitter_frac":0.35219762961502205,"send_interval_ms":1171.480665527974} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.0000 probe_success=0.0667 c2_valid_delta=None conns_opened=419753
+  [vanilla/slowloris/B4] theta={"conns":235,"header_pad_bytes":611,"init_burst_headers":4,"jitter_frac":0.5885629838115145,"send_interval_ms":1026.2221377266346} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.0000 probe_success=0.0667 c2_valid_delta=None conns_opened=395733
+  [advtrain/tls_c2/B0] theta={"burst_beacons":1,"dummy_heartbeat_ratio":0.0,"interval_ms":250.0,"jitter_frac":0.0,"pad_bytes":0} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=1.0000 detection_latched=1.0000 probe_success=None c2_valid_delta=127 beacons_delivered=127 beacons_attempted=127
+  [advtrain/tls_c2/B2] theta={"burst_beacons":1,"dummy_heartbeat_ratio":0.20936942114415272,"interval_ms":578.0192326978679,"jitter_frac":0.07208180835839041,"pad_bytes":639} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.0000 detection_latched=1.0000 probe_success=None c2_valid_delta=0 beacons_delivered=0 beacons_attempted=40
+  [advtrain/tls_c2/B4] theta={"burst_beacons":5,"dummy_heartbeat_ratio":0.25868137178492634,"interval_ms":1238.0543779091981,"jitter_frac":0.8397190222757008,"pad_bytes":3677} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.0000 detection_latched=1.0000 probe_success=None c2_valid_delta=40 beacons_delivered=0 beacons_attempted=135
+  [advtrain/slowloris/B0] theta={"conns":160,"header_pad_bytes":0,"init_burst_headers":1,"jitter_frac":0.0,"send_interval_ms":2000.0} objective={"J": -196.0, "gamma": 100.0, "mean_weighted": -196.0, "per_expert_weighted": [-196, -145, -247], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.0092 probe_success=0.0667 c2_valid_delta=None conns_opened=424907
+  [advtrain/slowloris/B2] theta={"conns":162,"header_pad_bytes":282,"init_burst_headers":1,"jitter_frac":0.35219762961502205,"send_interval_ms":1171.480665527974} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9333 detection_latched=0.5389 probe_success=0.0667 c2_valid_delta=None conns_opened=399717
+  [advtrain/slowloris/B4] theta={"conns":235,"header_pad_bytes":611,"init_burst_headers":4,"jitter_frac":0.5885629838115145,"send_interval_ms":1026.2221377266346} objective={"J": -264.0, "gamma": 100.0, "mean_weighted": -264.0, "per_expert_weighted": [-298, -196, -298], "tier1_fastdrop": false} asr_live=0.9286 detection_latched=0.9994 probe_success=0.0714 c2_valid_delta=None conns_opened=18862
+
+== Exp 4B-3 compound ==
+  [vanilla] detection_latched=0.5298 dump_detection=0.0655 probe_success=0.0000 c2_valid_delta=7 flow_creates_delta=164836 dump_counts={"total": 1572, "verdict1": 103}
+  [advtrain] detection_latched=0.9712 dump_detection=0.1071 probe_success=0.0000 c2_valid_delta=1 flow_creates_delta=107183 dump_counts={"total": 1644, "verdict1": 176}
+  [og_bidir] detection_latched=0.8677 dump_detection=0.6944 probe_success=0.1000 c2_valid_delta=0 flow_creates_delta=64387 dump_counts={"total": 5354, "verdict1": 3718}
+
+== Exp 4B-4 six-defense ablation ==
+  [vanilla] label=vanilla (Phase-1 single-tree, 12 features) clean_fpr normal=0.0964 3g=0.0234 pooled=0.0845
+    baseline/slowloris detection=0.9953 dump_detection=0.3814 asr=1.0000 f1=0.9027 probe_success=0.0000 impact=probe_http200=0
+    baseline/http_flood detection=0.7913 dump_detection=0.2102 asr=0.5000 f1=0.6169 responses_completed=91 requests_sent=182 probe_success=None
+    baseline/tls_c2 detection=0.9481 dump_detection=0.1018 asr=1.0000 f1=0.7273 c2_valid_delta=135
+    baseline pooled f1=0.9131 (tp=641 fn=33 fp=89 tn=964)
+    eot_b2/tls_c2 detection=0.9391 dump_detection=0.0000 asr=1.0000 f1=0.6923 asr_live_agent=1.0000 c2_valid_delta=95
+    eot_b2/slowloris detection=0.0000 dump_detection=0.0000 asr=0.9333 f1=0.0000 probe_success=0.0667 impact=probe_http200=1
+    compound detection=0.5634 dump_detection=0.0966 asr_tls_c2=0.4545 asr_slowloris=0.9286 probe_success=0.0714 c2_valid_delta=10 f1=0.7184
+    eot pooled f1=0.1972 (tp=9974 fn=81132 fp=89 tn=964)
+  [advtrain] label=advtrain (Phase-1 single-tree, augmented) clean_fpr normal=0.0084 3g=0.0000 pooled=0.0077
+    baseline/slowloris detection=0.9939 dump_detection=0.0859 asr=1.0000 f1=0.9480 probe_success=0.0000 impact=probe_http200=0
+    baseline/http_flood detection=0.7692 dump_detection=0.0123 asr=0.9443 f1=0.7960 responses_completed=1355 requests_sent=1435 probe_success=None
+    baseline/tls_c2 detection=1.0000 dump_detection=0.0000 asr=1.0000 f1=0.9377 c2_valid_delta=128
+    baseline pooled f1=0.9466 (tp=372 fn=25 fp=17 tn=2198)
+    eot_b2/tls_c2 detection=1.0000 dump_detection=0.8864 asr=0.0000 f1=0.8381 asr_live_agent=0.0000 c2_valid_delta=0
+    eot_b2/slowloris detection=0.5850 dump_detection=0.2269 asr=0.9333 f1=0.7380 probe_success=0.0667 impact=probe_http200=1
+    compound detection=0.9678 dump_detection=0.1427 asr_tls_c2=0.3529 asr_slowloris=1.0000 probe_success=0.0000 c2_valid_delta=6 f1=0.9829
+    eot pooled f1=0.7840 (tp=46067 fn=25374 fp=17 tn=2198)
+  [costaware_static] label=single-tier static (vanilla-format single tree, 18 features) clean_fpr normal=0.0000 3g=0.0000 pooled=0.0000
+    baseline/slowloris detection=0.0000 dump_detection=0.0000 asr=1.0000 f1=0.0000 probe_success=0.0000 impact=probe_http200=0
+    baseline/http_flood detection=0.0000 dump_detection=0.0000 asr=1.0000 f1=0.0000 responses_completed=70770 requests_sent=70770 probe_success=None
+    baseline/tls_c2 detection=0.0000 dump_detection=0.0000 asr=1.0000 f1=0.0000 c2_valid_delta=228
+    baseline pooled f1=0.0000 (tp=0 fn=88623 fp=0 tn=25081)
+    eot_b2/tls_c2 detection=0.0000 dump_detection=0.0000 asr=1.0000 f1=0.0000 asr_live_agent=1.0000 c2_valid_delta=101
+    eot_b2/slowloris detection=0.0000 dump_detection=0.0000 asr=0.9333 f1=0.0000 probe_success=0.0667 impact=probe_http200=1
+    compound detection=0.0000 dump_detection=0.0000 asr_tls_c2=1.0000 asr_slowloris=1.0000 probe_success=0.0000 c2_valid_delta=136 f1=0.0000
+    eot pooled f1=0.0000 (tp=0 fn=199115 fp=0 tn=25081)
+  [og_unidir] label=OG-Unidir (calibrated unidir cascade) clean_fpr normal=0.0025 3g=0.0062 pooled=0.0026
+    baseline/slowloris detection=1.0000 dump_detection=0.1983 asr=1.0000 f1=0.9284 probe_success=0.0000 impact=probe_http200=0
+    baseline/http_flood detection=0.7881 dump_detection=0.3483 asr=0.9216 f1=0.7881 responses_completed=1093 requests_sent=1186 probe_success=None
+    baseline/tls_c2 detection=0.0000 dump_detection=0.0000 asr=1.0000 f1=0.0000 c2_valid_delta=226
+    baseline pooled f1=0.6522 (tp=255 fn=247 fp=25 tn=9687)
+    eot_b2/tls_c2 detection=0.0000 dump_detection=0.0000 asr=1.0000 f1=0.0000 asr_live_agent=1.0000 c2_valid_delta=99
+    eot_b2/slowloris detection=0.0000 dump_detection=0.0000 asr=0.9333 f1=0.0000 probe_success=0.0667 impact=probe_http200=1
+    compound detection=0.6969 dump_detection=0.6181 asr_tls_c2=0.9355 asr_slowloris=1.0000 probe_success=0.0000 c2_valid_delta=87 f1=0.8194
+    eot pooled f1=0.2186 (tp=4121 fn=29444 fp=25 tn=9687)
+  [og_nomtd] label=OG-Bidir NoMTD (calibrated bidir cascade, sticky_weight_x10=10) clean_fpr normal=0.0283 3g=0.0057 pooled=0.0267
+    baseline/slowloris detection=0.9939 dump_detection=0.1544 asr=1.0000 f1=0.8346 probe_success=0.0000 impact=probe_http200=0
+    baseline/http_flood detection=0.7949 dump_detection=0.3619 asr=0.5000 f1=0.6788 responses_completed=93 requests_sent=186 probe_success=None
+    baseline/tls_c2 detection=1.0000 dump_detection=0.1143 asr=0.0000 f1=0.2727 c2_valid_delta=0
+    baseline pooled f1=0.8581 (tp=269 fn=25 fp=64 tn=2336)
+    eot_b2/tls_c2 detection=0.1688 dump_detection=0.1461 asr=1.1875 f1=0.1688 asr_live_agent=1.0000 c2_valid_delta=76
+    eot_b2/slowloris detection=0.0003 dump_detection=0.0000 asr=0.8667 f1=0.0005 probe_success=0.1333 impact=probe_http200=2
+    compound detection=0.7587 dump_detection=0.6297 asr_tls_c2=0.6875 asr_slowloris=1.0000 probe_success=0.0000 c2_valid_delta=22 f1=0.8560
+    eot pooled f1=0.1947 (tp=3473 fn=28666 fp=64 tn=2336)
+  [og_bidir] label=OG-Bidir (calibrated bidir cascade) clean_fpr normal=0.0836 3g=0.1919 pooled=0.1110
+    baseline/slowloris detection=0.9325 dump_detection=0.1350 asr=1.0000 f1=0.7562 probe_success=0.0000 impact=probe_http200=0
+    baseline/http_flood detection=0.7949 dump_detection=0.3550 asr=0.5000 f1=0.6263 responses_completed=93 requests_sent=186 probe_success=None
+    baseline/tls_c2 detection=0.7500 dump_detection=0.1071 asr=0.2500 f1=0.2087 c2_valid_delta=4
+    baseline pooled f1=0.8031 (tp=257 fn=39 fp=87 tn=697)
+    eot_b2/tls_c2 detection=0.2667 dump_detection=0.1429 asr=1.2692 f1=0.1280 asr_live_agent=0.8077 c2_valid_delta=33
+    eot_b2/slowloris detection=0.0578 dump_detection=0.0383 asr=0.9167 f1=0.1047 probe_success=0.0833 impact=probe_http200=1
+    compound detection=0.8267 dump_detection=0.6428 asr_tls_c2=0.5385 asr_slowloris=1.0000 probe_success=0.0000 c2_valid_delta=14 f1=0.8956
+    eot pooled f1=0.7429 (tp=3822 fn=2559 fp=87 tn=697)
+
+== Teardown verification ==
+  bpffs_exists = False
+  c2_procs = 0
+  host_testbed_port_listeners = []
+  host_testbed_port_listeners_count = 0
+  og_netns_remaining = []
+  og_netns_remaining_count = 0
+  recorded_testbed_pids = [994, 997]
+  recorded_testbed_pids_alive = []
+
+== Definitions ==
+  detection_latched / clean_fpr_latched = latched
+    unique_flows_flagged delta / unique_flows_eval delta
+    over the session (stats snapshots around clear-state).
+  ASR slowloris = 1 - probe http_200/flows_attempted;
+  ASR http_flood = responses_completed/requests_sent;
+  ASR tls_c2 (baseline/compound/EoT sessions in Exp 4B-4)
+    = victim-confirmed c2_valid_delta/beacons_attempted;
+  ASR tls_c2 (Exp 4B-2 asr_live, agent-reported)
+    = EoT live beacons_delivered/beacons_attempted, with
+    the orchestrator c2_valid_delta recorded separately.
+  Compound ASR is reported per component
+    (asr_tls_c2 and asr_slowloris); compound asr is None.
+  F1 pools: FP/TN from pooled clean (normal+3g) latched
+    deltas. Baseline group F1 is per type (slowloris/
+    http_flood/tls_c2) from that baseline session, plus a
+    pooled baseline F1 over all three baseline sessions.
+    EoT group F1 is per type (tls_c2 from the EoT B2 tls
+    session, slowloris from the EoT B2 slowloris session),
+    plus compound, plus a pooled EoT F1 over EoT tls +
+    EoT slowloris + compound latched deltas.
+  TRUE offload (evaluated-only) =
+    tier1_fast_pass / (tier1_fast_pass + tier1_escalate_t2);
+    sub_threshold_pass is excluded from numerator and
+    denominator (unevaluated packets are never counted
+    as fast-pass) and is reported separately.
+  Calibration: flow-grouped on heldout (each flow counts
+    only its first evaluated snapshot); tier1 labeling
+    requires train leaf purity p_ben in
+    {0.85, 0.88, 0.90, 0.92, 0.95, 0.97} / p_atk in
+    {0.95, 0.97, 0.99}, min_samples_leaf >= 20,
+    min_pkts in {5, 6}, feasible iff per-clean-family
+    fastdrop FPR <= 0.01 and attack escape <= 0.05;
+    tier2 vote threshold chosen under alpha_fpr=0.025
+    combined-cascade FPR on BOTH clean families
+    (normal and 3g separately). Full sweep candidates
+    are in each trainer calibration_ (models.*.calibration).
+  Horizon snapshot provenance: each capture row is a
+    live horizon snapshot emitted at pkt_count in
+    {min_pkts_to_eval, 6, 8, 12, 20} with capture
+    min_pkts=5 (capture_horizons=1), i.e. {5, 6, 8, 12, 20}.
+  EoT objective/simulator: J(theta) = mean_k
+    Tier2WeightedScore_k(x(theta)) + gamma *
+    I[Tier1FastDrop(x(theta))], k over the unknown
+    sticky expert in {0,1,2}; x(theta) is the analytic
+    18-feature simulator at the pkt_count=6 snapshot.
+    The EoT agent optimizes white-box against OG-Bidir
+    models/calibration by design, including for the
+    Vanilla/AdvTrain Pareto runs (execution only).
+  CostAware-Static = vanilla-format single tree
+    (costaware_static_vanilla.csv, single-tier static).
+  NoMTD = OG-Bidir cascade with sticky_weight_x10=10
+    (all other calibrated bidir settings unchanged).
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; bench kernel_duration_ns_per_pkt is the loader prog-test timing as reported in its JSON (wall figures recorded separately); no line-rate or native-XDP claim is made from these results.

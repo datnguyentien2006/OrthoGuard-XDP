@@ -134,15 +134,35 @@ def _unit_calibration_subthreshold():
     #   200:  40 benign / 60 attack  -> tier1 escalate, tier2 score +26
     #   300:  20 benign / 80 attack  -> tier1 escalate, tier2 score +64
     # Family-weighted attack purities at 200/300 are ~0.63/~0.82, so
-    # both leaves escalate at every calibrate p in {0.90,...,0.99}
+    # both leaves escalate at every Phase-4B tier1 sweep point,
     # while pkt100 fast-passes (offload > 0, fastdrop clean = 0).
     # With expert_id=0 (sticky weight 20; other experts 10/10, and
     # expert2 has no pkt_count split with overall score 0) the
     # weighted tier2 scores are +78 at pkt200 and +192 at pkt300.
     # Validation clean rows sit at pkt100/200, so the default
-    # threshold 0 false-positives half of each clean family, while
-    # calibrated thresholds >= 80 keep clean FPR at 0 and pkt300
-    # attacks (score +192) stay positive.
+    # threshold 0 false-positives about half of each clean family,
+    # while Phase-4B tier2 thresholds (10..300 step 5) >= 80 keep
+    # clean FPR at 0 and pkt300 attacks (score +192) stay positive;
+    # tie-break (max recall, then lowest threshold) chooses 80.
+    # Phase-4B tier1 sweep labels are unchanged here: the pkt200
+    # leaf (~0.63 attack) and pkt300 leaf (~0.82 attack) escalate
+    # at every p_ben in {0.85..0.97} x p_atk in {0.95,0.97,0.99},
+    # while the pkt100 leaf (p_ben=1.0, n=100) fast-passes, so
+    # fastdrop FPR = 0 and attack escape = 0 at every sweep point.
+    # Flow grouping (Phase 4B): every original validation row is a
+    # distinct flow. Two extra duplicated-key flows are appended
+    # below: (i) benign_normal snapshots at pkt3+pkt200 under one
+    # key -- only the pkt200 snapshot is >= min_pkts (5/6), so the
+    # flow is counted once, as a pkt200 evaluated row; and
+    # (ii) benign_3g snapshots at pkt100+pkt200 under one key --
+    # counted once, at its first evaluated snapshot (pkt100,
+    # fastpass). Grouped evaluated counts are therefore
+    # benign_normal 101 (50@100 + 50@200 + special pkt200),
+    # benign_3g 101 (50@100 + 50@200 + duplicate-flow pkt100),
+    # attacks 99; total rows 303, flow groups 301. At threshold 0
+    # grouped FPRs are 51/101 (normal) and 50/101 (3g); at the
+    # chosen threshold 80 both are 0. Clean offload is
+    # 101 fastpass / 202 evaluated = 0.5.
     def _build(specs):
         rows = []
         ys = []
@@ -176,22 +196,58 @@ def _unit_calibration_subthreshold():
     ]
     X_train, y_train, train_families = _build(train_specs)
     X_val, y_val, val_families = _build(val_specs)
+    # Phase-4B flow-grouped calibration: a unique key per original
+    # row (row-as-flow), plus the two duplicated-key flows whose
+    # grouped arithmetic is documented above.
+    val_flow_keys = ["val-%04d" % i for i in range(len(y_val))]
+    _extra_rows = []
+    _extra_y = []
+    _extra_fams = []
+    _extra_keys = []
+    for _pkt, _fam, _key in (
+            (3, "benign_normal", "val-special-subthreshold-flow"),
+            (200, "benign_normal", "val-special-subthreshold-flow"),
+            (100, "benign_3g", "val-special-duplicate-flow"),
+            (200, "benign_3g", "val-special-duplicate-flow")):
+        _row = np.zeros((18,), dtype=np.int64)
+        _row[0] = int(_pkt)
+        _extra_rows.append(_row)
+        _extra_y.append(0)
+        _extra_fams.append(_fam)
+        _extra_keys.append(_key)
+    X_val = np.vstack([X_val, np.vstack(_extra_rows)])
+    y_val = np.concatenate(
+        [y_val, np.array(_extra_y, dtype=np.int64)])
+    val_families = list(val_families) + _extra_fams
+    val_flow_keys = val_flow_keys + _extra_keys
     val_experts = np.zeros((len(y_val),), dtype=np.int64)
     trainer = ot.OrthoGuardTrainer(bidir=True)
     trainer.fit(X_train, y_train, families=train_families)
 
     def _rates(min_pkts, threshold):
-        # Per-clean-family FPR via the trainer's own calibrated path.
-        # Denominators are evaluated rows only (pkt_count >=
-        # min_pkts), mirroring calibrate().
+        # Per-clean-family grouped FPR via the trainer's own
+        # calibrated path, mirroring calibrate(): rows sharing a
+        # flow key count once, at their first evaluated snapshot
+        # (smallest pkt_count >= min_pkts; ties -> earliest row).
+        groups = {}
+        for i, key in enumerate(val_flow_keys):
+            groups.setdefault(key, []).append(i)
+        first_eval = []
+        for idxs in groups.values():
+            best = None
+            for i in idxs:
+                if int(X_val[i, 0]) >= int(min_pkts) and (
+                        best is None
+                        or int(X_val[i, 0]) < int(X_val[best, 0])):
+                    best = i
+            if best is not None:
+                first_eval.append(int(best))
         out = {}
         for fam in ("benign_normal", "benign_3g"):
             ev = 0
             fp = 0
-            for i in range(len(y_val)):
+            for i in first_eval:
                 if int(y_val[i]) != 0 or val_families[i] != fam:
-                    continue
-                if int(X_val[i, 0]) < int(min_pkts):
                     continue
                 ev += 1
                 pred = trainer._cascade_predict_calibrated(
@@ -203,12 +259,16 @@ def _unit_calibration_subthreshold():
         return out
 
     default_rates = _rates(int(trainer.min_pkts_to_eval_), 0)
+    # Explicit alpha_fpr=0.03 preserves the original tolerance;
+    # the chosen grouped FPR is 0, so it also meets the new
+    # default alpha_fpr=0.025.
     cal = trainer.calibrate(X_val, y_val, val_families, val_experts,
-                            alpha_fpr=0.03)
+                            flow_keys=val_flow_keys, alpha_fpr=0.03)
     chosen_threshold = int(cal["tier2_vote_threshold"])
     chosen_min_pkts = int(cal["min_pkts_to_eval"])
     chosen_t1 = [c for c in trainer.calibration_["tier1_candidates"]
-                 if float(c["p"]) == float(cal["tier1_p_ben"])
+                 if float(c["p_ben"]) == float(cal["tier1_p_ben"])
+                 and float(c["p_atk"]) == float(cal["tier1_p_atk"])
                  and int(c["min_pkts"]) == chosen_min_pkts][0]
     chosen_t2 = [c for c in trainer.calibration_["tier2_candidates"]
                  if int(c["threshold"]) == chosen_threshold][0]
@@ -228,6 +288,13 @@ def _unit_calibration_subthreshold():
             - float(chosen_t2["fpr_normal"])) <= 1e-12
         and abs(recomputed_rates["benign_3g"]
                 - float(chosen_t2["fpr_3g"])) <= 1e-12)
+    grouped_counts_once = bool(
+        int(chosen_t2["evaluated_normal"]) == 101
+        and int(chosen_t2["evaluated_3g"]) == 101
+        and int(chosen_t2["evaluated_attack"]) == 99
+        and int(cal["val"]["evaluated_flows"]) == 301
+        and int(len(val_flow_keys)) == 303
+        and int(len(set(val_flow_keys))) == 301)
     calibration = {
         "default_threshold_fpr_normal": float(
             default_rates["benign_normal"]),
@@ -236,33 +303,51 @@ def _unit_calibration_subthreshold():
         "feasible_tier2": bool(cal["feasible_tier2"]),
         "chosen_threshold": chosen_threshold,
         "chosen_min_pkts": chosen_min_pkts,
+        "chosen_tier1_p_ben": float(cal["tier1_p_ben"]),
+        "chosen_tier1_p_atk": float(cal["tier1_p_atk"]),
         "tier2_fpr_normal": float(chosen_t2["fpr_normal"]),
         "tier2_fpr_3g": float(chosen_t2["fpr_3g"]),
         "tier1_fastdrop_fpr_normal": float(
             cal["val"]["clean_normal"]["fpr_fastdrop"]),
         "tier1_fastdrop_fpr_3g": float(
             cal["val"]["clean_3g"]["fpr_fastdrop"]),
-        "tier1_fastdrop_fpr_chosen": float(chosen_t1["fastdrop_fpr"]),
+        "tier1_fastdrop_fpr_chosen": float(max(
+            float(chosen_t1["fastdrop_fpr_normal"]),
+            float(chosen_t1["fastdrop_fpr_3g"]))),
+        "tier1_fastdrop_fpr_normal_chosen": float(
+            chosen_t1["fastdrop_fpr_normal"]),
+        "tier1_fastdrop_fpr_3g_chosen": float(
+            chosen_t1["fastdrop_fpr_3g"]),
         "offload_eval": float(chosen_t1["offload_eval"]),
         "recomputed_fpr_normal": float(recomputed_rates["benign_normal"]),
         "recomputed_fpr_3g": float(recomputed_rates["benign_3g"]),
         "recomputed_matches_calibration": recomputed_matches,
         "sample_verdicts_match_predict_cascade": sample_matches,
+        "val_rows": int(len(y_val)),
+        "val_flow_groups": int(len(set(val_flow_keys))),
+        "grouped_evaluated_normal": int(
+            chosen_t2["evaluated_normal"]),
+        "grouped_evaluated_3g": int(chosen_t2["evaluated_3g"]),
+        "grouped_evaluated_attack": int(
+            chosen_t2["evaluated_attack"]),
+        "grouped_counts_once": grouped_counts_once,
     }
     calibration_pass = bool(
         default_rates["benign_normal"] > 0.03
         and default_rates["benign_3g"] > 0.03
         and bool(cal["feasible_tier1"])
         and bool(cal["feasible_tier2"])
-        and -200 <= chosen_threshold <= 300
+        and 10 <= chosen_threshold <= 300
         and float(chosen_t2["fpr_normal"]) <= 0.03 + 1e-12
         and float(chosen_t2["fpr_3g"]) <= 0.03 + 1e-12
         and float(cal["val"]["clean_normal"]["fpr_fastdrop"]) <= 0.01 + 1e-12
         and float(cal["val"]["clean_3g"]["fpr_fastdrop"]) <= 0.01 + 1e-12
-        and float(chosen_t1["fastdrop_fpr"]) <= 0.01 + 1e-12
+        and float(chosen_t1["fastdrop_fpr_normal"]) <= 0.01 + 1e-12
+        and float(chosen_t1["fastdrop_fpr_3g"]) <= 0.01 + 1e-12
         and float(chosen_t1["offload_eval"]) > 0.0
         and recomputed_matches
-        and sample_matches)
+        and sample_matches
+        and grouped_counts_once)
 
     # (c) Sub-threshold accounting semantics (Python mirror only).
     # Live mapping: the BPF data plane increments sub_threshold_pass
@@ -304,18 +389,166 @@ def _unit_calibration_subthreshold():
             "pass": bool(calibration_pass and subthreshold_pass)}
 
 
+def _unit_downsample_slowloris():
+    # slowloris x9000 + http_flood x100 + tls_c2 x100 + benign
+    # (benign_normal x60, benign_3g x40). Cap is
+    # ceil(2.0 * max(100, 100)) = 200 slowloris rows; every other
+    # family is untouched. Column 0 stores the original row index
+    # so the kept slowloris rows are identifiable (original
+    # slowloris indices are 100..9099 under this layout).
+    families = (["benign_normal"] * 60 + ["benign_3g"] * 40
+                + ["slowloris"] * 9000 + ["http_flood"] * 100
+                + ["tls_c2"] * 100)
+    y = np.array([0] * 100 + [1] * 9200, dtype=np.int64)
+    X = np.zeros((len(y), 18), dtype=np.int64)
+    X[:, 0] = np.arange(len(y))
+    expert_ids = (np.arange(len(y)) % 3).astype(np.int64)
+    (X2, y2, families2, experts2, stats) = ot.downsample_slowloris(
+        X, y, families, expert_ids=expert_ids, seed=42, cap_ratio=2.0)
+    (X2b, y2b, families2b, experts2b, _stats_b) = \
+        ot.downsample_slowloris(
+            X, y, families, expert_ids=expert_ids, seed=42,
+            cap_ratio=2.0)
+
+    def _counts(fams):
+        out = {}
+        for f in fams:
+            out[f] = int(out.get(f, 0) + 1)
+        return out
+
+    counts_after = _counts(families2)
+    kept_slow = [int(X2[i, 0]) for i, f in enumerate(families2)
+                 if f == "slowloris"]
+    deterministic = bool(
+        np.array_equal(X2, X2b)
+        and np.array_equal(y2, y2b)
+        and list(families2) == list(families2b)
+        and experts2 is not None and experts2b is not None
+        and np.array_equal(experts2, experts2b))
+    others_unchanged = bool(
+        counts_after.get("http_flood") == 100
+        and counts_after.get("tls_c2") == 100
+        and counts_after.get("benign_normal") == 60
+        and counts_after.get("benign_3g") == 40)
+    ok = bool(
+        counts_after.get("slowloris") == 200
+        and int(stats["slowloris_before"]) == 9000
+        and int(stats["cap"]) == 200
+        and int(stats["slowloris_after"]) == 200
+        and others_unchanged
+        and deterministic
+        and len(kept_slow) == 200
+        and len(set(kept_slow)) == 200
+        and kept_slow == sorted(kept_slow)
+        and all(100 <= v < 9100 for v in kept_slow))
+    return {"slowloris_before": int(stats["slowloris_before"]),
+            "cap": int(stats["cap"]),
+            "slowloris_after": int(stats["slowloris_after"]),
+            "counts_after": counts_after,
+            "deterministic_same_seed": deterministic,
+            "kept_slowloris_unique": int(len(set(kept_slow))),
+            "pass": bool(ok)}
+
+
+def _unit_tier1_offload():
+    # Perfectly separable by mean_pkt_len (idx2, cost 0.30):
+    # benign @100 vs attack @300; pkt_count (idx0) = 10 constant,
+    # so every validation row is evaluated at min_pkts 5 and 6.
+    # Train benign leaf purity counts: 100 benign / 0 attack
+    # (60 benign_normal + 40 benign_3g) -> p_ben = 1.0, n = 100
+    # >= 20, so the leaf clears at every sweep p_ben <= 0.97.
+    # Train attack leaf: 0 benign / 100 attack (40 slowloris +
+    # 30 http_flood + 30 tls_c2) -> p_atk = 1.0, escape = 0.
+    # Hence the Phase-4B tier1 sweep is feasible (fastdrop FPR 0
+    # on both clean families, attack escape 0) with validation
+    # offload 100/100 = 1.0: every benign row lands in the
+    # clearing leaf.
+    def _build(specs):
+        rows = []
+        ys = []
+        fams = []
+        for mean_len, fam, label, count in specs:
+            for _ in range(count):
+                row = np.zeros((18,), dtype=np.int64)
+                row[0] = 10
+                row[2] = int(mean_len)
+                rows.append(row)
+                ys.append(int(label))
+                fams.append(fam)
+        X = (np.vstack(rows) if rows
+             else np.zeros((0, 18), dtype=np.int64))
+        return (X.astype(np.int64, copy=False),
+                np.array(ys, dtype=np.int64), fams)
+
+    train_specs = [
+        (100, "benign_normal", 0, 60), (100, "benign_3g", 0, 40),
+        (300, "slowloris", 1, 40), (300, "http_flood", 1, 30),
+        (300, "tls_c2", 1, 30),
+    ]
+    val_specs = [
+        (100, "benign_normal", 0, 50), (100, "benign_3g", 0, 50),
+        (300, "slowloris", 1, 20), (300, "http_flood", 1, 20),
+        (300, "tls_c2", 1, 20),
+    ]
+    X_train, y_train, train_families = _build(train_specs)
+    X_val, y_val, val_families = _build(val_specs)
+    val_experts = np.zeros((len(y_val),), dtype=np.int64)
+    val_flow_keys = ["t1off-%04d" % i for i in range(len(y_val))]
+    trainer = ot.OrthoGuardTrainer(bidir=True)
+    trainer.fit(X_train, y_train, families=train_families)
+    benign_leaves = [nd for nd in trainer.tier1_nodes
+                     if int(nd["is_leaf"]) and int(nd["n_attack"]) == 0]
+    benign_leaf = (max(benign_leaves, key=lambda nd: int(nd["n"]))
+                   if benign_leaves else None)
+    benign_leaf_n = int(benign_leaf["n"]) if benign_leaf else 0
+    benign_leaf_purity = (
+        1.0 - float(benign_leaf["n_attack"]) / float(benign_leaf_n)
+        if benign_leaf_n else 0.0)
+    cal = trainer.calibrate(X_val, y_val, val_families, val_experts,
+                            flow_keys=val_flow_keys)
+    chosen_t1_list = [c for c in trainer.calibration_["tier1_candidates"]
+                      if float(c["p_ben"]) == float(cal["tier1_p_ben"])
+                      and float(c["p_atk"]) == float(cal["tier1_p_atk"])
+                      and int(c["min_pkts"]) == int(
+                          cal["min_pkts_to_eval"])]
+    chosen_t1 = chosen_t1_list[0] if chosen_t1_list else {}
+    offload = float(cal["val"]["tier1_offload_eval"])
+    return {"feasible_tier1": bool(cal["feasible_tier1"]),
+            "tier1_offload_eval": offload,
+            "chosen_tier1_p_ben": float(cal["tier1_p_ben"]),
+            "chosen_tier1_p_atk": float(cal["tier1_p_atk"]),
+            "chosen_min_pkts": int(cal["min_pkts_to_eval"]),
+            "benign_leaf_train_n": benign_leaf_n,
+            "benign_leaf_train_n_attack": (
+                int(benign_leaf["n_attack"]) if benign_leaf else 0),
+            "benign_leaf_purity": float(benign_leaf_purity),
+            "chosen_tier1_feasible": bool(
+                chosen_t1.get("feasible", False)),
+            "chosen_tier1_offload_eval": float(
+                chosen_t1.get("offload_eval", 0.0)),
+            "pass": bool(cal["feasible_tier1"] and offload > 0.0
+                         and benign_leaf_n >= 20
+                         and benign_leaf_purity >= 0.97)}
+
+
 def run_unit():
     cost = _unit_cost_preference()
     margin = _unit_asymmetric_margin()
     budget = _unit_node_budget()
     family_weights = _unit_family_weights()
     calibration_sub = _unit_calibration_subthreshold()
+    downsample = _unit_downsample_slowloris()
+    tier1_offload = _unit_tier1_offload()
     return {"cost_preference": cost, "asymmetric_margin": margin,
             "node_budget": budget, "family_weights": family_weights,
             "calibration_subthreshold": calibration_sub,
+            "downsample_slowloris": downsample,
+            "tier1_offload": tier1_offload,
             "pass": bool(cost["pass"] and margin["pass"] and budget["pass"]
                          and family_weights["pass"]
-                         and calibration_sub["pass"])}
+                         and calibration_sub["pass"]
+                         and downsample["pass"]
+                         and tier1_offload["pass"])}
 
 
 def _write_csv(path, header, rows):
@@ -366,8 +599,10 @@ def run_parity(model_dir, heldout18, workdir, c_bin, c_tree_bin):
     # {"bidir": {"min_pkts_to_eval": int, "sticky_weight_x10": int,
     #            "tier2_vote_threshold": int}, "unidir": {...}}.
     # Only sticky/threshold enter this tier2 parity comparison;
-    # min_pkts_to_eval is upstream cascade gating, not a tier2
-    # argument. Absent calibration keeps the defaults (20 / 0).
+    # min_pkts_to_eval is read when present (recorded in each
+    # entry) but does not gate any row here: c_og_eval always
+    # computes tier2 and the Python mirror below does the same.
+    # Absent calibration keeps the defaults (20 / 0).
     # The chosen values are passed both to the c_og_eval CLI
     # (--sticky-weight-x10 / --tier2-threshold, accepted by
     # c_og_eval.c after its four positional args) and to the Python
@@ -384,11 +619,13 @@ def run_parity(model_dir, heldout18, workdir, c_bin, c_tree_bin):
         cfg = calibration.get(direction)
         if not isinstance(cfg, dict):
             cfg = {}
+        min_pkts = cfg.get("min_pkts_to_eval")
         return (int(cfg.get("sticky_weight_x10", 20)),
-                int(cfg.get("tier2_vote_threshold", 0)))
+                int(cfg.get("tier2_vote_threshold", 0)),
+                (None if min_pkts is None else int(min_pkts)))
 
     def og_parity(key, t1_csv, t2_csv, flows_csv, Xuse,
-                  sticky=20, threshold=0):
+                  sticky=20, threshold=0, min_pkts_to_eval=None):
         t1_nodes = ot.load_tier1_nodes(str(model_dir / t1_csv))
         t2_nodes = ot.load_tier2_nodes(str(model_dir / t2_csv))
         out_csv = workdir / ("c_og_out_%s.csv" % key)
@@ -399,7 +636,10 @@ def run_parity(model_dir, heldout18, workdir, c_bin, c_tree_bin):
                         "--tier2-threshold", str(int(threshold))])
         entry = {"rows": int(n), "c_rc": int(res.returncode),
                  "sticky_weight_x10": int(sticky),
-                 "tier2_threshold": int(threshold)}
+                 "tier2_threshold": int(threshold),
+                 "min_pkts_to_eval": (
+                     None if min_pkts_to_eval is None
+                     else int(min_pkts_to_eval))}
         if res.returncode != 0:
             entry["mismatches"] = -1
             entry["c_stderr_tail"] = (res.stderr or "")[-1000:]
@@ -429,14 +669,18 @@ def run_parity(model_dir, heldout18, workdir, c_bin, c_tree_bin):
         entry["mismatches"] = int(mism)
         result[key] = entry
 
-    (bidir_sticky, bidir_threshold) = _calibration_values("bidir")
-    (unidir_sticky, unidir_threshold) = _calibration_values("unidir")
+    (bidir_sticky, bidir_threshold, bidir_min_pkts) = \
+        _calibration_values("bidir")
+    (unidir_sticky, unidir_threshold, unidir_min_pkts) = \
+        _calibration_values("unidir")
     og_parity("og_bidir", "ortho_bidir_tier1.csv", "ortho_bidir_tier2.csv",
               heldout18, X18, sticky=bidir_sticky,
-              threshold=bidir_threshold)
+              threshold=bidir_threshold,
+              min_pkts_to_eval=bidir_min_pkts)
     og_parity("og_unidir", "ortho_unidir_tier1.csv",
               "ortho_unidir_tier2.csv", heldout_unidir, X18z,
-              sticky=unidir_sticky, threshold=unidir_threshold)
+              sticky=unidir_sticky, threshold=unidir_threshold,
+              min_pkts_to_eval=unidir_min_pkts)
 
     def vanilla_parity(key, model_csv):
         nodes = []
