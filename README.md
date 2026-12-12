@@ -7,8 +7,11 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 5B executed; Phase 6 not started.** Phases 0–5 as before, plus
-> Phase 5B (root-cause fixes: relative robust epsilons, clean tier1
+> **Phase 6 (final) executed and committed; no further phases planned.** Phases 0–5B as before, plus
+> Phase 6 (RQ4 systems/CPU-isolation benchmarks, receipt-driven publication
+> figures, reproducible artifact package, complete IEEE manuscript).
+> Phase 5B (below in history) re-verified Phase 5 with root-cause fixes:
+> relative robust epsilons, clean tier1
 > fast-path, dynamic y==0 calibration with recall floor, concurrent
 > victim telemetry sampler, dense ringbuf, og_att keepalive —
 > RQ3 self-hardening now occurs and PCAP calibration is fixed).
@@ -28,6 +31,49 @@ an aspiration, not a result claimed here.
 > — no native-XDP or line-rate claim is made (Standing Rule 9).
 > Design and evidence discipline:
 > [`docs/project-memory.md`](docs/project-memory.md).
+
+## Executive summary
+
+OrthoGuard-XDP is a two-tier cascaded integer-tree eBPF/XDP defense
+with rotating-CMS admission, suspect isolation, zero-DPI victim
+telemetry, golden-canary-guarded continual learning, and paced
+atomic hot-swap. Headline verified results (all WSL2/veth/SKB-XDP;
+no line-rate claim): live evaluated Tier-1 offload 82.34% (clean) /
+89.13% (Gilbert chaos) / 89.65% (real PCAP); real-PCAP
+OG-Unidir MCC 0.8628 (F1 0.9358, recall 0.9531) vs Vanilla MCC
+0.8296; Wave-1→Wave-2 zero-day detection gains (RUDY 0.7629→0.8229
+with probe recovery 0.80→0.85; Slow-Read 0.6349→0.9841 without
+probe recovery, ASR still 0.9500); guarded poisoning protection
+(unguarded golden FPR 0.4061 at 60% poison vs canary rollbacks);
+effective cascaded kernel latency 63.1–66.7 ns/pkt at measured
+offloads. The manuscript is `paper/orthoguard_xdp_paper.tex`
+(+ `.md` mirror, `paper/references.bib`, `paper/figures/`);
+reproduction entry point is `scripts/reproduce_all.sh`
+(see `ARTIFACT.md`).
+
+### Master verified results (Phases 0–6)
+
+| Phase | Deliverable | Key verified result (receipt) |
+|---|---|---|
+| 0/0.5 | Governance, toolchain probe/install | `phase0-env-probe.txt`, `phase0.5-setup-check.txt` |
+| 1 | RQ1 collapse experiment | `phase1-rq1-summary.txt` |
+| 2 | Data-plane mechanisms 2A–2F | Survival 1.0000 (OG) vs 0.0000 (Vanilla); 2E expert_changed 0, holder 12/12 (`phase2-dataplane-summary.txt`) |
+| 3 | Trained models + live eval | Parity 7754 rows/0; bidir clean FPR 0.5584/0.3566, unidir 0.0119/0.0051 (`phase3-models-summary.txt`) |
+| 4A | Horizon-snapshot training + calibration | Parity 66645 rows/0; true offload 0.0000 (`phase4a-calibration-summary.txt`) |
+| 4B | EoT Pareto + compound + 6-way ablation | Parity 100151 rows/0; compound OG dump det 0.6944, C2 0 (`phase4b-rq2-summary.txt`) |
+| 4.5A | Real PCAP/tools, rotating CMS, frag/wildcard/chaos | CMS filtered 6116→25231 under rotation; frag dropped 39/39 at policy 2 (`phase4.5a-summary.txt`) |
+| 4.5B | Mixed PCAP+chaos training (negative) | Offload still 0.0000; combined pooled MCC −0.1260/−0.0311/−0.1086 vanilla/advtrain/OG (`phase4.5b-reality-summary.txt`) |
+| 5 | Continual defense v1 + PCAP track | Guard vacuous (REJECT at eta=0); PCAP Vanilla MCC 0.8173 (`phase5-rq3-summary.txt`, `phase5-pcap-summary.txt`) |
+| 5B | Root-cause fixes + re-verification | Offload 0.8234/0.8913/0.8965; guarded ACCEPT + swap; PCAP OG MCC 0.8628 (`phase5b-rq3-summary.txt`, `phase5b-pcap-summary.txt`) |
+| 6 | RQ4 systems + paper + artifact | Benches noop 5 / vanilla 48 / advtrain 43 / OG-fast 58 / OG-slow 107 ns; L_eff 63.1–66.7 ns; OG maps 1624.2 KB vs Vanilla 265.5 KB (`phase6-rq4-summary.txt`) |
+
+### Quick start
+
+```bash
+make clean && make all
+bash scripts/reproduce_all.sh --smoke   # build + units + figure regeneration (~minutes)
+bash scripts/reproduce_all.sh --full    # + PCAP fetch + live suites (root, ~1-2 h)
+```
 
 ## Repository structure
 
@@ -675,7 +721,10 @@ All numbers from `docs/receipts/phase5b-rq3-summary.txt` / `.json`,
 - **Exp5B-0:** natural false-attack gated/ungated 0.2424 (gilbert,
   66 events) / 0.2537 (severe, 67 events), abstain 0 — concurrent
   sampler now surfaces real chaos mislabels (previously 0.0000
-  with post-attack telemetry).
+  with post-attack telemetry). The sampler records access/error
+  log byte offsets at window start and polls deltas (offset-reset
+  on shrink), so labels correlate only with the current attack
+  window (`phase5b-unit-parity-check.txt` sampler unit).
 - **Exp5B-1 eta:** guarded ACCEPT×10 at eta=0 (non-vacuous;
   wave10 golden 0.0012/0.0000, replay 0.9823, zeroday 1.0000);
   eta0.05: 9 accept/1 rollback, zeroday 0.0130; eta0.10: 9/1,
@@ -995,9 +1044,10 @@ All numbers from `docs/receipts/phase5b-rq3-summary.txt` / `.json`,
 
 ### Not-done-or-Blocked
 
-- Phase 6 (Wave-2 Slow-Read victim-impact closure — detection
-  without probe recovery; clean-FPR regression of promoted models;
-  eta>=0.05 zeroday-recall collapse in both modes): **not started**.
+- Future work (any Phase 7+ would need new receipts): Wave-2
+  Slow-Read victim-impact closure — detection without probe
+  recovery; clean-FPR regression of promoted models; eta>=0.05
+  zeroday-recall collapse in both modes. **Not done.**
 - Still missing on this host (per Phase 0.5 receipt): `bpftool` (not
   required by design), `wrk`/`hey` load generators, `perf`, `scapy`,
   `bcc`, LaTeX toolchain. Phase 1 agents therefore use stdlib socket code

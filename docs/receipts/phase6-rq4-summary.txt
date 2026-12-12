@@ -1,0 +1,85 @@
+OrthoGuard-XDP Phase 6 RQ4 summary
+phase = phase6-rq4
+status = success
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  kernel = 6.18.58.1-microsoft-standard-WSL2
+  nproc = 16
+  python_executable = /home/usertiendat/.venvs/orthoguard/bin/python
+  bpffs = {"fstype": "bpf", "mounted": true}
+  ab path=/usr/bin/ab version=This is ApacheBench, Version 2.3 <$Revision: 1903618 $>
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.
+
+== Bench suite (5 paths x 5 trials, repeats=100000) ==
+  seed_selection = {"fast": {"seed_expert_id": 1, "seed_family": "benign_normal", "seed_label": 0, "seed_mean_pkt_len": 84, "seed_pkt_count": 5, "seed_row_found": true, "seed_row_index": 0, "seed_source": "replay_pool", "seed_srv_bytes": 7763, "seed_srv_pkts": 4}, "slow": {"seed_expert_id": 0, "seed_family": "slow_headers", "seed_label": 1, "seed_mean_pkt_len": 115, "seed_pkt_count": 5, "seed_row_found": true, "seed_row_index": 2700, "seed_source": "replay_pool", "seed_srv_bytes": 376, "seed_srv_pkts": 3}}
+  noop kernel_median_ns=5.0000 kernel_iqr_ns=1.0000 wall_median_ns=311.0000 wall_iqr_ns=91.0000 tier1_fast_pass_median=None tier2_execs_median=None rcs=[0, 0, 0, 0, 0]
+  vanilla kernel_median_ns=48.0000 kernel_iqr_ns=0.0000 wall_median_ns=379.0000 wall_iqr_ns=31.0000 tier1_fast_pass_median=None tier2_execs_median=None rcs=[0, 0, 0, 0, 0]
+  advtrain kernel_median_ns=43.0000 kernel_iqr_ns=1.0000 wall_median_ns=376.0000 wall_iqr_ns=83.0000 tier1_fast_pass_median=None tier2_execs_median=None rcs=[0, 0, 0, 0, 0]
+  og_fast kernel_median_ns=58.0000 kernel_iqr_ns=4.0000 wall_median_ns=284.0000 wall_iqr_ns=49.0000 tier1_fast_pass_median=100000.0000 tier2_execs_median=0.0000 rcs=[0, 0, 0, 0, 0] check_tier2_execs==0=True
+  og_slow kernel_median_ns=107.0000 kernel_iqr_ns=13.0000 wall_median_ns=327.0000 wall_iqr_ns=10.0000 tier1_fast_pass_median=0.0000 tier2_execs_median=100000.0000 rcs=[0, 0, 0, 0, 0] check_tier2_execs==repeats=True
+
+== Effective cascaded latency ==
+  formula: L_eff_ns = offload * L_fast_ns + (1 - offload) * L_slow_ns
+  L_fast_ns=58.0000 L_slow_ns=107.0000 vanilla_ns=48.0000 advtrain_ns=43.0000 noop_ns=5.0000
+  live_clean offload=0.8234 L_eff_ns=66.6528 source=docs/receipts/phase5b-rq3-eval.json: wave0.eval.clean.offload
+  live_chaos offload=0.8913 L_eff_ns=63.3274 source=docs/receipts/phase5b-rq3-eval.json: wave0.eval.chaos_gilbert.offload
+  real_pcap offload=0.8965 L_eff_ns=63.0736 source=docs/receipts/phase5b-pcap-track.json: metrics.og_unidir.offload.offload
+
+== Memory audit ==
+  og_total_kb = 1624.2070 (bytes=1663188, percpu_cpus=16)
+  vanilla_total_kb = 265.5312 (bytes=271904)
+  og_maps:
+    flow_table entries=2048 value_bytes=160 total_bytes=327680
+    suspect_flow_map entries=4096 value_bytes=160 total_bytes=655360
+    lan_reply_map entries=8192 value_bytes=24 total_bytes=196608
+    admission_cms entries=16384 value_bytes=4 total_bytes=65536
+    tier1_nodes entries=64 value_bytes=24 total_bytes=1536
+    tier2_nodes entries=6144 value_bytes=24 total_bytes=147456
+    tier2_scratchpad entries=1 value_bytes=200 total_bytes=3200 note=PERCPU: entries*value_bytes*16 cpus
+    prog_array entries=1 value_bytes=4 total_bytes=4
+    og_config_map entries=1 value_bytes=80 total_bytes=80
+    og_metrics_map entries=1 value_bytes=208 total_bytes=3328 note=PERCPU: entries*value_bytes*16 cpus
+    ringbuf_rl_map entries=1 value_bytes=16 total_bytes=256 note=PERCPU: entries*value_bytes*16 cpus
+    suspect_ringbuf entries=262144 value_bytes=None total_bytes=262144 note=ringbuf capacity bytes: max_entries is the byte size, not an entry count
+  vanilla_maps:
+    flow_table entries=2048 value_bytes=128 total_bytes=262144
+    tree_nodes entries=512 value_bytes=16 total_bytes=8192
+    config_map entries=1 value_bytes=32 total_bytes=32
+    metrics_map entries=1 value_bytes=96 total_bytes=1536 note=PERCPU: entries*value_bytes*16 cpus
+  advtrain note: advtrain runs the same vanilla_xdp program and map footprint as vanilla (identical maps/program); only the tree_nodes model rows differ. Node-row counts below are counted programmatically from the CSVs (data lines, header excluded) and priced at the scraped struct dt_node size from common_defs.h.
+    dt_node_bytes=16 tree_capacity_nodes=512 tree_capacity_bytes=8192 vanilla={"model_csv": "/mnt/c/OrthoGuard-XDP/models/phase45b/vanilla.csv", "nodes": 131, "used_bytes": 2096} advtrain={"model_csv": "/mnt/c/OrthoGuard-XDP/models/phase45b/advtrain.csv", "nodes": 135, "used_bytes": 2160}
+  verifier_counts source(og)=live og-attach parsed JSON (isolation attach, this run) vanilla_source=docs/receipts/phase4.5a-verifier-check.txt
+    tier1 = {"jited_prog_len": 7577, "nr_prog_insns": 1479, "verifier_processed_insns": 3637, "xlated_prog_len": 12384}
+    tier2 = {"jited_prog_len": 7110, "nr_prog_insns": 1303, "verifier_processed_insns": 5693, "xlated_prog_len": 12144}
+    lan_rx = {"jited_prog_len": 1454, "nr_prog_insns": 290, "verifier_processed_insns": 538, "xlated_prog_len": 2408}
+    vanilla = {"jited_prog_len": 2405, "nr_prog_insns": 516, "verifier_processed_insns": 1222, "xlated_prog_len": 4096}
+
+== CPU isolation (12s conditions) ==
+  promoted_calibration = {"min_pkts_to_eval": 4, "sticky_weight_x10": 20, "tier2_vote_threshold": 80}
+  idle ab_req_per_sec=29023.7400 ab_completed=20000 ab_failed=0 live_completion=0.9987 live_p95_ms=0.6612 cp_wall_ms_total=None cp_iters=None cp_peak_rss_mb=None dropped_delta=185
+    affinity=None peak_rss_method=None hot_swap_rc=None hot_swap_new_bank=None active_bank_after=0 errors=[]
+  pinned ab_req_per_sec=27187.7700 ab_completed=20000 ab_failed=0 live_completion=0.9983 live_p95_ms=0.7357 cp_wall_ms_total=20088.7493 cp_iters=7 cp_peak_rss_mb=98.0586 dropped_delta=186
+    affinity=pid 1033's current affinity list: 0-15 peak_rss_method=gnu_time_v_maxrss_kb_to_mb hot_swap_rc=0 hot_swap_new_bank=1 active_bank_after=1 errors=[]
+  unpinned ab_req_per_sec=11569.7800 ab_completed=20000 ab_failed=0 live_completion=1.0000 live_p95_ms=3.4697 cp_wall_ms_total=19815.8374 cp_iters=4 cp_peak_rss_mb=96.0391 dropped_delta=15
+    affinity=pid 1179's current affinity list: 0-15 peak_rss_method=gnu_time_v_maxrss_kb_to_mb hot_swap_rc=0 hot_swap_new_bank=0 active_bank_after=0 errors=[]
+
+== Teardown ==
+  recorded_testbed_pids = [864, 867]
+  recorded_testbed_pids_alive = []
+  pre_teardown_og_netns = ["og_vic", "og_mid", "og_att"]
+  og_netns_remaining = []
+  og_netns_remaining_count = 0
+  bpffs_exists = False
+  c2_procs = 0
+  host_testbed_port_listeners_count = 0
+
+== Definitions ==
+  Bench method: og_loader bench/og-bench run the program standalone under bpf_prog_test_run (opts.repeat=100000) on host; kernel_duration_ns_per_pkt is the kernel-reported per-packet duration and wall is the loader CLOCK_MONOTONIC per-packet mean. Medians/IQR over 5 trials per path.
+  OG seed method: fast seed = first replay_pool row (golden_pool fallback) with label 0, pkt_count >= promoted min_pkts and in-memory tier1 class 0 (ot.eval_tier1_nodes on promoted_tier1); slow seed = first replay_pool row with label 1 and tier1 class 2. og_fast tier2_execs median==0 and og_slow median==repeats are recorded checks, not fatal.
+  Effective latency: L_eff = offload*L_fast + (1-offload)*L_slow using bench kernel medians; offloads are read from the cited phase5b receipts at runtime (no hardcoded fractions). Missing keys record an error and L_eff=None for that regime.
+  Map byte computation: total_bytes = entries (max_entries expr evaluated over #defines scraped from og_common.h/common_defs.h) * value_bytes (sizeof scraped from _Static_asserts). PERCPU maps are multiplied by the runtime cpu count (nproc=16 in this run; spec reference x16). RINGBUF total is its byte capacity (max_entries is a byte size). Key sizes and kernel bookkeeping are excluded. OG maps are deduped by name across tier1/tier2/lan_rx (shared pinned maps counted once).
+  Verifier counts: live og-attach parsed JSON from this run preferred for tier1/tier2/lan_rx; the phase4.5a receipt values are the recorded fallback (vanilla verifier counts always come from that receipt; no vanilla attach is performed here).
+  CPU isolation method: OG promoted attach (enforce=1 bidir=1 admission=1) stays up for all conditions. Each 12s condition runs live_multi_benign (concurrency 8, in og_att) and external ab (netns og_att) concurrently. pinned adds a continual-retrain CP loop under taskset -c 12-15, unpinned runs the same loop without taskset, idle runs neither CP nor hot-swap. One og-hot-swap (--pace-us 50, alternating banks promoted<->wave0) runs inside each CP condition after the load agents finish and before ab is joined. CP peak RSS is from /usr/bin/time -v when present (shutil.which checked at runtime), else RUSAGE_CHILDREN ru_maxrss delta (approximate). CP affinity text is taskset -pc on the CP subprocess pid, captured best-effort while it runs. Dropped delta = tier1_fast_drop + tier2_drop og-stats deltas per condition; og-clear-state + chaos clear reset between conditions.
+  Timing scope: durations are wall-clock sleeps on the WSL2 testbed; no bare-metal/native-XDP inference is made.
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.

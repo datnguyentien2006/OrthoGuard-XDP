@@ -1,0 +1,10 @@
+/mnt/c/OrthoGuard-XDP/paper/generate_figures.py:276: UserWarning: This figure includes Axes that are not compatible with tight_layout, so results might be incorrect.
+  fig.tight_layout()
+/mnt/c/OrthoGuard-XDP/paper/generate_figures.py:1133: UserWarning: You have used the `textcoords` kwarg, but not the `xytext` kwarg.  This can lead to surprising results.
+  axb.annotate(
+FIG1 <- (none: architecture labels only)
+FIG2 <- phase6-rq4-eval.json, phase5b-rq3-eval.json, phase5b-pcap-track.json
+FIG3 <- phase5b-pcap-track.json, phase4b-rq2-eval.json, phase4.5a-verify.json
+FIG4 <- phase5b-rq3-eval.json
+FIG5 <- phase5b-rq3-eval.json
+FIG6 <- phase5b-rq3-eval.json, phase6-rq4-eval.json

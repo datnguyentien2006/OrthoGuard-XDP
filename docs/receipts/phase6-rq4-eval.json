@@ -1,0 +1,2892 @@
+{
+  "bench": {
+    "advtrain": {
+      "cmd": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "bench",
+        "/mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.o",
+        "--model",
+        "/mnt/c/OrthoGuard-XDP/models/phase45b/advtrain.csv",
+        "--repeats",
+        "100000"
+      ],
+      "kernel_iqr_ns": 1.0,
+      "kernel_median_ns": 43.0,
+      "kernel_trials_ns": [
+        42.0,
+        46.0,
+        42.0,
+        43.0,
+        43.0
+      ],
+      "rcs": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tier1_fast_pass_median": null,
+      "tier1_fast_pass_trials": [],
+      "tier2_execs_median": null,
+      "tier2_execs_trials": [],
+      "trials": [
+        {
+          "duration_ns_per_pkt": 290,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 42,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 29016073,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 290,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 599,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 46,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 59924392,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 599,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 423,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 42,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 42288580,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 423,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 340,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 43,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 34027790,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 340,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 376,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 43,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 37609446,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 376,
+          "xlated_prog_len": 4096
+        }
+      ],
+      "wall_iqr_ns": 83.0,
+      "wall_median_ns": 376.0,
+      "wall_trials_ns": [
+        290.0,
+        599.0,
+        423.0,
+        340.0,
+        376.0
+      ]
+    },
+    "bench_rc_note": "bench rc!=0 / launch failure recorded, not fatal (eval-class failure policy)",
+    "bench_rcs": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "noop": {
+      "cmd": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "bench",
+        "/mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o",
+        "--repeats",
+        "100000"
+      ],
+      "kernel_iqr_ns": 1.0,
+      "kernel_median_ns": 5.0,
+      "kernel_trials_ns": [
+        5.0,
+        4.0,
+        5.0,
+        4.0,
+        6.0
+      ],
+      "rcs": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tier1_fast_pass_median": null,
+      "tier1_fast_pass_trials": [],
+      "tier2_execs_median": null,
+      "tier2_execs_trials": [],
+      "trials": [
+        {
+          "duration_ns_per_pkt": 279,
+          "jited_prog_len": 27,
+          "kernel_duration_ns_per_pkt": 5,
+          "model_loaded": false,
+          "nr_prog_insns": 2,
+          "prog": "xdp_pass_noop",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 27875893,
+          "verifier_processed_insns": 2,
+          "wall_ns_per_pkt": 279,
+          "xlated_prog_len": 16
+        },
+        {
+          "duration_ns_per_pkt": 271,
+          "jited_prog_len": 27,
+          "kernel_duration_ns_per_pkt": 4,
+          "model_loaded": false,
+          "nr_prog_insns": 2,
+          "prog": "xdp_pass_noop",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 27054147,
+          "verifier_processed_insns": 2,
+          "wall_ns_per_pkt": 271,
+          "xlated_prog_len": 16
+        },
+        {
+          "duration_ns_per_pkt": 311,
+          "jited_prog_len": 27,
+          "kernel_duration_ns_per_pkt": 5,
+          "model_loaded": false,
+          "nr_prog_insns": 2,
+          "prog": "xdp_pass_noop",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 31085853,
+          "verifier_processed_insns": 2,
+          "wall_ns_per_pkt": 311,
+          "xlated_prog_len": 16
+        },
+        {
+          "duration_ns_per_pkt": 370,
+          "jited_prog_len": 27,
+          "kernel_duration_ns_per_pkt": 4,
+          "model_loaded": false,
+          "nr_prog_insns": 2,
+          "prog": "xdp_pass_noop",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 36991300,
+          "verifier_processed_insns": 2,
+          "wall_ns_per_pkt": 370,
+          "xlated_prog_len": 16
+        },
+        {
+          "duration_ns_per_pkt": 428,
+          "jited_prog_len": 27,
+          "kernel_duration_ns_per_pkt": 6,
+          "model_loaded": false,
+          "nr_prog_insns": 2,
+          "prog": "xdp_pass_noop",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 42798182,
+          "verifier_processed_insns": 2,
+          "wall_ns_per_pkt": 428,
+          "xlated_prog_len": 16
+        }
+      ],
+      "wall_iqr_ns": 91.0,
+      "wall_median_ns": 311.0,
+      "wall_trials_ns": [
+        279.0,
+        271.0,
+        311.0,
+        370.0,
+        428.0
+      ]
+    },
+    "og_fast": {
+      "bench_mode": "fast_pass",
+      "check_tier2_execs_equals_zero": true,
+      "cmd": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "og-bench",
+        "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.o",
+        "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.o",
+        "--tier1-model",
+        "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+        "--tier2-model",
+        "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+        "--mode",
+        "fast_pass",
+        "--repeats",
+        "100000",
+        "--input-flows",
+        "/tmp/og_phase6rq4/bench_seed_fast.csv",
+        "--seed-pkt-count",
+        "5",
+        "--seed-srv-pkts",
+        "4",
+        "--seed-srv-bytes",
+        "7763",
+        "--seed-pkt-len",
+        "84"
+      ],
+      "input_flows": "/tmp/og_phase6rq4/bench_seed_fast.csv",
+      "kernel_iqr_ns": 4.0,
+      "kernel_median_ns": 58.0,
+      "kernel_trials_ns": [
+        56.0,
+        60.0,
+        58.0,
+        54.0,
+        60.0
+      ],
+      "rcs": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seed_expert_id": 1,
+      "seed_family": "benign_normal",
+      "seed_label": 0,
+      "seed_mean_pkt_len": 84,
+      "seed_pkt_count": 5,
+      "seed_row_found": true,
+      "seed_row_index": 0,
+      "seed_source": "replay_pool",
+      "seed_srv_bytes": 7763,
+      "seed_srv_pkts": 4,
+      "tier1_fast_pass_median": 100000.0,
+      "tier1_fast_pass_trials": [
+        100000,
+        100000,
+        100000,
+        100000,
+        100000
+      ],
+      "tier2_execs_median": 0.0,
+      "tier2_execs_trials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "trials": [
+        {
+          "bench_pkt_len": 84,
+          "duration_ns_per_pkt": 284,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_fast.csv",
+          "kernel_duration_ns_per_pkt": 56,
+          "lan_rx": null,
+          "mode": "fast_pass",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 0,
+          "tier1_fast_pass": 100000,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 0,
+          "total_wall_ns": 28368789,
+          "wall_ns_per_pkt": 284
+        },
+        {
+          "bench_pkt_len": 84,
+          "duration_ns_per_pkt": 229,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_fast.csv",
+          "kernel_duration_ns_per_pkt": 60,
+          "lan_rx": null,
+          "mode": "fast_pass",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 0,
+          "tier1_fast_pass": 100000,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 0,
+          "total_wall_ns": 22860036,
+          "wall_ns_per_pkt": 229
+        },
+        {
+          "bench_pkt_len": 84,
+          "duration_ns_per_pkt": 262,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_fast.csv",
+          "kernel_duration_ns_per_pkt": 58,
+          "lan_rx": null,
+          "mode": "fast_pass",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 0,
+          "tier1_fast_pass": 100000,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 0,
+          "total_wall_ns": 26238200,
+          "wall_ns_per_pkt": 262
+        },
+        {
+          "bench_pkt_len": 84,
+          "duration_ns_per_pkt": 368,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_fast.csv",
+          "kernel_duration_ns_per_pkt": 54,
+          "lan_rx": null,
+          "mode": "fast_pass",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 0,
+          "tier1_fast_pass": 100000,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 0,
+          "total_wall_ns": 36756631,
+          "wall_ns_per_pkt": 368
+        },
+        {
+          "bench_pkt_len": 84,
+          "duration_ns_per_pkt": 311,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_fast.csv",
+          "kernel_duration_ns_per_pkt": 60,
+          "lan_rx": null,
+          "mode": "fast_pass",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 0,
+          "tier1_fast_pass": 100000,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 0,
+          "total_wall_ns": 31064436,
+          "wall_ns_per_pkt": 311
+        }
+      ],
+      "wall_iqr_ns": 49.0,
+      "wall_median_ns": 284.0,
+      "wall_trials_ns": [
+        284.0,
+        229.0,
+        262.0,
+        368.0,
+        311.0
+      ]
+    },
+    "og_slow": {
+      "bench_mode": "slow_tier2",
+      "check_tier2_execs_equals_repeats": true,
+      "cmd": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "og-bench",
+        "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.o",
+        "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.o",
+        "--tier1-model",
+        "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+        "--tier2-model",
+        "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+        "--mode",
+        "slow_tier2",
+        "--repeats",
+        "100000",
+        "--input-flows",
+        "/tmp/og_phase6rq4/bench_seed_slow.csv",
+        "--seed-pkt-count",
+        "5",
+        "--seed-srv-pkts",
+        "3",
+        "--seed-srv-bytes",
+        "376",
+        "--seed-pkt-len",
+        "115"
+      ],
+      "input_flows": "/tmp/og_phase6rq4/bench_seed_slow.csv",
+      "kernel_iqr_ns": 13.0,
+      "kernel_median_ns": 107.0,
+      "kernel_trials_ns": [
+        92.0,
+        94.0,
+        125.0,
+        107.0,
+        107.0
+      ],
+      "rcs": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "seed_expert_id": 0,
+      "seed_family": "slow_headers",
+      "seed_label": 1,
+      "seed_mean_pkt_len": 115,
+      "seed_pkt_count": 5,
+      "seed_row_found": true,
+      "seed_row_index": 2700,
+      "seed_source": "replay_pool",
+      "seed_srv_bytes": 376,
+      "seed_srv_pkts": 3,
+      "tier1_fast_pass_median": 0.0,
+      "tier1_fast_pass_trials": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tier2_execs_median": 100000.0,
+      "tier2_execs_trials": [
+        100000,
+        100000,
+        100000,
+        100000,
+        100000
+      ],
+      "trials": [
+        {
+          "bench_pkt_len": 115,
+          "duration_ns_per_pkt": 327,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_slow.csv",
+          "kernel_duration_ns_per_pkt": 92,
+          "lan_rx": null,
+          "mode": "slow_tier2",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 100000,
+          "tier1_fast_pass": 0,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 100000,
+          "total_wall_ns": 32725418,
+          "wall_ns_per_pkt": 327
+        },
+        {
+          "bench_pkt_len": 115,
+          "duration_ns_per_pkt": 318,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_slow.csv",
+          "kernel_duration_ns_per_pkt": 94,
+          "lan_rx": null,
+          "mode": "slow_tier2",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 100000,
+          "tier1_fast_pass": 0,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 100000,
+          "total_wall_ns": 31757244,
+          "wall_ns_per_pkt": 318
+        },
+        {
+          "bench_pkt_len": 115,
+          "duration_ns_per_pkt": 493,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_slow.csv",
+          "kernel_duration_ns_per_pkt": 125,
+          "lan_rx": null,
+          "mode": "slow_tier2",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 100000,
+          "tier1_fast_pass": 0,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 100000,
+          "total_wall_ns": 49322523,
+          "wall_ns_per_pkt": 493
+        },
+        {
+          "bench_pkt_len": 115,
+          "duration_ns_per_pkt": 328,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_slow.csv",
+          "kernel_duration_ns_per_pkt": 107,
+          "lan_rx": null,
+          "mode": "slow_tier2",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 100000,
+          "tier1_fast_pass": 0,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 100000,
+          "total_wall_ns": 32814857,
+          "wall_ns_per_pkt": 328
+        },
+        {
+          "bench_pkt_len": 115,
+          "duration_ns_per_pkt": 218,
+          "input_flows": "/tmp/og_phase6rq4/bench_seed_slow.csv",
+          "kernel_duration_ns_per_pkt": 107,
+          "lan_rx": null,
+          "mode": "slow_tier2",
+          "model_loaded": true,
+          "repeats": 100000,
+          "ret_val": 2,
+          "seeded_flow": true,
+          "tail_call_failures": 0,
+          "tier1": {
+            "jited_prog_len": 7577,
+            "nr_prog_insns": 1479,
+            "verifier_processed_insns": 3637,
+            "xlated_prog_len": 12384
+          },
+          "tier1_escalate_t2": 100000,
+          "tier1_fast_pass": 0,
+          "tier2": {
+            "jited_prog_len": 7110,
+            "nr_prog_insns": 1303,
+            "verifier_processed_insns": 5693,
+            "xlated_prog_len": 12144
+          },
+          "tier2_execs": 100000,
+          "total_wall_ns": 21751675,
+          "wall_ns_per_pkt": 218
+        }
+      ],
+      "wall_iqr_ns": 10.0,
+      "wall_median_ns": 327.0,
+      "wall_trials_ns": [
+        327.0,
+        318.0,
+        493.0,
+        328.0,
+        218.0
+      ]
+    },
+    "seed_selection": {
+      "fast": {
+        "seed_expert_id": 1,
+        "seed_family": "benign_normal",
+        "seed_label": 0,
+        "seed_mean_pkt_len": 84,
+        "seed_pkt_count": 5,
+        "seed_row_found": true,
+        "seed_row_index": 0,
+        "seed_source": "replay_pool",
+        "seed_srv_bytes": 7763,
+        "seed_srv_pkts": 4
+      },
+      "slow": {
+        "seed_expert_id": 0,
+        "seed_family": "slow_headers",
+        "seed_label": 1,
+        "seed_mean_pkt_len": 115,
+        "seed_pkt_count": 5,
+        "seed_row_found": true,
+        "seed_row_index": 2700,
+        "seed_source": "replay_pool",
+        "seed_srv_bytes": 376,
+        "seed_srv_pkts": 3
+      }
+    },
+    "vanilla": {
+      "cmd": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "bench",
+        "/mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.o",
+        "--model",
+        "/mnt/c/OrthoGuard-XDP/models/phase45b/vanilla.csv",
+        "--repeats",
+        "100000"
+      ],
+      "kernel_iqr_ns": 0.0,
+      "kernel_median_ns": 48.0,
+      "kernel_trials_ns": [
+        48.0,
+        48.0,
+        54.0,
+        47.0,
+        48.0
+      ],
+      "rcs": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "tier1_fast_pass_median": null,
+      "tier1_fast_pass_trials": [],
+      "tier2_execs_median": null,
+      "tier2_execs_trials": [],
+      "trials": [
+        {
+          "duration_ns_per_pkt": 284,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 48,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 28442053,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 284,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 354,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 48,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 35371206,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 354,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 379,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 54,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 37852738,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 379,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 435,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 47,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 43481334,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 435,
+          "xlated_prog_len": 4096
+        },
+        {
+          "duration_ns_per_pkt": 385,
+          "jited_prog_len": 2405,
+          "kernel_duration_ns_per_pkt": 48,
+          "model_loaded": true,
+          "nr_prog_insns": 516,
+          "prog": "xdp_prog",
+          "repeats": 100000,
+          "ret_val": 2,
+          "total_wall_ns": 38525103,
+          "verifier_processed_insns": 1222,
+          "wall_ns_per_pkt": 385,
+          "xlated_prog_len": 4096
+        }
+      ],
+      "wall_iqr_ns": 31.0,
+      "wall_median_ns": 379.0,
+      "wall_trials_ns": [
+        284.0,
+        354.0,
+        379.0,
+        435.0,
+        385.0
+      ]
+    }
+  },
+  "bpffs": {
+    "fstype": "bpf",
+    "mounted": true
+  },
+  "effective_latency": {
+    "L_fast_ns": 58.0,
+    "L_slow_ns": 107.0,
+    "baseline_kernel_median_ns": {
+      "advtrain": 43.0,
+      "noop": 5.0,
+      "vanilla": 48.0
+    },
+    "formula": "L_eff_ns = offload * L_fast_ns + (1 - offload) * L_slow_ns",
+    "regimes": {
+      "live_chaos": {
+        "L_eff_ns": 63.32743362831859,
+        "L_fast_ns": 58.0,
+        "L_slow_ns": 107.0,
+        "offload": 0.8912768647281921,
+        "offload_source": "docs/receipts/phase5b-rq3-eval.json: wave0.eval.chaos_gilbert.offload"
+      },
+      "live_clean": {
+        "L_eff_ns": 66.65277855571114,
+        "L_fast_ns": 58.0,
+        "L_slow_ns": 107.0,
+        "offload": 0.8234126825365073,
+        "offload_source": "docs/receipts/phase5b-rq3-eval.json: wave0.eval.clean.offload"
+      },
+      "real_pcap": {
+        "L_eff_ns": 63.07356948228883,
+        "L_fast_ns": 58.0,
+        "L_slow_ns": 107.0,
+        "offload": 0.896457765667575,
+        "offload_source": "docs/receipts/phase5b-pcap-track.json: metrics.og_unidir.offload.offload"
+      }
+    }
+  },
+  "environment": {
+    "disclaimer": "Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.",
+    "gnu_time": {
+      "path": "/usr/bin/time"
+    },
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "models_og_dir": "/mnt/c/OrthoGuard-XDP/models/phase5b",
+    "models_vanilla_dir": "/mnt/c/OrthoGuard-XDP/models/phase45b",
+    "nproc": 16,
+    "python_executable": "/home/usertiendat/.venvs/orthoguard/bin/python",
+    "uname": "Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux",
+    "work_dir": "/tmp/og_phase6rq4"
+  },
+  "isolation": {
+    "attach": {
+      "kwargs": {
+        "admission": "1",
+        "bidir": "1",
+        "enforce": "1",
+        "force_t2": "0",
+        "min_pkts": "4",
+        "ringbuf": "0",
+        "sticky_weight_x10": "20",
+        "tier1_model": "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+        "tier2_model": "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+        "tier2_threshold": "80",
+        "victim_ip": "10.10.2.2"
+      },
+      "parsed": {
+        "attached": [
+          "veth_wan",
+          "veth_lan"
+        ],
+        "lan_rx": {
+          "jited_prog_len": 1454,
+          "nr_prog_insns": 290,
+          "verifier_processed_insns": 538,
+          "xlated_prog_len": 2408
+        },
+        "pin_dir": "/sys/fs/bpf/og_phase1",
+        "tier1": {
+          "jited_prog_len": 7577,
+          "nr_prog_insns": 1479,
+          "verifier_processed_insns": 3637,
+          "xlated_prog_len": 12384
+        },
+        "tier2": {
+          "jited_prog_len": 7110,
+          "nr_prog_insns": 1303,
+          "verifier_processed_insns": 5693,
+          "xlated_prog_len": 12144
+        }
+      },
+      "rc": 0,
+      "stderr_tail": "p': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [11], sz = 80.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'og_metrics_map': at sec_idx 6, offset 32.\nlibbpf: map 'og_metrics_map': found type = 6.\nlibbpf: map 'og_metrics_map': found key [8], sz = 4.\nlibbpf: map 'og_metrics_map': found value [19], sz = 208.\nlibbpf: map 'og_metrics_map': found max_entries = 1.\nlibbpf: map 'lan_reply_map': at sec_idx 6, offset 64.\nlibbpf: map 'lan_reply_map': found type = 9.\nlibbpf: map 'lan_reply_map': found key [27], sz = 16.\nlibbpf: map 'lan_reply_map': found value [34], sz = 24.\nlibbpf: map 'lan_reply_map': found max_entries = 8192.\nlibbpf: sec '.relxdp': collecting relocation for section(3) 'xdp'\nlibbpf: sec '.relxdp': relo #0: insn #6 against 'og_config_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 0 (og_config_map, sec 6, off 0) for insn #6\nlibbpf: sec '.relxdp': relo #1: insn #14 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 1 (og_metrics_map, sec 6, off 32) for insn #14\nlibbpf: sec '.relxdp': relo #2: insn #238 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #238\nlibbpf: sec '.relxdp': relo #3: insn #252 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #252\nlibbpf: sec '.relxdp': relo #4: insn #260 against 'lan_reply_map'\nlibbpf: prog 'orthoguard_lan_rx': found map 2 (lan_reply_map, sec 6, off 64) for insn #260\nlibbpf: map 'og_config_map': skipping creation (preset fd=37)\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=39)\nlibbpf: map 'lan_reply_map': skipping creation (preset fd=35)\nlibbpf: prog 'orthoguard_lan_rx': -- BEGIN PROG LOAD LOG --\nprocessed 538 insns (limit 1000000) max_states_per_insn 2 total_states 28 peak_states 28 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_lan_rx jited_prog_len=1454 xlated_prog_len=2408 nr_prog_insns=290 verifier_processed_insns=538\n"
+    },
+    "calibration_load_errors": {
+      "promoted": null,
+      "wave0": null
+    },
+    "condition_duration_s": 12,
+    "conditions": {
+      "idle": {
+        "ab": {
+          "cmd": [
+            "ab",
+            "-n",
+            "20000",
+            "-c",
+            "20",
+            "-s",
+            "2",
+            "http://10.10.2.2:8080/api/small"
+          ],
+          "parsed": {
+            "completed": 20000,
+            "failed": 0,
+            "requests_per_sec": 29023.74
+          },
+          "record": {
+            "cmd": [
+              "ip",
+              "netns",
+              "exec",
+              "og_att",
+              "ab",
+              "-n",
+              "20000",
+              "-c",
+              "20",
+              "-s",
+              "2",
+              "http://10.10.2.2:8080/api/small"
+            ],
+            "duration_s": 6.650499999238946e-05,
+            "label": "idle",
+            "name": "ab",
+            "rc": 0,
+            "stderr_tail": "Completed 2000 requests\nCompleted 4000 requests\nCompleted 6000 requests\nCompleted 8000 requests\nCompleted 10000 requests\nCompleted 12000 requests\nCompleted 14000 requests\nCompleted 16000 requests\nCompleted 18000 requests\nCompleted 20000 requests\nFinished 20000 requests\n",
+            "stdout_tail": "This is ApacheBench, Version 2.3 <$Revision: 1903618 $>\nCopyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/\nLicensed to The Apache Software Foundation, http://www.apache.org/\n\nBenchmarking 10.10.2.2 (be patient)\n\n\nServer Software:        nginx/1.24.0\nServer Hostname:        10.10.2.2\nServer Port:            8080\n\nDocument Path:          /api/small\nDocument Length:        200 bytes\n\nConcurrency Level:      20\nTime taken for tests:   0.689 seconds\nComplete requests:      20000\nFailed requests:        0\nTotal transferred:      7180000 bytes\nHTML transferred:       4000000 bytes\nRequests per second:    29023.74 [#/sec] (mean)\nTime per request:       0.689 [ms] (mean)\nTime per request:       0.034 [ms] (mean, across all concurrent requests)\nTransfer rate:          10175.32 [Kbytes/sec] received\n\nConnection Times (ms)\n              min  mean[+/-sd] median   max\nConnect:        0    0   0.1      0       1\nProcessing:     0    0   0.2      0       4\nWaiting:        0    0   0.2      0       4\nTotal:          0    1   0.2      1       4\n\nPercentage of the requests served within a certain time (ms)\n  50%      1\n  66%      1\n  75%      1\n  80%      1\n  90%      1\n  95%      1\n  98%      1\n  99%      1\n 100%      4 (longest request)\n",
+            "timeout": false
+          }
+        },
+        "active_bank_after": 0,
+        "agent_rc": {
+          "multi": 0
+        },
+        "agents": {
+          "multi": {
+            "bytes_downloaded": 359121895,
+            "completion_rate": 0.9987096774193548,
+            "duration_s": 12.0,
+            "flash_ab": null,
+            "flows_attempted": 10075,
+            "flows_completed": 10062,
+            "http_errors": 13,
+            "latency_sample_count": 10062,
+            "median_ms": 0.22918600000565448,
+            "noise_errors": null,
+            "noise_sent": null,
+            "p95_ms": 0.6611589999891976,
+            "per_profile": {
+              "large": {
+                "attempted": 973,
+                "completed": 973,
+                "errors": 0
+              },
+              "medium": {
+                "attempted": 2016,
+                "completed": 2016,
+                "errors": 0
+              },
+              "small": {
+                "attempted": 3982,
+                "completed": 3982,
+                "errors": 0
+              },
+              "tls": {
+                "attempted": 3104,
+                "completed": 3091,
+                "errors": 13
+              }
+            },
+            "probe_success": null
+          }
+        },
+        "condition": "idle",
+        "cp": null,
+        "dropped_definition": "tier1_fast_drop delta + tier2_drop delta (og-stats before/after)",
+        "dropped_delta": 185,
+        "duration_s": 12,
+        "errors": [],
+        "hot_swap": null,
+        "live_multi": {
+          "completion_rate": 0.9987096774193548,
+          "flash_ab": null,
+          "flows_attempted": 10075,
+          "flows_completed": 10062,
+          "http_errors": 13,
+          "latency_sample_count": 10062,
+          "median_ms": 0.22918600000565448,
+          "p95_ms": 0.6611589999891976,
+          "probe_success": null
+        },
+        "pinned": null,
+        "reset": {
+          "chaos_clear": {
+            "rc": 0,
+            "stderr_tail": "",
+            "stdout_tail": "qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+            "timeout": false
+          },
+          "clear_state": {
+            "cleared": {
+              "admission_cms_zeroed": true,
+              "flow_table": 0,
+              "lan_reply_map": 0,
+              "og_metrics_zeroed": true,
+              "ringbuf_rl_reset": true,
+              "suspect_flow_map": 0
+            }
+          },
+          "clear_state_error": null,
+          "label": "idle"
+        },
+        "stats_after_rc": null,
+        "stats_before_rc": null,
+        "stats_delta": {
+          "admission_admitted": 19819,
+          "admission_syn_filtered": 0,
+          "bypass_pkts": 4,
+          "flow_creates": 19819,
+          "flow_flag_latched": 0,
+          "ipv4_frag_dropped": 0,
+          "ipv4_frag_pkts": 0,
+          "lan_reply_dropped_asym": 0,
+          "lan_reply_updates": 120136,
+          "ringbuf_cooldown_suppressed": 0,
+          "ringbuf_emitted": 0,
+          "ringbuf_rate_limited": 0,
+          "ringbuf_reserve_failed": 0,
+          "rx_pkts": 120640,
+          "sub_threshold_pass": 59448,
+          "suspect_hits": 3263,
+          "suspect_promotions": 18,
+          "tail_call_failures": 0,
+          "tier1_escalate_t2": 3109,
+          "tier1_fast_drop": 172,
+          "tier1_fast_pass": 57907,
+          "tier2_drop": 13,
+          "tier2_execs": 3109,
+          "tier2_pass": 3096,
+          "unique_flows_eval": 19813,
+          "unique_flows_flagged": 13
+        },
+        "stats_errors": [],
+        "stats_snapshot_failed": false,
+        "stderr_tail": {
+          "multi": ""
+        }
+      },
+      "pinned": {
+        "ab": {
+          "cmd": [
+            "ab",
+            "-n",
+            "20000",
+            "-c",
+            "20",
+            "-s",
+            "2",
+            "http://10.10.2.2:8080/api/small"
+          ],
+          "parsed": {
+            "completed": 20000,
+            "failed": 0,
+            "requests_per_sec": 27187.77
+          },
+          "record": {
+            "cmd": [
+              "ip",
+              "netns",
+              "exec",
+              "og_att",
+              "ab",
+              "-n",
+              "20000",
+              "-c",
+              "20",
+              "-s",
+              "2",
+              "http://10.10.2.2:8080/api/small"
+            ],
+            "duration_s": 0.00025773800000195024,
+            "label": "pinned",
+            "name": "ab",
+            "rc": 0,
+            "stderr_tail": "Completed 2000 requests\nCompleted 4000 requests\nCompleted 6000 requests\nCompleted 8000 requests\nCompleted 10000 requests\nCompleted 12000 requests\nCompleted 14000 requests\nCompleted 16000 requests\nCompleted 18000 requests\nCompleted 20000 requests\nFinished 20000 requests\n",
+            "stdout_tail": "This is ApacheBench, Version 2.3 <$Revision: 1903618 $>\nCopyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/\nLicensed to The Apache Software Foundation, http://www.apache.org/\n\nBenchmarking 10.10.2.2 (be patient)\n\n\nServer Software:        nginx/1.24.0\nServer Hostname:        10.10.2.2\nServer Port:            8080\n\nDocument Path:          /api/small\nDocument Length:        200 bytes\n\nConcurrency Level:      20\nTime taken for tests:   0.736 seconds\nComplete requests:      20000\nFailed requests:        0\nTotal transferred:      7180000 bytes\nHTML transferred:       4000000 bytes\nRequests per second:    27187.77 [#/sec] (mean)\nTime per request:       0.736 [ms] (mean)\nTime per request:       0.037 [ms] (mean, across all concurrent requests)\nTransfer rate:          9531.65 [Kbytes/sec] received\n\nConnection Times (ms)\n              min  mean[+/-sd] median   max\nConnect:        0    0   0.2      0       5\nProcessing:     0    0   0.3      0       6\nWaiting:        0    0   0.2      0       6\nTotal:          0    1   0.4      1       7\n\nPercentage of the requests served within a certain time (ms)\n  50%      1\n  66%      1\n  75%      1\n  80%      1\n  90%      1\n  95%      1\n  98%      1\n  99%      2\n 100%      7 (longest request)\n",
+            "timeout": false
+          }
+        },
+        "active_bank_after": 1,
+        "agent_rc": {
+          "multi": 0
+        },
+        "agents": {
+          "multi": {
+            "bytes_downloaded": 281964524,
+            "completion_rate": 0.998335875745389,
+            "duration_s": 12.0,
+            "flash_ab": null,
+            "flows_attempted": 7211,
+            "flows_completed": 7199,
+            "http_errors": 12,
+            "latency_sample_count": 7199,
+            "median_ms": 0.21861999999828186,
+            "noise_errors": null,
+            "noise_sent": null,
+            "p95_ms": 0.7357469999931254,
+            "per_profile": {
+              "large": {
+                "attempted": 787,
+                "completed": 787,
+                "errors": 0
+              },
+              "medium": {
+                "attempted": 1466,
+                "completed": 1466,
+                "errors": 0
+              },
+              "small": {
+                "attempted": 2854,
+                "completed": 2854,
+                "errors": 0
+              },
+              "tls": {
+                "attempted": 2104,
+                "completed": 2092,
+                "errors": 12
+              }
+            },
+            "probe_success": null
+          }
+        },
+        "condition": "pinned",
+        "cp": {
+          "affinity_text": "pid 1033's current affinity list: 0-15",
+          "error": null,
+          "iterations": [
+            {
+              "affinity_text": "pid 1033's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "taskset",
+                "-c",
+                "12-15",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_pinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "pinned",
+              "peak_rss_mb": 97.66796875,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": true,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 69.16321600000686,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_pinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 1171.9779319999902,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"taskset -c 12-15 /home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_pinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 1.98\n\tSystem time (seconds): 0.09\n\tPercent of CPU this job got: 62%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:03.35\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 100012\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 1\n\tMinor (reclaiming a frame) page faults: 33355\n\tVoluntary context switches: 1001\n\tInvoluntary context switches: 35\n\tSwaps: 0\n\tFile system inputs: 9339\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 1171.9779319999902, \"canary_ms\": 69.16321600000686, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_pinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 3354.455888000004
+            },
+            {
+              "affinity_text": "pid 1033's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "taskset",
+                "-c",
+                "12-15",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_pinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "pinned",
+              "peak_rss_mb": 97.9609375,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": true,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 49.846775000006005,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_pinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 1012.2207759999924,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"taskset -c 12-15 /home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_pinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 1.81\n\tSystem time (seconds): 0.11\n\tPercent of CPU this job got: 87%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:02.22\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 100312\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 33352\n\tVoluntary context switches: 1002\n\tInvoluntary context switches: 2\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 1012.2207759999924, \"canary_ms\": 49.846775000006005, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_pinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 2221.724175999995
+            },
+            {
+              "affinity_text": "pid 1033's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "taskset",
+                "-c",
+                "12-15",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_pinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "pinned",
+              "peak_rss_mb": 97.921875,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": true,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 60.052579000000605,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_pinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 999.5013080000064,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"taskset -c 12-15 /home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_pinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 1.86\n\tSystem time (seconds): 0.08\n\tPercent of CPU this job got: 183%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:01.06\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 100272\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 33359\n\tVoluntary context switches: 1007\n\tInvoluntary context switches: 7\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 999.5013080000064, \"canary_ms\": 60.052579000000605, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_pinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 2804.460750000004
+            },
+            {
+              "affinity_text": "pid 1033's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "taskset",
+                "-c",
+                "12-15",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_pinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "pinned",
+              "peak_rss_mb": 97.84375,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": true,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 58.194313999990754,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_pinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 948.4562840000024,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"taskset -c 12-15 /home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_pinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 1.74\n\tSystem time (seconds): 0.10\n\tPercent of CPU this job got: 72%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:02.54\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 100192\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 33356\n\tVoluntary context switches: 1002\n\tInvoluntary context switches: 5\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 948.4562840000024, \"canary_ms\": 58.194313999990754, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_pinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 2550.4424139999883
+            },
+            {
+              "affinity_text": "pid 1033's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "taskset",
+                "-c",
+                "12-15",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_pinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "pinned",
+              "peak_rss_mb": 97.9765625,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": true,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 59.37622800000497,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_pinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 965.9491930000002,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"taskset -c 12-15 /home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_pinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 1.88\n\tSystem time (seconds): 0.10\n\tPercent of CPU this job got: 86%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:02.29\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 100328\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 33354\n\tVoluntary context switches: 995\n\tInvoluntary context switches: 8\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 965.9491930000002, \"canary_ms\": 59.37622800000497, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_pinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 2299.8900950000093
+            },
+            {
+              "affinity_text": "pid 1033's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "taskset",
+                "-c",
+                "12-15",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_pinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "pinned",
+              "peak_rss_mb": 98.05859375,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": true,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 68.70374300000037,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_pinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 1247.3844639999925,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"taskset -c 12-15 /home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_pinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 2.30\n\tSystem time (seconds): 0.13\n\tPercent of CPU this job got: 79%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:03.07\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 100412\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 33354\n\tVoluntary context switches: 1014\n\tInvoluntary context switches: 12\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 1247.3844639999925, \"canary_ms\": 68.70374300000037, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_pinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 3078.9793309999995
+            },
+            {
+              "affinity_text": "pid 1033's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "taskset",
+                "-c",
+                "12-15",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_pinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "pinned",
+              "peak_rss_mb": 97.890625,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": true,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 88.19311000000596,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_pinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 1279.649145999997,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"taskset -c 12-15 /home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_pinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 2.37\n\tSystem time (seconds): 0.11\n\tPercent of CPU this job got: 65%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:03.77\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 100240\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 33356\n\tVoluntary context switches: 1002\n\tInvoluntary context switches: 4\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 1279.649145999997, \"canary_ms\": 88.19311000000596, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_pinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 3778.7966209999977
+            }
+          ],
+          "iterations_capped": false,
+          "iters": 7,
+          "peak_rss_mb_max": 98.05859375,
+          "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+          "thread_alive": false,
+          "wall_ms_per_iter": [
+            3354.455888000004,
+            2221.724175999995,
+            2804.460750000004,
+            2550.4424139999883,
+            2299.8900950000093,
+            3078.9793309999995,
+            3778.7966209999977
+          ],
+          "wall_ms_total": 20088.749275
+        },
+        "dropped_definition": "tier1_fast_drop delta + tier2_drop delta (og-stats before/after)",
+        "dropped_delta": 186,
+        "duration_s": 12,
+        "errors": [],
+        "hot_swap": {
+          "atomic_flip_us": 1,
+          "cmd": [
+            "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+            "og-hot-swap",
+            "/sys/fs/bpf/og_phase1",
+            "--shadow-bank",
+            "1",
+            "--tier1",
+            "/mnt/c/OrthoGuard-XDP/models/phase5b/wave0_tier1.csv",
+            "--tier2",
+            "/mnt/c/OrthoGuard-XDP/models/phase5b/wave0_tier2.csv",
+            "--tier2-thr",
+            "125",
+            "--sticky-weight",
+            "20",
+            "--new-salt",
+            "41000",
+            "--pace-us",
+            "50"
+          ],
+          "model_kind": "wave0",
+          "parsed": {
+            "atomic_flip_us": 1,
+            "new_bank": 1,
+            "old_bank": 0,
+            "pace_us": 50,
+            "shadow_write_ms": 80.477,
+            "tier1_nodes_written": 9,
+            "tier2_nodes_written": 205
+          },
+          "rc": 0,
+          "shadow_bank_requested": 1,
+          "shadow_write_ms": 80.477,
+          "stderr_tail": "",
+          "stdout_tail": "{\"old_bank\": 0, \"new_bank\": 1, \"tier1_nodes_written\": 9, \"tier2_nodes_written\": 205, \"pace_us\": 50, \"shadow_write_ms\": 80.477, \"atomic_flip_us\": 1}\n",
+          "timeout": false
+        },
+        "live_multi": {
+          "completion_rate": 0.998335875745389,
+          "flash_ab": null,
+          "flows_attempted": 7211,
+          "flows_completed": 7199,
+          "http_errors": 12,
+          "latency_sample_count": 7199,
+          "median_ms": 0.21861999999828186,
+          "p95_ms": 0.7357469999931254,
+          "probe_success": null
+        },
+        "pinned": true,
+        "reset": {
+          "chaos_clear": {
+            "rc": 0,
+            "stderr_tail": "",
+            "stdout_tail": "qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+            "timeout": false
+          },
+          "clear_state": {
+            "cleared": {
+              "admission_cms_zeroed": true,
+              "flow_table": 1515,
+              "lan_reply_map": 6854,
+              "og_metrics_zeroed": true,
+              "ringbuf_rl_reset": true,
+              "suspect_flow_map": 18
+            }
+          },
+          "clear_state_error": null,
+          "label": "pinned"
+        },
+        "stats_after_rc": null,
+        "stats_before_rc": null,
+        "stats_delta": {
+          "admission_admitted": 19932,
+          "admission_syn_filtered": 0,
+          "bypass_pkts": 1,
+          "flow_creates": 19932,
+          "flow_flag_latched": 0,
+          "ipv4_frag_dropped": 0,
+          "ipv4_frag_pkts": 0,
+          "lan_reply_dropped_asym": 0,
+          "lan_reply_updates": 115389,
+          "ringbuf_cooldown_suppressed": 0,
+          "ringbuf_emitted": 0,
+          "ringbuf_rate_limited": 0,
+          "ringbuf_reserve_failed": 0,
+          "rx_pkts": 116008,
+          "sub_threshold_pass": 59788,
+          "suspect_hits": 2363,
+          "suspect_promotions": 18,
+          "tail_call_failures": 0,
+          "tier1_escalate_t2": 2207,
+          "tier1_fast_drop": 174,
+          "tier1_fast_pass": 53838,
+          "tier2_drop": 12,
+          "tier2_execs": 2207,
+          "tier2_pass": 2195,
+          "unique_flows_eval": 19916,
+          "unique_flows_flagged": 12
+        },
+        "stats_errors": [],
+        "stats_snapshot_failed": false,
+        "stderr_tail": {
+          "multi": ""
+        }
+      },
+      "unpinned": {
+        "ab": {
+          "cmd": [
+            "ab",
+            "-n",
+            "20000",
+            "-c",
+            "20",
+            "-s",
+            "2",
+            "http://10.10.2.2:8080/api/small"
+          ],
+          "parsed": {
+            "completed": 20000,
+            "failed": 0,
+            "requests_per_sec": 11569.78
+          },
+          "record": {
+            "cmd": [
+              "ip",
+              "netns",
+              "exec",
+              "og_att",
+              "ab",
+              "-n",
+              "20000",
+              "-c",
+              "20",
+              "-s",
+              "2",
+              "http://10.10.2.2:8080/api/small"
+            ],
+            "duration_s": 0.00043530300000327316,
+            "label": "unpinned",
+            "name": "ab",
+            "rc": 0,
+            "stderr_tail": "Completed 2000 requests\nCompleted 4000 requests\nCompleted 6000 requests\nCompleted 8000 requests\nCompleted 10000 requests\nCompleted 12000 requests\nCompleted 14000 requests\nCompleted 16000 requests\nCompleted 18000 requests\nCompleted 20000 requests\nFinished 20000 requests\n",
+            "stdout_tail": "This is ApacheBench, Version 2.3 <$Revision: 1903618 $>\nCopyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/\nLicensed to The Apache Software Foundation, http://www.apache.org/\n\nBenchmarking 10.10.2.2 (be patient)\n\n\nServer Software:        nginx/1.24.0\nServer Hostname:        10.10.2.2\nServer Port:            8080\n\nDocument Path:          /api/small\nDocument Length:        200 bytes\n\nConcurrency Level:      20\nTime taken for tests:   1.729 seconds\nComplete requests:      20000\nFailed requests:        0\nTotal transferred:      7180000 bytes\nHTML transferred:       4000000 bytes\nRequests per second:    11569.78 [#/sec] (mean)\nTime per request:       1.729 [ms] (mean)\nTime per request:       0.086 [ms] (mean, across all concurrent requests)\nTransfer rate:          4056.20 [Kbytes/sec] received\n\nConnection Times (ms)\n              min  mean[+/-sd] median   max\nConnect:        0    0   0.4      0       6\nProcessing:     0    1   1.0      1       9\nWaiting:        0    1   1.0      1       9\nTotal:          0    2   1.0      1       9\n\nPercentage of the requests served within a certain time (ms)\n  50%      1\n  66%      2\n  75%      2\n  80%      2\n  90%      3\n  95%      4\n  98%      5\n  99%      6\n 100%      9 (longest request)\n",
+            "timeout": false
+          }
+        },
+        "active_bank_after": 0,
+        "agent_rc": {
+          "multi": 0
+        },
+        "agents": {
+          "multi": {
+            "bytes_downloaded": 1097119831,
+            "completion_rate": 0.9999662458651185,
+            "duration_s": 12.0,
+            "flash_ab": null,
+            "flows_attempted": 29626,
+            "flows_completed": 29625,
+            "http_errors": 1,
+            "latency_sample_count": 29625,
+            "median_ms": 1.1897549999986268,
+            "noise_errors": null,
+            "noise_sent": null,
+            "p95_ms": 3.469711999997571,
+            "per_profile": {
+              "large": {
+                "attempted": 3001,
+                "completed": 3001,
+                "errors": 0
+              },
+              "medium": {
+                "attempted": 6015,
+                "completed": 6015,
+                "errors": 0
+              },
+              "small": {
+                "attempted": 11710,
+                "completed": 11710,
+                "errors": 0
+              },
+              "tls": {
+                "attempted": 8900,
+                "completed": 8899,
+                "errors": 1
+              }
+            },
+            "probe_success": null
+          }
+        },
+        "condition": "unpinned",
+        "cp": {
+          "affinity_text": "pid 1179's current affinity list: 0-15",
+          "error": null,
+          "iterations": [
+            {
+              "affinity_text": "pid 1179's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_unpinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "unpinned",
+              "peak_rss_mb": 96.03125,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": false,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 92.63830300000109,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_unpinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 1737.8348560000063,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"/home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_unpinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 4.06\n\tSystem time (seconds): 0.23\n\tPercent of CPU this job got: 105%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:04.08\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 98336\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 42986\n\tVoluntary context switches: 1025\n\tInvoluntary context switches: 94\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 1737.8348560000063, \"canary_ms\": 92.63830300000109, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_unpinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 4089.116167
+            },
+            {
+              "affinity_text": "pid 1179's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_unpinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "unpinned",
+              "peak_rss_mb": 95.859375,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": false,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 72.48668100000089,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_unpinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 1363.5523810000052,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"/home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_unpinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 3.48\n\tSystem time (seconds): 0.16\n\tPercent of CPU this job got: 119%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:03.06\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 98160\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 42985\n\tVoluntary context switches: 1002\n\tInvoluntary context switches: 83\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 1363.5523810000052, \"canary_ms\": 72.48668100000089, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_unpinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 3064.5571799999943
+            },
+            {
+              "affinity_text": "pid 1179's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_unpinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "unpinned",
+              "peak_rss_mb": 96.0390625,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": false,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 173.15073600001085,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_unpinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 2238.826446999994,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"/home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_unpinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 4.34\n\tSystem time (seconds): 0.25\n\tPercent of CPU this job got: 110%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:04.17\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 98344\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 42986\n\tVoluntary context switches: 1012\n\tInvoluntary context switches: 509\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 2238.826446999994, \"canary_ms\": 173.15073600001085, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_unpinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 4176.519643999995
+            },
+            {
+              "affinity_text": "pid 1179's current affinity list: 0-15",
+              "cmd": [
+                "/usr/bin/time",
+                "-v",
+                "/home/usertiendat/.venvs/orthoguard/bin/python",
+                "/mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py",
+                "retrain",
+                "--pool-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--golden-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv",
+                "--replay-csv",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv",
+                "--mode",
+                "guarded",
+                "--out-dir",
+                "/tmp/og_phase6rq4/cp_out_unpinned",
+                "--init-tier1",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+                "--init-tier2",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+                "--init-calibration",
+                "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json"
+              ],
+              "cond": "unpinned",
+              "peak_rss_mb": 95.89453125,
+              "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+              "pinned": false,
+              "rc": 0,
+              "report": {
+                "calibration": {
+                  "feasible_tier1": true,
+                  "feasible_tier2": true,
+                  "min_pkts_to_eval": 4,
+                  "sticky_weight_x10": 20,
+                  "tier1_p_atk": 0.95,
+                  "tier1_p_ben": 0.8,
+                  "tier2_vote_threshold": 130
+                },
+                "canary_ms": 293.45559299999024,
+                "decision": "ACCEPT",
+                "expert_nodes": [
+                  59,
+                  127,
+                  73
+                ],
+                "failed_guards": [],
+                "golden_chaos_eval": {
+                  "evaluated": 16,
+                  "flagged": 0,
+                  "fpr": 0.0
+                },
+                "golden_chaos_fpr": 0.0,
+                "golden_normal_eval": {
+                  "evaluated": 1664,
+                  "flagged": 18,
+                  "fpr": 0.010817307692307692
+                },
+                "golden_normal_fpr": 0.010817307692307692,
+                "guards_checked": true,
+                "mode": "guarded",
+                "new_rows_used": 10175,
+                "out_dir": "/tmp/og_phase6rq4/cp_out_unpinned",
+                "promoted": true,
+                "replay_eval": {
+                  "evaluated": 3014,
+                  "flagged": 2825,
+                  "recall": 0.9372926343729263,
+                  "tp": 2825
+                },
+                "replay_recall": 0.9372926343729263,
+                "replay_rows_after": 20000,
+                "retrain_ms": 3214.46495699999,
+                "tier1_nodes": 9,
+                "train_rows": 29073
+              },
+              "stderr_tail": "\tCommand being timed: \"/home/usertiendat/.venvs/orthoguard/bin/python /mnt/c/OrthoGuard-XDP/control_plane/continual_learner.py retrain --pool-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --golden-csv /mnt/c/OrthoGuard-XDP/models/phase5b/golden_pool.csv --replay-csv /mnt/c/OrthoGuard-XDP/models/phase5b/replay_pool.csv --mode guarded --out-dir /tmp/og_phase6rq4/cp_out_unpinned --init-tier1 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv --init-tier2 /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv --init-calibration /mnt/c/OrthoGuard-XDP/models/phase5b/promoted_calibration.json\"\n\tUser time (seconds): 5.72\n\tSystem time (seconds): 0.36\n\tPercent of CPU this job got: 102%\n\tElapsed (wall clock) time (h:mm:ss or m:ss): 0:05.95\n\tAverage shared text size (kbytes): 0\n\tAverage unshared data size (kbytes): 0\n\tAverage stack size (kbytes): 0\n\tAverage total size (kbytes): 0\n\tMaximum resident set size (kbytes): 98196\n\tAverage resident set size (kbytes): 0\n\tMajor (requiring I/O) page faults: 0\n\tMinor (reclaiming a frame) page faults: 42985\n\tVoluntary context switches: 1019\n\tInvoluntary context switches: 400\n\tSwaps: 0\n\tFile system inputs: 8531\n\tFile system outputs: 32\n\tSocket messages sent: 0\n\tSocket messages received: 0\n\tSignals delivered: 0\n\tPage size (bytes): 4096\n\tExit status: 0\n",
+              "stdout_tail": "{\"decision\": \"ACCEPT\", \"mode\": \"guarded\", \"golden_normal_fpr\": 0.010817307692307692, \"golden_chaos_fpr\": 0.0, \"golden_normal_eval\": {\"evaluated\": 1664, \"flagged\": 18, \"fpr\": 0.010817307692307692}, \"golden_chaos_eval\": {\"evaluated\": 16, \"flagged\": 0, \"fpr\": 0.0}, \"replay_recall\": 0.9372926343729263, \"replay_eval\": {\"evaluated\": 3014, \"flagged\": 2825, \"tp\": 2825, \"recall\": 0.9372926343729263}, \"failed_guards\": [], \"guards_checked\": true, \"retrain_ms\": 3214.46495699999, \"canary_ms\": 293.45559299999024, \"train_rows\": 29073, \"new_rows_used\": 10175, \"replay_rows_after\": 20000, \"tier1_nodes\": 9, \"expert_nodes\": [59, 127, 73], \"calibration\": {\"min_pkts_to_eval\": 4, \"tier2_vote_threshold\": 130, \"sticky_weight_x10\": 20, \"tier1_p_ben\": 0.8, \"tier1_p_atk\": 0.95, \"feasible_tier1\": true, \"feasible_tier2\": true}, \"promoted\": true, \"out_dir\": \"/tmp/og_phase6rq4/cp_out_unpinned\"}\n",
+              "time_v_path": "/usr/bin/time",
+              "timeout": false,
+              "wall_ms": 8485.64440300001
+            }
+          ],
+          "iterations_capped": false,
+          "iters": 4,
+          "peak_rss_mb_max": 96.0390625,
+          "peak_rss_method": "gnu_time_v_maxrss_kb_to_mb",
+          "thread_alive": false,
+          "wall_ms_per_iter": [
+            4089.116167,
+            3064.5571799999943,
+            4176.519643999995,
+            8485.64440300001
+          ],
+          "wall_ms_total": 19815.837394
+        },
+        "dropped_definition": "tier1_fast_drop delta + tier2_drop delta (og-stats before/after)",
+        "dropped_delta": 15,
+        "duration_s": 12,
+        "errors": [],
+        "hot_swap": {
+          "atomic_flip_us": 3,
+          "cmd": [
+            "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+            "og-hot-swap",
+            "/sys/fs/bpf/og_phase1",
+            "--shadow-bank",
+            "0",
+            "--tier1",
+            "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier1.csv",
+            "--tier2",
+            "/mnt/c/OrthoGuard-XDP/models/phase5b/promoted_tier2.csv",
+            "--tier2-thr",
+            "80",
+            "--sticky-weight",
+            "20",
+            "--new-salt",
+            "42000",
+            "--pace-us",
+            "50"
+          ],
+          "model_kind": "promoted",
+          "parsed": {
+            "atomic_flip_us": 3,
+            "new_bank": 0,
+            "old_bank": 1,
+            "pace_us": 50,
+            "shadow_write_ms": 1373.511,
+            "tier1_nodes_written": 9,
+            "tier2_nodes_written": 231
+          },
+          "rc": 0,
+          "shadow_bank_requested": 0,
+          "shadow_write_ms": 1373.511,
+          "stderr_tail": "",
+          "stdout_tail": "{\"old_bank\": 1, \"new_bank\": 0, \"tier1_nodes_written\": 9, \"tier2_nodes_written\": 231, \"pace_us\": 50, \"shadow_write_ms\": 1373.511, \"atomic_flip_us\": 3}\n",
+          "timeout": false
+        },
+        "live_multi": {
+          "completion_rate": 0.9999662458651185,
+          "flash_ab": null,
+          "flows_attempted": 29626,
+          "flows_completed": 29625,
+          "http_errors": 1,
+          "latency_sample_count": 29625,
+          "median_ms": 1.1897549999986268,
+          "p95_ms": 3.469711999997571,
+          "probe_success": null
+        },
+        "pinned": false,
+        "reset": {
+          "chaos_clear": {
+            "rc": 0,
+            "stderr_tail": "",
+            "stdout_tail": "qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+            "timeout": false
+          },
+          "clear_state": {
+            "cleared": {
+              "admission_cms_zeroed": true,
+              "flow_table": 1308,
+              "lan_reply_map": 6818,
+              "og_metrics_zeroed": true,
+              "ringbuf_rl_reset": true,
+              "suspect_flow_map": 18
+            }
+          },
+          "clear_state_error": null,
+          "label": "unpinned"
+        },
+        "stats_after_rc": null,
+        "stats_before_rc": null,
+        "stats_delta": {
+          "admission_admitted": 19931,
+          "admission_syn_filtered": 0,
+          "bypass_pkts": 0,
+          "flow_creates": 19931,
+          "flow_flag_latched": 0,
+          "ipv4_frag_dropped": 0,
+          "ipv4_frag_pkts": 0,
+          "lan_reply_dropped_asym": 0,
+          "lan_reply_updates": 154192,
+          "ringbuf_cooldown_suppressed": 0,
+          "ringbuf_emitted": 0,
+          "ringbuf_rate_limited": 0,
+          "ringbuf_reserve_failed": 0,
+          "rx_pkts": 153981,
+          "sub_threshold_pass": 59779,
+          "suspect_hits": 9005,
+          "suspect_promotions": 15,
+          "tail_call_failures": 0,
+          "tier1_escalate_t2": 9006,
+          "tier1_fast_drop": 14,
+          "tier1_fast_pass": 85182,
+          "tier2_drop": 1,
+          "tier2_execs": 9006,
+          "tier2_pass": 9005,
+          "unique_flows_eval": 19911,
+          "unique_flows_flagged": 1
+        },
+        "stats_errors": [],
+        "stats_snapshot_failed": false,
+        "stderr_tail": {
+          "multi": ""
+        }
+      }
+    },
+    "final_active_bank": 0,
+    "promoted_calibration": {
+      "min_pkts_to_eval": 4,
+      "sticky_weight_x10": 20,
+      "tier2_vote_threshold": 80
+    },
+    "wave0_calibration": {
+      "min_pkts_to_eval": 4,
+      "sticky_weight_x10": 20,
+      "tier2_vote_threshold": 125
+    }
+  },
+  "memory": {
+    "advtrain": {
+      "advtrain": {
+        "model_csv": "/mnt/c/OrthoGuard-XDP/models/phase45b/advtrain.csv",
+        "nodes": 135,
+        "used_bytes": 2160
+      },
+      "dt_node_bytes": 16,
+      "note": "advtrain runs the same vanilla_xdp program and map footprint as vanilla (identical maps/program); only the tree_nodes model rows differ. Node-row counts below are counted programmatically from the CSVs (data lines, header excluded) and priced at the scraped struct dt_node size from common_defs.h.",
+      "tree_capacity_bytes": 8192,
+      "tree_capacity_nodes": 512,
+      "vanilla": {
+        "model_csv": "/mnt/c/OrthoGuard-XDP/models/phase45b/vanilla.csv",
+        "nodes": 131,
+        "used_bytes": 2096
+      }
+    },
+    "defines_scraped": {
+      "OG_CMS_BUCKETS": 4096,
+      "OG_CMS_ROWS": 2,
+      "OG_FLOW_TABLE_MAX": 2048,
+      "OG_LAN_REPLY_MAX": 8192,
+      "OG_MAX_TREE_NODES": 512,
+      "OG_NUM_EXPERTS": 3,
+      "OG_SUSPECT_MAX": 4096,
+      "OG_TIER1_MAX_NODES": 32,
+      "OG_TIER2_MAX_NODES_PER_EXPERT": 1024,
+      "VANILLA_LRU_MAX_ENTRIES": 2048
+    },
+    "errors": [],
+    "method": "entries * value_bytes scraped from _Static_assert sizeof checks; PERCPU maps additionally x ncpu (runtime cpu_count); ringbuf total is its byte capacity. Keys and kernel bookkeeping excluded.",
+    "og_duplicates_skipped": [
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.c",
+        "name": "tier2_nodes",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.c",
+        "name": "tier2_scratchpad",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.c",
+        "name": "suspect_flow_map",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.c",
+        "name": "og_config_map",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.c",
+        "name": "og_metrics_map",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.c",
+        "name": "ringbuf_rl_map",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.c",
+        "name": "suspect_ringbuf",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_lan_rx.bpf.c",
+        "name": "lan_reply_map",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_lan_rx.bpf.c",
+        "name": "og_config_map",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      },
+      {
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_lan_rx.bpf.c",
+        "name": "og_metrics_map",
+        "reason": "duplicate definition of a shared map already counted from /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c"
+      }
+    ],
+    "og_maps": [
+      {
+        "entries": 2048,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "OG_FLOW_TABLE_MAX",
+        "name": "flow_table",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 327680,
+        "type": "BPF_MAP_TYPE_LRU_HASH",
+        "value_bytes": 160,
+        "value_type": "og_flow_state"
+      },
+      {
+        "entries": 4096,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "OG_SUSPECT_MAX",
+        "name": "suspect_flow_map",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 655360,
+        "type": "BPF_MAP_TYPE_LRU_HASH",
+        "value_bytes": 160,
+        "value_type": "og_flow_state"
+      },
+      {
+        "entries": 8192,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "OG_LAN_REPLY_MAX",
+        "name": "lan_reply_map",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 196608,
+        "type": "BPF_MAP_TYPE_LRU_HASH",
+        "value_bytes": 24,
+        "value_type": "og_lan_reply_state"
+      },
+      {
+        "entries": 16384,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "2 * OG_CMS_ROWS * OG_CMS_BUCKETS",
+        "name": "admission_cms",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 65536,
+        "type": "BPF_MAP_TYPE_ARRAY",
+        "value_bytes": 4,
+        "value_type": "__u32"
+      },
+      {
+        "entries": 64,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "2 * OG_TIER1_MAX_NODES",
+        "name": "tier1_nodes",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 1536,
+        "type": "BPF_MAP_TYPE_ARRAY",
+        "value_bytes": 24,
+        "value_type": "og_dt_node"
+      },
+      {
+        "entries": 6144,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "6144",
+        "name": "tier2_nodes",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 147456,
+        "type": "BPF_MAP_TYPE_ARRAY",
+        "value_bytes": 24,
+        "value_type": "og_dt_node"
+      },
+      {
+        "entries": 1,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "1",
+        "name": "tier2_scratchpad",
+        "note": "PERCPU: entries*value_bytes*16 cpus",
+        "percpu": true,
+        "total_bytes": 3200,
+        "type": "BPF_MAP_TYPE_PERCPU_ARRAY",
+        "value_bytes": 200,
+        "value_type": "og_tier2_ctx"
+      },
+      {
+        "entries": 1,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "1",
+        "name": "prog_array",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 4,
+        "type": "BPF_MAP_TYPE_PROG_ARRAY",
+        "value_bytes": 4,
+        "value_type": "__u32"
+      },
+      {
+        "entries": 1,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "1",
+        "name": "og_config_map",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 80,
+        "type": "BPF_MAP_TYPE_ARRAY",
+        "value_bytes": 80,
+        "value_type": "og_rt_config"
+      },
+      {
+        "entries": 1,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "1",
+        "name": "og_metrics_map",
+        "note": "PERCPU: entries*value_bytes*16 cpus",
+        "percpu": true,
+        "total_bytes": 3328,
+        "type": "BPF_MAP_TYPE_PERCPU_ARRAY",
+        "value_bytes": 208,
+        "value_type": "og_metrics"
+      },
+      {
+        "entries": 1,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "1",
+        "name": "ringbuf_rl_map",
+        "note": "PERCPU: entries*value_bytes*16 cpus",
+        "percpu": true,
+        "total_bytes": 256,
+        "type": "BPF_MAP_TYPE_PERCPU_ARRAY",
+        "value_bytes": 16,
+        "value_type": "og_rl_state"
+      },
+      {
+        "entries": 262144,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.c",
+        "max_entries_expr": "262144",
+        "name": "suspect_ringbuf",
+        "note": "ringbuf capacity bytes: max_entries is the byte size, not an entry count",
+        "percpu": false,
+        "total_bytes": 262144,
+        "type": "BPF_MAP_TYPE_RINGBUF",
+        "value_bytes": null,
+        "value_type": null
+      }
+    ],
+    "og_total_bytes": 1663188,
+    "og_total_kb": 1624.20703125,
+    "og_unpriced_maps": [],
+    "percpu_cpus_used": 16,
+    "struct_sizes_scraped": {
+      "__u16": 2,
+      "__u32": 4,
+      "__u64": 8,
+      "__u8": 1,
+      "dt_node": 16,
+      "flow_key": 16,
+      "flow_state": 128,
+      "og_config": 16,
+      "og_dt_node": 24,
+      "og_flow_key": 16,
+      "og_flow_state": 160,
+      "og_lan_reply_state": 24,
+      "og_metrics": 208,
+      "og_rl_state": 16,
+      "og_rt_config": 80,
+      "og_suspect_event": 192,
+      "og_tier2_ctx": 200,
+      "og_vanilla_config_ext": 32,
+      "og_vanilla_metrics_ext": 96,
+      "xdp_metrics": 72
+    },
+    "vanilla_maps": [
+      {
+        "entries": 2048,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.c",
+        "max_entries_expr": "VANILLA_LRU_MAX_ENTRIES",
+        "name": "flow_table",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 262144,
+        "type": "BPF_MAP_TYPE_LRU_HASH",
+        "value_bytes": 128,
+        "value_type": "flow_state"
+      },
+      {
+        "entries": 512,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.c",
+        "max_entries_expr": "OG_MAX_TREE_NODES",
+        "name": "tree_nodes",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 8192,
+        "type": "BPF_MAP_TYPE_ARRAY",
+        "value_bytes": 16,
+        "value_type": "dt_node"
+      },
+      {
+        "entries": 1,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.c",
+        "max_entries_expr": "1",
+        "name": "config_map",
+        "note": null,
+        "percpu": false,
+        "total_bytes": 32,
+        "type": "BPF_MAP_TYPE_ARRAY",
+        "value_bytes": 32,
+        "value_type": "og_vanilla_config_ext"
+      },
+      {
+        "entries": 1,
+        "file": "/mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.c",
+        "max_entries_expr": "1",
+        "name": "metrics_map",
+        "note": "PERCPU: entries*value_bytes*16 cpus",
+        "percpu": true,
+        "total_bytes": 1536,
+        "type": "BPF_MAP_TYPE_PERCPU_ARRAY",
+        "value_bytes": 96,
+        "value_type": "og_vanilla_metrics_ext"
+      }
+    ],
+    "vanilla_total_bytes": 271904,
+    "vanilla_total_kb": 265.53125,
+    "vanilla_unpriced_maps": [],
+    "verifier_counts": {
+      "lan_rx": {
+        "jited_prog_len": 1454,
+        "nr_prog_insns": 290,
+        "verifier_processed_insns": 538,
+        "xlated_prog_len": 2408
+      },
+      "og_source": "live og-attach parsed JSON (isolation attach, this run)",
+      "receipt_fallback": {
+        "error": null,
+        "lan_rx": {
+          "jited_prog_len": 1454,
+          "nr_prog_insns": 290,
+          "verifier_processed_insns": 538,
+          "xlated_prog_len": 2408
+        },
+        "tier1": {
+          "jited_prog_len": 7577,
+          "nr_prog_insns": 1479,
+          "verifier_processed_insns": 3637,
+          "xlated_prog_len": 12384
+        },
+        "tier2": {
+          "jited_prog_len": 7110,
+          "nr_prog_insns": 1303,
+          "verifier_processed_insns": 5693,
+          "xlated_prog_len": 12144
+        },
+        "vanilla": {
+          "jited_prog_len": 2405,
+          "nr_prog_insns": 516,
+          "verifier_processed_insns": 1222,
+          "xlated_prog_len": 4096
+        }
+      },
+      "tier1": {
+        "jited_prog_len": 7577,
+        "nr_prog_insns": 1479,
+        "verifier_processed_insns": 3637,
+        "xlated_prog_len": 12384
+      },
+      "tier2": {
+        "jited_prog_len": 7110,
+        "nr_prog_insns": 1303,
+        "verifier_processed_insns": 5693,
+        "xlated_prog_len": 12144
+      },
+      "vanilla": {
+        "jited_prog_len": 2405,
+        "nr_prog_insns": 516,
+        "verifier_processed_insns": 1222,
+        "xlated_prog_len": 4096
+      },
+      "vanilla_source": "docs/receipts/phase4.5a-verifier-check.txt"
+    }
+  },
+  "phase": "phase6-rq4",
+  "setup_log_tail": "[setup] running previous teardown (best effort)\n[teardown] remaining og netns count: 0\n[teardown] /sys/fs/bpf/og_phase1 absent\n[teardown] /tmp/og_testbed removed\n[setup] bpffs:\nTARGET      SOURCE FSTYPE OPTIONS\n/sys/fs/bpf bpf    bpf    rw,relatime\n[setup] generating self-signed certificate for 10.10.2.2\nnet.ipv4.ip_forward = 1\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\nActual changes:\ntx-checksum-ip-generic: off\ntx-tcp-segmentation: off [not requested]\ntx-tcp-ecn-segmentation: off [not requested]\ntx-tcp-mangleid-segmentation: off [not requested]\ntx-tcp6-segmentation: off [not requested]\ntx-udp-segmentation: off [not requested]\ntx-checksum-sctp: off\nrx-checksum: off\n[setup] og_att veth_att shaping:\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] waiting for nginx http://10.10.2.2:8080/ inside og_vic ...\n[setup] waiting for tls_c2_server inside og_vic ...\n[setup] === ip netns list ===\nog_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n[setup] === ip -br addr in og_att ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_att@if3     UP             10.10.1.2/24 10.10.1.3/24 fe80::7cf9:6bff:fe74:fadd/64 \n[setup] === routes in og_att ===\ndefault via 10.10.1.1 dev veth_att \n10.10.1.0/24 dev veth_att proto kernel scope link src 10.10.1.2 \n[setup] === ip -br addr in og_mid ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_wan@if4     UP             10.10.1.1/24 fe80::ec12:16ff:fe58:fd53/64 \nveth_lan@if5     UP             10.10.2.1/24 fe80::7c37:d2ff:fe94:85dd/64 \n[setup] === routes in og_mid ===\n10.10.1.0/24 dev veth_wan proto kernel scope link src 10.10.1.1 \n10.10.2.0/24 dev veth_lan proto kernel scope link src 10.10.2.1 \n[setup] === ip -br addr in og_vic ===\nlo               UNKNOWN        127.0.0.1/8 ::1/128 \nveth_vic@if6     UP             10.10.2.2/24 fe80::40ab:42ff:fe36:4827/64 \n[setup] === routes in og_vic ===\ndefault via 10.10.2.1 dev veth_vic \n10.10.2.0/24 dev veth_vic proto kernel scope link src 10.10.2.2 \n[setup] === tc qdisc og_att veth_att ===\nqdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n[setup] === ss -ltnp in og_vic ===\nState  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess                                               \nLISTEN 0      511        10.10.2.2:8080      0.0.0.0:*    users:((\"nginx\",pid=865,fd=5),(\"nginx\",pid=864,fd=5))\nLISTEN 0      511        10.10.2.2:8443      0.0.0.0:*    users:((\"nginx\",pid=865,fd=6),(\"nginx\",pid=864,fd=6))\nLISTEN 0      5          10.10.2.2:9443      0.0.0.0:*    users:((\"python\",pid=867,fd=3))                      \n[setup] === curl -sk https root inside og_vic ===\n200\n[setup] testbed ready\n",
+  "setup_stderr_tail": "++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*..+...+..+.+........+.........+.+.....+....+..+...............+......+..........+..+.+...........+...+.......+...+.................+.+...+............+..+.......+..............+.+.....+....+..+.........+.+............+......+.....+...............+....+......+............+..+......+....+..+.+........+....+...+...+..+...+......+.............+........+...+.+........+..........+............+........+...+.......+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n.+........+...+......+...+.+.....+......+.+...+.........+.....+.......+.....+.............+..+.+...+..+....+.........+..+...+.+......+.....+...+.+...+.....+.......+........+.......+.....+.........+.+......+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*.+..............+...+................+..+..................+.......+..+......................+...+...+.....+....+.....+.............+..+...+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++*......+.....+.......+..+.......+...+...+..+...+.......+.....................+...........+....+......+...+........+.........+....+...........+.+...+..+............+.......+......+...+.....+.........+.......+...+.....+.+..+...+.......+.........+......+..+......+.+...............+...+..+.........+....+..+....+..+.......+..+..........+...+.......................+....+...+.....+.....................+.+...+...+............+........+...+....+...+..+.......+.....................+...+.....+.+.......................+.+.....+......+.+........+.+.....+...............+..........+.....+...+.+......+...+...+...+.....+....+.....+......+.+......+...+.....+.+......+.....+....+...+......+.........+.................+...+......+.+......+..+................+......+........+...+....+.....+.........+..........+.........+...+.....+....+........+...+.......+.....+...+...+.+.....+++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n-----\nError: Cannot delete qdisc with handle of zero.\n",
+  "status": "success",
+  "teardown_detach": {
+    "rc": 0,
+    "stderr_tail": ""
+  },
+  "teardown_verification": {
+    "bpffs_exists": false,
+    "c2_procs": 0,
+    "final_chaos_clear": {
+      "rc": 0,
+      "stderr_tail": "",
+      "stdout_tail": "qdisc prio 1: root refcnt 17 bands 3 priomap 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\nqdisc netem 2: parent 1:2 limit 1000 delay 120ms  40ms loss 3%\n Sent 0 bytes 0 pkt (dropped 0, overlimits 0 requeues 0) \n backlog 0b 0p requeues 0\n",
+      "timeout": false
+    },
+    "host_testbed_port_listeners": [],
+    "host_testbed_port_listeners_count": 0,
+    "og_netns_remaining": [],
+    "og_netns_remaining_count": 0,
+    "pre_teardown_og_netns": [
+      "og_vic",
+      "og_mid",
+      "og_att"
+    ],
+    "recorded_testbed_pids": [
+      864,
+      867
+    ],
+    "recorded_testbed_pids_alive": []
+  },
+  "tools": {
+    "ab": {
+      "path": "/usr/bin/ab",
+      "version": "This is ApacheBench, Version 2.3 <$Revision: 1903618 $>"
+    }
+  }
+}
