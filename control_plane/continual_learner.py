@@ -161,13 +161,19 @@ def write_rows_csv(path, X, y, families, expert_ids, flow_keys):
 
 
 def _flow_grouped_first(X, flow_keys, min_pkts):
-    """First row per flow key with X[:,0] >= min_pkts, order preserved."""
+    """Smallest-pkt row per flow key with X[:,0] >= min_pkts.
+
+    Among rows for one flow key meeting the threshold, the row with the
+    smallest feat0 (pkt_count) is chosen; ties go to the earliest index.
+    Output order is by the chosen index, sorted ascending.
+    """
     X = np.asarray(X)
     if X.ndim != 2 or len(X) == 0:
         return []
-    seen, out = set(), []
+    best = {}
     for i in range(len(X)):
-        if int(X[i, 0]) < int(min_pkts):
+        feat0 = int(X[i, 0])
+        if feat0 < int(min_pkts):
             continue
         key = flow_keys[i] if flow_keys is not None and i < len(flow_keys) \
             else i
@@ -175,11 +181,11 @@ def _flow_grouped_first(X, flow_keys, min_pkts):
             marker = tuple(key)
         except TypeError:
             marker = str(key)
-        if marker in seen:
-            continue
-        seen.add(marker)
-        out.append(int(i))
-    return out
+        cur = best.get(marker)
+        if cur is None or feat0 < cur[0] or (
+                feat0 == cur[0] and int(i) < cur[1]):
+            best[marker] = (feat0, int(i))
+    return sorted(idx for _feat0, idx in best.values())
 
 
 def _calibration_subset(trainer):
@@ -260,6 +266,23 @@ class ContinualLearner:
             "replay_eval": {"evaluated": int(atk_ev), "flagged": int(atk_tp),
                             "tp": int(atk_tp), "recall": float(recall)},
         }
+
+    def verify_baseline(self, min_replay_recall=None):
+        threshold = float(self.min_replay_recall
+                          if min_replay_recall is None
+                          else min_replay_recall)
+        if self.active_trainer is None:
+            return {"pass": False, "reason": "no_active_trainer",
+                    "replay_recall": None, "golden_normal_fpr": None,
+                    "golden_chaos_fpr": None,
+                    "min_replay_recall": float(threshold)}
+        ev = self.evaluate(self.active_trainer)
+        ok = float(ev["replay_recall"]) >= threshold
+        return {"pass": bool(ok),
+                "replay_recall": float(ev["replay_recall"]),
+                "golden_normal_fpr": float(ev["golden_normal_fpr"]),
+                "golden_chaos_fpr": float(ev["golden_chaos_fpr"]),
+                "min_replay_recall": float(threshold)}
 
     def update_wave(self, new_rows, mode="guarded"):
         if mode not in ("guarded", "unguarded"):

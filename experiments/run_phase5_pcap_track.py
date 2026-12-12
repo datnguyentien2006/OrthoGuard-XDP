@@ -43,9 +43,9 @@ iff at least one benign capture and the malware capture produce
 kept rows (and every later fatal gate passes, parity included);
 if that minimum is not met the pool/split sanity check raises.
 
-Receipts: docs/receipts/phase5-pcap-track.json and
-docs/receipts/phase5-pcap-summary.txt. Models and heldout18 are
-exported under models/phase5pcap/.
+Receipts: docs/receipts/phase5b-pcap-track.json and
+docs/receipts/phase5b-pcap-summary.txt. Models and heldout18 are
+exported under models/phase5bpcap/.
 """
 
 import csv
@@ -67,8 +67,8 @@ import ortho_trainer as ot  # noqa: E402
 
 VENV_PY = "/home/usertiendat/.venvs/orthoguard/bin/python"
 PIN_DIR = "/sys/fs/bpf/og_phase1"
-WORK = Path("/tmp/og_phase5pcap")
-MODELS_DIR = REPO / "models" / "phase5pcap"
+WORK = Path("/tmp/og_phase5bpcap")
+MODELS_DIR = REPO / "models" / "phase5bpcap"
 LOADER = REPO / "data_plane" / "og_loader"
 LOADER_DIR = REPO / "data_plane"
 TIER1_OBJ = LOADER_DIR / "orthoguard_tier1.bpf.o"
@@ -78,8 +78,8 @@ SETUP_SCRIPT = REPO / "testbed" / "setup_testbed.sh"
 TEARDOWN_SCRIPT = REPO / "testbed" / "teardown_testbed.sh"
 PARITY_SCRIPT = REPO / "control_plane" / "test_phase45b_trainer.py"
 DATASETS = REPO / "datasets" / "real_pcaps"
-RECEIPT_JSON = REPO / "docs" / "receipts" / "phase5-pcap-track.json"
-RECEIPT_TXT = REPO / "docs" / "receipts" / "phase5-pcap-summary.txt"
+RECEIPT_JSON = REPO / "docs" / "receipts" / "phase5b-pcap-track.json"
+RECEIPT_TXT = REPO / "docs" / "receipts" / "phase5b-pcap-summary.txt"
 
 INFECTED_IP = "147.32.84.165"
 WAN_IF = "veth_wan"
@@ -1052,7 +1052,7 @@ write_summary_text = build_summary
 
 def main():
     receipt = {
-        "phase": "phase5-pcap",
+        "phase": "phase5b-pcap",
         "environment": {"uname": "", "python_executable": VENV_PY,
                         "disclaimer": RULE9_DISCLAIMER,
                         "work_dir": str(WORK), "models_dir": str(MODELS_DIR),
@@ -1176,7 +1176,7 @@ def main():
         og_set_config(enforce=0, bidir=0, admission=1, ringbuf=0,
                       capture_horizons=1, min_pkts=5)
         receipt["stats_after_attach"] = _check_stats(
-            og_stats(), "phase5pcap:after_attach")
+            og_stats(), "phase5bpcap:after_attach")
 
         # ---- Step 2: PCAP capture sessions (consumer 45 s each) ----
         pools = {"benign": [], "malware": []}

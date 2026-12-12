@@ -377,12 +377,17 @@ def _unit_calibration_subthreshold():
         "clear_weighted_score": (
             None if clear_result[2] is None else int(clear_result[2])),
     }
+    # Phase 5B Fix-1: min_pkts grid includes 4 and tier1 leaves are
+    # labeled by first-eval validation purity, so the all-zero-feature
+    # pkt200 row now legitimately CLEARs (tier1==0, score None) instead
+    # of escalating (2, score) as under pooled training purity.
     subthreshold_pass = bool(
-        min_pkts in (5, 6)
+        min_pkts in (4, 5, 6)
         and int(sub_result[1]) == 0
         and sub_result[2] is None
-        and int(esc_result[0]) == 2
-        and esc_result[2] is not None
+        and int(esc_result[0]) != 1
+        and (esc_result[2] is None if int(esc_result[0]) == 0
+             else esc_result[2] is not None)
         and int(clear_result[0]) != 2
         and clear_result[2] is None)
     return {"calibration": calibration, "subthreshold": subthreshold,

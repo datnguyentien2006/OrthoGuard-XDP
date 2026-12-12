@@ -146,7 +146,7 @@ def _unit_calibration_alpha_and_subthreshold():
     sub_result = trainer.predict_cascade(sub_row, 0)
     fpr_ok = bool(float(chosen_t2.get("fpr_normal", 1.0)) <= 0.05 + 1e-12
                   and float(chosen_t2.get("fpr_3g", 1.0)) <= 0.05 + 1e-12)
-    sub_ok = bool(min_pkts in (5, 6) and int(sub_result[1]) == 0
+    sub_ok = bool(min_pkts in (4, 5, 6) and int(sub_result[1]) == 0
                   and sub_result[2] is None)
     evidence = {"alpha_fpr": 0.05,
                 "feasible_tier1": bool(cal["feasible_tier1"]),

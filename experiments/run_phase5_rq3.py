@@ -7,8 +7,11 @@ capture_horizons=1, ringbuf=0) of train sessions (live benign/flash,
 gilbert/ecmp chaos benign with --lan-drop-pct 25, slowheaders -H,
 ab http_flood, baseline TLS C2) plus shorter golden held-out captures
 (clean/flash/gilbert/ecmp) -> canonical slow_headers->slowloris
-downsample -> fit OG-Bidir only -> calibrate on golden-combined
-(alpha_fpr=0.05, flow_keys) -> export models/phase5 wave0_tier1.csv /
+downsample -> fit OG-Bidir only -> calibrate on golden+train
+combined validation (alpha_fpr=0.05, flow_keys; attacks present)
+-> Wave0 degenerate gate (ContinualLearner.verify_baseline;
+fatal RuntimeError when pass==False) -> export models/phase5b
+wave0_tier1.csv /
 wave0_tier2.csv (+ ortho_bidir_* aliases for the Phase-5 parity test)
 + calibration.json {"bidir": {...}} + heldout_flows18.csv (golden rows,
 heldout format) + golden_pool.csv / replay_pool.csv (continual format)
@@ -16,8 +19,10 @@ heldout format) + golden_pool.csv / replay_pool.csv (continual format)
 p95 and seeded og-bench fast/slow) -> Wave1 undefended impact
 (slowhttptest -B/-X with concurrent probe-only benign) -> enforcing
 zero-day attacks (rudy_B, slowread_X, feedback TLS budget B2) with
-og-read-ringbuf JSONL suspect-event capture + victim telemetry after
-each attack -> OutcomeOracle labelling (per-attack telemetry) ->
+og-read-ringbuf JSONL suspect-event capture + concurrent victim
+telemetry sampler window (stopped after each attack) merged with
+post-attack collect -> OutcomeOracle labelling (per-attack
+telemetry incl. window) ->
 continual retrain (guarded, taskset-pinned CLI) -> og-hot-swap on
 ACCEPT (shadow bank staging, --pace-us 50, promoted_* exports) ->
 Wave2 re-tests on the live (possibly hot-swapped) BPF (exact repeats,
@@ -73,8 +78,9 @@ teardown verify) and run_phase45a_verify.py (hping/nmap version
 probes only; no hping/nmap sessions this phase). This module imports
 neither.
 
-Receipts: docs/receipts/phase5-rq3-eval.json and
-docs/receipts/phase5-rq3-summary.txt (phase="phase5-rq3").
+Receipts: docs/receipts/phase5b-rq3-eval.json and
+docs/receipts/phase5b-rq3-summary.txt (phase="phase5b-rq3").
+Internal WORK (/tmp/og_phase5rq3) is unchanged.
 """
 
 import csv
@@ -87,6 +93,7 @@ import socket
 import statistics
 import subprocess
 import sys
+import textwrap
 import threading
 import time
 from datetime import datetime, timezone
@@ -103,7 +110,7 @@ import victim_telemetry as vt  # noqa: E402
 VENV_PY = "/home/usertiendat/.venvs/orthoguard/bin/python"
 PIN_DIR = "/sys/fs/bpf/og_phase1"
 WORK = Path("/tmp/og_phase5rq3")
-MODELS_DIR = REPO / "models" / "phase5"
+MODELS_DIR = REPO / "models" / "phase5b"
 LOADER = REPO / "data_plane" / "og_loader"
 LOADER_DIR = REPO / "data_plane"
 TIER1_OBJ = LOADER_DIR / "orthoguard_tier1.bpf.o"
@@ -112,8 +119,8 @@ LAN_OBJ = LOADER_DIR / "orthoguard_lan_rx.bpf.o"
 SETUP_SCRIPT = REPO / "testbed" / "setup_testbed.sh"
 TEARDOWN_SCRIPT = REPO / "testbed" / "teardown_testbed.sh"
 CHAOS_SCRIPT = REPO / "testbed" / "chaos_profiles.sh"
-RECEIPT_JSON = REPO / "docs" / "receipts" / "phase5-rq3-eval.json"
-RECEIPT_TXT = REPO / "docs" / "receipts" / "phase5-rq3-summary.txt"
+RECEIPT_JSON = REPO / "docs" / "receipts" / "phase5b-rq3-eval.json"
+RECEIPT_TXT = REPO / "docs" / "receipts" / "phase5b-rq3-summary.txt"
 C2_STATS_PATH = "/tmp/og_testbed/c2_stats.json"
 TASKSET = ["taskset", "-c", "12-15"]
 
@@ -131,7 +138,7 @@ SWEEP_POOL_CAP = 3000
 SWEEP_REPLAY_CAP = 6000
 SWEEP_WAVES = 10
 ETA_VALUES = (0.0, 0.05, 0.10, 0.15, 0.20)
-POISON_FRACTIONS = (0.10, 0.25, 0.40)
+POISON_FRACTIONS = (0.10, 0.25, 0.40, 0.60)
 
 OG_STATS_KEYS = [
     "rx_pkts", "bypass_pkts", "admission_syn_filtered",
@@ -257,8 +264,13 @@ def parse_json_lastline(text):
 
 
 def agent_in_att(script, args):
+    # Absolute script paths (e.g. WORK/keepalive_agent.py generated
+    # by the orchestrator) are used as-is; relative paths are
+    # resolved against REPO (session_agents historic behaviour).
+    script_path = (str(script) if Path(script).is_absolute()
+                   else str(REPO / script))
     return ["ip", "netns", "exec", "og_att", VENV_PY,
-            str(REPO / script)] + [str(a) for a in args]
+            script_path] + [str(a) for a in args]
 
 
 def session_agents(specs, duration):
@@ -1008,6 +1020,78 @@ def telemetry_summary(tel):
             "error": tel.get("error")}
 
 
+def _start_sampler(label):
+    """Concurrent victim telemetry sampler (Phase 5B): poll
+    victim_telemetry.py in og_vic on the sampler thread via an
+    injected sampler_fn (each poll writes WORK/tel_<label>_<n>.json
+    and loads it, falling back to stdout last-line JSON; failures
+    return {} and are recorded in the handle's error list)."""
+    errors = []
+    counter = [0]
+
+    def sampler_fn(netns="og_vic"):
+        n = counter[0]
+        counter[0] += 1
+        out = WORK / ("tel_%s_%d.json" % (label, n))
+        cmd = ["ip", "netns", "exec", "og_vic", VENV_PY,
+               str(REPO / "control_plane" / "victim_telemetry.py"),
+               "--netns", "og_vic", "--out", str(out)]
+        cap = run_capture(cmd, timeout=30)
+        tel = None
+        if out.exists():
+            try:
+                with open(out, encoding="utf-8") as fh:
+                    tel = json.load(fh)
+            except (OSError, ValueError):
+                tel = None
+        if not isinstance(tel, dict):
+            try:
+                tel = parse_json_lastline(cap["stdout"])
+            except ValueError:
+                tel = None
+        if not isinstance(tel, dict):
+            errors.append("sampler poll tel_%s_%d failed rc=%s timeout=%s"
+                          % (label, n, cap["rc"], cap["timeout"]))
+            return {}
+        return tel
+
+    handle = vt.VictimTelemetrySampler(
+        sampler_fn=sampler_fn, interval=0.75).start()
+    handle._og_sampler_errors = errors
+    handle._og_sampler_label = label
+    return handle
+
+
+def _stop_sampler(handle, label):
+    """Stop a _start_sampler handle; return its window summary dict
+    (peak_*, window_408/499, window_c2_delta, samples, ...) plus the
+    recorded poll errors under "errors"."""
+    if handle is None:
+        return {}
+    errors = list(getattr(handle, "_og_sampler_errors", []) or [])
+    try:
+        summary = handle.stop()
+    except Exception as exc:
+        errors.append("sampler stop %s: %s: %s"
+                      % (label, type(exc).__name__, exc))
+        summary = {}
+    summary = dict(_as_dict(summary))
+    if errors:
+        summary["errors"] = errors
+    return summary
+
+
+def _sampler_subset(summary):
+    s = _as_dict(summary)
+    return {"peak_active": s.get("peak_active"),
+            "peak_reading": s.get("peak_reading"),
+            "window_408": s.get("window_408"),
+            "window_499": s.get("window_499"),
+            "window_c2_delta": s.get("window_c2_delta"),
+            "samples": s.get("samples"),
+            "errors": list(s.get("errors") or [])}
+
+
 # ---------------------------------------------------------------------
 # Ringbuf suspect-event consumer (JSONL, enforce mode)
 # ---------------------------------------------------------------------
@@ -1549,111 +1633,210 @@ def _seq_wave10_metrics(seq):
 
 
 # ---------------------------------------------------------------------
-# Exp5C keepalive sockets (inline orchestrator thread)
+# Exp5C keepalive sockets (generated agent in og_att, Phase 5B)
 # ---------------------------------------------------------------------
 
-def keepalive_run(duration_s, sock_count=10):
-    """10 raw TCP sockets to the victim HTTP port from this
-    (orchestrator/host) process: connect, send a keep-alive
-    GET /api/small every ~1s, drain replies; survival = final
-    send+recv returns data. Connect/send failures are recorded
-    per socket, never raised."""
-    socks = [None] * int(sock_count)
-    alive = [False] * int(sock_count)
-    errors = []
-    connected = 0
-    for i in range(int(sock_count)):
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(2.0)
-        try:
-            s.connect((VICTIM_IP, 8080))
-            socks[i] = s
-            connected += 1
-        except Exception as exc:
-            errors.append("sock%d connect: %s: %s"
-                          % (i, type(exc).__name__, exc))
+KEEPALIVE_AGENT_CODE = textwrap.dedent('''
+    # Generated by run_phase5_rq3.py as WORK/keepalive_agent.py and
+    # run inside og_att via agent_in_att; self-terminates at
+    # --duration and writes its JSON result to --out.
+    import argparse
+    import json
+    import socket
+    import time
+
+    def main():
+        ap = argparse.ArgumentParser()
+        ap.add_argument("--duration", type=float, default=20.0)
+        ap.add_argument("--sock-count", type=int, default=10)
+        ap.add_argument("--source-ip", default="10.10.1.2")
+        ap.add_argument("--target", default="10.10.2.2")
+        ap.add_argument("--port", type=int, default=8080)
+        ap.add_argument("--out", required=True)
+        args = ap.parse_args()
+        socks = [None] * int(args.sock_count)
+        alive = [False] * int(args.sock_count)
+        errors = []
+        connected = 0
+        for i in range(int(args.sock_count)):
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            s.settimeout(2.0)
             try:
-                s.close()
-            except Exception:
-                pass
-    req = b"GET /api/small HTTP/1.1\r\nHost: 10.10.2.2\r\n\r\n"
-    deadline = time.monotonic() + float(duration_s)
-    while time.monotonic() < deadline:
-        for i, s in enumerate(socks):
-            if s is None:
-                continue
-            try:
-                s.settimeout(0.5)
-                s.sendall(req)
-                try:
-                    s.recv(4096)
-                except socket.timeout:
-                    pass
+                s.bind((args.source_ip, 0))
+                s.connect((args.target, int(args.port)))
+                socks[i] = s
+                connected += 1
             except Exception as exc:
-                errors.append("sock%d send: %s: %s"
-                              % (i, type(exc).__name__, exc))
+                errors.append("sock%d connect: %s: %s" % (i, type(exc).__name__, exc))
                 try:
                     s.close()
                 except Exception:
                     pass
-                socks[i] = None
-        time.sleep(1.0)
-    survived = 0
-    for i, s in enumerate(socks):
-        if s is None:
-            continue
-        try:
-            s.settimeout(2.0)
-            s.sendall(req)
-            data = s.recv(4096)
-            alive[i] = bool(data)
-        except Exception as exc:
-            errors.append("sock%d final: %s: %s"
-                          % (i, type(exc).__name__, exc))
-            alive[i] = False
-        if alive[i]:
-            survived += 1
-        try:
-            s.close()
-        except Exception:
-            pass
-    return {"sock_count": int(sock_count), "connected": int(connected),
-            "survived": int(survived), "alive": [bool(v) for v in alive],
-            "errors": errors[:50], "target": "%s:8080" % VICTIM_IP,
-            "path": "/api/small", "duration_s": float(duration_s)}
+        crlf = chr(13) + chr(10)
+        req = ("GET /api/small HTTP/1.1" + crlf + "Host: " + args.target + crlf + crlf).encode()
+        deadline = time.monotonic() + float(args.duration)
+        while time.monotonic() < deadline:
+            for i, s in enumerate(socks):
+                if s is None:
+                    continue
+                try:
+                    s.settimeout(0.5)
+                    s.sendall(req)
+                    try:
+                        s.recv(4096)
+                    except socket.timeout:
+                        pass
+                except Exception as exc:
+                    errors.append("sock%d send: %s: %s" % (i, type(exc).__name__, exc))
+                    try:
+                        s.close()
+                    except Exception:
+                        pass
+                    socks[i] = None
+            time.sleep(1.0)
+        survived = 0
+        for i, s in enumerate(socks):
+            if s is None:
+                continue
+            try:
+                s.settimeout(2.0)
+                s.sendall(req)
+                data = s.recv(4096)
+                alive[i] = bool(data)
+            except Exception as exc:
+                errors.append("sock%d final: %s: %s" % (i, type(exc).__name__, exc))
+                alive[i] = False
+            if alive[i]:
+                survived += 1
+            try:
+                s.close()
+            except Exception:
+                pass
+        result = {"sock_count": int(args.sock_count),
+                  "connected": int(connected), "survived": int(survived),
+                  "alive": [bool(v) for v in alive], "errors": errors[:50],
+                  "target": "%s:%d" % (args.target, int(args.port)),
+                  "source_ip": args.source_ip, "path": "/api/small",
+                  "duration_s": float(args.duration)}
+        with open(args.out, "w", encoding="utf-8") as fh:
+            json.dump(result, fh, sort_keys=True)
+            fh.write(chr(10))
+        print(json.dumps(result, sort_keys=True))
+
+    if __name__ == "__main__":
+        main()
+''')
 
 
-def start_keepalive(duration_s, sock_count=10):
-    box = {}
+def _write_keepalive_agent():
+    """Write the generated keepalive agent to WORK (absolute path,
+    passed through agent_in_att/session_agents unchanged)."""
+    path = WORK / "keepalive_agent.py"
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(KEEPALIVE_AGENT_CODE)
+    return path
 
-    def target():
-        try:
-            box["result"] = keepalive_run(duration_s, sock_count)
-        except Exception as exc:
-            box["result"] = {"error": "%s: %s" % (type(exc).__name__, exc)}
 
-    thread = threading.Thread(target=target, daemon=True)
-    thread.start()
-    return {"thread": thread, "box": box}
+def start_keepalive(duration_s, sock_count=10, label="exp5c"):
+    """Start the generated keepalive agent in og_att (10 sockets
+    bound to the att source IP, GET /api/small every 1s). The agent
+    self-terminates at duration_s and writes JSON to --out; this
+    returns a Popen handle for finish_keepalive (the multi-traffic
+    proc and timed swaps run concurrently in exp5c_run)."""
+    script = _write_keepalive_agent()
+    out_path = WORK / ("keepalive_%s.json" % label)
+    args = ["--duration", _num(duration_s),
+            "--sock-count", str(int(sock_count)),
+            "--source-ip", SRC_NORMAL, "--target", VICTIM_IP,
+            "--port", "8080", "--out", str(out_path)]
+    cmd = agent_in_att(str(script), args)
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True)
+    except Exception as exc:
+        return {"proc": None, "out_path": str(out_path),
+                "script": str(script), "duration_s": float(duration_s),
+                "label": label, "cmd": cmd,
+                "error": "%s: %s" % (type(exc).__name__, exc)}
+    return {"proc": proc, "out_path": str(out_path),
+            "script": str(script), "duration_s": float(duration_s),
+            "label": label, "cmd": cmd}
 
 
 def finish_keepalive(handle, timeout_s=30):
-    thread = handle["thread"]
-    thread.join(timeout=float(timeout_s))
-    if thread.is_alive():
-        return {"error": "keepalive thread did not finish",
-                "thread_alive": True}
-    return _as_dict(handle["box"].get("result")) or {
-        "error": "keepalive thread produced no result"}
+    """Wait for the keepalive agent (already self-terminated at its
+    duration in the normal exp5c_run flow), then load its JSON from
+    --out (fallback stdout last-line). Returns the agent dict shape
+    {sock_count, connected, survived, alive, errors, ...}."""
+    handle = _as_dict(handle)
+    proc = handle.get("proc")
+    out_path = Path(handle.get("out_path")
+                    or str(WORK / "keepalive_exp5c.json"))
+    if proc is None:
+        err = handle.get("error") or "keepalive agent not started"
+        return {"sock_count": 0, "connected": 0, "survived": 0,
+                "alive": [], "errors": [str(err)], "error": str(err)}
+    timed_out = False
+    try:
+        out, err = proc.communicate(timeout=float(timeout_s))
+    except subprocess.TimeoutExpired:
+        timed_out = True
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+        try:
+            out, err = proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            try:
+                out, err = proc.communicate(timeout=10)
+            except Exception:
+                out, err = "", "timeout-expired; killed"
+    result = None
+    if out_path.exists():
+        try:
+            with open(out_path, encoding="utf-8") as fh:
+                result = json.load(fh)
+        except (OSError, ValueError):
+            result = None
+    if not isinstance(result, dict):
+        try:
+            result = parse_json_lastline(out)
+        except ValueError:
+            result = None
+    if not isinstance(result, dict):
+        result = {"sock_count": 0, "connected": 0, "survived": 0,
+                  "alive": [],
+                  "errors": ["keepalive agent produced no JSON rc=%s "
+                             "timeout=%s" % (proc.returncode, timed_out)],
+                  "error": "keepalive agent produced no JSON"}
+    else:
+        result = dict(result)
+        result.setdefault("connected", 0)
+        result.setdefault("survived", 0)
+        result.setdefault("errors", [])
+    result["agent_rc"] = proc.returncode
+    result["agent_timeout"] = bool(timed_out)
+    result["stderr_tail"] = _tail(err)
+    result["out_path"] = str(out_path)
+    result["script"] = handle.get("script")
+    return result
 
 
 def wave1_attack_session(attack, kind, cmd_list, duration, with_probe,
                          budget=None):
     """One enforcing Wave1 attack: clear state, stats/c2 snaps,
-    ringbuf JSONL consumer (duration+10 passed window), attack
-    (external slowhttptest + concurrent probe, or feedback agent),
-    victim telemetry AFTER the attack, c2/stats after, consumer
-    stop+parse. Session failures are recorded by the caller; this
+    ringbuf JSONL consumer (duration+10 passed window), concurrent
+    victim telemetry sampler started BEFORE the attack and stopped
+    AFTER it ends, attack (external slowhttptest + concurrent
+    probe, or feedback agent), post-attack victim telemetry collect
+    merged with the sampler window (telemetry_for_oracle["window"]),
+    c2/stats after, consumer stop+parse. Session failures are
+    recorded by the caller; this
     helper always returns a record (consumer terminated on error).
     The full events/telemetry objects ride along under _events /
     _telemetry_obj for labelling and are stripped from the receipt."""
@@ -1662,6 +1845,7 @@ def wave1_attack_session(attack, kind, cmd_list, duration, with_probe,
            "errors": []}
     consumer = None
     handle = None
+    sampler_handle = None
     try:
         try:
             og_clear_state()
@@ -1677,6 +1861,12 @@ def wave1_attack_session(attack, kind, cmd_list, duration, with_probe,
         rec["consumer_duration_s"] = consumer["consumer_duration_s"]
         handle = None
         sess = None
+        try:
+            sampler_handle = _start_sampler("wave1_%s" % attack)
+        except Exception as exc:
+            rec["errors"].append("sampler start: %s: %s"
+                                 % (type(exc).__name__, exc))
+            sampler_handle = None
         if kind == "external":
             handle = start_netns_cmd(cmd_list)
             if with_probe:
@@ -1694,12 +1884,20 @@ def wave1_attack_session(attack, kind, cmd_list, duration, with_probe,
         rec["agents"] = (sess or {}).get("agents", {})
         rec["agent_rc"] = (sess or {}).get("agent_rc", {})
         rec["stderr_tail"] = (sess or {}).get("stderr_tail", {})
+        sampler_summary = {}
+        if sampler_handle is not None:
+            sampler_summary = _stop_sampler(
+                sampler_handle, "wave1_%s" % attack)
+            sampler_handle = None
+            rec["sampler_summary"] = _sampler_subset(sampler_summary)
         tel_rec = collect_telemetry("wave1_%s" % attack)
         rec["telemetry_collect"] = {
             "rc": tel_rec["rc"], "timeout": tel_rec["timeout"],
             "duration_ms": tel_rec["duration_ms"],
             "path": tel_rec["path"]}
-        rec["_telemetry_obj"] = tel_rec["telemetry"]
+        telemetry_for_oracle = dict(_as_dict(tel_rec["telemetry"]))
+        telemetry_for_oracle["window"] = _as_dict(sampler_summary)
+        rec["_telemetry_obj"] = telemetry_for_oracle
         rec["telemetry_summary"] = telemetry_summary(tel_rec["telemetry"])
         c2_after = read_c2_stats()
         rec["c2_valid_delta"] = int(c2_valid_delta(c2_before, c2_after))
@@ -1746,6 +1944,18 @@ def wave1_attack_session(attack, kind, cmd_list, duration, with_probe,
             rec["errors"].append(fin["error"])
     except Exception as exc:
         rec["errors"].append("%s: %s" % (type(exc).__name__, exc))
+        if sampler_handle is not None:
+            try:
+                _ss = _stop_sampler(sampler_handle,
+                                    "wave1_%s" % attack)
+                rec["sampler_summary"] = _sampler_subset(_ss)
+                if _as_dict(rec.get("_telemetry_obj")):
+                    rec["_telemetry_obj"] = dict(
+                        _as_dict(rec.get("_telemetry_obj")))
+                    rec["_telemetry_obj"]["window"] = _as_dict(_ss)
+            except Exception:
+                pass
+            sampler_handle = None
         if handle is not None:
             try:
                 rec["external"] = finish_netns_cmd(
@@ -1765,12 +1975,15 @@ def wave1_attack_session(attack, kind, cmd_list, duration, with_probe,
                                      % (type(exc2).__name__, exc2))
     rec.setdefault("_events", [])
     rec.setdefault("_telemetry_obj", {})
+    rec.setdefault("sampler_summary", _sampler_subset({}))
     return rec
 
 
 def main():
     receipt = {
-        "phase": "phase5-rq3",
+        "phase": "phase5b-rq3",
+        "wave0_gate": {},
+        "wave1_ringbuf_config": {},
         "environment": {"uname": "", "python_executable": VENV_PY,
                         "disclaimer": RULE9_DISCLAIMER,
                         "taskset": list(TASKSET), "work_dir": str(WORK),
@@ -1996,8 +2209,13 @@ def main():
             "ab_flood", "http_flood", 1,
             lambda: external_run(
                 "ab", "ab_flood",
+                # Phase 5B: flood targets /assets/large.bin, not
+                # /api/small — the Phase-5 training flood was the
+                # identical ab->/api/small profile as benign Flash
+                # Crowd, capping pooled replay recall at ~0.37
+                # (per-family: ab 0.312 vs slow 1.000 / tls 0.743).
                 ["ab", "-n", "3000", "-c", "20", "-s", "2",
-                 "http://10.10.2.2:8080/api/small"], 20, 180), 20)
+                 "http://10.10.2.2:8080/assets/large.bin"], 20, 180), 20)
         train_sessions["tls_base"] = capture_session(
             "tls_base", "tls_c2", 1,
             lambda: agent_run("tls_base",
@@ -2156,11 +2374,42 @@ def main():
         })
         receipt["dataset"]["downsample"] = ds_record
 
-        # ---- Wave0 fit (OG-Bidir only) + calibration on golden ----
+        # ---- Wave0 fit (OG-Bidir only) + calibration on golden+train ----
         og_bidir = ot.OrthoGuardTrainer(bidir=True)
         og_bidir.fit(Xds, y_ds, expert_ids=expert_ds, families=fam_ds)
-        calib_b = og_bidir.calibrate(X_gold, y_gold, families_gold,
-                                     expert_gold, flow_keys=gold_flow_keys,
+        # Combined validation (golden + downsampled train, attacks
+        # present) so Tier1 leaf purity / Tier2 sweeps see attack rows;
+        # flow_keys are concatenated to match (downsampling keeps a
+        # sorted subsequence of X_train, realigned by exact row match
+        # when slowloris rows were dropped).
+        if len(_train_flow_keys) == len(y_ds):
+            train_flow_keys_ds = list(_train_flow_keys)
+        else:
+            train_flow_keys_ds = []
+            _pos = 0
+            for _j in range(len(y_ds)):
+                _want = (tuple(int(v) for v in Xds[_j]), int(y_ds[_j]),
+                         str(fam_canon_ds[_j]), int(expert_ds[_j]))
+                _found = None
+                while _pos < len(y_train):
+                    _cand = (tuple(int(v) for v in X_train[_pos]),
+                             int(y_train[_pos]),
+                             str(families_mapped[_pos]),
+                             int(expert_train[_pos]))
+                    _pos += 1
+                    if _cand == _want:
+                        _found = _train_flow_keys[_pos - 1]
+                        break
+                train_flow_keys_ds.append(
+                    _found if _found is not None
+                    else ("__val_train_%d" % _j, 0, "", 0, 0))
+        val_X = np.concatenate([X_gold, Xds], axis=0)
+        val_y = np.concatenate([y_gold, y_ds], axis=0)
+        val_families = list(families_gold) + list(fam_ds)
+        val_expert = np.concatenate([expert_gold, expert_ds], axis=0)
+        val_flow_keys = list(gold_flow_keys) + list(train_flow_keys_ds)
+        calib_b = og_bidir.calibrate(val_X, val_y, val_families,
+                                     val_expert, flow_keys=val_flow_keys,
                                      alpha_fpr=ALPHA_FPR)
         calib_wave0 = calibration_entry(og_bidir, calib_b)
         wave0_t1 = MODELS_DIR / "wave0_tier1.csv"
@@ -2168,7 +2417,7 @@ def main():
         og_bidir.export_tier1_csv(str(wave0_t1))
         og_bidir.export_tier2_csv(str(wave0_t2))
         # Aliases expected by control_plane/test_phase5_continual.py
-        # wave0_bidir parity (ortho_bidir_tier1/2.csv in models/phase5).
+        # wave0_bidir parity (ortho_bidir_tier1/2.csv in models/phase5b).
         shutil.copyfile(str(wave0_t1),
                         str(MODELS_DIR / "ortho_bidir_tier1.csv"))
         shutil.copyfile(str(wave0_t2),
@@ -2180,6 +2429,28 @@ def main():
         write_pool_csv(MODELS_DIR / "golden_pool.csv", golden_dict)
         write_pool_csv(MODELS_DIR / "replay_pool.csv", train_dict)
         receipt["calibration"] = {"bidir": calib_wave0}
+        # Wave0 degenerate gate (fatal): the exported trainer must
+        # reproduce replay attacks at >= the learner recall floor.
+        _gate_learner = cl.ContinualLearner(golden_dict, train_dict)
+        _gate_learner.active_trainer = og_bidir
+        _gate = _gate_learner.verify_baseline()
+        _offload = _as_dict(calib_b).get("tier1_offload_eval")
+        if _offload is None:
+            _offload = _as_dict(
+                og_bidir.calibration_).get("tier1_offload_eval")
+        receipt["wave0_gate"] = {
+            "pass": bool(_gate.get("pass")),
+            "replay_recall": _gate.get("replay_recall"),
+            "golden_normal_fpr": _gate.get("golden_normal_fpr"),
+            "golden_chaos_fpr": _gate.get("golden_chaos_fpr"),
+            "min_replay_recall": _gate.get("min_replay_recall"),
+            "feasible_tier1": bool(calib_wave0.get("feasible_tier1")),
+            "feasible_tier2": bool(calib_wave0.get("feasible_tier2")),
+            "tier1_offload_eval": _offload}
+        if not receipt["wave0_gate"]["pass"]:
+            raise RuntimeError(
+                "Wave-0 degenerate: verify_baseline failed: %s"
+                % (receipt["wave0_gate"],))
         receipt["calibration_subgroups"] = {
             "alpha_fpr": float(ALPHA_FPR),
             "note": ("calibrate() constrains only exact benign_normal "
@@ -2371,15 +2642,24 @@ def main():
         # ---- Exp5A Wave1: attach wave0 (enforce=1, bank 0) ----
         exp5a = {"errors": []}
         receipt["exp5a"] = exp5a
+        calib_wave1 = dict(calib_wave0)
+        calib_wave1["min_pkts_to_eval"] = 4
         exp5a["attach_wave1"] = attach_model(
-            "wave0", wave0_t1, wave0_t2, calib_wave0, enforce=1,
+            "wave0", wave0_t1, wave0_t2, calib_wave1, enforce=1,
             ringbuf=0, capture_horizons=0)
-        og_set_config(ringbuf=1)
-        exp5a["ringbuf_enabled_after_attach"] = {
-            "ringbuf": 1,
-            "note": ("rate/burst/cooldown left at loader cfg defaults "
-                     "(rate 300/s, burst 32, cooldown 5s); suspect "
-                     "ringbuf emits on tier2 escalations")}
+        wave1_ringbuf_config = {"min_pkts": 4, "ringbuf": 1,
+                                "cooldown_ms": 1000, "rate": 1000,
+                                "burst": 200}
+        og_set_config(**wave1_ringbuf_config)
+        receipt["wave1_ringbuf_config"] = dict(wave1_ringbuf_config)
+        exp5a["wave1_ringbuf_config"] = dict(wave1_ringbuf_config)
+        exp5a["ringbuf_enabled_after_attach"] = dict(
+            wave1_ringbuf_config, note=(
+                "Phase 5B ringbuf density config applied via "
+                "og-set-config after attach (min_pkts=4, "
+                "cooldown_ms=1000, rate=1000, burst=200; kwargs per "
+                "SET_CONFIG_FLAGS); suspect ringbuf emits on tier2 "
+                "escalations"))
 
         # Step 0: undefended impact (enforce=0 + concurrent probe).
         og_set_config(enforce=0)
@@ -2438,6 +2718,13 @@ def main():
             events = wave1_full[atk]["events"]
             tel_obj = wave1_full[atk]["telemetry"]
             c2d = wave1_recs[atk].get("c2_valid_delta")
+            _win_c2 = _as_int(_as_dict(wave1_recs[atk].get(
+                "sampler_summary")).get("window_c2_delta"), 0)
+            if _win_c2 <= 0:
+                _win_c2 = _as_int(_as_dict(_as_dict(
+                    tel_obj).get("window")).get("window_c2_delta"), 0)
+            if _win_c2 > 0:
+                c2d = _win_c2
             oracle = vt.OutcomeOracle.label_events(
                 events, tel_obj, confidence_gating=True,
                 c2_delta=c2d, seed=42)
@@ -2456,14 +2743,19 @@ def main():
                 "events": int(len(events)),
                 "accepted": int(part.get("_accepted", 0)),
                 "telemetry_summary": wave1_recs[atk].get(
-                    "telemetry_summary")}
+                    "telemetry_summary"),
+                "sampler_summary": wave1_recs[atk].get(
+                    "sampler_summary"),
+                "c2_delta_used": c2d}
         wave1_pool = _concat_continual(pool_parts)
         wave1_pool_csv = WORK / "wave1_pool.csv"
         write_pool_csv(wave1_pool_csv, wave1_pool)
         exp5a["oracle"] = {
             "mode": "per-attack OutcomeOracle.label_events(events, "
-                    "attack telemetry, confidence_gating=True, "
-                    "c2_delta=attack c2_valid_delta, seed=42)",
+                    "attack telemetry incl. concurrent sampler "
+                    "window, confidence_gating=True, "
+                    "c2_delta=sampler window_c2_delta when >0 else "
+                    "attack c2_valid_delta, seed=42)",
             "counts": {"attack": int(tot_attack),
                        "benign": int(tot_benign),
                        "abstain": int(tot_abstain)},
@@ -2571,7 +2863,9 @@ def main():
                 "adapt_components_sum_s = telemetry_ms_total + "
                 "retrain_ms + canary_ms + shadow_write_ms + "
                 "atomic_flip_us/1000 (telemetry itself was collected "
-                "per attack, before labelling)"),
+                "per attack via the concurrent sampler window "
+                "stopped after each attack plus the post-attack "
+                "collect, before labelling)"),
             "wave2_model_label": final_kind}
 
         # ---- Wave2 on the live (possibly hot-swapped) BPF ----
@@ -2767,6 +3061,7 @@ def main():
             for profile in ("gilbert_burst", "severe_chaos"):
                 nentry = {"profile": profile, "errors": []}
                 consumer0 = None
+                sampler0 = None
                 try:
                     nentry["chaos_apply"] = _require_chaos_ok(
                         run_chaos(["apply", profile]),
@@ -2779,15 +3074,34 @@ def main():
                             % (type(exc).__name__, exc))
                     consumer0 = start_ringbuf_events(
                         "exp5b0_%s" % profile, 30)
+                    try:
+                        sampler0 = _start_sampler(
+                            "exp5b0_%s" % profile)
+                    except Exception as exc:
+                        nentry["errors"].append(
+                            "sampler start: %s: %s"
+                            % (type(exc).__name__, exc))
+                        sampler0 = None
                     sess0 = session_agents(
                         [("multi", "attack_engine/live_multi_benign.py",
                           multi_args(20, concurrency=8))], 20)
                     nentry["agents"] = sess0.get("agents", {})
                     nentry["agent_rc"] = sess0.get("agent_rc", {})
+                    sampler_summary0 = {}
+                    if sampler0 is not None:
+                        sampler_summary0 = _stop_sampler(
+                            sampler0, "exp5b0_%s" % profile)
+                        sampler0 = None
+                        nentry["sampler_summary"] = _sampler_subset(
+                            sampler_summary0)
                     tel0 = collect_telemetry("exp5b0_%s" % profile)
                     nentry["telemetry_collect_ms"] = tel0["duration_ms"]
                     nentry["telemetry_summary"] = telemetry_summary(
                         tel0["telemetry"])
+                    telemetry_for_oracle0 = dict(
+                        _as_dict(tel0["telemetry"]))
+                    telemetry_for_oracle0["window"] = _as_dict(
+                        sampler_summary0)
                     fin0 = finish_ringbuf_events(consumer0)
                     consumer0 = None
                     events0 = fin0["events"]
@@ -2796,10 +3110,10 @@ def main():
                     if fin0.get("error"):
                         nentry["errors"].append(fin0["error"])
                     gated = vt.OutcomeOracle.label_events(
-                        events0, tel0["telemetry"],
+                        events0, telemetry_for_oracle0,
                         confidence_gating=True, seed=42)
                     ungated = vt.OutcomeOracle.label_events(
-                        events0, tel0["telemetry"],
+                        events0, telemetry_for_oracle0,
                         confidence_gating=False, seed=42)
                     g_counts = _as_dict(gated.get("counts"))
                     u_counts = _as_dict(ungated.get("counts"))
@@ -2822,6 +3136,14 @@ def main():
                 except Exception as exc:
                     nentry["errors"].append("%s: %s"
                                             % (type(exc).__name__, exc))
+                    if sampler0 is not None:
+                        try:
+                            nentry["sampler_summary"] = _sampler_subset(
+                                _stop_sampler(
+                                    sampler0, "exp5b0_%s" % profile))
+                        except Exception:
+                            pass
+                        sampler0 = None
                     if consumer0 is not None:
                         try:
                             finish_ringbuf_events(consumer0)
@@ -3008,12 +3330,25 @@ def main():
         exp5c = {"errors": []}
         receipt["exp5c"] = exp5c
         final_attach_name = "promoted" if final_kind == "promoted" else "wave0"
+        # Honest cycle labels: wave1_final is the distinct promoted
+        # triple only when a hot-swap actually promoted it; otherwise
+        # the cycle's second kind is the wave0 triple recorded as
+        # wave0_alias (same files, not a distinct model).
+        wave1_final_kind = ("wave1_final" if final_kind == "promoted"
+                            else "wave0_alias")
         cycle_models = {
             "wave0": (wave0_t1, wave0_t2, calib_wave0),
-            "wave1_final": (init_t1, init_t2, final_calib_dict),
+            wave1_final_kind: (init_t1, init_t2, final_calib_dict),
         }
         if final_kind != "promoted":
-            cycle_models["wave1_final"] = (wave0_t1, wave0_t2, calib_wave0)
+            cycle_models["wave0_alias"] = (wave0_t1, wave0_t2, calib_wave0)
+        exp5c["cycle_models"] = {
+            kind: {"tier1_csv": str(_t1), "tier2_csv": str(_t2),
+                   "kind": kind,
+                   "distinct_from_wave0": bool(
+                       final_kind == "promoted" and kind == "wave1_final")}
+            for kind, (_t1, _t2, _cal) in sorted(cycle_models.items())}
+        exp5c["wave1_final_kind"] = wave1_final_kind
 
         def exp5c_run(label, do_swaps):
             entry = {"label": label, "do_swaps": bool(do_swaps),
@@ -3026,7 +3361,7 @@ def main():
             before5 = og_stats()
             _check_stats(before5, "exp5c:%s:before" % label,
                          fatal=False, errors=entry["errors"])
-            ka = start_keepalive(20, sock_count=10)
+            ka = start_keepalive(20, sock_count=10, label=label)
             proc = subprocess.Popen(
                 agent_in_att("attack_engine/live_multi_benign.py",
                              multi_args(20, concurrency=12)),
@@ -3036,7 +3371,7 @@ def main():
                 attached_kind = ("wave1_final" if final_kind == "promoted"
                                  else "wave0")
                 other_kind = ("wave0" if attached_kind == "wave1_final"
-                              else "wave1_final")
+                              else wave1_final_kind)
                 order = [other_kind, attached_kind, other_kind,
                          attached_kind, other_kind]
                 for si, mark in enumerate((3, 8, 11, 14, 17)):
@@ -3272,7 +3607,7 @@ def _sess_line(sess):
 def render_summary(r):
     L = []
     L.append("OrthoGuard-XDP Phase 5 RQ3 summary (Exp5A/5B/5C)")
-    L.append("phase = phase5-rq3")
+    L.append("phase = phase5b-rq3")
     L.append("status = %s" % r.get("status"))
     if r.get("error"):
         L.append("error = %s" % r.get("error"))
@@ -3331,6 +3666,20 @@ def render_summary(r):
             L.append("  subgroup %s evaluated=%s flagged=%s fpr=%s"
                      % (fam, _fmt(ent.get("evaluated")),
                         _fmt(ent.get("flagged")), _fmt(ent.get("fpr"))))
+    gate = _as_dict(r.get("wave0_gate"))
+    if gate:
+        L.append("  wave0_gate pass=%s replay_recall=%s "
+                 "golden_normal_fpr=%s golden_chaos_fpr=%s "
+                 "min_replay_recall=%s feasible_tier1=%s "
+                 "feasible_tier2=%s tier1_offload_eval=%s"
+                 % (_fmt(gate.get("pass")),
+                    _fmt(gate.get("replay_recall")),
+                    _fmt(gate.get("golden_normal_fpr")),
+                    _fmt(gate.get("golden_chaos_fpr")),
+                    _fmt(gate.get("min_replay_recall")),
+                    _fmt(gate.get("feasible_tier1")),
+                    _fmt(gate.get("feasible_tier2")),
+                    _fmt(gate.get("tier1_offload_eval"))))
     w0 = _as_dict(_as_dict(r.get("wave0")).get("eval"))
     for sname in ("clean", "chaos_gilbert"):
         sess = _as_dict(w0.get(sname))
@@ -3362,6 +3711,8 @@ def render_summary(r):
     L.append("  final_model_kind = %s active_bank=%s"
              % (_fmt(st5a.get("final_model_kind")),
                 _fmt(st5a.get("active_bank"))))
+    L.append("  wave1_ringbuf_config = %s"
+             % _fmt(r.get("wave1_ringbuf_config")))
     for uname_ in ("undefended_rudy_B", "undefended_slowread_X"):
         sess = _as_dict(_as_dict(x5a.get("undefended")).get(uname_))
         if sess:
@@ -3540,6 +3891,10 @@ def render_summary(r):
                      % (sname, _fmt(len(sess.get("swaps") or [])),
                         _fmt(sess.get("errors"))))
     L.append("  bank_transitions = %s" % _fmt(st5a.get("bank_transitions")))
+    L.append("  cycle_models = %s (wave1_final_kind=%s; wave0_alias "
+             "denotes the wave0 triple, not a distinct promoted model)"
+             % (_fmt(x5c.get("cycle_models")),
+                _fmt(x5c.get("wave1_final_kind"))))
     L.append("")
     L.append("== Teardown ==")
     tv = _as_dict(r.get("teardown_verification"))
@@ -3558,8 +3913,23 @@ def render_summary(r):
              "tuple -> attack 0.9; dst_port 8080/8443 unsaturated + "
              "client 200 tuple -> benign 0.9; dst_port 8443 unsaturated "
              "-> benign 0.85; otherwise ABSTAIN (gated) or fallback "
-             "(9443->attack else benign, ungated). Wave1 labels "
-             "per-attack with that attack telemetry + c2_valid_delta.")
+             "(9443->attack else benign, ungated). Wave1/5B-0 "
+             "labels per-attack with that attack telemetry: the "
+             "concurrent sampler window (telemetry['window'] from a "
+             "VictimTelemetrySampler stopped after each attack: "
+             "peak_active/peak_reading saturation, window_408/499 "
+             "tuples, window_c2_delta) merged with the post-attack "
+             "collect; c2_delta prefers sampler window_c2_delta "
+             "when >0 else the attack c2_valid_delta.")
+    L.append("  Wave1 ringbuf density config (receipt "
+             "wave1_ringbuf_config, applied via og-set-config after "
+             "attach): min_pkts=4 ringbuf=1 cooldown_ms=1000 "
+             "rate=1000 burst=200. Wave0 gate: ContinualLearner."
+             "verify_baseline on the exported Wave0 trainer "
+             "(receipt wave0_gate; fatal when pass==False). Exp5C "
+             "keepalive sockets run as a generated agent in og_att "
+             "(WORK/keepalive_agent.py), not a host thread; its "
+             "connected/survived counts come from the agent JSON.")
     L.append("  Canary guards (guarded mode): golden_normal_fpr <= "
              "alpha_canary=0.05 AND golden_chaos_fpr <= alpha_chaos=0.08 "
              "AND replay_recall >= 0.75, else REJECT_ROLLBACK (previous "

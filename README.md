@@ -7,8 +7,13 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 5 executed; Phase 6 not started.** Phases 0–4.5B as before, plus
-> Phase 5 (outcome-driven victim telemetry, guarded continual learning
+> **Phase 5B executed; Phase 6 not started.** Phases 0–5 as before, plus
+> Phase 5B (root-cause fixes: relative robust epsilons, clean tier1
+> fast-path, dynamic y==0 calibration with recall floor, concurrent
+> victim telemetry sampler, dense ringbuf, og_att keepalive —
+> RQ3 self-hardening now occurs and PCAP calibration is fixed).
+> Phase 5 (below in history) executed first; Phase 5B re-verifies it:
+> outcome-driven victim telemetry, guarded continual learning
 > with golden-canary rollback, paced atomic hot-swap, RQ3 zero-day
 > self-hardening suite, and the clean real-world PCAP track). Phase 4.5B
 > (below in history) added a TCP-heavy real malware PCAP, tier1 ingress-only
@@ -75,7 +80,9 @@ attack_engine/live_multi_benign.py (see 4.5B) + live_feedback_attacker.py
 experiments/run_phase5_rq3.py    Phase 5 RQ3 suite (Wave0/1/2, Exp5B, Exp5C)
 experiments/run_phase5_pcap_track.py clean real-PCAP track Exp5D
 models/phase5/                   Wave-0 models + golden/replay pools + calibration
-models/phase5pcap/               PCAP-track models + calibration + heldout (test pool)
+models/phase5pcap/               Phase-5 PCAP-track models (superseded by phase5bpcap)
+models/phase5b/                  Phase-5B Wave-0/promoted models + golden/replay pools
+models/phase5bpcap/              Phase-5B PCAP-track models + calibration + heldout
 datasets/                       real PCAPs (git-ignored; see datasets/README.md)
 docs/project-memory.md          canonical architecture + 9 Anti-Paperware Standing Rules
 docs/receipts/                  evidence receipts (see below)
@@ -130,6 +137,9 @@ and `/tmp/og_testbed/`; only the two RQ1 receipts are committed evidence.
 | `docs/receipts/phase5-pcap-summary.txt` | Phase 5 PCAP track summary + definitions + Rule 9 |
 | `docs/receipts/phase5-rq3-eval.json` | Phase 5 RQ3 structured receipt (Wave0/1/2, Exp5B, Exp5C, teardown) |
 | `docs/receipts/phase5-rq3-summary.txt` | Phase 5 RQ3 summary + definitions + Rule 9 disclaimer |
+| `docs/receipts/phase5b-unit-parity-check.txt` | Phase 5B units + parity (wave0+wave1 promoted, 2401 rows/0) |
+| `docs/receipts/phase5b-pcap-track.json` / `phase5b-pcap-summary.txt` | Phase 5B clean PCAP track (Exp5D re-run) |
+| `docs/receipts/phase5b-rq3-eval.json` / `phase5b-rq3-summary.txt` | Phase 5B RQ3 re-verification (Wave0 gate, Exp5A/5B/5C) |
 
 From the Phase 0.5 receipt: clang/LLVM 18.1.3, libbpf 1.3.0
 (`pkg-config`), `/usr/include/bpf/bpf_helpers.h`, nginx 1.24.0, ethtool 6.7,
@@ -630,6 +640,71 @@ All numbers from `docs/receipts/phase5-rq3-summary.txt` / `.json`,
 - **Teardown verification (both tracks):** recorded pids dead, 0
   `og_*` netns, no `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 listeners.
 
+## Phase 5B root-cause fixes + re-verification (Exp5A/5B/5C/5D)
+
+All numbers from `docs/receipts/phase5b-rq3-summary.txt` / `.json`,
+`phase5b-pcap-summary.txt` / `.json`, `phase5b-unit-parity-check.txt`
+(Phase-5 receipts kept intact above; models in `models/phase5b/`,
+`models/phase5bpcap/`). Zero `.bpf.c` changes.
+
+- **Wave-0:** train benign 2,700 / attack 16,198 (ab→large 15,109,
+  tls 904, slow 185), golden benign 2,401. Calibration thr125/min4,
+  feasible tier1+tier2; subgroup FPRs normal 0.0366 (3/82), flash
+  0.0019, chaos 0.0000. **Wave-0 gate PASS** (replay_recall 0.9137,
+  golden_normal_fpr 0.0036, tier1_offload_eval 0.9667). Live eval:
+  clean offload **0.8234** det 0.0000 completion 1.0000 p95 1.72 ms;
+  gilbert chaos offload **0.8913** det 0.0556 (1/18) p95 343.10 ms.
+  Benches: og_fast seed found (golden) **57 ns**, tier2_execs 0;
+  og_slow seed found (train) **93 ns**, tier2_execs 100,000.
+- **Exp5A:** undefended -B/-X probe 0.0500 (ASR 0.9500). Enforcing
+  Wave-0: RUDY det 0.7629 ASR 0.2000 probe 0.8000 ringbuf Δ130
+  events 1,219; Slow-Read det 0.6349 ASR 0.9500 probe 0.0500 Δ204/
+  204; Feedback det 0.5833 ASR 0.0000 c2 Δ4 events 11. Oracle pool
+  1,434 attack / 0 abstain (slow_zd 1,423, tls_zd 11). Guarded
+  retrain **ACCEPT** (replay_recall 0.9409, golden 0.0024/0.0000;
+  retrain 617 ms, canary 49 ms, telemetry 2,356 ms) + paced
+  hot-swap rc0 (shadow 27.273 ms, flip 0 us, bank 0->1);
+  total_adapt_s 4.3236. **Wave-2:** RUDY det 0.8229 ASR 0.1500
+  probe 0.8500 offload 0.3009; Slow-Read det 0.9841 ASR **0.9500**
+  probe 0.0500 (detection up, victim still saturated — flagged
+  flows are dropped only after evaluation, connections persist);
+  Feedback det 0.7500 ASR 0.0000; near-variant det 1.0000 ASR
+  0.0000; historical slowheaders det 0.9565 ASR 0.8667; clean FPR
+  0.4000 (12/30) offload 0.8784 completion 0.9970; chaos FPR
+  0.0000 offload 0.8728 completion 1.0000.
+- **Exp5B-0:** natural false-attack gated/ungated 0.2424 (gilbert,
+  66 events) / 0.2537 (severe, 67 events), abstain 0 — concurrent
+  sampler now surfaces real chaos mislabels (previously 0.0000
+  with post-attack telemetry).
+- **Exp5B-1 eta:** guarded ACCEPT×10 at eta=0 (non-vacuous;
+  wave10 golden 0.0012/0.0000, replay 0.9823, zeroday 1.0000);
+  eta0.05: 9 accept/1 rollback, zeroday 0.0130; eta0.10: 9/1,
+  wave10 REJECT (replay 0.7049); eta0.15: 8/2; eta0.20: 8/2,
+  wave10 REJECT (replay 0.6703). Recorded breaking points:
+  guarded_eta **0.0000** (highest eta with all-10 ACCEPT + FPR
+  <=0.05 is eta=0 only), unguarded None (wave10 golden_normal
+  max 0.0192). Zeroday recall collapses to <=0.0464 for eta>=0.05
+  in both modes (flipped slow_zd labels dominate the small pool).
+- **Exp5B-2 poisoning:** guarded accepts/rollbacks 4/6 @10%,
+  7/3 @25%, 1/9 @40%, 1/9 @60% (wave10 all REJECT; golden_normal
+  <=0.0144, zeroday_recall >=0.9929 guarded). Unguarded ACCEPT
+  10/10 all fractions; wave10 golden_normal 0.0174/0.0276/0.0000/
+  **0.4061 @60%**, golden_chaos up to 0.4375, replay_recall
+  down to 0.1770 @40%. Breaking: guarded None (never an accepted
+  wave leaves FPR>0.05), unguarded **0.60**.
+- **Exp5C:** 5/5 distinct Wave-0<->promoted swaps rc0 (shadow med
+  65.823/max 153.355 ms, flip med 1/max 1 us), completion 0.9994
+  vs 0.9996 baseline, p95 2.28 vs 0.82 ms, dropped Δ236 vs Δ363,
+  **keepalive_survived 10/10 both runs** (og_att netns agent).
+- **Exp5D PCAP re-run:** Vanilla FPR 0.0852 det 0.9149 MCC 0.8296;
+  AdvTrain 0.0827/0.8983/0.8153; **OG-Unidir FPR 0.0926 det 0.9531
+  P/R/F1 0.9190/0.9531/0.9358 MCC 0.8628 offload 0.8965 (329/367)**
+  (was FPR 0.5714/MCC 0.0586/offload 0.0 pre-fix); parity 2,357
+  rows 0 mismatches. Phase-5B parity (RQ3 models): wave0+wave1
+  promoted 2,401 rows 0 mismatches each.
+- **Teardown (both tracks):** pids dead, 0 netns, no pins, 0 C2,
+  0 listeners.
+
 ## Honesty Lists
 
 ### Verified
@@ -712,6 +787,11 @@ All numbers from `docs/receipts/phase5-rq3-summary.txt` / `.json`,
   number above matches `phase5-rq3-summary.txt` / `.json` and
   `phase5-pcap-summary.txt` / `.json` (`status = success` both), and
   the build is warning-clean (`phase5-build-check.txt`).
+- Phase 5B units (incl. y==0 calibration, separable tier1 offload,
+  sampler window isolation, two-wave canary reject) all pass and
+  Wave-0+promoted parity is 2401 rows / 0 mismatches each
+  (`phase5b-unit-parity-check.txt`); every Exp5A/5B/5C/5D number
+  above matches the phase5b receipts (`status = success` both).
 
 ### Unverified-or-Mock
 
@@ -891,16 +971,33 @@ All numbers from `docs/receipts/phase5-rq3-summary.txt` / `.json`,
   not a feature failure. Infected-host filtering kept 2,689/2,689
   replayed Botnet-42 rows (first-20k-packet window is ~all
   infected-host traffic; packet-level host share is 323,154).
+- Phase 5B measured caveats: Wave-2 Slow-Read ASR remains 0.9500
+  despite det 0.9841 (flagged slow connections still hold the
+  64-worker victim; drops land after evaluation and slow frames
+  already sent keep workers busy) and Wave-2 clean FPR is 0.4000
+  on 30 evaluated persistent flows (completion still 0.9970).
+  Guarded eta breaking point 0.0000 means only eta=0 survives
+  all-10-waves; zeroday recall collapses at eta>=0.05 in BOTH
+  modes (<=0.0464) because flipped labels dominate the small
+  slow_zd pool. Epsilon capping (5% node-local range) replaces the
+  absolute EPSILON table scale for robust experts; baselines use
+  the same tree code. Wave-0 training flood was retargeted to
+  /assets/large.bin (Phase-5 ab->/api/small was distributionally
+  identical to benign Flash Crowd; an unreceipted offline diagnostic
+  on the failed first 5B run showed ab recall far below slow/tls
+  pre-fix). Legacy
+  test_phase3/45b subthreshold assertions were updated to the
+  intentional Fix-1 semantics (min_pkts grid includes 4;
+  val-purity tier1 labeling). Post-run QA code fixes (chaos-clear
+  checks, stats_bad nulling, seed-source, denominator/breaking
+  definitions, teardown rc) do not change recorded values
+  (0 abstentions in 5B-0 run; breaking values identical).
 
 ### Not-done-or-Blocked
 
-- Phase 6 (fixing the measured Phase-5 blockers: windowed/concurrent
-  victim telemetry so slow zero-days are labeled during saturation,
-  denser suspect-ringbuf labeling under load, candidate models that
-  clear replay recall so the canary gate can be selective, PCAP-track
-  calibration for benign_real labels, and tier1 clear-leaf retraining
-  — ingress-only restriction alone did not unlock offload in 4.5B or
-  Phase 5): **not started**.
+- Phase 6 (Wave-2 Slow-Read victim-impact closure — detection
+  without probe recovery; clean-FPR regression of promoted models;
+  eta>=0.05 zeroday-recall collapse in both modes): **not started**.
 - Still missing on this host (per Phase 0.5 receipt): `bpftool` (not
   required by design), `wrk`/`hey` load generators, `perf`, `scapy`,
   `bcc`, LaTeX toolchain. Phase 1 agents therefore use stdlib socket code

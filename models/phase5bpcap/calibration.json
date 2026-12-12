@@ -1,0 +1,20 @@
+{
+  "bidir": {
+    "feasible_tier1": true,
+    "feasible_tier2": true,
+    "min_pkts_to_eval": 6,
+    "sticky_weight_x10": 20,
+    "tier1_p_atk": 0.95,
+    "tier1_p_ben": 0.8,
+    "tier2_vote_threshold": 10
+  },
+  "unidir": {
+    "feasible_tier1": true,
+    "feasible_tier2": true,
+    "min_pkts_to_eval": 6,
+    "sticky_weight_x10": 20,
+    "tier1_p_atk": 0.95,
+    "tier1_p_ben": 0.8,
+    "tier2_vote_threshold": 10
+  }
+}

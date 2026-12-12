@@ -1,0 +1,76 @@
+OrthoGuard-XDP Phase 5 PCAP track summary
+== Environment ==
+  phase = phase5b-pcap
+  status = success
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  python_executable = /home/usertiendat/.venvs/orthoguard/bin/python
+  work_dir = /tmp/og_phase5bpcap
+  models_dir = /mnt/c/OrthoGuard-XDP/models/phase5bpcap
+  infected_ip = 147.32.84.165
+  bpffs = {"fstype": "bpf", "mounted": true}
+  attach_capture_rc = 0
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.
+
+== Infected-IP inspection (host tcpdump, before setup) ==
+  real_benign_smallflows.pcap present=True total_packets=14261 host_pkts=0 src_pkts=0 dst_pkts=0 infected_present=False
+  real_benign_ctu_normal.pcap present=True total_packets=75356 host_pkts=0 src_pkts=0 dst_pkts=0 infected_present=False
+  real_malware_ctu_tcp.pcap present=True total_packets=323154 host_pkts=323154 src_pkts=239222 dst_pkts=83938 infected_present=True
+
+== Capture table ==
+  smallFlows pcap=real_benign_smallflows.pcap rows_total=2071 rows_infected_ip=0 rows_excluded_background=0 rows_kept=2071 replay_rc=0 duration_s=44.8549 error=None
+    replay_cmd = ["ip", "netns", "exec", "og_att", "tcpreplay", "--intf1=veth_att", "--pps=2000", "--limit=20000", "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_benign_smallflows.pcap"]
+  ctu_normal pcap=real_benign_ctu_normal.pcap rows_total=1023 rows_infected_ip=0 rows_excluded_background=0 rows_kept=1023 replay_rc=0 duration_s=44.7054 error=None
+    replay_cmd = ["ip", "netns", "exec", "og_att", "tcpreplay", "--intf1=veth_att", "--pps=2000", "--limit=20000", "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_benign_ctu_normal.pcap"]
+  ctu_tcp pcap=real_malware_ctu_tcp.pcap rows_total=2689 rows_infected_ip=2689 rows_excluded_background=0 rows_kept=2689 replay_rc=0 duration_s=44.7075 error=None
+    replay_cmd = ["ip", "netns", "exec", "og_att", "tcpreplay", "--intf1=veth_att", "--pps=2000", "--limit=20000", "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_malware_ctu_tcp.pcap"]
+
+== Split table (per-class flow counts) ==
+  benign flows_total=997 train_flows=598 test_flows=399 fit_flows=478 calibration_flows=120 rows_total=3094 rows_fit=1394 rows_calibration=407 rows_test=1293
+  malware flows_total=1056 train_flows=633 test_flows=423 fit_flows=506 calibration_flows=127 rows_total=2689 rows_fit=1331 rows_calibration=294 rows_test=1064
+
+== Models ==
+  vanilla = 69
+  advtrain = 55
+  og_unidir = {"expert_nodes": [19, 35, 61], "tier1_nodes": 9}
+  og_bidir = {"expert_nodes": [19, 35, 57], "tier1_nodes": 9}
+  og_unidir is the PCAP-native primary model (bidir=0); og_bidir is trained identically as a parity-support extra for the Phase 4.5B parity gate.
+  calibration_file = {"bidir": {"feasible_tier1": true, "feasible_tier2": true, "min_pkts_to_eval": 6, "sticky_weight_x10": 20, "tier1_p_atk": 0.95, "tier1_p_ben": 0.8, "tier2_vote_threshold": 10}, "unidir": {"feasible_tier1": true, "feasible_tier2": true, "min_pkts_to_eval": 6, "sticky_weight_x10": 20, "tier1_p_atk": 0.95, "tier1_p_ben": 0.8, "tier2_vote_threshold": 10}}
+  model_files = vanilla.csv advtrain.csv ortho_unidir_tier1.csv ortho_unidir_tier2.csv ortho_bidir_tier1.csv ortho_bidir_tier2.csv calibration.json heldout_flows18.csv
+
+== Parity ==
+  rc = 0
+  unit_pass = True
+  parity = {"advtrain": {"c_rc": 0, "mismatches": 0, "rows": 2357}, "og_bidir": {"c_rc": 0, "min_pkts_to_eval": 6, "mismatches": 0, "rows": 2357, "sticky_weight_x10": 20, "tier2_threshold": 10}, "og_unidir": {"c_rc": 0, "min_pkts_to_eval": 6, "mismatches": 0, "rows": 2357, "sticky_weight_x10": 20, "tier2_threshold": 10}, "vanilla": {"c_rc": 0, "mismatches": 0, "rows": 2357}}
+
+== Metrics (test pool; flow-grouped primary) ==
+  vanilla flow_grouped tp=387 fp=34 tn=365 fn=36 clean_fpr=0.0852 malware_detection=0.9149 precision=0.9192 recall=0.9149 f1=0.9171 mcc=0.8296 evaluated_flows=822 min_pkts=5
+    row_level tp=949 fp=115 tn=1178 fn=115 clean_fpr=0.0889 malware_detection=0.8919 precision=0.8919 recall=0.8919 f1=0.8919 mcc=0.8030
+  advtrain flow_grouped tp=380 fp=33 tn=366 fn=43 clean_fpr=0.0827 malware_detection=0.8983 precision=0.9201 recall=0.8983 f1=0.9091 mcc=0.8153 evaluated_flows=822 min_pkts=5
+    row_level tp=933 fp=118 tn=1175 fn=131 clean_fpr=0.0913 malware_detection=0.8769 precision=0.8877 recall=0.8769 f1=0.8823 mcc=0.7865
+  og_unidir flow_grouped tp=386 fp=34 tn=333 fn=19 clean_fpr=0.0926 malware_detection=0.9531 precision=0.9190 recall=0.9531 f1=0.9358 mcc=0.8628 evaluated_flows=772 min_pkts=6
+    row_level tp=564 fp=77 tn=1216 fn=500 clean_fpr=0.0596 malware_detection=0.5301 precision=0.8799 recall=0.5301 f1=0.6616 mcc=0.5262
+    offload = {"evaluated_benign_flows": 367, "offload": 0.896457765667575, "tier1_fast_pass": 329}
+  og_bidir flow_grouped tp=386 fp=34 tn=333 fn=19 clean_fpr=0.0926 malware_detection=0.9531 precision=0.9190 recall=0.9531 f1=0.9358 mcc=0.8628 evaluated_flows=772 min_pkts=6
+    row_level tp=565 fp=77 tn=1216 fn=499 clean_fpr=0.0596 malware_detection=0.5310 precision=0.8801 recall=0.5310 f1=0.6624 mcc=0.5270
+    offload = {"evaluated_benign_flows": 367, "offload": 0.896457765667575, "tier1_fast_pass": 329}
+
+== Teardown ==
+  recorded_testbed_pids = [724, 727]
+  recorded_testbed_pids_alive = []
+  pre_teardown_og_netns = ["og_vic", "og_mid", "og_att"]
+  og_netns_remaining = []
+  og_netns_remaining_count = 0
+  bpffs_exists = False
+  c2_procs = 0
+  host_testbed_port_listeners_count = 0
+  detach = {"rc": 0, "stderr_tail": ""}
+
+== Definitions ==
+  infected_host_filtering: ctu_tcp (malware source) rows are kept iff src_ip==INFECTED_IP or dst_ip==INFECTED_IP (label=1, family=malware_real); every other row is counted in rows_excluded_background and is not used. Benign PCAPs (smallFlows, ctu_normal) keep all rows (label=0, family=benign_real); their rows_infected_ip count is recorded for transparency only.
+  native_model: OG-Unidir (bidir=0) is the PCAP-native primary model: capture attach and og-set-config both use bidir=0. OG-Bidir is trained and calibrated identically on the same pools and exported only as a parity-support extra so the Phase 4.5B parity gate finds both bidir and unidir model files; the calibration.json bidir section mirrors the unidir cfg per spec, while each trainer's own calibration is recorded in receipt models.
+  primary_metrics: Flow-grouped first-evaluated snapshots are primary: per flow_key the first evaluated row (smallest pkt_count >= min_pkts; MIN_PKTS=5 for Vanilla/AdvTrain, the calibrated min_pkts_to_eval_ for OG) gives one tp/fp/tn/fn verdict per flow. clean_fpr = fp/(fp+tn), malware_detection = recall, and precision/recall/F1/MCC come from ot.precision_recall_f1_mcc on the flow-grouped counts. Row-level counts over all test rows are recorded alongside. OG offload is the fraction of benign evaluated test flows with tier1==0.
+  replay_pacing: Each capture replays from og_att with verbatim tcpreplay flags --intf1=veth_att --pps=2000 --limit=20000 (pps=2000, limit=20000 packets), recorded per session as replay_cmd.
+  rule9: Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.
+  split: Per class (benign pool, malware pool), unique flow_keys in first-appearance order are split flow-disjoint: first 60% of flows -> train pool, last 40% -> test pool; within train flows, first 80% -> fit pool, last 20% -> calibration pool.
+  zero_row_pcap_policy: A PCAP capture yielding 0 rows (or 0 kept infected-host rows for ctu_tcp) records an error for that PCAP and collection continues with the others. Status stays success only if >=1 benign capture and the malware capture produce kept rows and all fatal gates (setup/attach/train/parity) pass; parity rc!=0 forces status=error.
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; no line-rate or native-XDP claim is made from these results.
