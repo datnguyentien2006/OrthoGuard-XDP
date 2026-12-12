@@ -25,11 +25,15 @@
  *             [--cooldown-ms N] [--force-t2 0|1] [--admission N]
  *             [--sticky-weight-x10 N] [--tier2-threshold N]
  *   og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]
+ *   og-clear-state <pin_dir>
+ *     Explicit full reset with JSON deleted/zeroed summary;
+ *     legacy clear-flows is unchanged (its existing OG-map
+ *     clearing stays, without the ringbuf_rl reset).
  *   og-stats <pin_dir>
- *   dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan]
+ *   dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan|combined]
  *   og-bench <tier1_obj> <tier2_obj> [--tier1-model csv]
  *             [--tier2-model csv] [--repeats N] [--mode name]
- *             [--force-t2 0|1]
+ *             [--force-t2 0|1] [--input-flows csv]
  *   og-read-ringbuf <pin_dir> --duration <seconds> --out <jsonl>
  *
  * The loader is meant to be run inside the target network namespace
@@ -263,17 +267,18 @@ static void og_usage(const char *prog)
 		"  %s detach <ifname> <pin_dir> [--netns name-or-path]\n"
 		"  %s load-model <pin_dir> <model.csv> [--enforce 0|1] [--min-pkts N]\n"
 		"  %s clear-flows <pin_dir>\n"
+		"  %s og-clear-state <pin_dir>\n"
 		"  %s stats <pin_dir> | og-stats <pin_dir>\n"
-		"  %s dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan]\n"
+		"  %s dump-flows <pin_dir> <out_csv> [--table flow|suspect|lan|combined]\n"
 		"  %s bench <bpf_obj> [--model model.csv] [--repeats N]\n"
 		"  %s og-attach <wan> <lan|-> <tier1_obj> <tier2_obj> <lan_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1] [--force-t2 0|1] [--tier1-model csv] [--tier2-model csv] [--netns name-or-path]\n"
 		"  %s og-detach <wan> <lan|-> <pin_dir> [--netns name-or-path]\n"
 		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N]\n"
 		"  %s og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]\n"
-		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1]\n"
+		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv]\n"
 		"  %s og-read-ringbuf <pin_dir> --duration <seconds> --out <jsonl>\n",
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog,
-		prog, prog, prog);
+		prog, prog, prog, prog);
 }
 
 static int og_join_path(char *out, size_t out_sz, const char *dir,
@@ -1668,8 +1673,11 @@ static int og_cmd_load_model(int argc, char **argv)
 
 /* Collect-then-delete every key of a hash map whose key is the
  * 16-byte flow key (vanilla flow_table and the Phase 2 hash maps
- * share that key layout). Returns the failure count. */
-static int og_clear_hash16_fd(int fd, const char *label)
+ * share that key layout). Returns the failure count;
+ * when deleted_out is non-NULL it receives the successful
+ * deletion count. */
+static int og_clear_hash16_fd_counted(int fd, const char *label,
+		long long *deleted_out)
 {
 	struct og_flow_key *keys = NULL;
 	struct og_flow_key cur;
@@ -1679,6 +1687,9 @@ static int og_clear_hash16_fd(int fd, const char *label)
 	int have_cur = 0;
 	size_t i;
 	int failures = 0;
+
+	if (deleted_out)
+		*deleted_out = 0;
 
 	for (;;) {
 		int r = bpf_map_get_next_key(fd,
@@ -1707,12 +1718,23 @@ static int og_clear_hash16_fd(int fd, const char *label)
 	for (i = 0; i < nkeys; i++) {
 		if (bpf_map_delete_elem(fd, &keys[i]) != 0) {
 			fprintf(stderr, "og_loader: cannot delete %s entry: %s\n",
-				label, strerror(errno));
+					label, strerror(errno));
 			failures++;
+		} else if (deleted_out) {
+			(*deleted_out)++;
 		}
 	}
 	free(keys);
 	return failures;
+}
+
+/* Original clear-flows entry point: same collect-then-delete
+ * behaviour, discarding the successful-deletion count. */
+static int og_clear_hash16_fd(int fd, const char *label)
+{
+	long long deleted = 0;
+
+	return og_clear_hash16_fd_counted(fd, label, &deleted);
 }
 
 /* Zero a single-entry percpu map at key 0 (one all-zero update
@@ -1759,6 +1781,40 @@ static int og_zero_admission_cms_fd(int fd)
 		}
 	}
 	return failures;
+}
+
+/* Reset ringbuf_rl_map: one percpu update whose every slot is
+ * the zero og_rl_state {last_refill_ns=0, tokens=0, pad=0}.
+ * Returns 0 on success, 1 on failure. */
+static int og_reset_ringbuf_rl_fd(int fd)
+{
+	int ncpus = libbpf_num_possible_cpus();
+	struct og_rl_state zero_state;
+	struct og_rl_state *vals;
+	__u32 k = 0;
+	int i;
+
+	if (ncpus <= 0) {
+		fprintf(stderr, "og_loader: cannot determine CPU count\n");
+		return 1;
+	}
+	vals = calloc((size_t)ncpus, sizeof(*vals));
+	if (!vals) {
+		fprintf(stderr, "og_loader: out of memory\n");
+		return 1;
+	}
+	memset(&zero_state, 0, sizeof(zero_state));
+	for (i = 0; i < ncpus; i++)
+		vals[i] = zero_state;
+	if (bpf_map_update_elem(fd, &k, vals, 0) != 0) {
+		fprintf(stderr,
+				"og_loader: cannot reset ringbuf_rl_map: %s\n",
+				strerror(errno));
+		free(vals);
+		return 1;
+	}
+	free(vals);
+	return 0;
 }
 
 static int og_cmd_clear_flows(int argc, char **argv)
@@ -1826,6 +1882,109 @@ static int og_cmd_clear_flows(int argc, char **argv)
 			pin_dir);
 		return 1;
 	}
+	return failures != 0 ? 1 : 0;
+}
+
+/*
+ * og-clear-state (Phase 3): explicit full reset with a JSON summary.
+ * Legacy clear-flows is unchanged and intentionally overlaps: it
+ * already best-effort clears flow_table/suspect_flow_map/
+ * lan_reply_map, zeroes admission_cms and both metrics maps when
+ * their pins open. og-clear-state is the explicit full reset on
+ * top of that: it reports per-map deleted counts (null when the
+ * pin is absent), zeroes admission_cms and og_metrics_map
+ * (booleans, false when the pin is absent or the zero failed),
+ * and additionally resets ringbuf_rl_map on every CPU. Each map
+ * is attempted only when its pin opens, so vanilla-only pin sets
+ * are unaffected. rc is 1 when any attempted map fails.
+ */
+static int og_cmd_clear_state(int argc, char **argv)
+{
+	const char *pin_dir;
+	long long flow_deleted = 0;
+	long long suspect_deleted = 0;
+	long long lan_deleted = 0;
+	int flow_present = 0;
+	int suspect_present = 0;
+	int lan_present = 0;
+	int cms_zeroed = 0;
+	int metrics_zeroed = 0;
+	int rl_reset = 0;
+	int failures = 0;
+	int fd;
+	int r;
+
+	if (argc != 3) {
+		og_usage(argv[0]);
+		return 2;
+	}
+	pin_dir = argv[2];
+
+	fd = og_open_pinned_quiet(pin_dir, "flow_table");
+	if (fd >= 0) {
+		flow_present = 1;
+		failures += og_clear_hash16_fd_counted(fd, "flow_table",
+											   &flow_deleted);
+		close(fd);
+	}
+	fd = og_open_pinned_quiet(pin_dir, "suspect_flow_map");
+	if (fd >= 0) {
+		suspect_present = 1;
+		failures += og_clear_hash16_fd_counted(fd, "suspect_flow_map",
+											   &suspect_deleted);
+		close(fd);
+	}
+	fd = og_open_pinned_quiet(pin_dir, "lan_reply_map");
+	if (fd >= 0) {
+		lan_present = 1;
+		failures += og_clear_hash16_fd_counted(fd, "lan_reply_map",
+											   &lan_deleted);
+		close(fd);
+	}
+	fd = og_open_pinned_quiet(pin_dir, "admission_cms");
+	if (fd >= 0) {
+		r = og_zero_admission_cms_fd(fd);
+		failures += r;
+		cms_zeroed = (r == 0);
+		close(fd);
+	}
+	fd = og_open_pinned_quiet(pin_dir, "og_metrics_map");
+	if (fd >= 0) {
+		/* One all-zero percpu update sized num_cpus *
+		 * sizeof(struct og_metrics), as clear-flows does. */
+		r = og_zero_percpu_fd(fd, sizeof(struct og_metrics),
+							  "og_metrics_map");
+		failures += r;
+		metrics_zeroed = (r == 0);
+		close(fd);
+	}
+	fd = og_open_pinned_quiet(pin_dir, "ringbuf_rl_map");
+	if (fd >= 0) {
+		r = og_reset_ringbuf_rl_fd(fd);
+		failures += r;
+		rl_reset = (r == 0);
+		close(fd);
+	}
+
+	printf("{\"cleared\": {\"flow_table\": ");
+	if (flow_present)
+		printf("%lld", flow_deleted);
+	else
+		printf("null");
+	printf(", \"suspect_flow_map\": ");
+	if (suspect_present)
+		printf("%lld", suspect_deleted);
+	else
+		printf("null");
+	printf(", \"lan_reply_map\": ");
+	if (lan_present)
+		printf("%lld", lan_deleted);
+	else
+		printf("null");
+	printf(", \"admission_cms_zeroed\": %s", cms_zeroed ? "true" : "false");
+	printf(", \"og_metrics_zeroed\": %s", metrics_zeroed ? "true" : "false");
+	printf(", \"ringbuf_rl_reset\": %s}}", rl_reset ? "true" : "false");
+	printf("\n");
 	return failures != 0 ? 1 : 0;
 }
 
@@ -2352,6 +2511,220 @@ static int og_dump_og_table(const char *pin_dir, const char *out_path,
 	return lookup_failures > 0 ? 1 : 0;
 }
 
+/*
+ * Phase 3 combined dump (--table combined): union of flow_table
+ * and suspect_flow_map rows, deduplicated by og_flow_key byte
+ * equality (memcmp over the 16-byte struct). On a duplicate key
+ * the suspect row wins, as it holds the live escalated state.
+ * Header and feature computation match the flow/suspect tables,
+ * including the lan_reply_map lookup by the row key when the
+ * pinned og_config_map says bidir == 1. A map whose pin does not
+ * open contributes no rows; both absent is an error. Lookup
+ * failures are counted per source map, warned after writing,
+ * and make the command return 1 (as in the single-table dumps).
+ */
+static int og_dump_og_combined(const char *pin_dir, const char *out_path)
+{
+	struct og_flow_key *flow_keys = NULL;
+	struct og_flow_key *suspect_keys = NULL;
+	struct og_flow_key *keys = NULL;
+	unsigned char *from_suspect = NULL;
+	size_t n_flow = 0;
+	size_t n_suspect = 0;
+	size_t nkeys = 0;
+	size_t total = 0;
+	size_t i;
+	size_t j;
+	int flow_fd = -1;
+	int suspect_fd = -1;
+	int config_fd = -1;
+	int lan_fd = -1;
+	__u32 bidir = 0;
+	int flow_lookup_failures = 0;
+	int suspect_lookup_failures = 0;
+	int retcode = 0;
+	FILE *out = NULL;
+
+	flow_fd = og_open_pinned_quiet(pin_dir, "flow_table");
+	suspect_fd = og_open_pinned_quiet(pin_dir, "suspect_flow_map");
+	if (flow_fd < 0 && suspect_fd < 0) {
+		fprintf(stderr,
+				"og_loader: cannot open pinned flow_table or suspect_flow_map under '%s'\n",
+				pin_dir);
+		return 1;
+	}
+
+	config_fd = og_open_pinned_quiet(pin_dir, "og_config_map");
+	if (config_fd >= 0) {
+		__u32 k0 = 0;
+		struct og_rt_config cfg;
+
+		if (bpf_map_lookup_elem(config_fd, &k0, &cfg) == 0)
+			bidir = cfg.bidirectional_mode;
+	}
+	if (bidir == 1)
+		lan_fd = og_open_pinned_quiet(pin_dir, "lan_reply_map");
+
+	if (flow_fd >= 0 &&
+		og_collect_flow_keys(flow_fd, &flow_keys, &n_flow) != 0) {
+		retcode = 1;
+		goto out;
+	}
+	if (suspect_fd >= 0 &&
+		og_collect_flow_keys(suspect_fd, &suspect_keys,
+							 &n_suspect) != 0) {
+		retcode = 1;
+		goto out;
+	}
+
+	total = n_flow + n_suspect;
+	if (total > 0) {
+		keys = calloc(total, sizeof(*keys));
+		from_suspect = calloc(total, sizeof(*from_suspect));
+		if (!keys || !from_suspect) {
+			fprintf(stderr, "og_loader: out of memory\n");
+			retcode = 1;
+			goto out;
+		}
+	}
+	for (i = 0; i < n_flow; i++) {
+		keys[nkeys] = flow_keys[i];
+		from_suspect[nkeys] = 0;
+		nkeys++;
+	}
+	for (i = 0; i < n_suspect; i++) {
+		int found = 0;
+
+		for (j = 0; j < nkeys; j++) {
+			if (memcmp(&keys[j], &suspect_keys[i],
+					   sizeof(struct og_flow_key)) == 0) {
+				from_suspect[j] = 1;
+				found = 1;
+				break;
+			}
+		}
+		if (!found) {
+			keys[nkeys] = suspect_keys[i];
+			from_suspect[nkeys] = 1;
+			nkeys++;
+		}
+	}
+
+	out = fopen(out_path, "w");
+	if (!out) {
+		fprintf(stderr, "og_loader: cannot open flows output '%s': %s\n",
+				out_path, strerror(errno));
+		retcode = 1;
+		goto out;
+	}
+
+	fprintf(out,
+			"src_ip,dst_ip,src_port,dst_port,proto,expert_id,model_gen_id,tier_state,ever_evaluated,ever_flagged,pkt_count,byte_count,mean_pkt_len,min_pkt_len,max_pkt_len,duration_us,mean_iat_us,min_iat_us,max_iat_us,syn_cnt,psh_cnt,ack_cnt,fin_cnt,rst_cnt,small_pkt_cnt,pkt_len_span,iat_span_us,srv_pkts,srv_bytes,asym_ratio_x100,verdict,eval_count\n");
+	for (i = 0; i < nkeys; i++) {
+		struct og_flow_state st;
+		struct og_lan_reply_state lan_val;
+		const struct og_lan_reply_state *lan_ptr = NULL;
+		__s64 feat[18];
+		char src_ip[64];
+		char dst_ip[64];
+		int table_fd = from_suspect[i] ? suspect_fd : flow_fd;
+
+		if (bpf_map_lookup_elem(table_fd, &keys[i], &st) != 0) {
+			if (from_suspect[i])
+				suspect_lookup_failures++;
+			else
+				flow_lookup_failures++;
+			continue;
+		}
+
+		/* lan_reply_map is keyed by the canonical
+		 * client->victim key, which is exactly this
+		 * dump row's key: look it up directly (same
+		 * as the flow/suspect dumps). */
+		if (bidir == 1 && lan_fd >= 0) {
+			if (bpf_map_lookup_elem(lan_fd, &keys[i],
+									&lan_val) == 0)
+				lan_ptr = &lan_val;
+		}
+		og_compute_features18(&st, lan_ptr, bidir, feat);
+		og_format_ip_be32(keys[i].src_ip, src_ip,
+						  sizeof(src_ip));
+		og_format_ip_be32(keys[i].dst_ip, dst_ip,
+						  sizeof(dst_ip));
+
+		fprintf(out,
+				"%s,%s,%u,%u,%u,%u,%u,%u,%u,%u,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%lld,%llu,%llu,%lld,%lld,%lld,%lld,%lld,%lld,%u,%u\n",
+				src_ip, dst_ip,
+				(unsigned int)keys[i].src_port,
+				(unsigned int)keys[i].dst_port,
+				(unsigned int)keys[i].proto,
+				(unsigned int)st.expert_id,
+				(unsigned int)st.model_gen_id,
+				(unsigned int)st.tier_state,
+				(unsigned int)st.ever_evaluated,
+				(unsigned int)st.ever_flagged,
+				(long long)feat[OG18_FEATURE_PKT_COUNT],
+				(long long)feat[OG18_FEATURE_BYTE_COUNT],
+				(long long)feat[OG18_FEATURE_MEAN_PKT_LEN],
+				(long long)feat[OG18_FEATURE_MIN_PKT_LEN],
+				(long long)feat[OG18_FEATURE_MAX_PKT_LEN],
+				(long long)feat[OG18_FEATURE_DURATION_US],
+				(long long)feat[OG18_FEATURE_MEAN_IAT_US],
+				(long long)feat[OG18_FEATURE_MIN_IAT_US],
+				(long long)feat[OG18_FEATURE_MAX_IAT_US],
+				(long long)feat[OG18_FEATURE_SYN_CNT],
+				(long long)feat[OG18_FEATURE_PSH_CNT],
+				(long long)feat[OG18_FEATURE_ACK_CNT],
+				(unsigned long long)st.fin_cnt,
+				(unsigned long long)st.rst_cnt,
+				(long long)feat[OG18_FEATURE_SMALL_PKT_CNT],
+				(long long)feat[OG18_FEATURE_PKT_LEN_SPAN],
+				(long long)feat[OG18_FEATURE_IAT_SPAN_US],
+				(long long)feat[OG18_FEATURE_SRV_PKTS],
+				(long long)feat[OG18_FEATURE_SRV_BYTES],
+				(long long)feat[OG18_FEATURE_ASYM_RATIO_X100],
+				(unsigned int)st.ever_flagged,
+				(unsigned int)st.eval_count);
+	}
+
+	if (flow_lookup_failures > 0)
+		fprintf(stderr,
+				"og_loader: warning: %d flow_table lookup(s) failed for collected keys under '%s'\n",
+				flow_lookup_failures, pin_dir);
+	if (suspect_lookup_failures > 0)
+		fprintf(stderr,
+				"og_loader: warning: %d suspect_flow_map lookup(s) failed for collected keys under '%s'\n",
+				suspect_lookup_failures, pin_dir);
+
+	if (fclose(out) != 0) {
+		fprintf(stderr, "og_loader: cannot finish flows output '%s': %s\n",
+				out_path, strerror(errno));
+		out = NULL;
+		retcode = 1;
+		goto out;
+	}
+	out = NULL;
+	if (flow_lookup_failures > 0 || suspect_lookup_failures > 0)
+		retcode = 1;
+
+out:
+	free(keys);
+	free(from_suspect);
+	free(flow_keys);
+	free(suspect_keys);
+	if (out)
+		fclose(out);
+	if (flow_fd >= 0)
+		close(flow_fd);
+	if (suspect_fd >= 0)
+		close(suspect_fd);
+	if (config_fd >= 0)
+		close(config_fd);
+	if (lan_fd >= 0)
+		close(lan_fd);
+	return retcode;
+}
+
 /* Legacy dump-flows dispatch (no --table): choose the dump path
  * by the pinned flow_table value size (128 = vanilla layout,
  * 160 = OG layout) so OG values are never read into the
@@ -2439,6 +2812,8 @@ static int og_cmd_dump_flows(int argc, char **argv)
 	if (strcmp(table, "lan") == 0 ||
 	    strcmp(table, "lan_reply_map") == 0)
 		return og_dump_og_table(pin_dir, out_path, 2);
+	if (strcmp(table, "combined") == 0)
+		return og_dump_og_combined(pin_dir, out_path);
 
 	og_usage(argv[0]);
 	return 2;
@@ -2483,12 +2858,275 @@ static uint16_t og_csum_fold(uint32_t sum)
 	return (uint16_t)~sum;
 }
 
-static void og_build_bench_packet(unsigned char pkt[54])
+#define OG_BENCH_TCP_SYN 0x02U
+#define OG_BENCH_TCP_PSH 0x08U
+#define OG_BENCH_TCP_ACK 0x10U
+
+/* Packet profile for og-bench: from --input-flows when given,
+ * otherwise the legacy synthetic packet (port 8080, 54 bytes,
+ * SYN|ACK). */
+struct og_bench_profile {
+	uint16_t dst_port;
+	int pkt_len;
+	unsigned char tcp_flags;
+};
+
+static void og_bench_profile_default(struct og_bench_profile *profile)
+{
+	profile->dst_port = 8080U;
+	profile->pkt_len = 54;
+	profile->tcp_flags = OG_BENCH_TCP_SYN | OG_BENCH_TCP_ACK;
+}
+
+/*
+ * Parse an --input-flows CSV for og-bench by header name (manual
+ * empty-field-safe splitter, no positional assumptions). Accepted
+ * headers carry the Phase 1 flows12 feature names or the Phase 2
+ * flows18 feature names plus expert_id (dump-flows headers, which
+ * add key/meta columns around those features, also map by name).
+ * From the first data row: dst_port when that column is present
+ * (else 8080), mean_pkt_len clamped to [54,1500] as the total
+ * packet length (else 54), and TCP flags SYN/ACK/PSH set when
+ * syn_cnt/ack_cnt/psh_cnt are > 0 (a missing syn_cnt or ack_cnt
+ * column defaults to the flag set, matching the synthetic
+ * packet; a missing psh_cnt defaults to PSH clear). Every known
+ * integer column present in the header is validated with
+ * og_parse_ll, so a bad integer anywhere in a known column is
+ * malformed. Missing file, no header row, no recognized bench
+ * column, no data rows, a field-count mismatch, or a bad
+ * integer prints to stderr and returns -1.
+ */
+static int og_parse_input_flows_csv(const char *path,
+		struct og_bench_profile *profile)
+{
+	static const char *const feature_names[] = {
+		"pkt_count", "byte_count", "mean_pkt_len", "min_pkt_len",
+		"max_pkt_len", "duration_us", "mean_iat_us", "min_iat_us",
+		"max_iat_us", "syn_cnt", "psh_cnt", "ack_cnt",
+		"pkt_len_span", "iat_span_us", "small_pkt_cnt", "srv_pkts",
+		"srv_bytes", "asym_ratio_x100",
+	};
+	static const char *const int_key_names[] = {
+		"src_port", "dst_port", "proto", "expert_id",
+	};
+	FILE *f;
+	char line[4096];
+	char *fields[64];
+	int is_int_col[64] = { 0 };
+	int n_header = -1;
+	int idx_dst_port = -1;
+	int idx_mean_pkt_len = -1;
+	int idx_syn_cnt = -1;
+	int idx_psh_cnt = -1;
+	int idx_ack_cnt = -1;
+	int relevant = 0;
+	int found_data = 0;
+	int lineno = 0;
+	long long dst_port_val = 8080;
+	long long mean_pkt_len_val = 54;
+	long long syn_cnt_val = 0;
+	long long psh_cnt_val = 0;
+	long long ack_cnt_val = 0;
+	int has_dst_port = 0;
+	int has_mean_pkt_len = 0;
+	int has_syn_cnt = 0;
+	int has_psh_cnt = 0;
+	int has_ack_cnt = 0;
+	long long clamped_len;
+	unsigned char flags = 0;
+	int i;
+	int j;
+
+	if (!path || !profile)
+		return -1;
+	og_bench_profile_default(profile);
+
+	f = fopen(path, "r");
+	if (!f) {
+		fprintf(stderr,
+				"og_loader: cannot open input flows '%s': %s\n",
+				path, strerror(errno));
+		return -1;
+	}
+
+	while (fgets(line, sizeof(line), f) != NULL) {
+		lineno++;
+		og_strip_eol(line);
+		if (line[0] == '\0')
+			continue;
+		n_header = og_split_csv(line, fields, 64);
+		if (n_header < 0) {
+			fprintf(stderr,
+					"og_loader: %s:%d: too many header fields\n",
+					path, lineno);
+			fclose(f);
+			return -1;
+		}
+		for (i = 0; i < n_header; i++) {
+			char *name = fields[i];
+			size_t name_len;
+			int is_integer = 0;
+
+			while (*name == ' ' || *name == '\t')
+				name++;
+			name_len = strlen(name);
+			while (name_len > 0 &&
+				   (name[name_len - 1] == ' ' ||
+					name[name_len - 1] == '\t'))
+				name[--name_len] = '\0';
+			for (j = 0;
+				 j < (int)(sizeof(feature_names) /
+						   sizeof(feature_names[0]));
+				 j++) {
+				if (strcmp(name, feature_names[j]) == 0)
+					is_integer = 1;
+			}
+			for (j = 0;
+				 j < (int)(sizeof(int_key_names) /
+						   sizeof(int_key_names[0]));
+				 j++) {
+				if (strcmp(name, int_key_names[j]) == 0)
+					is_integer = 1;
+			}
+			is_int_col[i] = is_integer;
+			if (strcmp(name, "dst_port") == 0) {
+				idx_dst_port = i;
+				relevant++;
+			} else if (strcmp(name, "mean_pkt_len") == 0) {
+				idx_mean_pkt_len = i;
+				relevant++;
+			} else if (strcmp(name, "syn_cnt") == 0) {
+				idx_syn_cnt = i;
+				relevant++;
+			} else if (strcmp(name, "psh_cnt") == 0) {
+				idx_psh_cnt = i;
+				relevant++;
+			} else if (strcmp(name, "ack_cnt") == 0) {
+				idx_ack_cnt = i;
+				relevant++;
+			}
+		}
+		break;
+	}
+	if (n_header < 0) {
+		if (ferror(f))
+			fprintf(stderr,
+					"og_loader: error reading input flows '%s': %s\n",
+					path, strerror(errno));
+		else
+			fprintf(stderr,
+					"og_loader: input flows '%s' has no header row\n",
+					path);
+		fclose(f);
+		return -1;
+	}
+	if (relevant == 0) {
+		fprintf(stderr,
+				"og_loader: %s: no recognized bench columns (dst_port, mean_pkt_len, syn_cnt, psh_cnt, ack_cnt) in header\n",
+				path);
+		fclose(f);
+		return -1;
+	}
+
+	while (fgets(line, sizeof(line), f) != NULL) {
+		int nfields;
+
+		lineno++;
+		og_strip_eol(line);
+		if (line[0] == '\0')
+			continue;
+		nfields = og_split_csv(line, fields, 64);
+		if (nfields != n_header) {
+			fprintf(stderr,
+					"og_loader: %s:%d: expected %d fields, got %d\n",
+					path, lineno, n_header, nfields);
+			fclose(f);
+			return -1;
+		}
+		for (i = 0; i < n_header; i++) {
+			long long v;
+
+			if (!is_int_col[i])
+				continue;
+			if (og_parse_ll(fields[i], &v) != 0) {
+				fprintf(stderr,
+						"og_loader: %s:%d: bad integer field '%s'\n",
+						path, lineno, fields[i]);
+				fclose(f);
+				return -1;
+			}
+			if (i == idx_dst_port) {
+				if (v < 0 || v > 65535) {
+					fprintf(stderr,
+							"og_loader: %s:%d: dst_port out of range\n",
+							path, lineno);
+					fclose(f);
+					return -1;
+				}
+				dst_port_val = v;
+				has_dst_port = 1;
+			} else if (i == idx_mean_pkt_len) {
+				mean_pkt_len_val = v;
+				has_mean_pkt_len = 1;
+			} else if (i == idx_syn_cnt) {
+				syn_cnt_val = v;
+				has_syn_cnt = 1;
+			} else if (i == idx_psh_cnt) {
+				psh_cnt_val = v;
+				has_psh_cnt = 1;
+			} else if (i == idx_ack_cnt) {
+				ack_cnt_val = v;
+				has_ack_cnt = 1;
+			}
+		}
+		found_data = 1;
+		break;
+	}
+	if (!found_data) {
+		if (ferror(f))
+			fprintf(stderr,
+					"og_loader: error reading input flows '%s': %s\n",
+					path, strerror(errno));
+		else
+			fprintf(stderr,
+					"og_loader: input flows '%s' has no data rows\n",
+					path);
+		fclose(f);
+		return -1;
+	}
+	fclose(f);
+
+	if (has_dst_port)
+		profile->dst_port = (uint16_t)dst_port_val;
+	clamped_len = has_mean_pkt_len ? mean_pkt_len_val : 54;
+	if (clamped_len < 54)
+		clamped_len = 54;
+	if (clamped_len > 1500)
+		clamped_len = 1500;
+	profile->pkt_len = (int)clamped_len;
+	if (!has_syn_cnt || syn_cnt_val > 0)
+		flags |= OG_BENCH_TCP_SYN;
+	if (!has_ack_cnt || ack_cnt_val > 0)
+		flags |= OG_BENCH_TCP_ACK;
+	if (has_psh_cnt && psh_cnt_val > 0)
+		flags |= OG_BENCH_TCP_PSH;
+	profile->tcp_flags = flags;
+	return 0;
+}
+
+/* Build a bench packet of pkt_len bytes (54..1500): Ethernet +
+ * IPv4 + TCP header, then zero padding (the TCP payload area)
+ * after the TCP header. pkt must hold at least pkt_len bytes.
+ * Checksums are computed over the actual pkt_len. */
+static void og_build_bench_packet_sized(unsigned char pkt[], size_t pkt_len,
+		uint16_t dst_port, unsigned char tcp_flags)
 {
 	unsigned char pseudo[12];
 	uint32_t sum;
 
-	memset(pkt, 0, 54);
+	if (!pkt || pkt_len < 54)
+		return;
+	memset(pkt, 0, pkt_len);
 
 	/* Ethernet: dst 00:11:22:33:44:55, src 66:77:88:99:aa:bb. */
 	pkt[0] = 0x00; pkt[1] = 0x11; pkt[2] = 0x22;
@@ -2500,7 +3138,7 @@ static void og_build_bench_packet(unsigned char pkt[54])
 	/* IPv4 header at offset 14: 10.10.1.2 -> 10.10.2.2, proto TCP. */
 	pkt[14] = 0x45;
 	pkt[15] = 0x00;
-	og_put16be(pkt + 16, 40U);
+	og_put16be(pkt + 16, (uint16_t)(pkt_len - 14U));
 	og_put16be(pkt + 18, 0x1234U);
 	og_put16be(pkt + 20, 0U);
 	pkt[22] = 64;
@@ -2511,13 +3149,13 @@ static void og_build_bench_packet(unsigned char pkt[54])
 	sum = og_csum_add(pkt + 14, 20);
 	og_put16be(pkt + 24, og_csum_fold(sum));
 
-	/* TCP header at offset 34: 49152 -> 8080, SYN|ACK, seq=ack=1. */
+	/* TCP header at offset 34: 49152 -> dst_port, tcp_flags, seq=ack=1. */
 	og_put16be(pkt + 34, 49152U);
-	og_put16be(pkt + 36, 8080U);
+	og_put16be(pkt + 36, dst_port);
 	og_put32be(pkt + 38, 1U);
 	og_put32be(pkt + 42, 1U);
 	pkt[46] = 0x50;
-	pkt[47] = 0x12;
+	pkt[47] = tcp_flags;
 	og_put16be(pkt + 48, 65535U);
 	pkt[50] = 0; pkt[51] = 0;
 	pkt[52] = 0; pkt[53] = 0;
@@ -2525,10 +3163,18 @@ static void og_build_bench_packet(unsigned char pkt[54])
 	memcpy(pseudo, pkt + 26, 8);
 	pseudo[8] = 0;
 	pseudo[9] = 6;
-	og_put16be(pseudo + 10, 20U);
+	og_put16be(pseudo + 10, (uint16_t)(pkt_len - 34U));
 	sum = og_csum_add(pseudo, sizeof(pseudo));
-	sum += og_csum_add(pkt + 34, 20);
+	sum += og_csum_add(pkt + 34, pkt_len - 34U);
 	og_put16be(pkt + 50, og_csum_fold(sum));
+}
+
+/* Legacy synthetic packet: exactly 54 bytes, port 8080,
+ * SYN|ACK, as before Phase 3. */
+static void og_build_bench_packet(unsigned char pkt[54])
+{
+	og_build_bench_packet_sized(pkt, 54, 8080U,
+								OG_BENCH_TCP_SYN | OG_BENCH_TCP_ACK);
 }
 
 static int og_cmd_bench(int argc, char **argv)
@@ -3541,6 +4187,8 @@ static int og_cmd_og_bench(int argc, char **argv)
 	const char *tier1_model_path = NULL;
 	const char *tier2_model_path = NULL;
 	const char *mode = "cascaded";
+	const char *input_flows_path = NULL;
+	struct og_bench_profile bench_profile;
 	long long repeats = OG_BENCH_DEFAULT_REPEATS;
 	long long force_ll = 0;
 	int force_set = 0;
@@ -3561,8 +4209,8 @@ static int og_cmd_og_bench(int argc, char **argv)
 	struct og_metrics before;
 	struct og_metrics after;
 	struct og_rt_config cfg;
-	unsigned char pkt[54];
-	unsigned char pkt_out[54];
+	unsigned char pkt[1500];
+	unsigned char pkt_out[1500];
 	struct bpf_test_run_opts opts;
 	struct timespec t0;
 	struct timespec t1;
@@ -3577,6 +4225,7 @@ static int og_cmd_og_bench(int argc, char **argv)
 	memset(&ld1, 0, sizeof(ld1));
 	memset(&ld2, 0, sizeof(ld2));
 	memset(&before, 0, sizeof(before));
+	og_bench_profile_default(&bench_profile);
 	memset(&after, 0, sizeof(after));
 	for (i = 0; i < OG_NUM_EXPERTS; i++)
 		tier2_counts[i] = 0;
@@ -3599,6 +4248,12 @@ static int og_cmd_og_bench(int argc, char **argv)
 				og_usage(argv[0]);
 				return 2;
 			}
+		} else if (strcmp(argv[i], "--input-flows") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			input_flows_path = argv[++i];
 		} else if (strcmp(argv[i], "--tier1-obj") == 0 ||
 			   strcmp(argv[i], "--tier1") == 0) {
 			if (i + 1 >= argc) {
@@ -3680,6 +4335,11 @@ static int og_cmd_og_bench(int argc, char **argv)
 		force_tier2 = (int)force_ll;
 	else if (strstr(mode, "tier2") != NULL || strstr(mode, "force") != NULL)
 		force_tier2 = 1;
+
+	/* Parse --input-flows before loading any BPF object. */
+	if (input_flows_path != NULL &&
+	    og_parse_input_flows_csv(input_flows_path, &bench_profile) != 0)
+		return 1;
 
 	if (tier1_model_path != NULL &&
 	    og_parse_tier1_csv(tier1_model_path, tier1_nodes,
@@ -3772,14 +4432,17 @@ static int og_cmd_og_bench(int argc, char **argv)
 		goto out;
 	}
 
-	og_build_bench_packet(pkt);
+	og_build_bench_packet_sized(pkt,
+				(size_t)bench_profile.pkt_len,
+				bench_profile.dst_port,
+				bench_profile.tcp_flags);
 
 	memset(&opts, 0, sizeof(opts));
 	opts.sz = sizeof(opts);
 	opts.data_in = pkt;
-	opts.data_size_in = sizeof(pkt);
+	opts.data_size_in = (__u32)bench_profile.pkt_len;
 	opts.data_out = pkt_out;
-	opts.data_size_out = sizeof(pkt_out);
+	opts.data_size_out = (__u32)bench_profile.pkt_len;
 	opts.repeat = 1;
 	ret = bpf_prog_test_run_opts(ld1.prog_fd, &opts);
 	if (ret != 0) {
@@ -3797,9 +4460,9 @@ static int og_cmd_og_bench(int argc, char **argv)
 	memset(&opts, 0, sizeof(opts));
 	opts.sz = sizeof(opts);
 	opts.data_in = pkt;
-	opts.data_size_in = sizeof(pkt);
+	opts.data_size_in = (__u32)bench_profile.pkt_len;
 	opts.data_out = pkt_out;
-	opts.data_size_out = sizeof(pkt_out);
+	opts.data_size_out = (__u32)bench_profile.pkt_len;
 	opts.repeat = (int)repeats;
 
 	if (clock_gettime(CLOCK_MONOTONIC, &t0) != 0) {
@@ -3849,7 +4512,7 @@ static int og_cmd_og_bench(int argc, char **argv)
 	og_print_obj_json(stdout, "tier1", &ld1);
 	printf(",");
 	og_print_obj_json(stdout, "tier2", &ld2);
-	printf(",\"lan_rx\":null,\"tier1_fast_pass\":%llu,\"tier2_execs\":%llu,\"tier1_escalate_t2\":%llu,\"tail_call_failures\":%llu,\"model_loaded\":%s}\n",
+	printf(",\"lan_rx\":null,\"tier1_fast_pass\":%llu,\"tier2_execs\":%llu,\"tier1_escalate_t2\":%llu,\"tail_call_failures\":%llu,\"model_loaded\":%s",
 	       (unsigned long long)(after.tier1_fast_pass -
 				    before.tier1_fast_pass),
 	       (unsigned long long)(after.tier2_execs - before.tier2_execs),
@@ -3858,6 +4521,12 @@ static int og_cmd_og_bench(int argc, char **argv)
 	       (unsigned long long)(after.tail_call_failures -
 				    before.tail_call_failures),
 	       model_loaded ? "true" : "false");
+	printf(",\"input_flows\":");
+	if (input_flows_path)
+		og_print_json_string(stdout, input_flows_path);
+	else
+		printf("null");
+	printf(",\"bench_pkt_len\":%d}\n", bench_profile.pkt_len);
 
 out:
 	og_unload_object(&ld2);
@@ -4119,6 +4788,8 @@ int main(int argc, char **argv)
 	if (strcmp(argv[1], "clear-flows") == 0 ||
 	    strcmp(argv[1], "og-clear-flows") == 0)
 		return og_cmd_clear_flows(argc, argv);
+	if (strcmp(argv[1], "og-clear-state") == 0)
+		return og_cmd_clear_state(argc, argv);
 	if (strcmp(argv[1], "stats") == 0)
 		return og_cmd_stats(argc, argv);
 	if (strcmp(argv[1], "og-stats") == 0)

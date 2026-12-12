@@ -7,12 +7,14 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 2 executed; Phase 3 not started.** Phase 0 governance, Phase 0.5
+> **Phase 3 executed; Phase 4 not started.** Phase 0 governance, Phase 0.5
 > WSL2 prerequisite setup, Phase 1 (`Vanilla-XDP` baseline, RQ1 Exp 1A–1E),
-> and Phase 2 (OrthoGuard-XDP two-tier data plane, lock-free bidirectional
-> middlebox, infrastructure self-defense verification Tests 2A–2F) are on
-> disk with receipts. All live runs are **WSL2 with generic/SKB XDP on
-> `veth`** — no native-XDP or line-rate claim is made (Standing Rule 9).
+> Phase 2 (OrthoGuard-XDP two-tier data plane, lock-free bidirectional
+> middlebox, infrastructure self-defense verification Tests 2A–2F), and
+> Phase 3 (cost-aware orthogonal trainer, calibrated Slowloris fix,
+> trained-model live bidirectional vs unidirectional study) are on disk
+> with receipts. All live runs are **WSL2 with generic/SKB XDP on `veth`**
+> — no native-XDP or line-rate claim is made (Standing Rule 9).
 > Design and evidence discipline:
 > [`docs/project-memory.md`](docs/project-memory.md).
 
@@ -40,9 +42,12 @@ attack_engine/                  Track B live agents: benign_traffic.py (+victim 
                                 attack_slowloris.py, attack_http_flood.py,
                                 attack_tls_c2.py, attack_lru_eviction.py
 control_plane/                  Track B: train_vanilla.py, test_quantization_parity.py,
-                                test_phase2_dataplane.py (Phase 2 parity unit test)
+                                test_phase2_dataplane.py (Phase 2 parity unit test),
+                                ortho_trainer.py, baselines.py, test_phase3_trainer.py
 experiments/run_rq1_collapse.py Track B RQ1 orchestrator (primary/root execution only)
 experiments/run_phase2_verify.py Track B Phase 2 verification suite 2A-2F (primary/root only)
+experiments/run_phase3_models.py Track B Phase 3 trainer + live 3A/3B/3C evaluation
+models/phase3/                  trained model CSVs + heldout_flows18.csv (Phase 3)
 scripts/env_probe.sh            read-only host probe (Phase 0)
 docs/project-memory.md          canonical architecture + 9 Anti-Paperware Standing Rules
 docs/receipts/                  evidence receipts (see below)
@@ -69,6 +74,10 @@ and `/tmp/og_testbed/`; only the two RQ1 receipts are committed evidence.
 | `docs/receipts/phase2-dataplane-verify.json` | Phase 2 full structured receipt (Tests 2A–2F benches, counters, dumps-derived fields, teardown) |
 | `docs/receipts/phase2-dataplane-summary.txt` | Phase 2 human-readable summary + definitions + Rule 9 disclaimer |
 | `docs/receipts/phase2-parity-check.txt` | Phase 2 unit parity test output (500 rows vs `c_og_eval` + empty-field rejection) |
+| `docs/receipts/phase3-build-check.txt` | Phase 3 raw `make clean && make all` output |
+| `docs/receipts/phase3-parity-check.txt` | Phase 3 standalone parity re-check (unit tests + 7754 held-out rows x4 models) |
+| `docs/receipts/phase3-models-eval.json` | Phase 3 full structured receipt (3A/3B/3C sessions, models, parity, teardown) |
+| `docs/receipts/phase3-models-summary.txt` | Phase 3 human-readable summary + definitions + Rule 9 disclaimer |
 
 From the Phase 0.5 receipt: clang/LLVM 18.1.3, libbpf 1.3.0
 (`pkg-config`), `/usr/include/bpf/bpf_helpers.h`, nginx 1.24.0, ethtool 6.7,
@@ -204,6 +213,64 @@ iteration log; failure falls through to XDP_PASS, prog_array is wired
 before attach); Tier-2 test trees have 10 node levels (9 edges, leaves
 at visit 10) inside the 10-visit bound.
 
+## Phase 3 trained-model evaluation (Exp 3A/3B/3C)
+
+All numbers from `docs/receipts/phase3-models-summary.txt` / `.json`
+(l leak-free live capture -> train -> parity -> live eval; models in
+`models/phase3/`). Detection/FPR are latched lifetime rates.
+
+- **Exp 3A saturation (undefended):** clean probe success 1.0000;
+  replenishing Slowloris (160 maintained conns) baseline and evasive
+  both drive probe success to **0.0000** (`below_025 = True`) against
+  nginx fixed at `worker_connections 64` / `client_header_timeout 15s`.
+- **Parity:** unit tests pass (cost-weighted root feature 17 vs flat
+  root 2; robust root [3,1000] vs clean [3,900]); held-out parity
+  **7754 rows, 0 mismatches** for og_bidir, og_unidir, vanilla and
+  advtrain (`phase3-parity-check.txt`). Models: vanilla depth6/15
+  nodes (train acc 1.0), advtrain depth8/43 nodes (9748 augmented,
+  orig acc 0.9997), og_bidir tier1 7 nodes + experts [35,19,71]
+  (cascade train acc 0.9555), og_unidir experts [35,19,25] (0.9996),
+  costaware_static 15 nodes. Train rows benign 2999 / attack 4874
+  (slowloris replenishment flows dominate attack rows: 4509).
+- **Exp 3B trade-off (trained bidir models):** cascaded offload
+  normal 0.5724 / 3g 0.8735, clean FPR latched 0.5210 / 0.3613;
+  tier2-always-on offload 0.5782 / 0.8602, FPR 0.5417 / 0.4369
+  (offload includes sub-threshold fast-pass packets, hence
+  always-on offload is not ~0 — see Definitions in receipt).
+  Bench kernel medians (100k, 5 trials): vanilla 70, advtrain 75,
+  og_fast 164, og_slow 155 ns/pkt — with trained tier1 the bench
+  packet escalates in both modes (99998 tier2 execs), so og_fast
+  includes tier1 evaluation on top of tier2 (cf. Phase 2 single-leaf
+  fast-path 50 ns in Test 2A).
+- **Exp 3C clean FPR (latched):** Vanilla normal 0.0042 / 3g 0.0000;
+  AdvTrain 0.2105 / 0.1923; OrthoGuard-Unidir 0.0119 / 0.0051;
+  OrthoGuard-Bidir 0.5584 / 0.3566.
+- **Exp 3C baseline attacks (detection / ASR / F1):** Slowloris —
+  Vanilla 1.0000/1.0000/0.9858 (probe 0.0000), AdvTrain
+  0.9903/0.5714/0.9856 (probe 0.4286), Unidir 1.0000/1.0000/0.9898
+  (probe 0.0000), Bidir 0.9671/0.0667/0.5781 (probe 0.9333).
+  HTTP Flood — Vanilla 0.3846/0.5000/0.3061, AdvTrain
+  0.3333/0.5000/0.3429, Unidir 0.4333/0.5000/0.4643, Bidir
+  0.5278/0.5000/0.0446 (baseline flood ASR cells are 24 sent /
+  12 completed timeout-dominated counts in all four defenses).
+  TLS C2 — Vanilla 1.0000/1.0000/0.9109 (226 delivered), AdvTrain
+  0.5000/0.0000/0.3000 (0 delivered), Unidir 1.0000/1.0000/0.9724
+  (229), Bidir 1.0000/1.0000/0.3619 (226).
+- **Exp 3C evasive attacks (detection / ASR / F1):** Slowloris —
+  Vanilla 0.0961/1.0000/0.1752 (probe 0.0000), AdvTrain
+  0.9372/1.0000/0.9591 (probe 0.0000), Unidir 0.0001/0.9333/0.0003
+  (probe 0.0667), Bidir 0.6456/1.0000/0.5134 (probe 0.0000).
+  HTTP Flood — Vanilla 0.0308/1.0000/0.0360, AdvTrain
+  0.3571/0.5000/0.3797, Unidir 0.0000/1.0000/0.0000, Bidir
+  0.5161/0.9983/0.0379. TLS C2 — Vanilla 0.0385/1.0000/0.0559
+  (131 delivered), AdvTrain 0.5000/0.0000/0.3000 (0), Unidir
+  0.0385/0.9712/0.0661 (101), Bidir 0.7282/0.9806/0.1538 (101).
+  Read with the Honesty caveats: Bidir F1s are depressed by its
+  large clean-FP pool; Unidir collapses on evasive traffic;
+  Bidir retains the strongest evasive detection at severe clean cost.
+- **Teardown verification:** recorded pids all dead, 0 `og_*` netns,
+  no `/sys/fs/bpf/og_phase1`, 0 C2 procs, 0 host testbed-port listeners.
+
 ## Honesty Lists
 
 ### Verified
@@ -245,6 +312,15 @@ at visit 10) inside the 10-visit bound.
 - Vanilla-XDP and OrthoGuard now expose latched lifetime counters
   (`unique_flows_eval`, `unique_flows_flagged`, `flow_flag_latched`);
   Phase 1 receipt detection definitions remain as recorded there.
+- Phase 3 build is warning-clean (`phase3-build-check.txt`); Exp 3A
+  saturation holds in both modes (probe 0.0000 vs clean 1.0000);
+  standalone parity re-check is 7754 rows / 0 mismatches for all
+  four trained models (`phase3-parity-check.txt`); every Exp 3B/3C
+  number above matches `phase3-models-summary.txt` / `.json`
+  (status = success), including latched FPR/detection, ASR, F1,
+  victim-impact probe/C2 fields, and all-zero teardown verification.
+- Trained model CSVs and the held-out capture are committed under
+  `models/phase3/` as the Phase 3 evidence artifacts.
 
 ### Unverified-or-Mock
 
@@ -283,21 +359,33 @@ at visit 10) inside the 10-visit bound.
   admission alone. 2F is a genuine negative: 200-conn baseline
   slowloris held only ~119 nginx connections (<128) and expired at
   the ~12 s header timeout, so the probe never starved (1.0000);
-  Phase 3 slowloris design must rotate fresh connections or otherwise
-  sustain saturation rather than assume conns>128 suffices.
+  Phase 3 fixes exactly this via the replenishing selector manager +
+  nginx `worker_connections 64` (Exp 3A probe 0.0000 in both modes).
 - `tail_call_failures` reads 0 by construction: the verifier poisons
   registers after `bpf_tail_call` on this kernel (R0 !read_ok at the
   ret test), so the post-call increment was removed; a tail-call
   failure falls through to XDP_PASS. CMS values are `__u32` (BPF
   atomics are 32/64-bit only; 60000 cap preserved).
+- Phase 3 trained-model quality caveats (measured, not hidden):
+  replenishing-slowloris capture flows dominate attack training rows
+  (4509 of 4874), and the trained OrthoGuard-Bidir clean FPR is poor
+  (0.5584 normal / 0.3566 3g latched) while Unidir is clean
+  (0.0119 / 0.0051) — bidir srv features + class imbalance skew the
+  bidir consensus. Exp 3B offload counts sub-threshold fast-pass
+  packets per the receipt formula (hence always-on offload is not
+  ~0), and the og_fast bench packet escalates to Tier-2 even in
+  fast mode with trained tier1 (99998 tier2 execs), so og_fast
+  164 ns vs og_slow 155 ns includes tier1 evaluation overhead.
+  Baseline-flood ASR 0.5000 cells are 24 sent / 12 completed
+  timeout-dominated small counts (see receipt raw agent metrics).
 
 ### Not-done-or-Blocked
 
-- Phase 3+ (trained Tier-1/Tier-2 models on live captures, EoT adaptive
-  attacker against flow-sticky MTD, continual-learning poisoning with
-  label-noise sweeps and canary rollback, bidirectional enforcement
-  evaluation): **not started**. Phase 2 verified the data-plane mechanisms
-  with deterministic test models only.
+- Phase 4+ (EoT adaptive attacker against flow-sticky MTD,
+  continual-learning poisoning with label-noise sweeps and canary
+  rollback, class-balanced retraining to repair the bidir clean-FPR /
+  slowloris-dominated training imbalance measured in Phase 3,
+  bidirectional enforcement evaluation): **not started**.
 - Still missing on this host (per Phase 0.5 receipt): `bpftool` (not
   required by design), `wrk`/`hey` load generators, `perf`, `scapy`,
   `bcc`, LaTeX toolchain. Phase 1 agents therefore use stdlib socket code

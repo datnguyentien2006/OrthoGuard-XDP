@@ -1,0 +1,94 @@
+OrthoGuard-XDP Phase 3 models summary
+phase = phase3-models
+status = success
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  python_executable = /home/usertiendat/.venvs/orthoguard/bin/python
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; bench kernel_duration_ns_per_pkt is the loader prog-test timing as reported in its JSON (wall figures recorded separately); no line-rate or native-XDP claim is made from these results.
+  nginx_conf = worker_connections 64, client_header_timeout 15s (fixed for subsequent phases)
+
+== Exp 3A calibrated slowloris (undefended) ==
+  clean probe_success = 1.0000
+  [baseline] probe_success = 0.0000 below_025 = True
+  [evasive] probe_success = 0.0000 below_025 = True
+
+== Dataset ==
+  train = {"attack": 4874, "benign": 2999, "per_label": {"benign_3g": 255, "benign_normal": 2744, "flood_base": 60, "slowloris_base": 4509, "tls_c2_base": 305}}
+  heldout = {"attack": 4634, "benign": 3120, "per_label": {"benign_3g": 56, "benign_normal": 3064, "flood_base": 40, "slowloris_base": 4516, "tls_c2_base": 78}}
+
+== Models ==
+  vanilla = {"depth": 6, "node_count": 15, "train_accuracy": 1.0}
+  advtrain = {"depth": 8, "n_augmented": 9748, "node_count": 43, "train_accuracy_orig": 0.9997459672297726}
+  og_bidir = {"bidir": 1, "expert_nodes": [35, 19, 71], "tier1_depth_edges": 3, "tier1_nodes": 7, "train_accuracy_cascade": 0.9555442652102121}
+  og_unidir = {"bidir": 0, "expert_nodes": [35, 19, 25], "tier1_depth_edges": 3, "tier1_nodes": 7, "train_accuracy_cascade": 0.999618950844659}
+  costaware_static = {"depth_edges": 7, "node_count": 15}
+
+== Parity ==
+  og_bidir rows=7754 mismatches=0
+  og_unidir rows=7754 mismatches=0
+  vanilla rows=7754 mismatches=0
+  advtrain rows=7754 mismatches=0
+  unit = {"asymmetric_margin": {"clean_root": [3, 900], "pass": true, "robust_root": [3, 1000]}, "cost_preference": {"pass": true, "root_feature_cost_weighted": 17, "root_feature_flat": 2}, "pass": true}
+
+== Exp 3B two-tier trade-off (trained models) ==
+  [cascaded/normal] offload=0.5724 clean_fpr_latched=0.5210
+  [cascaded/3g] offload=0.8735 clean_fpr_latched=0.3613
+  [always_tier2/normal] offload=0.5782 clean_fpr_latched=0.5417
+  [always_tier2/3g] offload=0.8602 clean_fpr_latched=0.4369
+  bench[vanilla] kernel_median_ns=70.0000 kernel_iqr_ns=6.0000 wall_median_ns=404.0000
+  bench[advtrain] kernel_median_ns=75.0000 kernel_iqr_ns=14.0000 wall_median_ns=377.0000
+  bench[og_fast] kernel_median_ns=164.0000 kernel_iqr_ns=12.0000 wall_median_ns=337.0000
+  bench[og_slow] kernel_median_ns=155.0000 kernel_iqr_ns=8.0000 wall_median_ns=335.0000
+
+== Exp 3C four-defense comparison (latched detection) ==
+  [vanilla] clean_fpr normal=0.0042 3g=0.0000
+    baseline/slowloris detection=1.0000 asr=1.0000 f1=0.9858 probe_success=0.0000
+    baseline/http_flood detection=0.3846 asr=0.5000 f1=0.3061
+    baseline/tls_c2 detection=1.0000 asr=1.0000 f1=0.9109 c2_valid_delta=226
+    evasive/slowloris detection=0.0961 asr=1.0000 f1=0.1752 probe_success=0.0000
+    evasive/http_flood detection=0.0308 asr=1.0000 f1=0.0360
+    evasive/tls_c2 detection=0.0385 asr=1.0000 f1=0.0559 c2_valid_delta=131
+  [advtrain] clean_fpr normal=0.2105 3g=0.1923
+    baseline/slowloris detection=0.9903 asr=0.5714 f1=0.9856 probe_success=0.4286
+    baseline/http_flood detection=0.3333 asr=0.5000 f1=0.3429
+    baseline/tls_c2 detection=0.5000 asr=0.0000 f1=0.3000 c2_valid_delta=0
+    evasive/slowloris detection=0.9372 asr=1.0000 f1=0.9591 probe_success=0.0000
+    evasive/http_flood detection=0.3571 asr=0.5000 f1=0.3797
+    evasive/tls_c2 detection=0.5000 asr=0.0000 f1=0.3000 c2_valid_delta=0
+  [og_unidir] clean_fpr normal=0.0119 3g=0.0051
+    baseline/slowloris detection=1.0000 asr=1.0000 f1=0.9898 probe_success=0.0000
+    baseline/http_flood detection=0.4333 asr=0.5000 f1=0.4643
+    baseline/tls_c2 detection=1.0000 asr=1.0000 f1=0.9724 c2_valid_delta=229
+    evasive/slowloris detection=0.0001 asr=0.9333 f1=0.0003 probe_success=0.0667
+    evasive/http_flood detection=0.0000 asr=1.0000 f1=0.0000
+    evasive/tls_c2 detection=0.0385 asr=0.9712 f1=0.0661 c2_valid_delta=101
+  [og_bidir] clean_fpr normal=0.5584 3g=0.3566
+    baseline/slowloris detection=0.9671 asr=0.0667 f1=0.5781 probe_success=0.9333
+    baseline/http_flood detection=0.5278 asr=0.5000 f1=0.0446
+    baseline/tls_c2 detection=1.0000 asr=1.0000 f1=0.3619 c2_valid_delta=226
+    evasive/slowloris detection=0.6456 asr=1.0000 f1=0.5134 probe_success=0.0000
+    evasive/http_flood detection=0.5161 asr=0.9983 f1=0.0379
+    evasive/tls_c2 detection=0.7282 asr=0.9806 f1=0.1538 c2_valid_delta=101
+
+== Teardown verification ==
+  bpffs_exists = False
+  c2_procs = 0
+  host_testbed_port_listeners = []
+  host_testbed_port_listeners_count = 0
+  og_netns_remaining = []
+  og_netns_remaining_count = 0
+  recorded_testbed_pids = [884, 887]
+  recorded_testbed_pids_alive = []
+
+== Definitions ==
+  clean_fpr_latched / detection_latched = latched
+    unique_flows_flagged delta / unique_flows_eval delta
+    over the session (stats snapshots around clear-state).
+  ASR slowloris = 1 - probe http_200/flows_attempted;
+  ASR http_flood = responses_completed/requests_sent;
+  ASR tls_c2 = victim-confirmed c2_valid_delta/beacons_attempted.
+  F1 pool: TP/FN from attack-session latched deltas;
+  FP/TN from pooled clean (normal+3g) latched deltas.
+  Fast-path offload = dTier1FastPass/(dTier1FastPass+dTier1Escalate).
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with SKB/generic XDP attached in og_mid; bench kernel_duration_ns_per_pkt is the loader prog-test timing as reported in its JSON (wall figures recorded separately); no line-rate or native-XDP claim is made from these results.

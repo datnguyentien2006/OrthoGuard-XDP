@@ -1,0 +1,4 @@
+===== phase3-parity-check: control_plane/test_phase3_trainer.py --mode all (WSL2 root) =====
+Sat Dec 12 07:56:12 +07 2026
+{"parity": {"advtrain": {"c_rc": 0, "mismatches": 0, "rows": 7754}, "og_bidir": {"c_rc": 0, "mismatches": 0, "rows": 7754}, "og_unidir": {"c_rc": 0, "mismatches": 0, "rows": 7754}, "vanilla": {"c_rc": 0, "mismatches": 0, "rows": 7754}}, "unit": {"asymmetric_margin": {"clean_root": [3, 900], "pass": true, "robust_root": [3, 1000]}, "cost_preference": {"pass": true, "root_feature_cost_weighted": 17, "root_feature_flat": 2}, "node_budget": {"node_count": 3, "pass": true}, "pass": true}}
+PARITY_CHECK_DONE
