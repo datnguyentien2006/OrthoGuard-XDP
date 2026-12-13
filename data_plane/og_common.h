@@ -802,6 +802,46 @@ static inline __attribute__((always_inline)) __u32 og_inject_tcp_rst_inplace(
 	return 1;
 }
 
+/*
+ * Single mitigation-policy point (Phase 7D-1 K1), used identically
+ * by tier1 and tier2 to resolve the effective OG_ACT_* action for
+ * a flow from the live runtime config; callers must not re-derive
+ * the TLS-port / TCP / UDP selection locally (that divergence was
+ * the leak: tier1's clear-attack fast-drop and latched quarantine
+ * action ignored the configured port policy, silently dropping
+ * flows whose configured action is soft rate limiting, shadow or
+ * pass).
+ *
+ * Byte-order contract: key->dst_port and
+ * cfg->tls_shared_port_be are both __be16 values as-on-wire (the
+ * key port is copied verbatim from the packet header; the loader
+ * stores htons(port) in tls_shared_port_be), so a direct ==
+ * comparison is correct -- neither side is ever host-ordered here.
+ * tls_shared_port_be == 0 disables the TLS override entirely (no
+ * port matches, not even dst_port 0).
+ *
+ * proto is the IP protocol number (key->proto == 6 is TCP;
+ * OG_IPPROTO_TCP is not defined in this header, which is also
+ * compiled into userspace, so the literal is used): TCP to the
+ * configured TLS shared port yields cfg->tls_port_action, other
+ * TCP yields cfg->tcp_mitigation_action, and UDP/other protocols
+ * always yield OG_ACT_HARD_DROP. A NULL cfg or key fails closed
+ * to OG_ACT_HARD_DROP rather than passing traffic unexamined.
+ */
+static inline __attribute__((always_inline)) __u32 og_select_action(
+	const struct og_rt_config *cfg, const struct og_flow_key *key)
+{
+	if (!cfg || !key)
+		return (__u32)OG_ACT_HARD_DROP;
+	if (key->proto == 6) { /* OG_IPPROTO_TCP */
+		if (cfg->tls_shared_port_be != 0 &&
+		    key->dst_port == cfg->tls_shared_port_be)
+			return cfg->tls_port_action;
+		return cfg->tcp_mitigation_action;
+	}
+	return (__u32)OG_ACT_HARD_DROP;
+}
+
 static inline __attribute__((always_inline)) __u32 og_hash_mix_word(__u32 h,
 								    __u32 w)
 {

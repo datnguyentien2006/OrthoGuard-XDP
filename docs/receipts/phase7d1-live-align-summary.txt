@@ -1,0 +1,137 @@
+OrthoGuard-XDP Phase 7D-1 live alignment summary
+receipt: docs/receipts/phase7d1-live-align.json
+
+summary:
+  summary.captures_complete = True
+  summary.disjoint_pass = True
+  summary.exit_code_basis = exit 0 iff captures complete AND disjoint pass AND parity 0 mismatches AND 7D1-2 rst==0 AND 7D1-4 OG-Bidir epoch>=1 (no setup_error) AND offline og_bidir FPR<=0.05 AND defended-OG probe>=0.8 (scope in criteria) AND live sections recorded; soft_rl_throttled>0 is recorded only (in_exit_gate=false)
+  summary.fpr_criterion_pass = True
+  summary.fpr_og_bidir_full_denominator = 0.008321445553970519
+  summary.live_recorded_complete = True
+  summary.live_sections.check_7d1_1 = True
+  summary.live_sections.check_7d1_2 = True
+  summary.live_sections.check_7d1_3 = True
+  summary.live_sections.check_7d1_4 = True
+  summary.mimicry_og_bidir_criterion_pass = True
+  summary.parity_pass = True
+  summary.parity_total_mismatches = 0
+  summary.pins_gone_after_detach = True
+  summary.probe_criterion_pass = True
+  summary.rst_zero_criterion_pass = True
+  summary.rule9_disclaimer = Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.
+  summary.runtime_s = 1448.295
+  summary.status = complete
+
+criteria:
+  criteria.check_7d1_2_rst_eq_0.pass = True
+  criteria.check_7d1_2_rst_eq_0.value = 0
+  criteria.check_7d1_2_soft_gt0_recorded.in_exit_gate = False
+  criteria.check_7d1_2_soft_gt0_recorded.note = recorded measurement per brief section C; not in the section-F exit gate list
+  criteria.check_7d1_2_soft_gt0_recorded.pass = True
+  criteria.check_7d1_2_soft_gt0_recorded.value = 23
+  criteria.check_7d1_4_mimicry_og_bidir_epoch_ge1_no_setup_error.pass = True
+  criteria.check_7d1_4_mimicry_og_bidir_epoch_ge1_no_setup_error.value = 1
+  criteria.live_sections_recorded.check_7d1_1 = True
+  criteria.live_sections_recorded.check_7d1_2 = True
+  criteria.live_sections_recorded.check_7d1_3 = True
+  criteria.live_sections_recorded.check_7d1_4 = True
+  criteria.live_sections_recorded.pass = True
+  criteria.offline_og_bidir_fpr_le_0p05.pass = True
+  criteria.offline_og_bidir_fpr_le_0p05.threshold = 0.05
+  criteria.offline_og_bidir_fpr_le_0p05.value = 0.008321445553970519
+  criteria.probe_ge_0p8_defended_og_models.pass = True
+  criteria.probe_ge_0p8_defended_og_models.scope = OG-NoMTD + OG-Bidir RESCUE probes (slowloris+rudy) only (spec 7D1-2 gate); EoT/compound probe_success values are recorded diagnostics, not gates; Vanilla/AdvTrain values are recorded comparison data
+  criteria.probe_ge_0p8_defended_og_models.threshold = 0.8
+  criteria.probe_ge_0p8_defended_og_models.values.eot.og_bidir.B2 = 0.875
+  criteria.probe_ge_0p8_defended_og_models.values.eot.og_bidir.B4 = 0.5454545454545454
+  criteria.probe_ge_0p8_defended_og_models.values.eot_compound.og_bidir = 0.75
+  criteria.probe_ge_0p8_defended_og_models.values.rescue.og_bidir.rudy = 0.9130434782608695
+  criteria.probe_ge_0p8_defended_og_models.values.rescue.og_bidir.slowloris = 1.0
+  criteria.probe_ge_0p8_defended_og_models.values.rescue.og_nomtd.rudy = 0.9130434782608695
+  criteria.probe_ge_0p8_defended_og_models.values.rescue.og_nomtd.slowloris = 0.9565217391304348
+
+capture:
+  capture.complete = True
+  capture.disjoint.error = None
+  capture.disjoint.note = assert_disjoint_flow_splits runs on (window_id, 5-tuple) instance keys; split_key_overlaps above are raw 5-tuple overlaps from ephemeral port reuse across separate capture windows, reported as-is
+  capture.disjoint.pass = True
+  capture.disjoint.seeds.cal = 224737
+  capture.disjoint.seeds.chaos = 611953
+  capture.disjoint.seeds.eval = 479909
+  capture.disjoint.seeds.golden = 350377
+  capture.disjoint.seeds.train = 104729
+  capture.split_key_overlaps.cal/eval = 708
+  capture.split_key_overlaps.cal/golden = 689
+  capture.split_key_overlaps.golden/eval = 652
+  capture.split_key_overlaps.train/cal = 704
+  capture.split_key_overlaps.train/eval = 683
+  capture.split_key_overlaps.train/golden = 737
+  capture.status = complete
+  capture.windows_ok = 37
+  capture.windows_total = 37
+
+parity:
+  pass=True total_mismatches=0 vectors_per_model=1000
+
+offline_eval (full-denominator fpr / recall):
+  advtrain fpr=0.0017 f1=0.9988 recall=0.9981 n=19639
+  costaware_static fpr=0.0057 f1=0.9912 recall=0.9840 n=19639
+  og_bidir fpr=0.0083 f1=0.9915 recall=0.9853 n=19639
+  og_nomtd fpr=0.0024 f1=0.9937 recall=0.9881 n=19639
+  og_unidir fpr=0.0105 f1=0.9832 recall=0.9697 n=19639
+  vanilla fpr=0.0000 f1=0.9983 recall=0.9967 n=19639
+
+check_7d1_1 live benign + bench:
+  advtrain status=attached recorded_complete=True
+    benign chaos_noise completion=1.0 p95_ms=50.1580060008564 live_fpr_proxy=0.11469534050179211 offload=0.9759922850472034
+    benign chunked_upload completion=1.0 p95_ms=327.3502660013037 live_fpr_proxy=0.9213483146067416 offload=0.715999261856431
+    benign flash completion=1.0 p95_ms=50.27838400019391 live_fpr_proxy=0.021822849807445442 offload=0.9804580532735873
+    benign http2 completion=0.3324396782841823 p95_ms=5.789 live_fpr_proxy=0.987794245858762 offload=0.7053064079027888
+    benign normal completion=1.0 p95_ms=97.30684399983147 live_fpr_proxy=0.6326530612244898 offload=0.9761343062489714
+    benign sse completion=1.0 p95_ms=6386.017116999938 live_fpr_proxy=0.47368421052631576 offload=0.8413461538461539
+  og_bidir status=attached recorded_complete=True
+    benign chaos_noise completion=0.9714795008912656 p95_ms=224.19132200047898 live_fpr_proxy=0.0 offload=0.01463860933211345
+    benign chunked_upload completion=0.9482758620689655 p95_ms=323.9145269999426 live_fpr_proxy=0.0 offload=0.0
+    benign flash completion=0.9949802796701327 p95_ms=129.8038720015029 live_fpr_proxy=0.0 offload=0.017867638415422594
+    benign http2 completion=0.3327556325823224 p95_ms=4.699 live_fpr_proxy=0.0 offload=0.4135246898564826
+    benign normal completion=0.9941634241245136 p95_ms=99.2769419990509 live_fpr_proxy=0.0 offload=0.019218025182239893
+    benign sse completion=1.0 p95_ms=6230.369597999015 live_fpr_proxy=0.0 offload=0.0
+  vanilla status=attached recorded_complete=True
+    benign chaos_noise completion=1.0 p95_ms=2.1147210009075934 live_fpr_proxy=0.0 offload=0.9999745682968388
+    benign chunked_upload completion=0.991869918699187 p95_ms=326.18540600014967 live_fpr_proxy=0.8133333333333334 offload=0.720946416144746
+    benign flash completion=1.0 p95_ms=1.9344680003996473 live_fpr_proxy=0.0 offload=0.9999504818119695
+    benign http2 completion=0.33210332103321033 p95_ms=23.489 live_fpr_proxy=0.004700352526439483 offload=0.996583299166325
+    benign normal completion=1.0 p95_ms=1.8462219995853957 live_fpr_proxy=0.0 offload=1.0
+    benign sse completion=1.0 p95_ms=6213.6538670001755 live_fpr_proxy=0.0 offload=0.9492753623188406
+  bench og_fast seed_row_found=True tier2_execs_median=52.0 duration_ns_per_pkt=188.0
+  bench og_slow seed_row_found=True tier2_execs_median=100000.0 duration_ns_per_pkt=368.0
+  bench vanilla seed_row_found=None tier2_execs_median=None duration_ns_per_pkt=222
+  bench noop seed_row_found=None tier2_execs_median=None duration_ns_per_pkt=405
+
+check_7d1_2 (8443 zero-RST + rescue):
+  8443 rst_delta=0 soft_delta=23 curl200=6/6 sse_frames=4
+  rescue advtrain rudy probe_success=0.17391304347826086 rst_delta=0 ss_max=60
+  rescue advtrain slowloris probe_success=0.43478260869565216 rst_delta=0 ss_max=60
+  rescue og_bidir rudy probe_success=0.9130434782608695 rst_delta=66 ss_max=60
+  rescue og_bidir slowloris probe_success=1.0 rst_delta=68 ss_max=56
+  rescue og_nomtd rudy probe_success=0.9130434782608695 rst_delta=59 ss_max=60
+  rescue og_nomtd slowloris probe_success=0.9565217391304348 rst_delta=70 ss_max=60
+  rescue vanilla rudy probe_success=0.43478260869565216 rst_delta=0 ss_max=60
+  rescue vanilla slowloris probe_success=0.43478260869565216 rst_delta=0 ss_max=60
+
+check_7d1_3 (EoT head-to-head):
+  eot advtrain B2 probe_success=0.35714285714285715 escape_rate=0.8835341365461847 live_delivered_or_asr=None
+  eot advtrain B4 probe_success=0.16666666666666666 escape_rate=0.71107544141252 live_delivered_or_asr=None
+  eot og_bidir B2 probe_success=0.875 escape_rate=1.0 live_delivered_or_asr=None
+  eot og_bidir B4 probe_success=0.5454545454545454 escape_rate=1.0 live_delivered_or_asr=None
+  eot og_nomtd B2 probe_success=0.8125 escape_rate=1.0 live_delivered_or_asr=None
+  eot og_nomtd B4 probe_success=0.2727272727272727 escape_rate=1.0 live_delivered_or_asr=None
+  eot vanilla B2 probe_success=0.09090909090909091 escape_rate=0.906084656084656 live_delivered_or_asr=None
+  eot vanilla B4 probe_success=0.125 escape_rate=0.8975903614457832 live_delivered_or_asr=None
+  compound probe_success=0.75 unsol_ack=37751 syn_stateless=396 flow_creates=396
+
+check_7d1_4 (mimicry fixed):
+  og_bidir epoch_id=1 outcome=eof criterion_pass=True
+  vanilla epoch_id=3 outcome=data criterion_pass=True
+
+Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.

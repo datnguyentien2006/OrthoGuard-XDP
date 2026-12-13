@@ -1014,6 +1014,21 @@ int orthoguard_tier1(struct xdp_md *ctx)
 	if (st->ever_flagged) {
 		__u32 act = st->action_taken;
 
+		/* Phase 7D-1 (K1): for TCP flows to the configured TLS
+		 * shared port, the CURRENT configured tls_port_action
+		 * overrides the latched action_taken (which may predate
+		 * the config, e.g. a hard-drop/teardown latched before
+		 * the TLS port policy was set). og_select_action applies
+		 * the same byte-ordered compare. Soft-bucket fields
+		 * (soft_rl_*) are untouched: a SOFT override simply runs
+		 * the bucket branch below and never retroactively RSTs,
+		 * even if teardown_rst_sent latched under the old policy.
+		 * Non-TLS flows keep the latched action exactly
+		 * (including the 0 -> hard-drop resolution further down). */
+		if (is_tcp && cfg->tls_shared_port_be != 0 &&
+		    key.dst_port == cfg->tls_shared_port_be)
+			act = og_select_action(cfg, &key);
+
 		if (act == OG_ACT_ACTIVE_TEARDOWN && st->teardown_rst_sent)
 			return XDP_DROP;
 
@@ -1237,6 +1252,35 @@ int orthoguard_tier1(struct xdp_md *ctx)
 		}
 
 		if (decision == OG_LEAF_CLEAR_ATTACK) {
+			__u32 eff_act = og_select_action(cfg, &key);
+
+			/* Phase 7D-1 (K1): resolve the CURRENT configured
+			 * action before latching/fast-dropping. ACTIVE and
+			 * HARD_DROP keep the historical behaviour below
+			 * (latch ever_flagged + promote + fast-drop in
+			 * enforce mode; for ACTIVE the drop is a fast-drop,
+			 * not an in-path RST -- the quarantine branch emits
+			 * the RST on a later packet). SOFT_RATE_LIMIT must
+			 * NOT latch ever_flagged or fast-drop here -- that
+			 * was teardown-equivalent for TLS-port flows
+			 * configured soft -- so escalate uncertain to tier2,
+			 * which applies the per-flow soft bucket. SHADOW/PASS
+			 * likewise escalate (tier2 shadow/passthrough passes
+			 * the packet). Unknown values fail closed via the
+			 * latched fast-drop path below. */
+			if (eff_act == (__u32)OG_ACT_SOFT_RATE_LIMIT ||
+			    eff_act == (__u32)OG_ACT_SHADOW_ALERT ||
+			    eff_act == (__u32)OG_ACT_PASS) {
+				st->tier_state =
+					OG_TIER_STATE_SUSPECT_ESCALATED;
+				if (bpf_map_update_elem(&suspect_flow_map, &key, st,
+							BPF_ANY) == 0 &&
+				    met)
+					met->suspect_promotions++;
+				return og_escalate_to_tier2(ctx, met, &key, feat, st, bank,
+							    OG_TIER1_REASON_UNCERTAIN,
+							    pkt_len, ts, 0);
+			}
 			if (!st->ever_flagged) {
 				st->ever_flagged = 1;
 				if (met)

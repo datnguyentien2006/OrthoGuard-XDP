@@ -37,6 +37,17 @@
  *     og_metrics_map / egress_reply_map instances. Pinned program
  *     filenames under <pin_dir>: "xdp_link" (tier1 prog, legacy
  *     name) and "orthoguard_egress_tc" (egress TC prog).
+ *   og-attach-vanilla-host <iface> <vanilla_obj> <egress_obj> <pin_dir>
+ *             [--enforce 0|1] [--bidir 0|1] [--min-pkts N]
+ *             [--victim-ip A.B.C.D] [--frag-policy 0|1|2]
+ *             [--lan-drop-pct 0..100] [--model model.csv]
+ *             [v2 knobs as og-attach-host] [--netns name-or-path]
+ *     Phase 7D-1 v2 vanilla single-host attach: vanilla XDP ingress
+ *     on <iface> plus the same TC egress program on the same iface,
+ *     sharing the pinned flow_table / og_config_map /
+ *     og_metrics_map / vanilla_nodes / egress_reply_map instances.
+ *     The vanilla model is the legacy 16-byte dt_node CSV loaded
+ *     into vanilla_nodes. og-detach-host removes this attach too.
  *   og-detach-host <iface> <pin_dir> [--netns name-or-path]
  *     Tolerant/idempotent v2 host detach: TC detach (prog fd from
  *     the "orthoguard_egress_tc" pin) + TC hook destroy, XDP detach
@@ -152,6 +163,13 @@ static const char *const og_map_names[] = {
 	"tree_nodes",
 	"config_map",
 	"metrics_map",
+	/* Phase 7D-1 v2 vanilla maps, pinned by legacy attach when the
+	 * object defines them (absent names are skipped, so pre-v2
+	 * objects and the noop object are unaffected). */
+	"vanilla_nodes",
+	"og_config_map",
+	"og_metrics_map",
+	"egress_reply_map",
 };
 
 /* Phase 2 maps pinned by og-attach from the tier1 object, plus the
@@ -216,10 +234,27 @@ static const char *const og_egress_shared_map_names[] = {
 	NULL,
 };
 
+/* Phase 7D-1 (K2): maps pinned by og-attach-vanilla-host from the
+ * vanilla object. flow_table / og_config_map / og_metrics_map and
+ * egress_reply_map carry the v2 shared layouts (the last three are
+ * the same instances the egress TC program reuses); vanilla_nodes
+ * is the 512-entry ARRAY of legacy 16-byte dt_node values. Absent
+ * names are skipped by the pin loop (og_config_map is then caught
+ * at config-write time). */
+static const char *const og_vanilla_pin_map_names[] = {
+	"flow_table",
+	"og_config_map",
+	"og_metrics_map",
+	"vanilla_nodes",
+	"egress_reply_map",
+	NULL,
+};
+
 /* Every pin name og-detach is allowed to unlink (known names only). */
 static const char *const og_all_pin_names[] = {
 	"flow_table",
 	"tree_nodes",
+	"vanilla_nodes",
 	"config_map",
 	"metrics_map",
 	"suspect_flow_map",
@@ -340,6 +375,7 @@ static void og_usage(const char *prog)
 		"  %s og-attach <wan> <lan|-> <tier1_obj> <tier2_obj> <lan_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1] [--force-t2 0|1] [--capture-horizons 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100] [--tier1-model csv] [--tier2-model csv] [--netns name-or-path]\n"
 		"  %s og-detach <wan> <lan|-> <pin_dir> [--netns name-or-path]\n"
 		"  %s og-attach-host <iface> <tier1_obj> <tier2_obj> <egress_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--ringbuf 0|1] [--force-t2 0|1] [--capture-horizons 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100] [--tcp-action 0..4] [--tls-action 0..4] [--tls-port N] [--soft-rl-pps N] [--soft-rl-burst N] [--sticky-weight N] [--other-weight N] [--audit-mask N] [--quarantine-s N] [--subnet-rate N] [--subnet-burst N] [--unsol-ack N] [--syn-gate N] [--tier1-model csv] [--tier2-model csv] [--netns name-or-path]\n"
+		"  %s og-attach-vanilla-host <iface> <vanilla_obj> <egress_obj> <pin_dir> [--enforce 0|1] [--bidir 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100] [--model model.csv] [--tcp-action 0..4] [--tls-action 0..4] [--tls-port N] [--soft-rl-pps N] [--soft-rl-burst N] [--sticky-weight N] [--other-weight N] [--audit-mask N] [--quarantine-s N] [--subnet-rate N] [--subnet-burst N] [--unsol-ack N] [--syn-gate N] [--netns name-or-path]\n"
 		"  %s og-detach-host <iface> <pin_dir> [--netns name-or-path]\n"
 		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N] [--capture-horizons 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100]\n"
 		"  %s og-rotate-cms <pin_dir>\n"
@@ -348,7 +384,7 @@ static void og_usage(const char *prog)
 		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N] [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]\n"
 		"  %s og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>] [--out-csv <csv>]\n",
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog,
-		prog, prog, prog, prog, prog, prog, prog, prog);
+		prog, prog, prog, prog, prog, prog, prog, prog, prog);
 }
 
 static int og_join_path(char *out, size_t out_sz, const char *dir,
@@ -1684,6 +1720,8 @@ static int og_cmd_attach(int argc, char **argv)
 	int tree_fd;
 	int config_fd;
 	struct og_vanilla_config_ext cfg;
+	/* Phase 7D-1 v2 vanilla config (og_config_map branch). */
+	struct og_rt_config rt_cfg;
 	struct bpf_xdp_attach_opts xopts;
 	char path[PATH_MAX];
 	int ret;
@@ -1821,9 +1859,12 @@ static int og_cmd_attach(int argc, char **argv)
 
 	if (model_path != NULL) {
 		map = bpf_object__find_map_by_name(ld.obj, "tree_nodes");
+		if (!map)
+			map = bpf_object__find_map_by_name(ld.obj,
+							   "vanilla_nodes");
 		if (!map) {
 			fprintf(stderr,
-				"og_loader: --model given but object has no tree_nodes map\n");
+				"og_loader: --model given but object has no tree_nodes/vanilla_nodes map\n");
 			og_unload_object(&ld);
 			return 1;
 		}
@@ -1843,6 +1884,28 @@ static int og_cmd_attach(int argc, char **argv)
 		if (config_fd < 0 || og_write_config_fd(config_fd, &cfg) != 0) {
 			og_unload_object(&ld);
 			return 1;
+		}
+	} else {
+		/* Phase 7D-1 v2 vanilla (legacy attach compat): write
+		 * the shared 136-byte og_rt_config from the legacy
+		 * knob values. Defaults stay legacy here (zeroed
+		 * config, wildcard victim unless --victim-ip);
+		 * og-attach-vanilla-host is the v2-default path.
+		 * There is no tree_loaded field to set. */
+		map = bpf_object__find_map_by_name(ld.obj, "og_config_map");
+		if (map) {
+			memset(&rt_cfg, 0, sizeof(rt_cfg));
+			rt_cfg.enforce_mode = cfg.enforce_mode;
+			rt_cfg.min_pkts_to_eval = cfg.min_pkts_to_eval;
+			rt_cfg.victim_ip_be = cfg.victim_ip_be;
+			rt_cfg.frag_policy = cfg.frag_policy;
+			rt_cfg.lan_drop_prob_pct = cfg.lan_drop_prob_pct;
+			config_fd = bpf_map__fd(map);
+			if (config_fd < 0 ||
+			    og_write_rt_config_fd(config_fd, &rt_cfg) != 0) {
+				og_unload_object(&ld);
+				return 1;
+			}
 		}
 	}
 
@@ -2031,6 +2094,69 @@ static int og_cmd_load_model(int argc, char **argv)
 	if (og_parse_model_csv(model_path, nodes, OG_MAX_TREE_NODES,
 			       &num_nodes) != 0)
 		return 1;
+
+	/* Phase 7D-1 v2 vanilla pins: when the pre-v2 pins are absent
+	 * but vanilla_nodes/og_config_map pins exist (an
+	 * og-attach-vanilla-host pin_dir), load into those instead:
+	 * same 16-byte dt_node tree values, config read/written as
+	 * the full 136-byte og_rt_config with untouched fields
+	 * preserved. When neither pin set opens, fall through to the
+	 * pre-v2 path below, which reports the missing pin. */
+	{
+		int old_tree_fd = og_open_pinned_quiet(pin_dir, "tree_nodes");
+		int old_cfg_fd = og_open_pinned_quiet(pin_dir, "config_map");
+		int has_old_pins = old_tree_fd >= 0 && old_cfg_fd >= 0;
+
+		if (old_tree_fd >= 0)
+			close(old_tree_fd);
+		if (old_cfg_fd >= 0)
+			close(old_cfg_fd);
+		if (!has_old_pins) {
+			int new_tree_fd =
+				og_open_pinned_quiet(pin_dir, "vanilla_nodes");
+			int new_cfg_fd =
+				og_open_pinned_quiet(pin_dir, "og_config_map");
+
+			if (new_tree_fd >= 0 && new_cfg_fd >= 0) {
+				struct og_rt_config rt_cfg;
+				__u32 kk = 0;
+
+				if (og_write_tree_fd(new_tree_fd, nodes,
+						     num_nodes) != 0) {
+					close(new_tree_fd);
+					close(new_cfg_fd);
+					return 1;
+				}
+				if (bpf_map_lookup_elem(new_cfg_fd, &kk,
+							&rt_cfg) != 0) {
+					fprintf(stderr,
+						"og_loader: cannot read og_config_map: %s\n",
+						strerror(errno));
+					close(new_tree_fd);
+					close(new_cfg_fd);
+					return 1;
+				}
+				if (enforce_set)
+					rt_cfg.enforce_mode = (__u32)enforce;
+				if (min_pkts_set)
+					rt_cfg.min_pkts_to_eval =
+						(__u32)min_pkts;
+				if (og_write_rt_config_fd(new_cfg_fd,
+							  &rt_cfg) != 0) {
+					close(new_tree_fd);
+					close(new_cfg_fd);
+					return 1;
+				}
+				close(new_tree_fd);
+				close(new_cfg_fd);
+				return 0;
+			}
+			if (new_tree_fd >= 0)
+				close(new_tree_fd);
+			if (new_cfg_fd >= 0)
+				close(new_cfg_fd);
+		}
+	}
 
 	tree_fd = og_open_pinned(pin_dir, "tree_nodes");
 	if (tree_fd < 0)
@@ -3882,6 +4008,11 @@ static int og_cmd_bench(int argc, char **argv)
 	struct bpf_map *config_map;
 	int model_loaded = 0;
 	struct og_vanilla_config_ext cfg;
+	/* Phase 7D-1 v2 vanilla: og_config_map is a 136-byte
+	 * og_rt_config (no tree_loaded field); selected when the
+	 * object carries og_config_map instead of config_map. */
+	struct og_rt_config rt_cfg;
+	int config_is_v2 = 0;
 	__u32 victim_ip_be = 0;
 	unsigned char pkt[54];
 	unsigned char pkt_out[54];
@@ -3934,8 +4065,17 @@ static int og_cmd_bench(int argc, char **argv)
 	/* Verifier summary goes to stderr: bench stdout stays pure JSON. */
 	og_print_load_summary(&ld, stderr);
 
-	tree_map = bpf_object__find_map_by_name(ld.obj, "tree_nodes");
-	config_map = bpf_object__find_map_by_name(ld.obj, "config_map");
+	/* Phase 7D-1: prefer the v2 vanilla map names
+	 * (vanilla_nodes / og_config_map); fall back to the pre-v2
+	 * names so the noop and any pre-v2 object bench unchanged.
+	 * The tree value layout is the same 16-byte dt_node in both. */
+	tree_map = bpf_object__find_map_by_name(ld.obj, "vanilla_nodes");
+	if (!tree_map)
+		tree_map = bpf_object__find_map_by_name(ld.obj, "tree_nodes");
+	config_map = bpf_object__find_map_by_name(ld.obj, "og_config_map");
+	config_is_v2 = config_map != NULL;
+	if (!config_map)
+		config_map = bpf_object__find_map_by_name(ld.obj, "config_map");
 
 	if (model_path != NULL) {
 		if (tree_map) {
@@ -3949,22 +4089,44 @@ static int og_cmd_bench(int argc, char **argv)
 			model_loaded = 1;
 		} else {
 			fprintf(stderr,
-				"og_loader: warning: --model ignored, object has no tree_nodes map\n");
+				"og_loader: warning: --model ignored, object has no vanilla_nodes/tree_nodes map\n");
 		}
 	}
 
 	if (config_map) {
 		int config_fd = bpf_map__fd(config_map);
 
-		memset(&cfg, 0, sizeof(cfg));
-		cfg.enforce_mode = 0;
-		cfg.min_pkts_to_eval = OG_DEFAULT_MIN_PKTS;
-		if (og_parse_be32_ipv4("10.10.2.2", &victim_ip_be) == 0)
-			cfg.victim_ip_be = victim_ip_be;
-		cfg.tree_loaded = model_loaded ? 1 : 0;
-		if (config_fd < 0 || og_write_config_fd(config_fd, &cfg) != 0) {
-			og_unload_object(&ld);
-			return 1;
+		if (config_is_v2) {
+			/* v2 vanilla bench packet is 10.10.2.2-destined
+			 * (og_build_bench_packet), matching the victim
+			 * below. No tree_loaded gate exists in
+			 * og_rt_config; the walk defaults to leaf 0 on
+			 * an unloaded (all-zero) tree. */
+			og_default_rt_config(&rt_cfg);
+			rt_cfg.enforce_mode = 0;
+			rt_cfg.bidirectional_mode = 0;
+			rt_cfg.min_pkts_to_eval = OG_DEFAULT_MIN_PKTS;
+			if (og_parse_be32_ipv4("10.10.2.2",
+					       &victim_ip_be) == 0)
+				rt_cfg.victim_ip_be = victim_ip_be;
+			if (config_fd < 0 ||
+			    og_write_rt_config_fd(config_fd, &rt_cfg) != 0) {
+				og_unload_object(&ld);
+				return 1;
+			}
+		} else {
+			memset(&cfg, 0, sizeof(cfg));
+			cfg.enforce_mode = 0;
+			cfg.min_pkts_to_eval = OG_DEFAULT_MIN_PKTS;
+			if (og_parse_be32_ipv4("10.10.2.2",
+					       &victim_ip_be) == 0)
+				cfg.victim_ip_be = victim_ip_be;
+			cfg.tree_loaded = model_loaded ? 1 : 0;
+			if (config_fd < 0 ||
+			    og_write_config_fd(config_fd, &cfg) != 0) {
+				og_unload_object(&ld);
+				return 1;
+			}
 		}
 	}
 
@@ -4574,12 +4736,363 @@ out:
 	return retcode;
 }
 
+/* Phase 7D-1 (K2) vanilla single-host attach: vanilla XDP ingress
+ * plus the TC egress program on the same interface (the victim
+ * host's own iface), sharing the pinned og_config_map /
+ * og_metrics_map / egress_reply_map instances. This mirrors
+ * og-attach-host (load + pin vanilla first, reuse the pinned
+ * shared maps for the egress object, SKB XDP attach, TC egress
+ * attach, identical failure cleanup) with the vanilla object in
+ * place of tier1+tier2: there is no prog_array and no tail call.
+ * The model (--model) uses the existing vanilla CSV loader
+ * (og_parse_model_csv into 16-byte struct dt_node values,
+ * og_write_tree_fd), written into vanilla_nodes unchanged.
+ * Config layering: og_default_rt_config overlaid with the legacy
+ * vanilla knobs (--enforce/--min-pkts/--victim-ip/--frag-policy/
+ * --lan-drop-pct, as og_cmd_attach accepts, plus --bidir for the
+ * v2 bidirectional features) and the v2 knobs via
+ * og_apply_v2_knobs. Note the og_default_rt_config victim default
+ * (10.10.2.2 unless --victim-ip is given), matching og-attach-host;
+ * the pre-v2 legacy attach instead defaulted victim_ip_be to the
+ * 0.0.0.0 wildcard.
+ *
+ * JSON (one line): {"vanilla":{...},"egress_tc":{...},
+ * "tc_attached":true,"iface":...,"pin_dir":...} using the shared
+ * og_print_obj_json per-program blocks. On any failure after an
+ * attach point: TC detach/hook-destroy (when this invocation
+ * created the hook), XDP detach, object close, nonzero exit. */
+static int og_cmd_og_attach_vanilla_host(int argc, char **argv)
+{
+	const char *positionals[16];
+	const char *netns_arg = NULL;
+	const char *model_path = NULL;
+	const char *victim_text = NULL;
+	const char *iface_name;
+	const char *vanilla_obj_path;
+	const char *egress_obj_path;
+	const char *pin_dir;
+	long long enforce = 0;
+	long long bidir = 0;
+	long long min_pkts = OG_DEFAULT_MIN_PKTS;
+	long long frag_policy = 0;
+	long long lan_drop_pct = 0;
+	__u32 victim_ip_be = 0;
+	int victim_set = 0;
+	int npos = 0;
+	int i;
+	struct dt_node nodes[OG_MAX_TREE_NODES];
+	int num_nodes = 0;
+	unsigned int ifindex;
+	struct og_loaded ldv;
+	struct og_loaded ldeg;
+	struct og_rt_config cfg;
+	struct og_v2_knobs v2knobs;
+	struct bpf_map *map;
+	int fd;
+	int xdp_attached = 0;
+	int tc_hook_created = 0;
+	int tc_attached = 0;
+	int retcode = 0;
+	int ret;
+	char path[PATH_MAX];
+	size_t name_i;
+	struct bpf_tc_hook tc_hook;
+	struct bpf_tc_opts tc_opts;
+
+	memset(&ldv, 0, sizeof(ldv));
+	memset(&ldeg, 0, sizeof(ldeg));
+	memset(&v2knobs, 0, sizeof(v2knobs));
+	memset(&tc_hook, 0, sizeof(tc_hook));
+	memset(&tc_opts, 0, sizeof(tc_opts));
+
+	for (i = 2; i < argc; i++) {
+		int v2r = og_parse_v2_knob(argc, argv, &i, &v2knobs);
+
+		if (v2r < 0) {
+			og_usage(argv[0]);
+			return 2;
+		}
+		if (v2r > 0)
+			continue;
+		if (strcmp(argv[i], "--netns") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			netns_arg = argv[++i];
+		} else if (strcmp(argv[i], "--enforce") == 0) {
+			og_parse_bool_opt(argc, argv, &i, &enforce);
+		} else if (strcmp(argv[i], "--bidir") == 0) {
+			og_parse_bool_opt(argc, argv, &i, &bidir);
+		} else if (strcmp(argv[i], "--model") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			model_path = argv[++i];
+		} else if (strcmp(argv[i], "--victim-ip") == 0) {
+			if (i + 1 >= argc) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			victim_text = argv[++i];
+			victim_set = 1;
+		} else if (strcmp(argv[i], "--min-pkts") == 0) {
+			/* Legacy vanilla attach accepted 0 (eval from
+			 * the first window packet); keep that range. */
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &min_pkts) != 0 ||
+			    min_pkts < 0 || min_pkts > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--frag-policy") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &frag_policy) != 0 ||
+			    frag_policy < 0 || frag_policy > 2) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--lan-drop-pct") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &lan_drop_pct) != 0 ||
+			    lan_drop_pct < 0 || lan_drop_pct > 100) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strncmp(argv[i], "--", 2) == 0) {
+			og_usage(argv[0]);
+			return 2;
+		} else {
+			if (npos >= 16) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			positionals[npos++] = argv[i];
+		}
+	}
+
+	if (npos != 4) {
+		og_usage(argv[0]);
+		return 2;
+	}
+	iface_name = positionals[0];
+	vanilla_obj_path = positionals[1];
+	egress_obj_path = positionals[2];
+	pin_dir = positionals[3];
+
+	if (victim_set &&
+	    og_parse_be32_ipv4(victim_text, &victim_ip_be) != 0) {
+		fprintf(stderr, "og_loader: invalid --victim-ip '%s'\n",
+			victim_text);
+		return 2;
+	}
+
+	if (model_path != NULL &&
+	    og_parse_model_csv(model_path, nodes, OG_MAX_TREE_NODES,
+			       &num_nodes) != 0)
+		return 1;
+
+	og_ensure_bpffs(pin_dir);
+	if (og_mkdir_p(pin_dir) != 0) {
+		fprintf(stderr, "og_loader: cannot create pin dir '%s': %s\n",
+			pin_dir, strerror(errno));
+		return 1;
+	}
+
+	if (netns_arg != NULL && og_enter_netns(netns_arg) != 0)
+		return 1;
+
+	ifindex = if_nametoindex(iface_name);
+	if (ifindex == 0) {
+		fprintf(stderr, "og_loader: interface '%s' not found: %s\n",
+			iface_name, strerror(errno));
+		return 1;
+	}
+
+	if (og_load_object(vanilla_obj_path, &ldv) != 0) {
+		retcode = 1;
+		goto out;
+	}
+	og_print_load_summary(&ldv, stderr);
+
+	for (name_i = 0; og_vanilla_pin_map_names[name_i] != NULL; name_i++) {
+		map = bpf_object__find_map_by_name(ldv.obj,
+			og_vanilla_pin_map_names[name_i]);
+		if (!map)
+			continue;
+		if (og_join_path(path, sizeof(path), pin_dir,
+				 og_vanilla_pin_map_names[name_i]) != 0) {
+			fprintf(stderr, "og_loader: pin path too long\n");
+			retcode = 1;
+			goto out;
+		}
+		unlink(path);
+		if (bpf_map__pin(map, path) != 0) {
+			fprintf(stderr, "og_loader: cannot pin %s: %s\n", path,
+				strerror(errno));
+			retcode = 1;
+			goto out;
+		}
+	}
+
+	/* Record the vanilla program handle like og-attach-host. */
+	if (og_join_path(path, sizeof(path), pin_dir, OG_PIN_XDP_LINK) == 0) {
+		unlink(path);
+		if (bpf_obj_pin(ldv.prog_fd, path) != 0)
+			fprintf(stderr,
+				"og_loader: warning: cannot pin %s: %s\n", path,
+				strerror(errno));
+	}
+
+	if (model_path != NULL) {
+		map = bpf_object__find_map_by_name(ldv.obj, "vanilla_nodes");
+		fd = map ? bpf_map__fd(map) : -1;
+		if (fd < 0 || og_write_tree_fd(fd, nodes, num_nodes) != 0) {
+			retcode = 1;
+			goto out;
+		}
+	}
+
+	og_default_rt_config(&cfg);
+	cfg.enforce_mode = (__u32)enforce;
+	cfg.bidirectional_mode = (__u32)bidir;
+	cfg.min_pkts_to_eval = (__u32)min_pkts;
+	cfg.frag_policy = (__u32)frag_policy;
+	cfg.lan_drop_prob_pct = (__u32)lan_drop_pct;
+	og_apply_v2_knobs(&cfg, &v2knobs);
+	if (victim_set)
+		cfg.victim_ip_be = victim_ip_be;
+
+	map = bpf_object__find_map_by_name(ldv.obj, "og_config_map");
+	fd = map ? bpf_map__fd(map) : -1;
+	if (fd < 0 || og_write_rt_config_fd(fd, &cfg) != 0) {
+		retcode = 1;
+		goto out;
+	}
+
+	/* Egress TC object last (after the pins), reusing the pinned
+	 * shared map instances. */
+	if (og_load_object_reuse_pinned(egress_obj_path, &ldeg, pin_dir,
+					og_egress_shared_map_names) != 0) {
+		retcode = 1;
+		goto out;
+	}
+	og_print_load_summary(&ldeg, stderr);
+
+	/* Pin the egress program so og-detach-host can recover its fd
+	 * with bpf_obj_get for bpf_tc_detach. Fatal here (before any
+	 * attach) because a detachable handle is part of the contract. */
+	if (og_join_path(path, sizeof(path), pin_dir,
+			 OG_PIN_EGRESS_PROG) != 0) {
+		fprintf(stderr, "og_loader: pin path too long\n");
+		retcode = 1;
+		goto out;
+	}
+	unlink(path);
+	if (bpf_obj_pin(ldeg.prog_fd, path) != 0) {
+		fprintf(stderr, "og_loader: cannot pin %s: %s\n", path,
+			strerror(errno));
+		retcode = 1;
+		goto out;
+	}
+
+	{
+		struct bpf_xdp_attach_opts xopts;
+
+		memset(&xopts, 0, sizeof(xopts));
+		xopts.sz = sizeof(xopts);
+		ret = bpf_xdp_attach((int)ifindex, ldv.prog_fd,
+				     XDP_FLAGS_SKB_MODE, &xopts);
+		if (ret < 0) {
+			fprintf(stderr,
+				"og_loader: cannot attach vanilla XDP (SKB mode) to '%s': %s (%d)\n",
+				iface_name, strerror(-ret), ret);
+			retcode = 1;
+			goto out;
+		}
+		xdp_attached = 1;
+	}
+
+	/* TC egress hook on the same iface (libbpf 1.3 TC API; hook and
+	 * opts are sz-initialised). -EEXIST from hook creation means
+	 * the clsact hook already exists and is tolerated. */
+	memset(&tc_hook, 0, sizeof(tc_hook));
+	tc_hook.sz = sizeof(tc_hook);
+	tc_hook.ifindex = (int)ifindex;
+	tc_hook.attach_point = BPF_TC_EGRESS;
+	ret = bpf_tc_hook_create(&tc_hook);
+	if (ret == 0) {
+		tc_hook_created = 1;
+	} else if (ret != -EEXIST) {
+		fprintf(stderr,
+			"og_loader: cannot create TC egress hook on '%s': %s (%d)\n",
+			iface_name, strerror(-ret), ret);
+		retcode = 1;
+		goto out;
+	}
+	memset(&tc_opts, 0, sizeof(tc_opts));
+	tc_opts.sz = sizeof(tc_opts);
+	tc_opts.prog_fd = ldeg.prog_fd;
+	ret = bpf_tc_attach(&tc_hook, &tc_opts);
+	if (ret < 0) {
+		fprintf(stderr,
+			"og_loader: cannot attach egress TC to '%s': %s (%d)\n",
+			iface_name, strerror(-ret), ret);
+		retcode = 1;
+		goto out;
+	}
+	tc_attached = 1;
+
+	printf("{");
+	og_print_obj_json(stdout, "vanilla", &ldv);
+	printf(",");
+	og_print_obj_json(stdout, "egress_tc", &ldeg);
+	printf(",\"tc_attached\":true,\"iface\":");
+	og_print_json_string(stdout, iface_name);
+	printf(",\"pin_dir\":");
+	og_print_json_string(stdout, pin_dir);
+	printf("}\n");
+
+out:
+	if (retcode != 0) {
+		if (tc_attached) {
+			struct bpf_tc_opts dopts;
+
+			memset(&dopts, 0, sizeof(dopts));
+			dopts.sz = sizeof(dopts);
+			dopts.prog_fd = ldeg.prog_fd;
+			ret = bpf_tc_detach(&tc_hook, &dopts);
+			if (ret < 0)
+				fprintf(stderr,
+					"og_loader: warning: TC detach on cleanup failed: %s (%d)\n",
+					strerror(-ret), ret);
+		}
+		if (tc_hook_created &&
+		    bpf_tc_hook_destroy(&tc_hook) < 0)
+			fprintf(stderr,
+				"og_loader: warning: TC hook destroy on cleanup failed: %s\n",
+				strerror(errno));
+		if (xdp_attached)
+			og_detach_ifindex(iface_name);
+	}
+	og_unload_object(&ldeg);
+	og_unload_object(&ldv);
+	return retcode;
+}
+
 /* Phase 7B v2 (A4) single-host detach, tolerant and idempotent:
  * TC detach with the prog fd recovered from the pinned egress
  * program (<pin_dir>/orthoguard_egress_tc), TC hook destroy, XDP
  * detach by ifindex, then unpin every known map/program name.
- * Missing pieces are not fatal; the one-line JSON reports
- * tc_detached / tc_hook_destroyed / egress_prog_pin_found. */
+ * Phase 7D-1: the same path removes og-attach-vanilla-host
+ * attaches unchanged; the og_all_pin_names unpin list includes
+ * the vanilla pins flow_table / vanilla_nodes / egress_reply_map
+ * / og_config_map / og_metrics_map plus the xdp_link prog pin
+ * (handled above the unpin loop), so no vanilla-specific detach
+ * branch is needed. Missing pieces are not fatal; the one-line
+ * JSON reports tc_detached / tc_hook_destroyed /
+ * egress_prog_pin_found. */
 static int og_cmd_og_detach_host(int argc, char **argv)
 {
 	const char *positionals[8];
@@ -6680,6 +7193,8 @@ int main(int argc, char **argv)
 		return og_cmd_og_detach(argc, argv);
 	if (strcmp(argv[1], "og-attach-host") == 0)
 		return og_cmd_og_attach_host(argc, argv);
+	if (strcmp(argv[1], "og-attach-vanilla-host") == 0)
+		return og_cmd_og_attach_vanilla_host(argc, argv);
 	if (strcmp(argv[1], "og-detach-host") == 0)
 		return og_cmd_og_detach_host(argc, argv);
 	if (strcmp(argv[1], "load-model") == 0)

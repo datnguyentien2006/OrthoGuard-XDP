@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Offline pcap -> OrthoGuard-XDP v2 18-feature flow extractor (Phase 7C).
+"""Offline pcap -> OrthoGuard-XDP v2 18-feature flow extractor (Phase 7C;
+admission-aware windowing added in Phase 7D-1).
 
 Stdlib-only (struct/ipaddress/csv/json/argparse). No scapy/dpkt.
 
@@ -23,12 +24,16 @@ Kernel semantics mirrored exactly (read from the BPF sources):
     blend (og_ewma_u32) and win_min/win_max update.
   * win_bytes += pkt_len; win_small_pkt_cnt counts pkt_len <= 100.
   * Window IAT (kernel og_update_flow_stats block): applied only
-    when a previous ingress packet exists, last_pkt_ns is set, and
-    ts >= last_pkt_ns. iat_us = (ts - last_pkt_ns) // 1000.
-    ewma_iat_us is seeded with iat_us only on the second ingress
-    packet of the flow (pkt_count_before == 1) and blended with
-    og_ewma_u32 thereafter (so if that one sample is out-of-order,
-    later samples blend from 0, exactly as in the kernel).
+    when a previous admitted packet exists, last_pkt_ns is set,
+    and ts >= last_pkt_ns (pre-admission packets never stamp
+    last_pkt_ns, so there is no SYN->ACK IAT sample).
+    iat_us = (ts - last_pkt_ns) // 1000. ewma_iat_us is seeded
+    with iat_us only on the second admitted packet
+    (pkt_count_before == 1, where pkt_count counts admitted
+    packets only, as the kernel flow entry starts at admission)
+    and blended with og_ewma_u32 thereafter (so if that one
+    sample is out-of-order, later samples blend from 0, exactly
+    as in the kernel).
     win_min/max_iat_us are seeded when win_pkts_before <= 1 and
     updated otherwise. last_pkt_ns is stamped last.
     Offline divergence: "last_pkt_ns set" is an explicit flag, not
@@ -47,17 +52,57 @@ Kernel semantics mirrored exactly (read from the BPF sources):
     srv_pkts += 1 and srv_bytes += IP total length exactly as
     orthoguard_egress_tc does (IPv4 tot_len field; IPv6
     payload_len + 40), and latch first_reply_ns on the first one.
-  * base_srv_* also snapshot at flow admission: at the first
-    ingress packet the base is the server total seen so far
-    (og_admit_flow snapshots the egress entry at creation), so
-    server packets preceding the first ingress packet are excluded
-    from the window server deltas.
-  * handshake_rtt_us = (first_reply_ns - first_syn_ns) // 1000 when
-    a client SYN (SYN set, ACK clear) and a later first server
-    reply both exist, else 0. Documented broadening vs the kernel:
-    tier1 additionally requires the egress syn_ack_seen latch and a
-    syn_cache entry; offline, the first server packet of any kind
-    is the reply (see Phase 7C brief definition).
+  * Admission-aware windowing (production syn-gate=1 semantics,
+    Phase 7D-1): tier1 Layer-0 creates no flow entry for a
+    stateless SYN (syn_admission_mode==1 stores it in
+    syn_cache_map and PASSes) or for the first packet of a UDP
+    tuple (syn_cache_map, no allocation), so the kernel window
+    starts counting at admission -- the ACK packet for TCP,
+    the second packet for UDP -- not at the SYN/first packet.
+    The extractor mirrors that gate: window counters, EWMA
+    seeding and the internal admitted-packet count advance only
+    for admitted client packets.
+      - TCP: a client SYN (SYN set, ACK clear) seen before
+        admission is recorded (syn_seen / first_syn_ns; the
+        first such segment wins) and not counted. Admission
+        occurs at the first subsequent client packet with the
+        ACK flag set, and that packet is counted as the first
+        window packet. Offline the ACK admits regardless of
+        whether any server packet was seen (documented
+        divergence below), so client-direction-only replay
+        slices whose ACKs exist but replies do not still admit
+        at the first ACK. Subsequent client packets without
+        ACK before that admission also stay uncounted. If no
+        such SYN was seen (mid-flow start), the flow admits at
+        its first client packet and counts it.
+      - UDP: the first client packet is not counted (stateless
+        cache mirror); the second client packet admits and is
+        counted as the first window packet.
+      - A flow tuple reused after admission is counted
+        normally: once admitted, every client packet
+        (including later SYNs of a reused tuple) is counted.
+  * base_srv_* snapshot at admission (og_admit_flow): the base
+    is the server total seen up to the admitting packet, so
+    pre-admission replies (e.g. the SYN-ACK) are excluded from
+    the window server deltas, exactly as the kernel snapshot
+    of the egress entry at creation excludes them. A flow that
+    is never admitted keeps base 0, so its win_srv_* features
+    are the raw srv totals while all other win_* features are
+    0 (the kernel creates no flow entry for it at all).
+  * handshake_rtt_us = (first_reply_ns - first_syn_ns) // 1000
+    when a pre-admission client SYN and a first server reply
+    seen up to admission both exist and reply > SYN, else 0.
+    It is stored at admission (the og_admit_flow argument),
+    with the kernel eval-time backfill mirrored: while the
+    stored value is 0, a later server SYN-ACK latch
+    (syn_ack_seen) with a recorded SYN sets it on a subsequent
+    admitted packet. Documented broadening vs the kernel:
+    the eval backfill additionally requires the egress
+    syn_ack_seen latch; at admission any first server packet
+    counts as the reply (egress first_reply_ns latches on the
+    first reply of any kind), and offline the recorded SYN
+    stands in for the syn_cache entry. Never-admitted flows
+    keep handshake_rtt_us == 0.
 
 Offline-only divergences from the kernel (documented, deliberate):
   * Orientation: the kernel runs on the victim host NIC and builds
@@ -69,20 +114,35 @@ Offline-only divergences from the kernel (documented, deliberate):
     client->server orientation. Flows first seen mid-connection
     therefore label their first sender as the client, which can
     differ from the single-NIC kernel view.
-  * No admission filtering: no CMS gate, subnet bucket, stateless
-    SYN cache, unsolicited-ACK policy, victim-IP filter or
-    frag_policy drops are simulated. Every parsed TCP/UDP packet
-    feeds a flow (training-data extraction, not an admission
-    replay). IPv4 non-initial fragments (fragment offset != 0) are
+  * Remaining admission divergences (beyond the syn-gate=1
+    stateless first-packet gating above): no CMS estimate,
+    subnet token bucket, syn_cache capacity/eviction,
+    unsolicited-ACK egress policy (offline, a post-SYN client
+    ACK admits even when no server packet was ever seen, where
+    the kernel with unsolicited_ack_policy==1 would filter an
+    ACK with no egress_reply entry), victim-IP filter or
+    frag_policy drops are simulated, and non-ACK client
+    packets after a SYN wait for an ACK admission where the
+    kernel Layer-0 fall-through would admit other flag
+    combinations (e.g. bare FIN/RST/PSH) immediately. Every
+    parsed TCP/UDP packet still feeds a flow row for inventory
+    (training-data extraction, not an admission replay):
+    inventory counters (n_pkts both directions, n_ingress all
+    client packets, first/last timestamps) count pre-admission
+    packets too, and n_pre_admission records how many client
+    packets were excluded from the window pre-admission.
+    IPv4 non-initial fragments (fragment offset != 0) are
     skipped and counted in 'skipped' because they carry no L4
     header; initial fragments (offset 0, MF may be set) are fed,
     matching tier1 frag_policy 0 fall-through. IPv6 extension
     headers are not walked: any next_header other than TCP/UDP
     (including extension-header values) skips the packet.
   * Legacy cumulative counters (pkt_count-derived means, syn/fin/
-    rst totals, ...) are not emitted; only the ingress count needed
-    as pkt_count_before for the EWMA seed condition is tracked,
-    plus n_pkts (both directions) and first/last timestamps.
+    rst totals, ...) are not emitted; only the admitted-packet
+    count needed as pkt_count_before for the EWMA seed condition
+    is tracked internally, plus the inventory counters n_pkts
+    (both directions), n_ingress (all client packets, including
+    pre-admission), n_pre_admission and first/last timestamps.
   * pcapng is basic: Section Header, Interface Description and
     Enhanced Packet Blocks are parsed (interface linktype and
     tsresol from IDB options; default resolution 10^-6 s). All
@@ -97,8 +157,11 @@ Labels: a flow is malware (label 1, family_name == scenario) when
 either endpoint IP (canonical client or server) is in the infected
 set, else benign (label 0, family_name == "benign_" + scenario).
 The CSV 'family' column is the numeric IP family (4 or 6);
-'family_name' is the scenario string above. Row dicts use exactly
-the CSV column names ('n_pkts' == n_pkts_total, both directions).
+'family_name' is the scenario string above. Row dicts use the
+CSV column names plus one extra key, 'n_pre_admission', which
+is not written to the CSV (the CLI/CSV columns are unchanged).
+'n_pkts' == n_pkts_total (both directions); 'n_ingress' counts
+all client packets including pre-admission ones.
 """
 
 import argparse
@@ -425,7 +488,9 @@ class _Flow(object):
     __slots__ = (
         "family", "proto", "client_ip", "client_port",
         "server_ip", "server_port",
-        "n_pkts_total", "n_ingress", "first_ts_us", "last_ts_us",
+        "n_pkts_total", "n_ingress", "n_pre_admission",
+        "pkt_count_admitted", "admitted", "syn_seen",
+        "first_ts_us", "last_ts_us",
         "win_bytes", "win_min_pkt_len", "win_max_pkt_len",
         "win_small_pkt_cnt", "win_pkts", "win_start_ns",
         "ewma_pkt_len", "ewma_iat_us", "win_min_iat_us",
@@ -446,6 +511,10 @@ class _Flow(object):
         self.server_port = server_port
         self.n_pkts_total = 0
         self.n_ingress = 0
+        self.n_pre_admission = 0
+        self.pkt_count_admitted = 0
+        self.admitted = False
+        self.syn_seen = False
         self.first_ts_us = None
         self.last_ts_us = None
         self.win_bytes = 0
@@ -474,15 +543,64 @@ class _Flow(object):
         self.handshake_rtt_us = 0
         self.epoch_id = 0
 
-    def update_ingress(self, pkt_len, ts_ns, tcp_flags):
-        """og_update_flow_stats (window part) + epoch rollover."""
-        if not self.base_snapshot_done:
-            # og_admit_flow: snapshot egress totals at admission.
-            self.base_srv_pkts = self.srv_pkts
-            self.base_srv_bytes = self.srv_bytes
-            self.base_snapshot_done = True
+    def _admit(self):
+        """og_admit_flow snapshots: base_srv_* from the srv totals
+        seen up to now, handshake RTT from the SYN / first reply
+        seen up to now (0 when either is missing)."""
+        self.admitted = True
+        self.base_srv_pkts = self.srv_pkts
+        self.base_srv_bytes = self.srv_bytes
+        self.base_snapshot_done = True
+        if (self.first_syn_ns is not None
+                and self.first_reply_ns is not None
+                and self.first_reply_ns > self.first_syn_ns):
+            self.handshake_rtt_us = \
+                (self.first_reply_ns - self.first_syn_ns) // 1000
+        else:
+            self.handshake_rtt_us = 0
 
-        pkt_count_before = self.n_ingress
+    def _backfill_handshake_rtt(self):
+        """Kernel eval-time latch: while handshake_rtt_us is 0, a
+        seen server SYN-ACK (syn_ack_seen) plus a recorded SYN
+        sets it from first_reply_ns - first_syn_ns."""
+        if (self.handshake_rtt_us == 0 and self.syn_ack_seen
+                and self.first_syn_ns is not None
+                and self.first_reply_ns is not None
+                and self.first_reply_ns > self.first_syn_ns):
+            self.handshake_rtt_us = \
+                (self.first_reply_ns - self.first_syn_ns) // 1000
+
+    def update_ingress(self, pkt_len, ts_ns, tcp_flags):
+        """Inventory every client packet; window-update admitted
+        ones only (syn-gate=1 admission mirror) + epoch rollover."""
+        counted = self.admitted
+        if not counted:
+            if self.proto == _IPPROTO_TCP:
+                is_syn_only = bool(tcp_flags & _TCP_SYN) \
+                    and not (tcp_flags & _TCP_ACK)
+                if is_syn_only:
+                    if not self.syn_seen:
+                        self.syn_seen = True
+                        self.first_syn_ns = ts_ns
+                elif self.syn_seen:
+                    counted = bool(tcp_flags & _TCP_ACK)
+                else:
+                    # No SYN seen (mid-flow start): admit here.
+                    counted = True
+            elif self.proto == _IPPROTO_UDP:
+                # First client packet: stateless cache, uncounted.
+                # n_ingress still holds the pre-packet count here.
+                counted = self.n_ingress > 0
+            else:
+                counted = True
+        self.n_ingress += 1
+        if not counted:
+            self.n_pre_admission += 1
+            return
+        if not self.admitted:
+            self._admit()
+
+        pkt_count_before = self.pkt_count_admitted
         win_pkts_before = self.win_pkts
 
         if win_pkts_before == 0:
@@ -518,13 +636,13 @@ class _Flow(object):
                     self.win_max_iat_us = iat_us
 
         self.win_pkts += 1
+        self.pkt_count_admitted += 1
         if tcp_flags & _TCP_PSH:
             self.win_psh_cnt += 1
         if tcp_flags & _TCP_ACK:
             self.win_ack_cnt += 1
         self.last_pkt_ns = ts_ns
         self.last_pkt_ns_set = True
-        self.n_ingress += 1
 
         # Epoch rollover, after the update (tier1 step 5).
         if self.win_pkts > _WINDOW_PKTS:
@@ -542,6 +660,7 @@ class _Flow(object):
             self.win_min_iat_us = 0
             self.win_max_iat_us = 0
             # ewma_pkt_len / ewma_iat_us / handshake_rtt_us retained.
+        self._backfill_handshake_rtt()
 
     def update_server(self, ip_len, ts_ns, tcp_flags):
         """Egress reply accounting; never touches window counters."""
@@ -553,15 +672,6 @@ class _Flow(object):
         if self.proto == _IPPROTO_TCP and (tcp_flags & _TCP_SYN) \
                 and (tcp_flags & _TCP_ACK):
             self.syn_ack_seen = True
-
-    def finish_handshake_rtt(self):
-        if (self.first_syn_ns is not None
-                and self.first_reply_ns is not None
-                and self.first_reply_ns > self.first_syn_ns):
-            self.handshake_rtt_us = \
-                (self.first_reply_ns - self.first_syn_ns) // 1000
-        else:
-            self.handshake_rtt_us = 0
 
 
 def _compute_features18(flow):
@@ -688,10 +798,6 @@ def _extract(pcap_path, infected_ips, scenario, limit_packets):
         flow.n_pkts_total += 1
 
         if ep_src == client_ep and ep_dst == server_ep:
-            if (proto == _IPPROTO_TCP and (tcp_flags & _TCP_SYN)
-                    and not (tcp_flags & _TCP_ACK)
-                    and flow.first_syn_ns is None):
-                flow.first_syn_ns = ts_ns
             flow.update_ingress(len(frame), ts_ns, tcp_flags)
         elif ep_src == server_ep and ep_dst == client_ep:
             flow.update_server(ip_len, ts_ns, tcp_flags)
@@ -700,7 +806,6 @@ def _extract(pcap_path, infected_ips, scenario, limit_packets):
 
     rows = []
     for flow in flows.values():
-        flow.finish_handshake_rtt()
         label = 1 if (flow.client_ip in infected
                       or flow.server_ip in infected) else 0
         row = {
@@ -714,6 +819,7 @@ def _extract(pcap_path, infected_ips, scenario, limit_packets):
             "family_name": scenario if label else "benign_" + scenario,
             "n_pkts": flow.n_pkts_total,
             "n_ingress": flow.n_ingress,
+            "n_pre_admission": flow.n_pre_admission,
             "first_ts_us": flow.first_ts_us,
             "last_ts_us": flow.last_ts_us,
         }
@@ -745,9 +851,10 @@ def extract_flows(pcap_path, infected_ips, scenario, limit_packets=None):
     infected_ips: iterable of IP-literal strings; a flow is label 1
     (family_name == scenario) when either endpoint is in the set,
     else label 0 (family_name == "benign_" + scenario). Rows are
-    dicts keyed by the CSV column names (family is the numeric IP
-    family 4/6), sorted by (first_ts_us, src_ip, src_port, dst_ip,
-    dst_port). Raises ValueError/OSError on unreadable or
+    dicts keyed by the CSV column names plus 'n_pre_admission'
+    (family is the numeric IP family 4/6), sorted by
+    (first_ts_us, src_ip, src_port, dst_ip, dst_port).
+    Raises ValueError/OSError on unreadable or
     unsupported captures.
     """
     rows, _stats = _extract(pcap_path, infected_ips, scenario,
@@ -790,7 +897,8 @@ def main(argv=None):
     try:
         with open(args.out, "w", newline="") as fh:
             writer = csv.DictWriter(fh, fieldnames=CSV_FIELDNAMES,
-                                    lineterminator="\n")
+                                    lineterminator="\n",
+                                    extrasaction="ignore")
             writer.writeheader()
             writer.writerows(rows)
     except OSError as exc:

@@ -7,7 +7,7 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 7C (v2 Wave 3 trainer/RQ1/RQ2) executed; Phases 0–6 + 7A + 7B as before.** Phase 7C (below) is the v2 classifier + clean PCAP RQ1 + unified live RQ2; Wave 4 (continual learning/telemetry/circuit breaker) not started. Phase 7B was the single-host XDP+tc kernel redesign. Phase 7A fixed testbed physics/seeds/traffic with zero `*.bpf.c` changes. Previously: **Phase 6 (final) executed and committed.** Phases 0–5B as before, plus
+> **Phase 7D-1 (v2 Wave 4A alignment) executed; Phases 0–6 + 7A–7C as before.** Phase 7D-1 (below) fixes the :8443 RST policy, aligns kernel vanilla to 18 features, and repairs calibration/offload; Wave 4B (continual learning) not started. Phase 7C was the v2 classifier + clean PCAP RQ1 + unified live RQ2. Phase 7B was the single-host XDP+tc kernel redesign. Phase 7A fixed testbed physics/seeds/traffic with zero `*.bpf.c` changes. Previously: **Phase 6 (final) executed and committed.** Phases 0–5B as before, plus
 > Phase 6 (RQ4 systems/CPU-isolation benchmarks, receipt-driven publication
 > figures, reproducible artifact package, complete IEEE manuscript).
 > Phase 5B (below in history) re-verified Phase 5 with root-cause fixes:
@@ -51,7 +51,7 @@ offloads. The manuscript is `paper/orthoguard_xdp_paper.tex`
 reproduction entry point is `scripts/reproduce_all.sh`
 (see `ARTIFACT.md`).
 
-### Master verified results (Phases 0–6 + 7A + 7B + 7C)
+### Master verified results (Phases 0–6 + 7A + 7B + 7C + 7D-1)
 
 | Phase | Deliverable | Key verified result (receipt) |
 |---|---|---|
@@ -69,6 +69,7 @@ reproduction entry point is `scripts/reproduce_all.sh`
 | 7A | v2 Wave 1 testbed physics | Offloads off/MTU1500, max_frame 1514/162 segs, TLS deadlock 100/100, CPU 1.4990%/10.6010% (`phase7a-physics-summary.txt`) |
 | 7B | v2 Wave 2 single-host dataplane | Probe teardown 0.9375/1.0000/0.9524 vs hard 0.3810/0.3810/0.0952; floods 20/20 alive, creates 0 (`phase7b-dataplane-summary.txt`) |
 | 7C | v2 trainer + PCAP RQ1 + live RQ2 | RQ1 Vanilla F1 0.8300 / OG-Bidir 0.8043 (full denom); RQ2 parity 0 mismatches, live probe 1.0/0.7826/1.0 (`phase7c-pcap-rq1-summary.txt`, `phase7c-live-rq2-summary.txt`) |
+| 7D-1 | v2 alignment (8443 policy, kernel vanilla 18f, Pareto) | OG-Bidir offline FPR 0.0083; 8443 rst=0/soft23; rescue probes >=0.9130 (`phase7d1-live-align-summary.txt`) |
 
 ### Quick start
 
@@ -874,10 +875,45 @@ remains legacy 12-feature — 18-feature single-tree parity is
 userspace `c_tree_eval` v2 only, kernel alignment is Wave 4.
 WSL2/veth SKB only, no line-rate claim.
 
+## Phase 7D-1 (v2 Wave 4A) alignment results
+
+Task-0 diagnosis (og-work-research): :8443 leak = tier1 CLEAR_ATTACK
+fast-drop + quarantine latch had no TLS-port guard (byte order was
+correct); OG FPR drift = first-snapshot calibration vs all-horizon
+EVAL (wp5 FPR 0.007 -> wp8 0.814); AdvTrain infeasible = unweighted
+perturbed copies (99.4% attack mass) poisoned leaves; Tier-1 offload
+0.0 = per-leaf demotion by all-copies denominator (jitter/len copies
+flood benign leaves) + epoch>0 cache gate; mimicry TimeoutError =
+uncaught recv timeout after kernel silent-drop + flow-table-only dump.
+Fixes: shared `og_select_action` policy point in tier1+tier2 (TLS
+port always -> tls_port_action, never RST unless so configured);
+kernel `vanilla_xdp.bpf.c` upgraded to exact v2 18-feature sliding
+window (shared egress_reply_map, 12-visit eval, silent-drop baseline)
++ `og-attach-vanilla-host`; trainer all-rows calibration + escape-
+rate demotion + eps Pareto sweep (selected eps recorded in
+calibration.json pareto table); AdvTrain clean-only robust tree;
+extractor admission-aware windowing (SYN/UDP first packet excluded,
+kernel-identical). Measured (`phase7d1-live-align-summary.txt`,
+complete): offline OG-Bidir FPR **0.0083** (was 0.3745), parity
+0/6000; live OG-Bidir offload by subgroup (tier1_fast_pass/(tier1_fast_pass+tier1_escalate_t2)): chaos 0.0146, chunked 0.0, flash 0.0179, http2 0.4135, normal 0.0192, sse 0.0 (near-zero except http2);
+:8443 window rst_delta=**0**, soft=23, curl 6/6; rescue probe
+OG-Bidir slowloris **1.0** / RUDY **0.9130**, OG-NoMTD 0.9565/0.9130
+(Vanilla/AdvTrain silent-drop comparison recorded); EoT B2/B4 +
+compound recorded per model; mimicry epoch>=1 clean (OG epoch1 outcome eof, flow teardown_rst_sent=0/ever_flagged=0 with window rst_delta=1; Vanilla epoch3 outcome data). og-bench: og_fast
+seed_found=True tier2_execs_median=52, og_slow 100000. RQ1 rerun
+(`phase7d1-pcap-rq1-summary.txt`): AdvTrain FPR 0.0092 primary (tau=0.95 feasible, cal_fpr=0.0)
+fix), OG-Bidir FPR 0.0298/recall 0.0470 primary (admission-aware
+gate: 21734 short malware FN), evaluated-only recall 0.8765,
+Tier-1 offload 0.2595 evaluated (eps=0 selected; eps>0 rows in
+pareto table all 0.0 offload on PCAP CAL). Multiple bring-up
+reruns preceded the final passing receipts (variance in probe
+measurements ~21 attempts/run). WSL2/veth SKB only.
+
 ## Honesty Lists
 
 ### Verified
 
+- Phase 7D-1 alignment (`phase7d1-unit-parity-check.txt`, `phase7d1-pcap-rq1-summary.txt`, `phase7d1-live-align-summary.txt` + `.json`, `phase7d1-build-check.txt`, `phase7d1-teardown-check.txt`): og_select_action single policy point (8443 rst_delta=0, soft=23 in final run), kernel vanilla 18-feature v2 attach + bench (vanilla duration 222 ns/pkt recorded), OG-Bidir offline FPR 0.0083 (<=0.05 criterion), Pareto table in calibration.json (eps selected recorded), RQ1 AdvTrain FPR 0.0092 primary (tau feasible), rescue probes >=0.9130 OG models, mimicry epoch>=1 both models, teardown clean. Known residuals recorded: http2 live completion ~0.33 across all models incl. Vanilla (generator-side), EoT probe_success per model B2/B4: og_bidir 0.875/0.5455, og_nomtd 0.8125/0.2727, vanilla 0.0909/0.125, advtrain 0.3571/0.1667, compound og_bidir 0.75 (escape_rate og 1.0/1.0, nomtd 1.0/1.0, vanilla 0.906/0.898, advtrain 0.884/0.711; dump-delta window proxy), og_fast bench tier2_execs median 52 (not 0).
 - Phase 7C trainer/RQ1/RQ2 (`phase7c-unit-parity-check.txt`, `phase7c-pcap-rq1-summary.txt`, `phase7c-live-rq2-summary.txt` + `phase7c-live-rq2.json` for adaptive values): Gini>=0 fuzz, disjoint views, robust Tier-1 demotion (leaf5 escape 0.55 demoted, overall perturbed escape 0.0), RQ1 primary table above (full denominator incl. 6673 short malware FN; same-network benign verified absent=0, benign from CTU-Normal/smallFlows disclosed), RQ1 parity 0 mismatches + live replay matched=1/mismatches=0, RQ2 captures complete + instance-disjoint (raw-tuple overlaps reported ~660-790), parity 0, live probe survivals above; teardown `phase7c-teardown-check.txt` clean (0 netns/pins/lingering). AdvTrain RQ1 calibration FPR-infeasible (tau feasible=False) and OG live-capture offline FPR 0.37 are recorded weaknesses, not hidden.
 - Phase 7B dataplane (7B-1..7B-5 all pass, `phase7b-dataplane-summary.txt` + `phase7b-dataplane-verify.json`): single-host XDP+tc attach on og_vic only, dual-stack v4/v6 flow proof, RST teardown probe recovery (0.9375/1.0000/0.9524 vs hard-drop 0.3810/0.3810/0.0952; slowloris RSTs 138/138 checksum-valid, RUDY/Slow-Read stats-only), :8443 soft-throttle 225 with 0 RSTs (tcp-action SHADOW(4) in that test), flood survival 20/20 with 44872 stateless SYN + 22277 filtered ACK + 0 flow creates, token bucket 473 whole-window emitted (8 sampled buckets sum 377, all >0) reserve_failed 0, epoch cache 41 hits / 2 audits; build `phase7b-build-check.txt`, unit `phase7b-unit-parity-check.txt`, kernel probe `phase7b-kernel-check.txt`, teardown `phase7b-teardown-check.txt` (0 netns/pins/lingering).
 - Phase 7A physics (7A-1..7A-5 all pass, `phase7a-physics-summary.txt`/

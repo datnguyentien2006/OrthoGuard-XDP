@@ -1,0 +1,3511 @@
+{
+  "calibration": {
+    "models": {
+      "advtrain": {
+        "advtrain_copy_weight": 0.0,
+        "cal_f1": 0.022508038585209004,
+        "cal_fpr": 0.0,
+        "cal_gate": "win_pkts < shared_min -> 0, else leaf p_attack >= tau",
+        "cal_leaf_exhausted": 0,
+        "cal_precision": 1.0,
+        "cal_recall": 0.011382113821138212,
+        "leaf_p_source": "training node counts (w_attack/w_n else n_attack/n)",
+        "leaves": [
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 24492,
+            "n_attack": 24303,
+            "node_id": 1,
+            "p_attack": 0.9922831945124939
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 349,
+            "n_attack": 329,
+            "node_id": 9,
+            "p_attack": 0.9426934097421203
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 687,
+            "n_attack": 640,
+            "node_id": 10,
+            "p_attack": 0.9315866084425036
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 67,
+            "n_attack": 67,
+            "node_id": 11,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 67,
+            "n_attack": 67,
+            "node_id": 12,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 67,
+            "n_attack": 67,
+            "node_id": 13,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 67,
+            "n_attack": 67,
+            "node_id": 14,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 33,
+            "n_attack": 0,
+            "node_id": 16,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 609,
+            "n_attack": 609,
+            "node_id": 17,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 1061,
+            "n_attack": 1057,
+            "node_id": 24,
+            "p_attack": 0.9962299717247879
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 25,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 26,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 27,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 29,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 31,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 33,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 1328,
+            "n_attack": 1323,
+            "node_id": 34,
+            "p_attack": 0.9962349397590361
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 25,
+            "n_attack": 25,
+            "node_id": 36,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 26,
+            "n_attack": 26,
+            "node_id": 38,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 6,
+            "n_attack": 6,
+            "node_id": 41,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 56,
+            "n_attack": 55,
+            "node_id": 42,
+            "p_attack": 0.9821428571428571
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 13,
+            "n_attack": 13,
+            "node_id": 44,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 322,
+            "n_attack": 314,
+            "node_id": 45,
+            "p_attack": 0.9751552795031055
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 52,
+            "n_attack": 52,
+            "node_id": 48,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 25,
+            "n_attack": 25,
+            "node_id": 50,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 18,
+            "n_attack": 18,
+            "node_id": 52,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 24,
+            "n_attack": 24,
+            "node_id": 54,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 926,
+            "n_attack": 907,
+            "node_id": 55,
+            "p_attack": 0.9794816414686826
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 94,
+            "n_attack": 94,
+            "node_id": 59,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 353,
+            "n_attack": 334,
+            "node_id": 61,
+            "p_attack": 0.9461756373937678
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 312,
+            "n_attack": 292,
+            "node_id": 62,
+            "p_attack": 0.9358974358974359
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 484,
+            "n_attack": 0,
+            "node_id": 65,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 18,
+            "n_attack": 12,
+            "node_id": 66,
+            "p_attack": 0.6666666666666666
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 298,
+            "n_attack": 292,
+            "node_id": 68,
+            "p_attack": 0.9798657718120806
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 1498,
+            "n_attack": 1274,
+            "node_id": 69,
+            "p_attack": 0.8504672897196262
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 73,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 10,
+            "n_attack": 9,
+            "node_id": 74,
+            "p_attack": 0.9
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 28,
+            "n_attack": 27,
+            "node_id": 76,
+            "p_attack": 0.9642857142857143
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 116,
+            "n_attack": 103,
+            "node_id": 77,
+            "p_attack": 0.8879310344827587
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 45,
+            "n_attack": 42,
+            "node_id": 80,
+            "p_attack": 0.9333333333333333
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 99,
+            "n_attack": 65,
+            "node_id": 81,
+            "p_attack": 0.6565656565656566
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 128,
+            "n_attack": 118,
+            "node_id": 83,
+            "p_attack": 0.921875
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 209,
+            "n_attack": 112,
+            "node_id": 84,
+            "p_attack": 0.5358851674641149
+          }
+        ],
+        "leaves_relabelled": 12,
+        "min_pkts_used": 6,
+        "n_clean": 34047,
+        "n_copies": 0,
+        "node_count": 85,
+        "tau": 0.95,
+        "tau_chosen_feasible_fpr": true,
+        "tau_grid": [
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95
+        ],
+        "tau_sweep": [
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.05
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.1
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.15
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.2
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.25
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.3
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.35
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.4
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.45
+          },
+          {
+            "f1": 0.11453994698977658,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.835635359116022,
+            "recall": 0.061483739837398375,
+            "tau": 0.5
+          },
+          {
+            "f1": 0.10624523990860624,
+            "feasible_fpr": false,
+            "fpr": 0.2849462365591398,
+            "precision": 0.8403614457831325,
+            "recall": 0.056707317073170734,
+            "tau": 0.55
+          },
+          {
+            "f1": 0.10624523990860624,
+            "feasible_fpr": false,
+            "fpr": 0.2849462365591398,
+            "precision": 0.8403614457831325,
+            "recall": 0.056707317073170734,
+            "tau": 0.6
+          },
+          {
+            "f1": 0.10624523990860624,
+            "feasible_fpr": false,
+            "fpr": 0.2849462365591398,
+            "precision": 0.8403614457831325,
+            "recall": 0.056707317073170734,
+            "tau": 0.65
+          },
+          {
+            "f1": 0.10241712047387026,
+            "feasible_fpr": false,
+            "fpr": 0.2446236559139785,
+            "precision": 0.8548644338118022,
+            "recall": 0.05447154471544716,
+            "tau": 0.7
+          },
+          {
+            "f1": 0.10241712047387026,
+            "feasible_fpr": false,
+            "fpr": 0.2446236559139785,
+            "precision": 0.8548644338118022,
+            "recall": 0.05447154471544716,
+            "tau": 0.75
+          },
+          {
+            "f1": 0.10241712047387026,
+            "feasible_fpr": false,
+            "fpr": 0.2446236559139785,
+            "precision": 0.8548644338118022,
+            "recall": 0.05447154471544716,
+            "tau": 0.8
+          },
+          {
+            "f1": 0.10241712047387026,
+            "feasible_fpr": false,
+            "fpr": 0.2446236559139785,
+            "precision": 0.8548644338118022,
+            "recall": 0.05447154471544716,
+            "tau": 0.85
+          },
+          {
+            "f1": 0.05876552948136462,
+            "feasible_fpr": false,
+            "fpr": 0.010752688172043012,
+            "precision": 0.9867549668874173,
+            "recall": 0.030284552845528456,
+            "tau": 0.9
+          },
+          {
+            "f1": 0.022508038585209004,
+            "feasible_fpr": true,
+            "fpr": 0.0,
+            "precision": 1.0,
+            "recall": 0.011382113821138212,
+            "tau": 0.95
+          }
+        ]
+      },
+      "costaware_static": {
+        "cal_f1": 0.035525396666999304,
+        "cal_fpr": 0.008064516129032258,
+        "cal_gate": "win_pkts < shared_min -> 0, else leaf p_attack >= tau",
+        "cal_leaf_exhausted": 0,
+        "cal_precision": 0.9834254143646409,
+        "cal_recall": 0.018089430894308943,
+        "leaf_p_source": "training node counts (w_attack/w_n else n_attack/n)",
+        "leaves": [
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 24344,
+            "n_attack": 24234,
+            "node_id": 3,
+            "p_attack": 0.9954814327965823
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 74,
+            "n_attack": 0,
+            "node_id": 6,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 8,
+            "n_attack": 3,
+            "node_id": 7,
+            "p_attack": 0.375
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 66,
+            "n_attack": 66,
+            "node_id": 8,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 27,
+            "n_attack": 25,
+            "node_id": 15,
+            "p_attack": 0.9259259259259259
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 57,
+            "n_attack": 38,
+            "node_id": 16,
+            "p_attack": 0.6666666666666666
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 68,
+            "n_attack": 7,
+            "node_id": 18,
+            "p_attack": 0.10294117647058823
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 56,
+            "n_attack": 56,
+            "node_id": 19,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 7,
+            "n_attack": 7,
+            "node_id": 21,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 303,
+            "n_attack": 0,
+            "node_id": 22,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 7,
+            "n_attack": 6,
+            "node_id": 26,
+            "p_attack": 0.8571428571428571
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 4,
+            "node_id": 27,
+            "p_attack": 0.8
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 165,
+            "n_attack": 0,
+            "node_id": 28,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 9,
+            "n_attack": 9,
+            "node_id": 30,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 8,
+            "n_attack": 7,
+            "node_id": 32,
+            "p_attack": 0.875
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 41,
+            "n_attack": 34,
+            "node_id": 33,
+            "p_attack": 0.8292682926829268
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 28,
+            "n_attack": 0,
+            "node_id": 36,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 6,
+            "n_attack": 4,
+            "node_id": 38,
+            "p_attack": 0.6666666666666666
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 7,
+            "n_attack": 2,
+            "node_id": 39,
+            "p_attack": 0.2857142857142857
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 9,
+            "n_attack": 6,
+            "node_id": 40,
+            "p_attack": 0.6666666666666666
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 39,
+            "n_attack": 39,
+            "node_id": 42,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 40,
+            "n_attack": 40,
+            "node_id": 44,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 35,
+            "n_attack": 35,
+            "node_id": 46,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 56,
+            "n_attack": 56,
+            "node_id": 48,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 60,
+            "n_attack": 59,
+            "node_id": 50,
+            "p_attack": 0.9833333333333333
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 1097,
+            "n_attack": 1069,
+            "node_id": 51,
+            "p_attack": 0.9744758432087511
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 55,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 57,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 59,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 61,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 63,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 313,
+            "n_attack": 311,
+            "node_id": 64,
+            "p_attack": 0.9936102236421726
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 7,
+            "n_attack": 7,
+            "node_id": 66,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 6,
+            "n_attack": 6,
+            "node_id": 68,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 7,
+            "n_attack": 7,
+            "node_id": 70,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 10,
+            "n_attack": 10,
+            "node_id": 72,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 9,
+            "n_attack": 9,
+            "node_id": 74,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 804,
+            "n_attack": 799,
+            "node_id": 75,
+            "p_attack": 0.9937810945273632
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 8,
+            "n_attack": 8,
+            "node_id": 78,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 9,
+            "n_attack": 9,
+            "node_id": 80,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 8,
+            "n_attack": 8,
+            "node_id": 82,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 11,
+            "n_attack": 11,
+            "node_id": 84,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 8,
+            "n_attack": 8,
+            "node_id": 86,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 377,
+            "n_attack": 369,
+            "node_id": 87,
+            "p_attack": 0.9787798408488063
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 2139,
+            "n_attack": 2139,
+            "node_id": 89,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 359,
+            "n_attack": 359,
+            "node_id": 92,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 7,
+            "n_attack": 7,
+            "node_id": 95,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 376,
+            "n_attack": 369,
+            "node_id": 96,
+            "p_attack": 0.9813829787234043
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 305,
+            "n_attack": 289,
+            "node_id": 98,
+            "p_attack": 0.9475409836065574
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 1737,
+            "n_attack": 1448,
+            "node_id": 99,
+            "p_attack": 0.8336211859527922
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 101,
+            "n_attack": 101,
+            "node_id": 101,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 101,
+            "n_attack": 101,
+            "node_id": 103,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 101,
+            "n_attack": 95,
+            "node_id": 105,
+            "p_attack": 0.9405940594059405
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 1,
+            "n": 597,
+            "n_attack": 502,
+            "node_id": 106,
+            "p_attack": 0.8408710217755444
+          }
+        ],
+        "leaves_relabelled": 7,
+        "min_pkts_used": 6,
+        "node_count": 107,
+        "tau": 0.85,
+        "tau_chosen_feasible_fpr": true,
+        "tau_grid": [
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95
+        ],
+        "tau_sweep": [
+          {
+            "f1": 0.1141829199015338,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8351800554016621,
+            "recall": 0.06128048780487805,
+            "tau": 0.05
+          },
+          {
+            "f1": 0.1141829199015338,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8351800554016621,
+            "recall": 0.06128048780487805,
+            "tau": 0.1
+          },
+          {
+            "f1": 0.1141829199015338,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8351800554016621,
+            "recall": 0.06128048780487805,
+            "tau": 0.15
+          },
+          {
+            "f1": 0.1141829199015338,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8351800554016621,
+            "recall": 0.06128048780487805,
+            "tau": 0.2
+          },
+          {
+            "f1": 0.1141829199015338,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8351800554016621,
+            "recall": 0.06128048780487805,
+            "tau": 0.25
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.3
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.35
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.4
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.45
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.5
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.55
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.6
+          },
+          {
+            "f1": 0.11400435564813939,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8349514563106796,
+            "recall": 0.06117886178861789,
+            "tau": 0.65
+          },
+          {
+            "f1": 0.11382575757575758,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8347222222222223,
+            "recall": 0.06107723577235773,
+            "tau": 0.7
+          },
+          {
+            "f1": 0.11382575757575758,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8347222222222223,
+            "recall": 0.06107723577235773,
+            "tau": 0.75
+          },
+          {
+            "f1": 0.11382575757575758,
+            "feasible_fpr": false,
+            "fpr": 0.31989247311827956,
+            "precision": 0.8347222222222223,
+            "recall": 0.06107723577235773,
+            "tau": 0.8
+          },
+          {
+            "f1": 0.035525396666999304,
+            "feasible_fpr": true,
+            "fpr": 0.008064516129032258,
+            "precision": 0.9834254143646409,
+            "recall": 0.018089430894308943,
+            "tau": 0.85
+          },
+          {
+            "f1": 0.03513324683102106,
+            "feasible_fpr": true,
+            "fpr": 0.008064516129032258,
+            "precision": 0.9832402234636871,
+            "recall": 0.01788617886178862,
+            "tau": 0.9
+          },
+          {
+            "f1": 0.02982982982982983,
+            "feasible_fpr": true,
+            "fpr": 0.002688172043010753,
+            "precision": 0.9933333333333333,
+            "recall": 0.015142276422764228,
+            "tau": 0.95
+          }
+        ]
+      },
+      "og_bidir": {
+        "demoted_leaves": [],
+        "eps_t1_frac": 0.0,
+        "eps_t1_scale": 0.0,
+        "feasible_tier1": false,
+        "feasible_tier2": false,
+        "leaf_escape_rates": {
+          "12": 0.04601626016260162
+        },
+        "min_pkts_after_calibrate": 6,
+        "min_pkts_before_calibrate": 4,
+        "min_pkts_to_eval": 6,
+        "min_pkts_used": 6,
+        "mtd": true,
+        "other_weight": 10,
+        "other_weight_after": 10,
+        "overall_perturbed_tier1_escape": 0.04601626016260162,
+        "p_ben": 0.8,
+        "perturbed_copies_total": 49200,
+        "sticky_weight": 30,
+        "sticky_weight_after": 30,
+        "threshold": 205,
+        "tier1_candidate_count": 63,
+        "tier1_constraint_satisfied": false,
+        "tier1_escape_rate": 0.05785123966942149,
+        "tier1_fast_drop_fpr": 0.0,
+        "tier1_offload_eval": 0.8151260504201681,
+        "tier1_p_atk": 0.95,
+        "tier1_p_ben": 0.8,
+        "tier1_pareto": [
+          {
+            "clean_escape": 0.05785123966942149,
+            "clean_offload": 0.8151260504201681,
+            "clear_benign_leaves": [
+              12
+            ],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 0,
+              "3": 1,
+              "4": 1,
+              "5": 2,
+              "8": 2,
+              "9": 1
+            },
+            "eps_frac": 0.0,
+            "eps_scale": 0.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.9879903923138507,
+              "12": 0.8235722080756583,
+              "3": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.0,
+              "9": 1.0
+            },
+            "leaf_escape_rates": {
+              "12": 0.04601626016260162
+            },
+            "leaf_posteriors_diagnostic": {
+              "11": 0.9879903923138507,
+              "12": 0.8235722080756583,
+              "3": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.0,
+              "9": 1.0
+            },
+            "min_pkts": 6,
+            "p_atk": 0.95,
+            "p_ben": 0.8,
+            "perturbed_escape": 0.04601626016260162,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.02,
+            "eps_scale": 0.4,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.9951105937136185,
+              "9": 0.8469917012448093
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.9951105937136185,
+              "9": 0.8469917012448093
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.05,
+            "eps_scale": 1.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.1,
+            "eps_scale": 2.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          }
+        ],
+        "tier1_pareto_feasible": true,
+        "tier2_attack_recall": 0.9223140495867769,
+        "tier2_candidate_count": 59,
+        "tier2_threshold_after": 205,
+        "tier2_vote_threshold": 205
+      },
+      "og_nomtd": {
+        "demoted_leaves": [],
+        "eps_t1_frac": 0.0,
+        "eps_t1_scale": 0.0,
+        "feasible_tier1": false,
+        "feasible_tier2": false,
+        "leaf_escape_rates": {
+          "12": 0.04601626016260162
+        },
+        "min_pkts_after_calibrate": 6,
+        "min_pkts_before_calibrate": 4,
+        "min_pkts_forced_to_shared": 6,
+        "min_pkts_to_eval": 6,
+        "min_pkts_used": 6,
+        "mtd": false,
+        "other_weight": 10,
+        "other_weight_after": 10,
+        "overall_perturbed_tier1_escape": 0.04601626016260162,
+        "p_ben": 0.8,
+        "perturbed_copies_total": 49200,
+        "sticky_weight": 10,
+        "sticky_weight_after": 10,
+        "threshold": 285,
+        "tier1_candidate_count": 63,
+        "tier1_constraint_satisfied": false,
+        "tier1_escape_rate": 0.05785123966942149,
+        "tier1_fast_drop_fpr": 0.0,
+        "tier1_offload_eval": 0.8151260504201681,
+        "tier1_p_atk": 0.95,
+        "tier1_p_ben": 0.8,
+        "tier1_pareto": [
+          {
+            "clean_escape": 0.05785123966942149,
+            "clean_offload": 0.8151260504201681,
+            "clear_benign_leaves": [
+              12
+            ],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 0,
+              "3": 1,
+              "4": 1,
+              "5": 2,
+              "8": 2,
+              "9": 1
+            },
+            "eps_frac": 0.0,
+            "eps_scale": 0.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.9879903923138507,
+              "12": 0.8235722080756583,
+              "3": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.0,
+              "9": 1.0
+            },
+            "leaf_escape_rates": {
+              "12": 0.04601626016260162
+            },
+            "leaf_posteriors_diagnostic": {
+              "11": 0.9879903923138507,
+              "12": 0.8235722080756583,
+              "3": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.0,
+              "9": 1.0
+            },
+            "min_pkts": 6,
+            "p_atk": 0.95,
+            "p_ben": 0.8,
+            "perturbed_escape": 0.04601626016260162,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.02,
+            "eps_scale": 0.4,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.9951105937136185,
+              "9": 0.8469917012448093
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.9951105937136185,
+              "9": 0.8469917012448093
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.05,
+            "eps_scale": 1.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.1,
+            "eps_scale": 2.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          }
+        ],
+        "tier1_pareto_feasible": true,
+        "tier2_attack_recall": 0.9371900826446281,
+        "tier2_candidate_count": 59,
+        "tier2_threshold_after": 285,
+        "tier2_vote_threshold": 285
+      },
+      "og_unidir": {
+        "demoted_leaves": [],
+        "eps_t1_frac": 0.0,
+        "eps_t1_scale": 0.0,
+        "feasible_tier1": false,
+        "feasible_tier2": false,
+        "leaf_escape_rates": {
+          "12": 0.04601626016260162
+        },
+        "min_pkts_after_calibrate": 6,
+        "min_pkts_before_calibrate": 4,
+        "min_pkts_forced_to_shared": 6,
+        "min_pkts_to_eval": 6,
+        "min_pkts_used": 6,
+        "mtd": true,
+        "other_weight": 10,
+        "other_weight_after": 10,
+        "overall_perturbed_tier1_escape": 0.04601626016260162,
+        "p_ben": 0.8,
+        "perturbed_copies_total": 49200,
+        "sticky_weight": 30,
+        "sticky_weight_after": 30,
+        "threshold": 235,
+        "tier1_candidate_count": 63,
+        "tier1_constraint_satisfied": false,
+        "tier1_escape_rate": 0.05785123966942149,
+        "tier1_fast_drop_fpr": 0.0,
+        "tier1_offload_eval": 0.8151260504201681,
+        "tier1_p_atk": 0.95,
+        "tier1_p_ben": 0.8,
+        "tier1_pareto": [
+          {
+            "clean_escape": 0.05785123966942149,
+            "clean_offload": 0.8151260504201681,
+            "clear_benign_leaves": [
+              12
+            ],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 0,
+              "3": 1,
+              "4": 1,
+              "5": 2,
+              "8": 2,
+              "9": 1
+            },
+            "eps_frac": 0.0,
+            "eps_scale": 0.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.9879903923138507,
+              "12": 0.8235722080756583,
+              "3": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.0,
+              "9": 1.0
+            },
+            "leaf_escape_rates": {
+              "12": 0.04601626016260162
+            },
+            "leaf_posteriors_diagnostic": {
+              "11": 0.9879903923138507,
+              "12": 0.8235722080756583,
+              "3": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.0,
+              "9": 1.0
+            },
+            "min_pkts": 6,
+            "p_atk": 0.95,
+            "p_ben": 0.8,
+            "perturbed_escape": 0.04601626016260162,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.02,
+            "eps_scale": 0.4,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.9951105937136185,
+              "9": 0.8469917012448093
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.9951105937136185,
+              "9": 0.8469917012448093
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.05,
+            "eps_scale": 1.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          },
+          {
+            "clean_escape": 0.0,
+            "clean_offload": 0.0,
+            "clear_benign_leaves": [],
+            "demoted_leaves": [],
+            "effective_leaf_labels": {
+              "11": 2,
+              "12": 2,
+              "2": 2,
+              "4": 2,
+              "5": 2,
+              "8": 2,
+              "9": 2
+            },
+            "eps_frac": 0.1,
+            "eps_scale": 2.0,
+            "feasible": true,
+            "feasible_pareto": true,
+            "leaf_escape_posteriors": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "leaf_escape_rates": {},
+            "leaf_posteriors_diagnostic": {
+              "11": 0.8824312333629067,
+              "12": 0.9709724238026127,
+              "2": 1.0,
+              "4": 1.0,
+              "5": 1.0,
+              "8": 0.99577444950467,
+              "9": 0.8526615969581708
+            },
+            "min_pkts": 4,
+            "p_atk": 0.95,
+            "p_ben": 0.85,
+            "perturbed_escape": 0.0,
+            "tier1_fast_drop_fpr": 0.0,
+            "violation": 0.0
+          }
+        ],
+        "tier1_pareto_feasible": true,
+        "tier2_attack_recall": 0.9140495867768595,
+        "tier2_candidate_count": 59,
+        "tier2_threshold_after": 235,
+        "tier2_vote_threshold": 235
+      },
+      "vanilla": {
+        "cal_f1": 0.11570089883342898,
+        "cal_fpr": 0.03494623655913978,
+        "cal_gate": "win_pkts < shared_min -> 0, else leaf p_attack >= tau",
+        "cal_leaf_exhausted": 0,
+        "cal_precision": 0.9789644012944984,
+        "cal_recall": 0.061483739837398375,
+        "leaf_p_source": "training node counts (w_attack/w_n else n_attack/n)",
+        "leaves": [
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 32301,
+            "n_attack": 31978,
+            "node_id": 3,
+            "p_attack": 0.9900003095879385
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 35,
+            "n_attack": 0,
+            "node_id": 5,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 5,
+            "node_id": 7,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 7,
+            "n_attack": 3,
+            "node_id": 8,
+            "p_attack": 0.42857142857142855
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 369,
+            "n_attack": 0,
+            "node_id": 10,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 796,
+            "n_attack": 795,
+            "node_id": 11,
+            "p_attack": 0.9987437185929648
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 10,
+            "n_attack": 1,
+            "node_id": 15,
+            "p_attack": 0.1
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 4,
+            "node_id": 16,
+            "p_attack": 0.8
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 497,
+            "n_attack": 0,
+            "node_id": 17,
+            "p_attack": 0.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 11,
+            "n_attack": 11,
+            "node_id": 20,
+            "p_attack": 1.0
+          },
+          {
+            "leaf_class_after": 1,
+            "leaf_class_before": 1,
+            "n": 5,
+            "n_attack": 4,
+            "node_id": 21,
+            "p_attack": 0.8
+          },
+          {
+            "leaf_class_after": 0,
+            "leaf_class_before": 0,
+            "n": 6,
+            "n_attack": 2,
+            "node_id": 22,
+            "p_attack": 0.3333333333333333
+          }
+        ],
+        "leaves_relabelled": 0,
+        "min_pkts_used": 6,
+        "node_count": 23,
+        "tau": 0.5,
+        "tau_chosen_feasible_fpr": false,
+        "tau_grid": [
+          0.05,
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65,
+          0.7,
+          0.75,
+          0.8,
+          0.85,
+          0.9,
+          0.95
+        ],
+        "tau_sweep": [
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.05
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.1
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.15
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.2
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.25
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.3
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.35
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.4
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.45
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.5
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.55
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.6
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.65
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.7
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.75
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.8
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.85
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.9
+          },
+          {
+            "f1": 0.11570089883342898,
+            "feasible_fpr": false,
+            "fpr": 0.03494623655913978,
+            "precision": 0.9789644012944984,
+            "recall": 0.061483739837398375,
+            "tau": 0.95
+          }
+        ]
+      }
+    },
+    "shared_min_pkts": 6
+  },
+  "cross_network": {
+    "files": {}
+  },
+  "errors": {},
+  "expert_assignment": {
+    "cal_counts": {
+      "0": 3432,
+      "1": 3347,
+      "2": 3433
+    },
+    "method": "sha256(flow_key_material) first 8 bytes big-endian %% 3; key=(family,src_ip,src_port,dst_ip,dst_port,proto)",
+    "test_counts": {
+      "0": 7946,
+      "1": 7879,
+      "2": 8012
+    },
+    "train_counts": {
+      "0": 11229,
+      "1": 11310,
+      "2": 11508
+    }
+  },
+  "inventory": {
+    "files": {
+      "ctu13_scen2_neris_20110811.pcap": {
+        "benign_flows": 0,
+        "exists": true,
+        "first_ts_us": 1313051628478907,
+        "flows": 19481,
+        "group": "primary",
+        "infected_ips": [
+          "147.32.84.165"
+        ],
+        "last_ts_us": 1313063891647380,
+        "malware_flows": 19481,
+        "packets_skipped": 573,
+        "packets_total": 176064,
+        "packets_used": 175491,
+        "path": "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/ctu13_scen2_neris_20110811.pcap",
+        "scenario": "ctu43_neris",
+        "sha256": "189b38247b614ae51feee0e75b360552eecdee0b68843b88c7d9ed88d7be7631",
+        "size_bytes": 36261479,
+        "stats_source": "pcap_v2_extractor._extract"
+      },
+      "ctu13_scen3_rbot_20110812.pcap": {
+        "benign_flows": 0,
+        "exists": true,
+        "first_ts_us": 1313153244357711,
+        "flows": 31527,
+        "group": "primary",
+        "infected_ips": [
+          "147.32.84.165"
+        ],
+        "last_ts_us": 1313394991349741,
+        "malware_flows": 31527,
+        "packets_skipped": 18635,
+        "packets_total": 495056,
+        "packets_used": 476421,
+        "path": "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/ctu13_scen3_rbot_20110812.pcap",
+        "scenario": "ctu13_rbot",
+        "sha256": "41880c3a3acfa5ef794abc7b9142b4b41670419c74900e1e953b4a0e75fe55ee",
+        "size_bytes": 128575191,
+        "stats_source": "pcap_v2_extractor._extract"
+      },
+      "real_benign_ctu_normal.pcap": {
+        "benign_flows": 1856,
+        "exists": true,
+        "first_ts_us": 8272567,
+        "flows": 1856,
+        "group": "primary",
+        "infected_ips": [
+          "147.32.84.165"
+        ],
+        "last_ts_us": 81635941905,
+        "malware_flows": 0,
+        "packets_skipped": 42824,
+        "packets_total": 75356,
+        "packets_used": 32532,
+        "path": "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_benign_ctu_normal.pcap",
+        "scenario": "ctu_normal",
+        "sha256": "e09df1ac62d9753ed2360373915427432292192dc06e20572e45716a2932c8ce",
+        "size_bytes": 16753738,
+        "stats_source": "pcap_v2_extractor._extract"
+      },
+      "real_benign_smallflows.pcap": {
+        "benign_flows": 632,
+        "exists": true,
+        "first_ts_us": 1295981542484409,
+        "flows": 632,
+        "group": "primary",
+        "infected_ips": [
+          "147.32.84.165"
+        ],
+        "last_ts_us": 1295981840989753,
+        "malware_flows": 0,
+        "packets_skipped": 52,
+        "packets_total": 14261,
+        "packets_used": 14209,
+        "path": "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_benign_smallflows.pcap",
+        "scenario": "smallflows",
+        "sha256": "77d06d3f33f1a95fb9f2610f20ead8ce978449077d6ba22d4945b85bd48f75d1",
+        "size_bytes": 9444731,
+        "stats_source": "pcap_v2_extractor._extract"
+      },
+      "real_malware_ctu_botnet.pcap": {
+        "benign_flows": 0,
+        "exists": true,
+        "first_ts_us": 1313407563122925,
+        "flows": 156,
+        "group": "primary",
+        "infected_ips": [
+          "147.32.84.165"
+        ],
+        "last_ts_us": 1313408638704233,
+        "malware_flows": 156,
+        "packets_skipped": 28329,
+        "packets_total": 28826,
+        "packets_used": 497,
+        "path": "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_malware_ctu_botnet.pcap",
+        "scenario": "ctu45_rbotdos",
+        "sha256": "2617578aed17045e6491fbe5ab7c02d338cabaab21e7ee9ebfb7853046b6e295",
+        "size_bytes": 30672708,
+        "stats_source": "pcap_v2_extractor._extract"
+      },
+      "real_malware_ctu_tcp.pcap": {
+        "benign_flows": 0,
+        "exists": true,
+        "first_ts_us": 1312967063241037,
+        "flows": 14444,
+        "group": "primary",
+        "infected_ips": [
+          "147.32.84.165"
+        ],
+        "last_ts_us": 1312984169289628,
+        "malware_flows": 14444,
+        "packets_skipped": 1667,
+        "packets_total": 323154,
+        "packets_used": 321487,
+        "path": "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_malware_ctu_tcp.pcap",
+        "scenario": "ctu42_neris",
+        "sha256": "b89cd5931f62d87ceff266568c97c6e36e56dd0330813cacadbc14a6c5576a36",
+        "size_bytes": 58266506,
+        "stats_source": "pcap_v2_extractor._extract"
+      }
+    },
+    "missing_files": [],
+    "same_network_benign_note": "MCFP botnet captures are infected-VM-centric: flows not touching 147.32.84.165 are absent (benign==0 per malware file in inventory); primary benign rows come from ctu_normal + smallflows with per-file temporal splits"
+  },
+  "live_replay": {
+    "attach": {
+      "argv": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "og-attach-host",
+        "veth_vic",
+        "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.o",
+        "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.o",
+        "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_egress_tc.bpf.o",
+        "/sys/fs/bpf/og_host",
+        "--netns",
+        "og_vic",
+        "--enforce",
+        "1",
+        "--bidir",
+        "1",
+        "--min-pkts",
+        "6",
+        "--tier2-threshold",
+        "205",
+        "--sticky-weight",
+        "30",
+        "--other-weight",
+        "10",
+        "--tcp-action",
+        "4",
+        "--syn-gate",
+        "1",
+        "--unsol-ack",
+        "1",
+        "--audit-mask",
+        "31",
+        "--tier1-model",
+        "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_bidir_tier1.csv",
+        "--tier2-model",
+        "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_bidir_tier2.csv"
+      ],
+      "json": {
+        "attached": [
+          "veth_vic"
+        ],
+        "egress_tc": {
+          "jited_prog_len": 1513,
+          "nr_prog_insns": 307,
+          "verifier_processed_insns": 1862,
+          "xlated_prog_len": 2600
+        },
+        "iface": "veth_vic",
+        "pin_dir": "/sys/fs/bpf/og_host",
+        "tc_attached": true,
+        "tier1": {
+          "jited_prog_len": 15080,
+          "nr_prog_insns": 2947,
+          "verifier_processed_insns": 176683,
+          "xlated_prog_len": 24240
+        },
+        "tier2": {
+          "jited_prog_len": 9414,
+          "nr_prog_insns": 1693,
+          "verifier_processed_insns": 7104,
+          "xlated_prog_len": 15808
+        }
+      },
+      "rc": 0,
+      "stderr_tail": " found key [21], sz = 40.\nlibbpf: map 'egress_reply_map': found value [29], sz = 40.\nlibbpf: map 'egress_reply_map': found max_entries = 65536.\nlibbpf: map 'og_config_map': at sec_idx 6, offset 64.\nlibbpf: map 'og_config_map': found type = 2.\nlibbpf: map 'og_config_map': found key [8], sz = 4.\nlibbpf: map 'og_config_map': found value [35], sz = 136.\nlibbpf: map 'og_config_map': found max_entries = 1.\nlibbpf: map 'orthogua.bss' (global data): at sec_idx 7, offset 0, flags 0.\nlibbpf: map 3 is \"orthogua.bss\"\nlibbpf: sec '.reltc': collecting relocation for section(3) 'tc'\nlibbpf: sec '.reltc': relo #0: insn #6 against 'og_metrics_map'\nlibbpf: prog 'orthoguard_egress_tc': found map 0 (og_metrics_map, sec 6, off 0) for insn #6\nlibbpf: sec '.reltc': relo #1: insn #268 against 'egress_reply_map'\nlibbpf: prog 'orthoguard_egress_tc': found map 1 (egress_reply_map, sec 6, off 32) for insn #268\nlibbpf: sec '.reltc': relo #2: insn #276 against 'egress_reply_map'\nlibbpf: prog 'orthoguard_egress_tc': found map 1 (egress_reply_map, sec 6, off 32) for insn #276\nlibbpf: sec '.reltc': relo #3: insn #279 against '.bss'\nlibbpf: prog 'orthoguard_egress_tc': found data map 3 (orthogua.bss, sec 7, off 0) for insn 279\nlibbpf: sec '.reltc': relo #4: insn #283 against 'egress_reply_map'\nlibbpf: prog 'orthoguard_egress_tc': found map 1 (egress_reply_map, sec 6, off 32) for insn #283\nlibbpf: map 'og_metrics_map': skipping creation (preset fd=42)\nlibbpf: map 'egress_reply_map': skipping creation (preset fd=44)\nlibbpf: map 'og_config_map': skipping creation (preset fd=40)\nlibbpf: map 'orthogua.bss': created successfully, fd=45\nlibbpf: prog 'orthoguard_egress_tc': -- BEGIN PROG LOAD LOG --\nprocessed 1862 insns (limit 1000000) max_states_per_insn 4 total_states 60 peak_states 54 mark_read 0\n-- END PROG LOAD LOG --\nloaded prog=orthoguard_egress_tc jited_prog_len=1513 xlated_prog_len=2600 nr_prog_insns=307 verifier_processed_insns=1862\nlibbpf: Kernel error message: Exclusivity flag on, cannot modify\n",
+      "stdout_tail": "{\"tier1\":{\"verifier_processed_insns\":176683,\"jited_prog_len\":15080,\"xlated_prog_len\":24240,\"nr_prog_insns\":2947},\"tier2\":{\"verifier_processed_insns\":7104,\"jited_prog_len\":9414,\"xlated_prog_len\":15808,\"nr_prog_insns\":1693},\"egress_tc\":{\"verifier_processed_insns\":1862,\"jited_prog_len\":1513,\"xlated_prog_len\":2600,\"nr_prog_insns\":307},\"iface\":\"veth_vic\",\"pin_dir\":\"/sys/fs/bpf/og_host\",\"tc_attached\":true,\"attached\":[\"veth_vic\"]}\n",
+      "tc_attached": true,
+      "timeout": false
+    },
+    "attach_knobs": {
+      "audit_mask": 31,
+      "bidir": 1,
+      "enforce": 1,
+      "min_pkts": 6,
+      "other_weight": 10,
+      "sticky_weight": 30,
+      "syn_gate": 1,
+      "tcp_action": 4,
+      "tier2_threshold": 205,
+      "unsol_ack": 1
+    },
+    "binaries": {
+      "c_og_eval": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/data_plane/c_og_eval"
+      },
+      "egress_obj": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_egress_tc.bpf.o"
+      },
+      "ip": {
+        "path": "/usr/sbin/ip"
+      },
+      "og_loader": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/data_plane/og_loader"
+      },
+      "tcpdump": {
+        "path": "/usr/bin/tcpdump"
+      },
+      "tcpreplay": {
+        "path": "/usr/bin/tcpreplay"
+      },
+      "tier1_obj": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.o"
+      },
+      "tier2_obj": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.o"
+      }
+    },
+    "c_og_eval": {
+      "binary": "/mnt/c/OrthoGuard-XDP/data_plane/c_og_eval",
+      "rc": 0,
+      "stderr_tail": ""
+    },
+    "c_og_eval_ok": true,
+    "decision_examples": [],
+    "decision_mismatches": 0,
+    "decision_semantics_note": "kernel verdict = latched ever_flagged over all evaluated windows; offline decision = final-window. Decision mismatches are diagnostic; gating parity is exact shared-feature equality except ewma_iat_us, which is replay-arrival-clock dependent (original 2011 timestamps vs live ktime) and gated at <=25% drift",
+    "decision_source": "c_og_eval",
+    "detach": {
+      "argv": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "og-detach-host",
+        "veth_vic",
+        "/sys/fs/bpf/og_host",
+        "--netns",
+        "og_vic"
+      ],
+      "rc": 0,
+      "stderr_tail": "og_loader: warning: TC detach on 'veth_vic' reported Invalid argument (-22)\n",
+      "stdout_tail": "{\"iface\":\"veth_vic\",\"pin_dir\":\"/sys/fs/bpf/og_host\",\"tc_detached\":false,\"tc_hook_destroyed\":true,\"egress_prog_pin_found\":true}\n",
+      "timeout": false
+    },
+    "diagnostic_kernel_expert_mismatch": 1,
+    "diagnostic_reversed_key_matches": 0,
+    "dump": {
+      "argv": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "og-dump-flows",
+        "/sys/fs/bpf/og_host",
+        "/tmp/og_testbed/phase7c_kernel_dump.csv",
+        "--table",
+        "combined"
+      ],
+      "rc": 0,
+      "stderr_tail": "",
+      "stdout_tail": "",
+      "timeout": false
+    },
+    "extractor_evaluated_total": 12,
+    "fail_reasons": [],
+    "feature_exact_matches": 1,
+    "feature_mismatch_examples": [],
+    "kernel_action_taken_counts": {
+      "0": 2
+    },
+    "kernel_dump_header": [
+      "family",
+      "proto",
+      "src_ip",
+      "src_port",
+      "dst_ip",
+      "dst_port",
+      "src",
+      "dst",
+      "expert_id",
+      "model_gen_id",
+      "tier_state",
+      "ever_evaluated",
+      "ever_flagged",
+      "pkt_count",
+      "byte_count",
+      "mean_pkt_len",
+      "min_pkt_len",
+      "max_pkt_len",
+      "duration_us",
+      "mean_iat_us",
+      "min_iat_us",
+      "max_iat_us",
+      "syn_cnt",
+      "psh_cnt",
+      "ack_cnt",
+      "fin_cnt",
+      "rst_cnt",
+      "small_pkt_cnt",
+      "pkt_len_span",
+      "iat_span_us",
+      "srv_pkts",
+      "srv_bytes",
+      "asym_ratio_x100",
+      "verdict",
+      "eval_count",
+      "epoch_id",
+      "win_pkts",
+      "win_bytes",
+      "ewma_pkt_len",
+      "ewma_iat_us",
+      "handshake_rtt_us",
+      "quarantine_until_ns",
+      "teardown_rst_sent",
+      "action_taken",
+      "fast_pass_cached_epoch",
+      "win_srv_pkts",
+      "win_srv_bytes"
+    ],
+    "kernel_dump_path": "/tmp/og_testbed/phase7c_kernel_dump.csv",
+    "kernel_duplicate_keys": 0,
+    "kernel_flow_rows": 2,
+    "kernel_tier_state_counts": {
+      "0": 1,
+      "2": 1
+    },
+    "matched_evaluated": 1,
+    "matched_keys": 2,
+    "netns_list": {
+      "argv": [
+        "ip",
+        "netns",
+        "list"
+      ],
+      "rc": 0,
+      "stderr_tail": "",
+      "stdout_tail": "og_vic (id: 2)\nog_mid (id: 0)\nog_att (id: 1)\n",
+      "timeout": false
+    },
+    "netns_present": {
+      "og_att": true,
+      "og_vic": true
+    },
+    "pass": true,
+    "pin_dir": "/sys/fs/bpf/og_host",
+    "pre_detach": {
+      "argv": [
+        "/mnt/c/OrthoGuard-XDP/data_plane/og_loader",
+        "og-detach-host",
+        "veth_vic",
+        "/sys/fs/bpf/og_host",
+        "--netns",
+        "og_vic"
+      ],
+      "rc": 0,
+      "stderr_tail": "",
+      "stdout_tail": "{\"iface\":\"veth_vic\",\"pin_dir\":\"/sys/fs/bpf/og_host\",\"tc_detached\":false,\"tc_hook_destroyed\":true,\"egress_prog_pin_found\":false}\n",
+      "timeout": false
+    },
+    "replay_macs": {
+      "dst_mac_og_mid_wan": "ee:12:16:58:fd:53",
+      "src_mac_og_att": "7e:f9:6b:74:fa:dd"
+    },
+    "slice": {
+      "extractor_stats": {
+        "benign_flows": 0,
+        "flows": 60,
+        "malware_flows": 60,
+        "packets_total": 865,
+        "packets_used": 862,
+        "skipped": 3
+      },
+      "first_ts_us": 1312968665681530,
+      "flows": 60,
+      "last_ts_us": 1312968710608531,
+      "packet_cap": 200000,
+      "path": "/tmp/og_testbed/phase7c_slice.pcap",
+      "rewrite": {
+        "dropped_after_span": 178821,
+        "dropped_direction": 314,
+        "dropped_skip": 20000,
+        "kept": 865,
+        "rewritten_dst": 862,
+        "span_us": 45000000
+      },
+      "size_bytes": 37711154,
+      "source": "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_malware_ctu_tcp.pcap",
+      "stats_source": "pcap_v2_extractor._extract",
+      "tcpdump": {
+        "argv": [
+          "tcpdump",
+          "-r",
+          "/mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_malware_ctu_tcp.pcap",
+          "-w",
+          "/tmp/og_testbed/phase7c_slice.pcap",
+          "-c",
+          "200000"
+        ],
+        "rc": 0,
+        "stderr_tail": "reading from file /mnt/c/OrthoGuard-XDP/datasets/real_pcaps/real_malware_ctu_tcp.pcap, link-type EN10MB (Ethernet), snapshot length 65535\n",
+        "stdout_tail": "",
+        "timeout": false
+      }
+    },
+    "status": "completed",
+    "tcpreplay": {
+      "argv": [
+        "ip",
+        "netns",
+        "exec",
+        "og_att",
+        "tcpreplay",
+        "-i",
+        "veth_att",
+        "--multiplier=1.0",
+        "/tmp/og_testbed/phase7c_slice.pcap"
+      ],
+      "partial_timeout": false,
+      "rc": 0,
+      "stderr_tail": "",
+      "stdout_tail": "Actual: 865 packets (418066 bytes) sent in 44.94 seconds\nRated: 9301.1 Bps, 0.074 Mbps, 19.24 pps\nFlows: 60 flows, 1.33 fps, 862 unique flow packets, 3 unique non-flow packets\nStatistics for network device: veth_att\n\tSuccessful packets:        865\n\tFailed packets:            0\n\tTruncated packets:         0\n\tRetried packets (ENOBUFS): 0\n\tRetried packets (EAGAIN):  0\n",
+      "timeout": false
+    },
+    "unmatched_extractor": 58,
+    "unmatched_kernel": 0,
+    "verdict_column_used": "verdict",
+    "verdict_semantics": "og-dump-flows 'verdict' column is ever_flagged (latched once any evaluated window flags the flow; og_loader.c dump comment)"
+  },
+  "models_saved": {
+    "dir": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap",
+    "files": {
+      "advtrain": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/advtrain.csv",
+        "size_bytes": 1522
+      },
+      "calibration_json": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/calibration.json",
+        "size_bytes": 54823
+      },
+      "costaware_static": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/costaware_static.csv",
+        "size_bytes": 1922
+      },
+      "og_bidir_tier1": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_bidir_tier1.csv",
+        "size_bytes": 275
+      },
+      "og_bidir_tier2": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_bidir_tier2.csv",
+        "size_bytes": 10511
+      },
+      "og_nomtd_tier1": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_nomtd_tier1.csv",
+        "size_bytes": 275
+      },
+      "og_nomtd_tier2": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_nomtd_tier2.csv",
+        "size_bytes": 10511
+      },
+      "og_unidir_tier1": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_unidir_tier1.csv",
+        "size_bytes": 275
+      },
+      "og_unidir_tier2": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/og_unidir_tier2.csv",
+        "size_bytes": 10536
+      },
+      "vanilla": {
+        "exists": true,
+        "path": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/vanilla.csv",
+        "size_bytes": 447
+      }
+    }
+  },
+  "parity": {
+    "og": {
+      "og_bidir": {
+        "binary": "/mnt/c/OrthoGuard-XDP/data_plane/c_og_eval",
+        "cascade_final_mismatches": 0,
+        "compared": 1000,
+        "first_mismatch": null,
+        "flags": [
+          "--sticky-weight",
+          "30",
+          "--other-weight",
+          "10",
+          "--tier2-threshold",
+          "205"
+        ],
+        "mismatches": 0,
+        "pass": true,
+        "rc": 0,
+        "stderr_tail": "",
+        "vectors": 1000,
+        "vectors_source": "first_1000_evaluated_test_rows"
+      },
+      "og_nomtd": {
+        "binary": "/mnt/c/OrthoGuard-XDP/data_plane/c_og_eval",
+        "cascade_final_mismatches": 0,
+        "compared": 1000,
+        "first_mismatch": null,
+        "flags": [
+          "--sticky-weight",
+          "10",
+          "--other-weight",
+          "10",
+          "--tier2-threshold",
+          "285"
+        ],
+        "mismatches": 0,
+        "pass": true,
+        "rc": 0,
+        "stderr_tail": "",
+        "vectors": 1000,
+        "vectors_source": "first_1000_evaluated_test_rows"
+      },
+      "og_unidir": {
+        "binary": "/mnt/c/OrthoGuard-XDP/data_plane/c_og_eval",
+        "cascade_final_mismatches": 0,
+        "compared": 1000,
+        "first_mismatch": null,
+        "flags": [
+          "--sticky-weight",
+          "30",
+          "--other-weight",
+          "10",
+          "--tier2-threshold",
+          "235"
+        ],
+        "mismatches": 0,
+        "pass": true,
+        "rc": 0,
+        "stderr_tail": "",
+        "vectors": 1000,
+        "vectors_source": "first_1000_evaluated_test_rows"
+      }
+    },
+    "og_final_mismatches": 0,
+    "pass": true,
+    "single_tree": {
+      "advtrain": {
+        "binary": "/mnt/c/OrthoGuard-XDP/data_plane/c_tree_eval",
+        "compared": 1000,
+        "first_mismatch": null,
+        "mismatches": 0,
+        "model_csv": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/advtrain.csv",
+        "pass": true,
+        "rc": 0,
+        "stderr_tail": "",
+        "vectors": 1000,
+        "vectors_source": "first_1000_evaluated_test_rows"
+      },
+      "costaware_static": {
+        "binary": "/mnt/c/OrthoGuard-XDP/data_plane/c_tree_eval",
+        "compared": 1000,
+        "first_mismatch": null,
+        "mismatches": 0,
+        "model_csv": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/costaware_static.csv",
+        "pass": true,
+        "rc": 0,
+        "stderr_tail": "",
+        "vectors": 1000,
+        "vectors_source": "first_1000_evaluated_test_rows"
+      },
+      "vanilla": {
+        "binary": "/mnt/c/OrthoGuard-XDP/data_plane/c_tree_eval",
+        "compared": 1000,
+        "first_mismatch": null,
+        "mismatches": 0,
+        "model_csv": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap/vanilla.csv",
+        "pass": true,
+        "rc": 0,
+        "stderr_tail": "",
+        "vectors": 1000,
+        "vectors_source": "first_1000_evaluated_test_rows"
+      }
+    },
+    "total_mismatches": 0
+  },
+  "primary_metrics": {
+    "gate": {
+      "evaluated_benign": 407,
+      "evaluated_malware": 1231,
+      "shared_min_pkts": 6,
+      "short_benign": 465,
+      "short_malware": 21734,
+      "test_evaluated": 1638,
+      "test_short": 22199
+    },
+    "models": {
+      "advtrain": {
+        "metrics": {
+          "f1": 0.016234186779500018,
+          "fn": 22777,
+          "fp": 8,
+          "fpr": 0.009174311926605505,
+          "fpr_denominator": 872,
+          "mcc": -0.0020538166903695063,
+          "n": 23837,
+          "precision": 0.9591836734693877,
+          "recall": 0.008186370563901589,
+          "tn": 864,
+          "tp": 188
+        },
+        "tier1_offload": {
+          "applicable": false,
+          "note": "single-tree baseline has no tier1"
+        }
+      },
+      "costaware_static": {
+        "metrics": {
+          "f1": 0.03043161459003043,
+          "fn": 22610,
+          "fp": 11,
+          "fpr": 0.01261467889908257,
+          "fpr_denominator": 872,
+          "mcc": 0.004341679795553845,
+          "n": 23837,
+          "precision": 0.9699453551912568,
+          "recall": 0.01545830611800566,
+          "tn": 861,
+          "tp": 355
+        },
+        "tier1_offload": {
+          "applicable": false,
+          "note": "single-tree baseline has no tier1"
+        }
+      },
+      "og_bidir": {
+        "metrics": {
+          "f1": 0.0896551724137931,
+          "fn": 21886,
+          "fp": 26,
+          "fpr": 0.02981651376146789,
+          "fpr_denominator": 872,
+          "mcc": 0.015328932642339173,
+          "n": 23837,
+          "precision": 0.9764705882352941,
+          "recall": 0.04698454169388199,
+          "tn": 846,
+          "tp": 1079
+        },
+        "tier1_offload": {
+          "clear_benign_all": 717,
+          "clear_benign_evaluated": 425,
+          "n_all": 23837,
+          "n_evaluated": 1638,
+          "offload_all": 0.030079288501069765,
+          "offload_evaluated": 0.2594627594627595
+        }
+      },
+      "og_nomtd": {
+        "metrics": {
+          "f1": 0.0912563314788674,
+          "fn": 21866,
+          "fp": 22,
+          "fpr": 0.02522935779816514,
+          "fpr_denominator": 872,
+          "mcc": 0.020064666311850995,
+          "n": 23837,
+          "precision": 0.9803746654772525,
+          "recall": 0.04785543217940344,
+          "tn": 850,
+          "tp": 1099
+        },
+        "tier1_offload": {
+          "clear_benign_all": 717,
+          "clear_benign_evaluated": 425,
+          "n_all": 23837,
+          "n_evaluated": 1638,
+          "offload_all": 0.030079288501069765,
+          "offload_evaluated": 0.2594627594627595
+        }
+      },
+      "og_unidir": {
+        "metrics": {
+          "f1": 0.08855444227331309,
+          "fn": 21900,
+          "fp": 23,
+          "fpr": 0.026376146788990827,
+          "fpr_denominator": 872,
+          "mcc": 0.01798867535329368,
+          "n": 23837,
+          "precision": 0.9788602941176471,
+          "recall": 0.046374918354016983,
+          "tn": 849,
+          "tp": 1065
+        },
+        "tier1_offload": {
+          "clear_benign_all": 717,
+          "clear_benign_evaluated": 425,
+          "n_all": 23837,
+          "n_evaluated": 1638,
+          "offload_all": 0.030079288501069765,
+          "offload_evaluated": 0.2594627594627595
+        }
+      },
+      "vanilla": {
+        "metrics": {
+          "f1": 0.10167251703489572,
+          "fn": 21734,
+          "fp": 19,
+          "fpr": 0.021788990825688075,
+          "fpr_denominator": 872,
+          "mcc": 0.02679352231123912,
+          "n": 23837,
+          "precision": 0.9848,
+          "recall": 0.05360330938384498,
+          "tn": 853,
+          "tp": 1231
+        },
+        "tier1_offload": {
+          "applicable": false,
+          "note": "single-tree baseline has no tier1"
+        }
+      }
+    }
+  },
+  "run": {
+    "feature_names": [
+      "win_bytes",
+      "ewma_pkt_len",
+      "win_min_pkt_len",
+      "win_max_pkt_len",
+      "win_pkt_len_span",
+      "win_small_pkt_cnt",
+      "win_pkts",
+      "win_duration_us",
+      "ewma_iat_us",
+      "win_min_iat_us",
+      "win_max_iat_us",
+      "win_iat_span_us",
+      "handshake_rtt_us",
+      "win_psh_cnt",
+      "win_ack_cnt",
+      "win_srv_pkts",
+      "win_srv_bytes",
+      "win_asym_ratio_x100"
+    ],
+    "models_dir": "/mnt/c/OrthoGuard-XDP/models/phase7d1_pcap",
+    "out_prefix": "phase7d1",
+    "platform": "linux",
+    "python": "3.12.3 (main, Nov 25 2026, 18:13:16) [GCC 13.3.0]",
+    "receipt_json": "/mnt/c/OrthoGuard-XDP/docs/receipts/phase7d1-pcap-rq1.json",
+    "receipt_txt": "/mnt/c/OrthoGuard-XDP/docs/receipts/phase7d1-pcap-rq1-summary.txt",
+    "repo": "/mnt/c/OrthoGuard-XDP",
+    "script": "/mnt/c/OrthoGuard-XDP/experiments/run_phase7c_pcap_rq1.py",
+    "started_utc": "2026-12-13T08:29:33+00:00"
+  },
+  "secondary_metrics": {
+    "gate": {
+      "evaluated_benign": 407,
+      "evaluated_malware": 1231,
+      "shared_min_pkts": 6,
+      "short_benign": 465,
+      "short_malware": 21734,
+      "test_evaluated": 1638,
+      "test_short": 22199
+    },
+    "models": {
+      "advtrain": {
+        "evaluated_benign": 407,
+        "evaluated_malware": 1231,
+        "metrics": {
+          "f1": 0.26348983882270494,
+          "fn": 1043,
+          "fp": 8,
+          "fpr": 0.019656019656019656,
+          "fpr_denominator": 407,
+          "mcc": 0.17716606114376193,
+          "n": 1638,
+          "precision": 0.9591836734693877,
+          "recall": 0.15272136474411047,
+          "tn": 399,
+          "tp": 188
+        },
+        "short_benign": 465,
+        "short_malware": 21734
+      },
+      "costaware_static": {
+        "evaluated_benign": 407,
+        "evaluated_malware": 1231,
+        "metrics": {
+          "f1": 0.4445835942391985,
+          "fn": 876,
+          "fp": 11,
+          "fpr": 0.02702702702702703,
+          "fpr_denominator": 407,
+          "mcc": 0.27112856402718966,
+          "n": 1638,
+          "precision": 0.9699453551912568,
+          "recall": 0.2883834281072299,
+          "tn": 396,
+          "tp": 355
+        },
+        "short_benign": 465,
+        "short_malware": 21734
+      },
+      "og_bidir": {
+        "evaluated_benign": 407,
+        "evaluated_malware": 1231,
+        "metrics": {
+          "f1": 0.9238013698630136,
+          "fn": 152,
+          "fp": 26,
+          "fpr": 0.06388206388206388,
+          "fpr_denominator": 407,
+          "mcc": 0.7495148890729085,
+          "n": 1638,
+          "precision": 0.9764705882352941,
+          "recall": 0.8765231519090171,
+          "tn": 381,
+          "tp": 1079
+        },
+        "short_benign": 465,
+        "short_malware": 21734
+      },
+      "og_nomtd": {
+        "evaluated_benign": 407,
+        "evaluated_malware": 1231,
+        "metrics": {
+          "f1": 0.9345238095238094,
+          "fn": 132,
+          "fp": 22,
+          "fpr": 0.05405405405405406,
+          "fpr_denominator": 407,
+          "mcc": 0.7798177351078341,
+          "n": 1638,
+          "precision": 0.9803746654772525,
+          "recall": 0.892770105605199,
+          "tn": 385,
+          "tp": 1099
+        },
+        "short_benign": 465,
+        "short_malware": 21734
+      },
+      "og_unidir": {
+        "evaluated_benign": 407,
+        "evaluated_malware": 1231,
+        "metrics": {
+          "f1": 0.9184993531694696,
+          "fn": 166,
+          "fp": 23,
+          "fpr": 0.056511056511056514,
+          "fpr_denominator": 407,
+          "mcc": 0.7399208139288417,
+          "n": 1638,
+          "precision": 0.9788602941176471,
+          "recall": 0.8651502843216897,
+          "tn": 384,
+          "tp": 1065
+        },
+        "short_benign": 465,
+        "short_malware": 21734
+      },
+      "vanilla": {
+        "evaluated_benign": 407,
+        "evaluated_malware": 1231,
+        "metrics": {
+          "f1": 0.9923417976622331,
+          "fn": 0,
+          "fp": 19,
+          "fpr": 0.04668304668304668,
+          "fpr_denominator": 407,
+          "mcc": 0.9689306144541701,
+          "n": 1638,
+          "precision": 0.9848,
+          "recall": 1.0,
+          "tn": 388,
+          "tp": 1231
+        },
+        "short_benign": 465,
+        "short_malware": 21734
+      }
+    }
+  },
+  "splits": {
+    "cross_test_n": {
+      "ctu_normal": 650,
+      "smallflows": 222
+    },
+    "overlap_check": {
+      "assert_disjoint_flow_splits": "pass",
+      "cal_test_overlap": 0,
+      "golden_overlap": 0,
+      "golden_size": 0,
+      "train_cal_overlap": 0,
+      "train_test_overlap": 0
+    },
+    "per_file": {
+      "ctu13_rbot": {
+        "cal_class_counts": {
+          "benign": 0,
+          "malware": 4729
+        },
+        "cal_first_first_ts_us": 1313362110990804,
+        "cal_last_first_ts_us": 1313371714496226,
+        "n_cal": 4729,
+        "n_test": 11035,
+        "n_total": 31527,
+        "n_train": 15763,
+        "test_class_counts": {
+          "benign": 0,
+          "malware": 11035
+        },
+        "test_first_first_ts_us": 1313371715297421,
+        "test_last_first_ts_us": 1313394880313353,
+        "train_class_counts": {
+          "benign": 0,
+          "malware": 15763
+        },
+        "train_last_first_ts_us": 1313362108584930
+      },
+      "ctu42_neris": {
+        "cal_class_counts": {
+          "benign": 0,
+          "malware": 2166
+        },
+        "cal_first_first_ts_us": 1312975420652357,
+        "cal_last_first_ts_us": 1312977470748884,
+        "n_cal": 2166,
+        "n_test": 5056,
+        "n_total": 14444,
+        "n_train": 7222,
+        "test_class_counts": {
+          "benign": 0,
+          "malware": 5056
+        },
+        "test_first_first_ts_us": 1312977473450170,
+        "test_last_first_ts_us": 1312984154373483,
+        "train_class_counts": {
+          "benign": 0,
+          "malware": 7222
+        },
+        "train_last_first_ts_us": 1312975419172320
+      },
+      "ctu43_neris": {
+        "cal_class_counts": {
+          "benign": 0,
+          "malware": 2922
+        },
+        "cal_first_first_ts_us": 1313053386831787,
+        "cal_last_first_ts_us": 1313055696244183,
+        "n_cal": 2922,
+        "n_test": 6819,
+        "n_total": 19481,
+        "n_train": 9740,
+        "test_class_counts": {
+          "benign": 0,
+          "malware": 6819
+        },
+        "test_first_first_ts_us": 1313055699255004,
+        "test_last_first_ts_us": 1313063733682411,
+        "train_class_counts": {
+          "benign": 0,
+          "malware": 9740
+        },
+        "train_last_first_ts_us": 1313053386804004
+      },
+      "ctu45_rbotdos": {
+        "cal_class_counts": {
+          "benign": 0,
+          "malware": 23
+        },
+        "cal_first_first_ts_us": 1313407642428840,
+        "cal_last_first_ts_us": 1313408359221896,
+        "n_cal": 23,
+        "n_test": 55,
+        "n_total": 156,
+        "n_train": 78,
+        "test_class_counts": {
+          "benign": 0,
+          "malware": 55
+        },
+        "test_first_first_ts_us": 1313408359221901,
+        "test_last_first_ts_us": 1313408610743473,
+        "train_class_counts": {
+          "benign": 0,
+          "malware": 78
+        },
+        "train_last_first_ts_us": 1313407642393436
+      },
+      "ctu_normal": {
+        "cal_class_counts": {
+          "benign": 278,
+          "malware": 0
+        },
+        "cal_first_first_ts_us": 76768573963,
+        "cal_last_first_ts_us": 79058324481,
+        "n_cal": 278,
+        "n_test": 650,
+        "n_total": 1856,
+        "n_train": 928,
+        "test_class_counts": {
+          "benign": 650,
+          "malware": 0
+        },
+        "test_first_first_ts_us": 79058324884,
+        "test_last_first_ts_us": 81594440574,
+        "train_class_counts": {
+          "benign": 928,
+          "malware": 0
+        },
+        "train_last_first_ts_us": 76768573797
+      },
+      "smallflows": {
+        "cal_class_counts": {
+          "benign": 94,
+          "malware": 0
+        },
+        "cal_first_first_ts_us": 1295981660144937,
+        "cal_last_first_ts_us": 1295981675008771,
+        "n_cal": 94,
+        "n_test": 222,
+        "n_total": 632,
+        "n_train": 316,
+        "test_class_counts": {
+          "benign": 222,
+          "malware": 0
+        },
+        "test_first_first_ts_us": 1295981675009095,
+        "test_last_first_ts_us": 1295981839784353,
+        "train_class_counts": {
+          "benign": 316,
+          "malware": 0
+        },
+        "train_last_first_ts_us": 1295981660081707
+      }
+    },
+    "primary_merged": {
+      "cal_class_counts": {
+        "benign": 372,
+        "malware": 9840
+      },
+      "n_cal": 10212,
+      "n_test": 23837,
+      "n_train": 34047,
+      "test_class_counts": {
+        "benign": 872,
+        "malware": 22965
+      },
+      "train_class_counts": {
+        "benign": 1244,
+        "malware": 32803
+      }
+    }
+  },
+  "summary": {
+    "all_pass": true,
+    "exit_code": 0,
+    "parity_og_final_mismatches": 0,
+    "parity_ok": true,
+    "parity_total_mismatches": 0,
+    "primary_models_computed": [
+      "advtrain",
+      "costaware_static",
+      "og_bidir",
+      "og_nomtd",
+      "og_unidir",
+      "vanilla"
+    ],
+    "primary_ok": true,
+    "replay_pass": true,
+    "status": "pass"
+  },
+  "training": {
+    "advtrain": {
+      "advtrain_copy_weight": 0.0,
+      "allowed_features": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "augmented_rows": 0,
+      "depth_edges": 8,
+      "kind": "single_tree_robust_clean",
+      "lam": 1.5,
+      "max_depth_edges": 8,
+      "n_clean": 34047,
+      "n_copies": 0,
+      "node_count": 85,
+      "robust": true,
+      "train_rows": 34047,
+      "used_internal_features": [
+        0,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    "costaware_static": {
+      "allowed_features": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "augmented_rows": 0,
+      "depth_edges": 8,
+      "kind": "single_tree",
+      "lam": 1.5,
+      "max_depth_edges": 8,
+      "node_count": 107,
+      "robust": true,
+      "train_rows": 34047,
+      "used_internal_features": [
+        0,
+        4,
+        5,
+        8,
+        11,
+        12,
+        15,
+        16,
+        17
+      ]
+    },
+    "og_bidir": {
+      "bidir": true,
+      "expert_used_features": {
+        "0": [
+          0,
+          1,
+          2,
+          4,
+          5
+        ],
+        "1": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "2": [
+          12,
+          13,
+          14,
+          15,
+          16,
+          17
+        ]
+      },
+      "kind": "ortho_guard_trainer",
+      "lam_t1": 0.0,
+      "lam_t2": 1.5,
+      "mtd": true,
+      "stats": {
+        "bidir": 1,
+        "eps_grid": [
+          0.0,
+          0.02,
+          0.05,
+          0.1
+        ],
+        "eps_t1": 1.0,
+        "expert_nodes": [
+          119,
+          175,
+          159
+        ],
+        "leaf_escape_budget": 0.05,
+        "mtd": true,
+        "other_weight": 10,
+        "pareto": true,
+        "sticky_weight": 30,
+        "tier1_depth_edges": 3,
+        "tier1_nodes": 13,
+        "weighted": true
+      },
+      "tier1_used_features": [
+        0,
+        1,
+        7,
+        9
+      ],
+      "train_rows": 34047
+    },
+    "og_nomtd": {
+      "bidir": true,
+      "expert_used_features": {
+        "0": [
+          0,
+          1,
+          2,
+          4,
+          5
+        ],
+        "1": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "2": [
+          12,
+          13,
+          14,
+          15,
+          16,
+          17
+        ]
+      },
+      "kind": "ortho_guard_trainer",
+      "lam_t1": 0.0,
+      "lam_t2": 1.5,
+      "mtd": false,
+      "stats": {
+        "bidir": 1,
+        "eps_grid": [
+          0.0,
+          0.02,
+          0.05,
+          0.1
+        ],
+        "eps_t1": 1.0,
+        "expert_nodes": [
+          119,
+          175,
+          159
+        ],
+        "leaf_escape_budget": 0.05,
+        "mtd": false,
+        "other_weight": 10,
+        "pareto": true,
+        "sticky_weight": 10,
+        "tier1_depth_edges": 3,
+        "tier1_nodes": 13,
+        "weighted": true
+      },
+      "tier1_used_features": [
+        0,
+        1,
+        7,
+        9
+      ],
+      "train_rows": 34047
+    },
+    "og_unidir": {
+      "bidir": false,
+      "expert_used_features": {
+        "0": [
+          0,
+          1,
+          2,
+          4,
+          5
+        ],
+        "1": [
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "2": [
+          12,
+          13,
+          14
+        ]
+      },
+      "kind": "ortho_guard_trainer",
+      "lam_t1": 0.0,
+      "lam_t2": 1.5,
+      "mtd": true,
+      "stats": {
+        "bidir": 0,
+        "eps_grid": [
+          0.0,
+          0.02,
+          0.05,
+          0.1
+        ],
+        "eps_t1": 1.0,
+        "expert_nodes": [
+          119,
+          175,
+          157
+        ],
+        "leaf_escape_budget": 0.05,
+        "mtd": true,
+        "other_weight": 10,
+        "pareto": true,
+        "sticky_weight": 30,
+        "tier1_depth_edges": 3,
+        "tier1_nodes": 13,
+        "weighted": true
+      },
+      "tier1_used_features": [
+        0,
+        1,
+        7,
+        9
+      ],
+      "train_rows": 34047
+    },
+    "vanilla": {
+      "allowed_features": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "augmented_rows": 0,
+      "depth_edges": 5,
+      "kind": "single_tree",
+      "lam": 0.0,
+      "max_depth_edges": 8,
+      "node_count": 23,
+      "robust": false,
+      "train_rows": 34047,
+      "used_internal_features": [
+        0,
+        1,
+        2,
+        4,
+        7,
+        9
+      ]
+    }
+  }
+}

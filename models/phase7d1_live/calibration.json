@@ -1,0 +1,1896 @@
+{
+  "bidir": {
+    "min_pkts_to_eval": 4,
+    "other_weight": 10,
+    "sticky_weight": 30,
+    "sticky_weight_x10": 30,
+    "tier2_vote_threshold": 180
+  },
+  "models": {
+    "advtrain": {
+      "advtrain_copy_weight": 0.0,
+      "cal_f1": 0.9992838541666667,
+      "cal_fpr": 0.0009168704156479218,
+      "cal_gate": "win_pkts < shared_min -> 0, else leaf p_attack >= tau",
+      "cal_leaf_exhausted": 0,
+      "cal_precision": 0.99980458572173,
+      "cal_recall": 0.9987636647579385,
+      "leaf_p_source": "training node counts (w_attack/w_n else n_attack/n)",
+      "leaves": [
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 24,
+          "n_attack": 0,
+          "node_id": 3,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 3002,
+          "n_attack": 3002,
+          "node_id": 4,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 41,
+          "n_attack": 0,
+          "node_id": 7,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 9,
+          "n_attack": 1,
+          "node_id": 8,
+          "p_attack": 0.1111111111111111
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 3002,
+          "n_attack": 3002,
+          "node_id": 9,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 68,
+          "n_attack": 0,
+          "node_id": 14,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 3000,
+          "n_attack": 3000,
+          "node_id": 15,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 5,
+          "n_attack": 1,
+          "node_id": 20,
+          "p_attack": 0.2
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 11,
+          "n_attack": 0,
+          "node_id": 21,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 61,
+          "n_attack": 0,
+          "node_id": 22,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 8,
+          "n_attack": 0,
+          "node_id": 23,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 3000,
+          "n_attack": 3000,
+          "node_id": 24,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 16,
+          "n_attack": 0,
+          "node_id": 27,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 138,
+          "n_attack": 138,
+          "node_id": 28,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 51,
+          "n_attack": 0,
+          "node_id": 30,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 58,
+          "n_attack": 58,
+          "node_id": 31,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 2887,
+          "n_attack": 2,
+          "node_id": 38,
+          "p_attack": 0.0006927606511950121
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 14,
+          "n_attack": 14,
+          "node_id": 39,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 5,
+          "n_attack": 5,
+          "node_id": 41,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 10,
+          "n_attack": 9,
+          "node_id": 42,
+          "p_attack": 0.9
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 25,
+          "n_attack": 0,
+          "node_id": 43,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 135,
+          "n_attack": 135,
+          "node_id": 44,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 2998,
+          "n_attack": 2998,
+          "node_id": 45,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 5,
+          "n_attack": 0,
+          "node_id": 49,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 5,
+          "n_attack": 0,
+          "node_id": 51,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 5,
+          "n_attack": 0,
+          "node_id": 53,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 786,
+          "n_attack": 11,
+          "node_id": 54,
+          "p_attack": 0.013994910941475827
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 33,
+          "n_attack": 33,
+          "node_id": 55,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 44,
+          "n_attack": 0,
+          "node_id": 56,
+          "p_attack": 0.0
+        }
+      ],
+      "leaves_relabelled": 0,
+      "min_pkts_used": 4,
+      "n_clean": 19446,
+      "n_copies": 0,
+      "node_count": 57,
+      "tau": 0.5,
+      "tau_chosen_feasible_fpr": true,
+      "tau_grid": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95
+      ],
+      "tau_sweep": [
+        {
+          "f1": 0.9988938772854447,
+          "feasible_fpr": true,
+          "fpr": 0.005501222493887531,
+          "precision": 0.998828887443071,
+          "recall": 0.9989588755856325,
+          "tau": 0.05
+        },
+        {
+          "f1": 0.9988938772854447,
+          "feasible_fpr": true,
+          "fpr": 0.005501222493887531,
+          "precision": 0.998828887443071,
+          "recall": 0.9989588755856325,
+          "tau": 0.1
+        },
+        {
+          "f1": 0.9991539212495932,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993490430933473,
+          "recall": 0.9989588755856325,
+          "tau": 0.15
+        },
+        {
+          "f1": 0.9991539212495932,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993490430933473,
+          "recall": 0.9989588755856325,
+          "tau": 0.2
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.25
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.3
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.35
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.4
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.45
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.5
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.55
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.6
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.65
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.7
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.75
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.8
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.85
+        },
+        {
+          "f1": 0.9992838541666667,
+          "feasible_fpr": true,
+          "fpr": 0.0009168704156479218,
+          "precision": 0.99980458572173,
+          "recall": 0.9987636647579385,
+          "tau": 0.9
+        },
+        {
+          "f1": 0.9991860654403385,
+          "feasible_fpr": true,
+          "fpr": 0.0006112469437652812,
+          "precision": 0.999869681370952,
+          "recall": 0.9985033836543467,
+          "tau": 0.95
+        }
+      ]
+    },
+    "costaware_static": {
+      "cal_f1": 0.9969997391077485,
+      "cal_fpr": 0.003056234718826406,
+      "cal_gate": "win_pkts < shared_min -> 0, else leaf p_attack >= tau",
+      "cal_leaf_exhausted": 0,
+      "cal_precision": 0.9993462343096234,
+      "cal_recall": 0.9946642373763664,
+      "leaf_p_source": "training node counts (w_attack/w_n else n_attack/n)",
+      "leaves": [
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 17,
+          "n_attack": 0,
+          "node_id": 6,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 18,
+          "n_attack": 0,
+          "node_id": 8,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 17,
+          "n_attack": 0,
+          "node_id": 10,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 3531,
+          "n_attack": 34,
+          "node_id": 11,
+          "p_attack": 0.009629000283205891
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 34,
+          "n_attack": 0,
+          "node_id": 14,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 26,
+          "n_attack": 26,
+          "node_id": 15,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 6,
+          "n_attack": 0,
+          "node_id": 17,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 5,
+          "n_attack": 1,
+          "node_id": 18,
+          "p_attack": 0.2
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 61,
+          "n_attack": 0,
+          "node_id": 19,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 61,
+          "n_attack": 0,
+          "node_id": 20,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 42,
+          "n_attack": 42,
+          "node_id": 22,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 6,
+          "n_attack": 6,
+          "node_id": 24,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 5,
+          "n_attack": 5,
+          "node_id": 26,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 5,
+          "n_attack": 5,
+          "node_id": 28,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 5,
+          "n_attack": 5,
+          "node_id": 30,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 6,
+          "n_attack": 6,
+          "node_id": 32,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 261,
+          "n_attack": 258,
+          "node_id": 33,
+          "p_attack": 0.9885057471264368
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 13328,
+          "n_attack": 13328,
+          "node_id": 35,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 544,
+          "n_attack": 544,
+          "node_id": 37,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 435,
+          "n_attack": 435,
+          "node_id": 39,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 365,
+          "n_attack": 365,
+          "node_id": 41,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 80,
+          "n_attack": 80,
+          "node_id": 45,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 1,
+          "n": 188,
+          "n_attack": 130,
+          "node_id": 46,
+          "p_attack": 0.6914893617021277
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 93,
+          "n_attack": 0,
+          "node_id": 47,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 49,
+          "n_attack": 0,
+          "node_id": 50,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 125,
+          "n_attack": 125,
+          "node_id": 51,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 14,
+          "n_attack": 14,
+          "node_id": 53,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 119,
+          "n_attack": 0,
+          "node_id": 54,
+          "p_attack": 0.0
+        }
+      ],
+      "leaves_relabelled": 1,
+      "min_pkts_used": 4,
+      "node_count": 55,
+      "tau": 0.7,
+      "tau_chosen_feasible_fpr": true,
+      "tau_grid": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95
+      ],
+      "tau_sweep": [
+        {
+          "f1": 0.9966553011852574,
+          "feasible_fpr": false,
+          "fpr": 0.024755501222493887,
+          "precision": 0.9947494652233098,
+          "recall": 0.9985684539302446,
+          "tau": 0.05
+        },
+        {
+          "f1": 0.9966553011852574,
+          "feasible_fpr": false,
+          "fpr": 0.024755501222493887,
+          "precision": 0.9947494652233098,
+          "recall": 0.9985684539302446,
+          "tau": 0.1
+        },
+        {
+          "f1": 0.9966553011852574,
+          "feasible_fpr": false,
+          "fpr": 0.024755501222493887,
+          "precision": 0.9947494652233098,
+          "recall": 0.9985684539302446,
+          "tau": 0.15
+        },
+        {
+          "f1": 0.9966553011852574,
+          "feasible_fpr": false,
+          "fpr": 0.024755501222493887,
+          "precision": 0.9947494652233098,
+          "recall": 0.9985684539302446,
+          "tau": 0.2
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.25
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.3
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.35
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.4
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.45
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.5
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.55
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.6
+        },
+        {
+          "f1": 0.9970114345114346,
+          "feasible_fpr": false,
+          "fpr": 0.021393643031784843,
+          "precision": 0.9954592631032694,
+          "recall": 0.9985684539302446,
+          "tau": 0.65
+        },
+        {
+          "f1": 0.9969997391077485,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993462343096234,
+          "recall": 0.9946642373763664,
+          "tau": 0.7
+        },
+        {
+          "f1": 0.9969997391077485,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993462343096234,
+          "recall": 0.9946642373763664,
+          "tau": 0.75
+        },
+        {
+          "f1": 0.9969997391077485,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993462343096234,
+          "recall": 0.9946642373763664,
+          "tau": 0.8
+        },
+        {
+          "f1": 0.9969997391077485,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993462343096234,
+          "recall": 0.9946642373763664,
+          "tau": 0.85
+        },
+        {
+          "f1": 0.9969997391077485,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993462343096234,
+          "recall": 0.9946642373763664,
+          "tau": 0.9
+        },
+        {
+          "f1": 0.9969997391077485,
+          "feasible_fpr": true,
+          "fpr": 0.003056234718826406,
+          "precision": 0.9993462343096234,
+          "recall": 0.9946642373763664,
+          "tau": 0.95
+        }
+      ]
+    },
+    "og_bidir": {
+      "demoted_leaves": [
+        4,
+        11
+      ],
+      "eps_t1_frac": 0.0,
+      "eps_t1_scale": 0.0,
+      "feasible_tier1": true,
+      "feasible_tier2": true,
+      "leaf_escape_rates": {
+        "11": 0.39102030192608017,
+        "4": 0.38479958355023425,
+        "6": 0.00890161374284227
+      },
+      "min_pkts_after_calibrate": 4,
+      "min_pkts_before_calibrate": 4,
+      "min_pkts_to_eval": 4,
+      "min_pkts_used": 4,
+      "mtd": true,
+      "other_weight": 10,
+      "other_weight_after": 10,
+      "overall_perturbed_tier1_escape": 0.00890161374284227,
+      "p_ben": 0.8,
+      "perturbed_copies_total": 76840,
+      "sticky_weight": 30,
+      "sticky_weight_after": 30,
+      "threshold": 180,
+      "tier1_candidate_count": 63,
+      "tier1_constraint_satisfied": true,
+      "tier1_escape_rate": 0.014836022904737116,
+      "tier1_fast_drop_fpr": 0.0,
+      "tier1_offload_eval": 0.777200488997555,
+      "tier1_p_atk": 0.99,
+      "tier1_p_ben": 0.8,
+      "tier1_pareto": [
+        {
+          "clean_escape": 0.014836022904737116,
+          "clean_offload": 0.777200488997555,
+          "clear_benign_leaves": [
+            6
+          ],
+          "demoted_leaves": [
+            4,
+            11
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 2,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 0,
+            "7": 2
+          },
+          "eps_frac": 0.0,
+          "eps_scale": 0.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.37499999999999994,
+            "11": 0.9881602315332436,
+            "13": 0.8881239242685011,
+            "14": 0.9261744966442956,
+            "3": 0.9707966924793232,
+            "4": 0.9515656679432056,
+            "6": 0.051048585715352174,
+            "7": 0.01808785529715763
+          },
+          "leaf_escape_rates": {
+            "11": 0.39102030192608017,
+            "4": 0.38479958355023425,
+            "6": 0.00890161374284227
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.37499999999999994,
+            "11": 0.9881602315332436,
+            "13": 0.8881239242685011,
+            "14": 0.9261744966442956,
+            "3": 0.9707966924793232,
+            "4": 0.9515656679432056,
+            "6": 0.051048585715352174,
+            "7": 0.01808785529715763
+          },
+          "min_pkts": 4,
+          "p_atk": 0.99,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.00890161374284227,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.02,
+          "eps_scale": 0.4,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.05,
+          "eps_scale": 1.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.1,
+          "eps_scale": 2.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        }
+      ],
+      "tier1_pareto_feasible": true,
+      "tier2_attack_recall": 0.9847084851639771,
+      "tier2_candidate_count": 59,
+      "tier2_threshold_after": 180,
+      "tier2_vote_threshold": 180
+    },
+    "og_nomtd": {
+      "demoted_leaves": [
+        4,
+        11
+      ],
+      "eps_t1_frac": 0.0,
+      "eps_t1_scale": 0.0,
+      "feasible_tier1": true,
+      "feasible_tier2": true,
+      "leaf_escape_rates": {
+        "11": 0.39102030192608017,
+        "4": 0.38479958355023425,
+        "6": 0.00890161374284227
+      },
+      "min_pkts_after_calibrate": 4,
+      "min_pkts_before_calibrate": 4,
+      "min_pkts_forced_to_shared": 4,
+      "min_pkts_to_eval": 4,
+      "min_pkts_used": 4,
+      "mtd": false,
+      "other_weight": 10,
+      "other_weight_after": 10,
+      "overall_perturbed_tier1_escape": 0.00890161374284227,
+      "p_ben": 0.8,
+      "perturbed_copies_total": 76840,
+      "sticky_weight": 10,
+      "sticky_weight_after": 10,
+      "threshold": 185,
+      "tier1_candidate_count": 63,
+      "tier1_constraint_satisfied": true,
+      "tier1_escape_rate": 0.014836022904737116,
+      "tier1_fast_drop_fpr": 0.0,
+      "tier1_offload_eval": 0.777200488997555,
+      "tier1_p_atk": 0.99,
+      "tier1_p_ben": 0.8,
+      "tier1_pareto": [
+        {
+          "clean_escape": 0.014836022904737116,
+          "clean_offload": 0.777200488997555,
+          "clear_benign_leaves": [
+            6
+          ],
+          "demoted_leaves": [
+            4,
+            11
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 2,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 0,
+            "7": 2
+          },
+          "eps_frac": 0.0,
+          "eps_scale": 0.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.37499999999999994,
+            "11": 0.9881602315332436,
+            "13": 0.8881239242685011,
+            "14": 0.9261744966442956,
+            "3": 0.9707966924793232,
+            "4": 0.9515656679432056,
+            "6": 0.051048585715352174,
+            "7": 0.01808785529715763
+          },
+          "leaf_escape_rates": {
+            "11": 0.39102030192608017,
+            "4": 0.38479958355023425,
+            "6": 0.00890161374284227
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.37499999999999994,
+            "11": 0.9881602315332436,
+            "13": 0.8881239242685011,
+            "14": 0.9261744966442956,
+            "3": 0.9707966924793232,
+            "4": 0.9515656679432056,
+            "6": 0.051048585715352174,
+            "7": 0.01808785529715763
+          },
+          "min_pkts": 4,
+          "p_atk": 0.99,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.00890161374284227,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.02,
+          "eps_scale": 0.4,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.05,
+          "eps_scale": 1.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.1,
+          "eps_scale": 2.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        }
+      ],
+      "tier1_pareto_feasible": true,
+      "tier2_attack_recall": 0.985033836543467,
+      "tier2_candidate_count": 59,
+      "tier2_threshold_after": 185,
+      "tier2_vote_threshold": 185
+    },
+    "og_unidir": {
+      "demoted_leaves": [
+        4,
+        11
+      ],
+      "eps_t1_frac": 0.0,
+      "eps_t1_scale": 0.0,
+      "feasible_tier1": true,
+      "feasible_tier2": true,
+      "leaf_escape_rates": {
+        "11": 0.39102030192608017,
+        "4": 0.38479958355023425,
+        "6": 0.00890161374284227
+      },
+      "min_pkts_after_calibrate": 4,
+      "min_pkts_before_calibrate": 4,
+      "min_pkts_forced_to_shared": 4,
+      "min_pkts_to_eval": 4,
+      "min_pkts_used": 4,
+      "mtd": true,
+      "other_weight": 10,
+      "other_weight_after": 10,
+      "overall_perturbed_tier1_escape": 0.00890161374284227,
+      "p_ben": 0.8,
+      "perturbed_copies_total": 76840,
+      "sticky_weight": 30,
+      "sticky_weight_after": 30,
+      "threshold": 205,
+      "tier1_candidate_count": 63,
+      "tier1_constraint_satisfied": true,
+      "tier1_escape_rate": 0.014836022904737116,
+      "tier1_fast_drop_fpr": 0.0,
+      "tier1_offload_eval": 0.777200488997555,
+      "tier1_p_atk": 0.99,
+      "tier1_p_ben": 0.8,
+      "tier1_pareto": [
+        {
+          "clean_escape": 0.014836022904737116,
+          "clean_offload": 0.777200488997555,
+          "clear_benign_leaves": [
+            6
+          ],
+          "demoted_leaves": [
+            4,
+            11
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 2,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 0,
+            "7": 2
+          },
+          "eps_frac": 0.0,
+          "eps_scale": 0.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.37499999999999994,
+            "11": 0.9881602315332436,
+            "13": 0.8881239242685011,
+            "14": 0.9261744966442956,
+            "3": 0.9707966924793232,
+            "4": 0.9515656679432056,
+            "6": 0.051048585715352174,
+            "7": 0.01808785529715763
+          },
+          "leaf_escape_rates": {
+            "11": 0.39102030192608017,
+            "4": 0.38479958355023425,
+            "6": 0.00890161374284227
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.37499999999999994,
+            "11": 0.9881602315332436,
+            "13": 0.8881239242685011,
+            "14": 0.9261744966442956,
+            "3": 0.9707966924793232,
+            "4": 0.9515656679432056,
+            "6": 0.051048585715352174,
+            "7": 0.01808785529715763
+          },
+          "min_pkts": 4,
+          "p_atk": 0.99,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.00890161374284227,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.02,
+          "eps_scale": 0.4,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.05,
+          "eps_scale": 1.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        },
+        {
+          "clean_escape": 0.0,
+          "clean_offload": 0.177701836821871,
+          "clear_benign_leaves": [
+            11
+          ],
+          "demoted_leaves": [
+            14
+          ],
+          "effective_leaf_labels": {
+            "10": 2,
+            "11": 0,
+            "13": 2,
+            "14": 2,
+            "3": 2,
+            "4": 2,
+            "6": 2,
+            "7": 2
+          },
+          "eps_frac": 0.1,
+          "eps_scale": 2.0,
+          "feasible": true,
+          "feasible_pareto": true,
+          "leaf_escape_posteriors": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "leaf_escape_rates": {
+            "11": 0.004711087975013014,
+            "14": 0.0790864133263925
+          },
+          "leaf_posteriors_diagnostic": {
+            "10": 0.839068083936507,
+            "11": 0.1482391482391491,
+            "13": 0.08256880733944956,
+            "14": 0.9743466410133106,
+            "3": 0.0,
+            "4": 0.9276255004619751,
+            "6": 0.054263565891472895,
+            "7": 0.9749210110584404
+          },
+          "min_pkts": 6,
+          "p_atk": 0.95,
+          "p_ben": 0.8,
+          "perturbed_escape": 0.004711087975013014,
+          "tier1_fast_drop_fpr": 0.0,
+          "violation": 0.0
+        }
+      ],
+      "tier1_pareto_feasible": true,
+      "tier2_attack_recall": 0.9792425819885476,
+      "tier2_candidate_count": 59,
+      "tier2_threshold_after": 205,
+      "tier2_vote_threshold": 205
+    },
+    "vanilla": {
+      "cal_f1": 0.9995443005012694,
+      "cal_fpr": 0.0,
+      "cal_gate": "win_pkts < shared_min -> 0, else leaf p_attack >= tau",
+      "cal_leaf_exhausted": 0,
+      "cal_precision": 1.0,
+      "cal_recall": 0.9990890161374284,
+      "leaf_p_source": "training node counts (w_attack/w_n else n_attack/n)",
+      "leaves": [
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 153,
+          "n_attack": 0,
+          "node_id": 2,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 15007,
+          "n_attack": 15007,
+          "node_id": 4,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 20,
+          "n_attack": 0,
+          "node_id": 5,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 3827,
+          "n_attack": 41,
+          "node_id": 8,
+          "p_attack": 0.010713352495427228
+        },
+        {
+          "leaf_class_after": 0,
+          "leaf_class_before": 0,
+          "n": 78,
+          "n_attack": 0,
+          "node_id": 10,
+          "p_attack": 0.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 34,
+          "n_attack": 34,
+          "node_id": 11,
+          "p_attack": 1.0
+        },
+        {
+          "leaf_class_after": 1,
+          "leaf_class_before": 1,
+          "n": 327,
+          "n_attack": 327,
+          "node_id": 12,
+          "p_attack": 1.0
+        }
+      ],
+      "leaves_relabelled": 0,
+      "min_pkts_used": 4,
+      "node_count": 13,
+      "tau": 0.5,
+      "tau_chosen_feasible_fpr": true,
+      "tau_grid": [
+        0.05,
+        0.1,
+        0.15,
+        0.2,
+        0.25,
+        0.3,
+        0.35,
+        0.4,
+        0.45,
+        0.5,
+        0.55,
+        0.6,
+        0.65,
+        0.7,
+        0.75,
+        0.8,
+        0.85,
+        0.9,
+        0.95
+      ],
+      "tau_sweep": [
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.05
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.1
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.15
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.2
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.25
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.3
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.35
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.4
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.45
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.5
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.55
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.6
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.65
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.7
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.75
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.8
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.85
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.9
+        },
+        {
+          "f1": 0.9995443005012694,
+          "feasible_fpr": true,
+          "fpr": 0.0,
+          "precision": 1.0,
+          "recall": 0.9990890161374284,
+          "tau": 0.95
+        }
+      ]
+    }
+  },
+  "nomtd": {
+    "min_pkts_to_eval": 4,
+    "other_weight": 10,
+    "sticky_weight": 10,
+    "sticky_weight_x10": 10,
+    "tier2_vote_threshold": 185
+  },
+  "shared_min_pkts": 4,
+  "unidir": {
+    "min_pkts_to_eval": 4,
+    "other_weight": 10,
+    "sticky_weight": 30,
+    "sticky_weight_x10": 30,
+    "tier2_vote_threshold": 205
+  }
+}

@@ -250,9 +250,9 @@ int orthoguard_tier2(struct xdp_md *ctx)
 	__u32 ringbuf_rate = 300;
 	__u32 ringbuf_burst = 32;
 	__u64 ringbuf_cooldown_ns = 5000000000ULL;
-	__u32 tcp_mitigation_action = OG_ACT_HARD_DROP;
-	__u32 tls_port_action = OG_ACT_HARD_DROP;
-	__be16 tls_shared_port_be = 0;
+	/* tcp_mitigation_action / tls_port_action / tls_shared_port_be
+	 * are read via og_select_action(cfg, ...) at dispatch (K1);
+	 * no locals are kept for them. */
 	__u32 soft_rl_pps = 0;
 	__u32 soft_rl_burst = 0;
 	__u64 quarantine_ttl_ns = 0;
@@ -295,9 +295,6 @@ int orthoguard_tier2(struct xdp_md *ctx)
 		ringbuf_rate = cfg->ringbuf_rate_per_sec;
 		ringbuf_burst = cfg->ringbuf_burst;
 		ringbuf_cooldown_ns = cfg->ringbuf_cooldown_ns;
-		tcp_mitigation_action = cfg->tcp_mitigation_action;
-		tls_port_action = cfg->tls_port_action;
-		tls_shared_port_be = cfg->tls_shared_port_be;
 		soft_rl_pps = cfg->soft_rl_pps;
 		soft_rl_burst = cfg->soft_rl_burst;
 		quarantine_ttl_ns = cfg->quarantine_ttl_ns;
@@ -471,15 +468,17 @@ int orthoguard_tier2(struct xdp_md *ctx)
 		return XDP_PASS;
 	}
 
+	/* Phase 7D-1 (K1): single policy point shared with tier1
+	 * (og_common.h og_select_action). cfg is the live map pointer
+	 * here (the scalars above are copies for the other consumers);
+	 * calling the helper on it keeps the TLS-port override --
+	 * including the tls_shared_port_be != 0 guard the old inline
+	 * selection lacked -- identical in both tiers. Non-enforcing
+	 * mode still resolves to SHADOW before the helper. */
 	if (cfg_enforce == 0)
 		eff_action = (__u32)OG_ACT_SHADOW_ALERT;
-	else if (key.proto == OG_IPPROTO_TCP &&
-		 key.dst_port == tls_shared_port_be)
-		eff_action = tls_port_action;
-	else if (key.proto == OG_IPPROTO_TCP)
-		eff_action = tcp_mitigation_action;
 	else
-		eff_action = (__u32)OG_ACT_HARD_DROP;
+		eff_action = og_select_action(cfg, &key);
 
 	if (eff_action == (__u32)OG_ACT_SHADOW_ALERT ||
 	    eff_action == (__u32)OG_ACT_PASS) {

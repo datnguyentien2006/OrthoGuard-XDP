@@ -29,7 +29,7 @@ all: $(BPF_OBJECTS) $(USER_BINARIES)
 
 data_plane: $(BPF_OBJECTS) $(USER_BINARIES)
 
-data_plane/vanilla_xdp.bpf.o: data_plane/vanilla_xdp.bpf.c data_plane/common_defs.h
+data_plane/vanilla_xdp.bpf.o: data_plane/vanilla_xdp.bpf.c data_plane/og_common.h
 	$(CC_BPF) $(BPF_CFLAGS) $< -o $@
 
 data_plane/xdp_pass_noop.bpf.o: data_plane/xdp_pass_noop.bpf.c data_plane/common_defs.h
