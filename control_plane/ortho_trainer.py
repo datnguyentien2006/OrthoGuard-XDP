@@ -3,8 +3,11 @@
 
 Integer-only training aligned with data_plane/og_common.h: 18 features,
 Tier-1 max 4 node visits (default UNCERTAIN), Tier-2 max 10 visits per
-expert (exhaustion score 0 / class 0), sticky-weighted consensus with
-trunc-toward-zero division by 10.
+expert (exhaustion score 0 / class 0), normalized sticky-weighted
+consensus (og_norm_consensus: trunc-toward-zero (weighted*10)/total,
+kernel weights 30/10 for OG-MTD and 10/10 for NoMTD). v2 feature
+schema ids 0..17 (see FEATURE_NAMES); the three tier2 expert views
+are strictly disjoint (VIEW0_PAYLOAD / VIEW1_TEMPORAL / VIEW2_*).
 
 Robust split scoring: for a candidate split (j, tau) with children
 left = x_j <= tau / right = x_j > tau, the benign side is the child
@@ -22,44 +25,77 @@ import math
 import numpy as np
 
 FEATURE_NAMES = [
-    "pkt_count", "byte_count", "mean_pkt_len", "min_pkt_len",
-    "max_pkt_len", "duration_us", "mean_iat_us", "min_iat_us",
-    "max_iat_us", "syn_cnt", "psh_cnt", "ack_cnt", "pkt_len_span",
-    "iat_span_us", "small_pkt_cnt", "srv_pkts", "srv_bytes",
-    "asym_ratio_x100",
+    "win_bytes", "ewma_pkt_len", "win_min_pkt_len", "win_max_pkt_len",
+    "win_pkt_len_span", "win_small_pkt_cnt", "win_pkts",
+    "win_duration_us", "ewma_iat_us", "win_min_iat_us",
+    "win_max_iat_us", "win_iat_span_us", "handshake_rtt_us",
+    "win_psh_cnt", "win_ack_cnt", "win_srv_pkts", "win_srv_bytes",
+    "win_asym_ratio_x100",
 ]
+
+# v2 feature indices (og_common.h og_feature_id18 order).
+IDX_WIN_PKTS = 6  # min_pkts gate / first-eval ordering feature
+
+# Strictly disjoint tier2 expert views (v2).
+VIEW0_PAYLOAD = [0, 1, 2, 3, 4, 5]
+VIEW1_TEMPORAL = [6, 7, 8, 9, 10, 11]
+VIEW2_BIDIR = [12, 13, 14, 15, 16, 17]
+VIEW2_UNIDIR = [12, 13, 14]
+
+# Tier1 restricted feature set: manipulable ingress 0..11 plus the
+# win_psh/win_ack counters 13/14. Excludes handshake_rtt_us (12) and
+# the server-coupled srv features (15..17).
+TIER1_ALLOWED_FEATURES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14]
 FEATURE_INDEX = {name: i for i, name in enumerate(FEATURE_NAMES)}
 NUM_FEATURES = 18
 
 # Manipulation costs in (0,1]: low = trivially padded/delayed by an
 # attacker, high = server-coupled bidirectional invariants.
 FEATURE_COST = {
-    "mean_pkt_len": 0.30, "min_pkt_len": 0.25, "max_pkt_len": 0.35,
-    "min_iat_us": 0.30, "max_iat_us": 0.35, "pkt_count": 0.60,
-    "byte_count": 0.65, "duration_us": 0.60, "mean_iat_us": 0.65,
-    "pkt_len_span": 0.60, "iat_span_us": 0.65, "small_pkt_cnt": 0.70,
-    "syn_cnt": 0.55, "psh_cnt": 0.60, "ack_cnt": 0.55,
-    "srv_pkts": 0.95, "srv_bytes": 1.00, "asym_ratio_x100": 0.95,
+    # Manipulable ingress features 0..11: low cost (0.25..0.65).
+    "win_bytes": 0.65, "ewma_pkt_len": 0.30, "win_min_pkt_len": 0.25,
+    "win_max_pkt_len": 0.35, "win_pkt_len_span": 0.60,
+    "win_small_pkt_cnt": 0.65, "win_pkts": 0.60,
+    "win_duration_us": 0.60, "ewma_iat_us": 0.55,
+    "win_min_iat_us": 0.30, "win_max_iat_us": 0.35,
+    "win_iat_span_us": 0.60,
+    # Implausible to forge faster than the real RTT (delay only).
+    "handshake_rtt_us": 0.80,
+    "win_psh_cnt": 0.65, "win_ack_cnt": 0.60,
+    # Server-coupled bidirectional invariants.
+    "win_srv_pkts": 0.95, "win_srv_bytes": 1.00,
+    "win_asym_ratio_x100": 0.95,
 }
-COST_BY_INDEX = [FEATURE_COST[name] for name in FEATURE_NAMES]
+# .get guards: a missing table entry degrades to a neutral cost
+# instead of a KeyError at import time.
+COST_BY_INDEX = [FEATURE_COST.get(name, 0.5) for name in FEATURE_NAMES]
 
 # Asymmetric one-sided perturbation budgets (eps_up, eps_down) int64
 # units of each feature. Upward (padding/delaying/dummy packets) is
 # cheap for most ingress features; downward is limited by minimum
 # functional payloads; server replies (srv_*) cannot be forged.
 EPSILON = {
-    "mean_pkt_len": (600, 40), "min_pkt_len": (300, 0),
-    "max_pkt_len": (600, 40), "min_iat_us": (100000, 1000),
-    "max_iat_us": (200000, 5000), "pkt_count": (50, 0),
-    "byte_count": (200000, 0), "duration_us": (2000000, 5000),
-    "mean_iat_us": (100000, 1000), "pkt_len_span": (600, 40),
-    "iat_span_us": (200000, 1000), "small_pkt_cnt": (50, 0),
-    "syn_cnt": (50, 0), "psh_cnt": (50, 0), "ack_cnt": (50, 0),
-    "srv_pkts": (0, 0), "srv_bytes": (0, 0),
-    "asym_ratio_x100": (10000, 0),
+    # Padding raises length features (0 win_bytes, 1 ewma_pkt_len,
+    # 2 win_min_pkt_len, 3 win_max_pkt_len, 4 span upwards); dummy
+    # packets raise win_pkts / win_small_pkt_cnt.
+    "win_bytes": (200000, 0), "ewma_pkt_len": (600, 40),
+    "win_min_pkt_len": (300, 0), "win_max_pkt_len": (600, 40),
+    "win_pkt_len_span": (600, 40), "win_small_pkt_cnt": (50, 0),
+    "win_pkts": (50, 0),
+    # Jitter/delay raises timing features (7 duration, 8 ewma_iat,
+    # 9 min_iat, 10 max_iat, 11 span upwards).
+    "win_duration_us": (2000000, 5000), "ewma_iat_us": (100000, 1000),
+    "win_min_iat_us": (100000, 1000), "win_max_iat_us": (200000, 5000),
+    "win_iat_span_us": (200000, 1000),
+    # Delaying a handshake is easy; forging a faster RTT is not.
+    "handshake_rtt_us": (200000, 0),
+    "win_psh_cnt": (50, 0), "win_ack_cnt": (50, 0),
+    # Server replies cannot be forged by the ingress attacker.
+    "win_srv_pkts": (0, 0), "win_srv_bytes": (0, 0),
+    "win_asym_ratio_x100": (0, 0),
 }
-EPS_UP = [EPSILON[name][0] for name in FEATURE_NAMES]
-EPS_DOWN = [EPSILON[name][1] for name in FEATURE_NAMES]
+EPS_UP = [EPSILON.get(name, (0, 0))[0] for name in FEATURE_NAMES]
+EPS_DOWN = [EPSILON.get(name, (0, 0))[1] for name in FEATURE_NAMES]
 
 TIER1_MAX_VISITS = 4
 TIER2_MAX_VISITS = 10
@@ -67,12 +103,53 @@ TIER1_P_BENIGN = 0.97
 TIER1_P_ATTACK = 0.97
 TIER1_N_MIN = 20
 
+# One-sided robust tier1 calibration constraints (calibrate()).
+TIER1_FASTDROP_FPR_MAX = 0.01
+OVERALL_PERTURBED_ESCAPE_MAX = 0.05
+PERTURB_LEN_DELTAS = (64, 128, 256)
+PERTURB_JITTER_DELTAS_US = (50000, 200000)
+SINGLE_TREE_MAX_VISITS = 12  # c_tree_eval og_eval_tree_array bound
+
 
 def _gini(n, n1):
+    """Binary Gini impurity 1 - p0^2 - p1^2 in [0, 0.5].
+
+    n1 is clamped into [0, n] first, so extreme perturbed/shifted
+    counts (or label noise / scaled weights) can never produce a
+    probability outside [0, 1] or a Gini outside [0, 0.5].
+    """
+    n = float(n)
     if n <= 0:
         return 0.0
-    p = n1 / float(n)
-    return 2.0 * p * (1.0 - p)
+    n1c = min(max(float(n1), 0.0), n)
+    p1 = n1c / n
+    p0 = 1.0 - p1
+    g = 1.0 - p0 * p0 - p1 * p1
+    return min(0.5, max(0.0, g))
+
+
+def _gini_from_counts(n01, *args):
+    """Gini from class counts: _gini_from_counts((n0, n1)).
+
+    Also accepts the two-scalar form _gini_from_counts(n0, n1).
+    Negative counts are clamped to 0 (perturbed/shifted counts are
+    attacker-influenced and must stay in range); an all-zero pair
+    yields 0.0. Mathematically identical to _gini(n0+n1, n1).
+    """
+    if args:
+        n0 = float(n01)
+        n1 = float(args[0])
+    else:
+        n0, n1 = float(n01[0]), float(n01[1])
+    n0 = max(n0, 0.0)
+    n1 = max(n1, 0.0)
+    n = n0 + n1
+    if n <= 0:
+        return 0.0
+    p1 = n1 / n
+    p0 = 1.0 - p1
+    g = 1.0 - p0 * p0 - p1 * p1
+    return min(0.5, max(0.0, g))
 
 
 def _round_half_away(x):
@@ -168,7 +245,8 @@ def family_sample_weights(families, y):
     return weights.astype(np.float64, copy=False)
 
 
-def _best_split(X, y, allowed, lam, robust, min_samples_leaf, sample_weight=None):
+def _best_split(X, y, allowed, lam, robust, min_samples_leaf, sample_weight=None,
+              eps_scale=1.0):
     n = len(y)
     if n == 0:
         return None
@@ -187,6 +265,9 @@ def _best_split(X, y, allowed, lam, robust, min_samples_leaf, sample_weight=None
         return None
     total1 = float((w * y.astype(np.float64)).sum())
     total1_raw = int(y.sum())
+    # Clamp the parent attack count into [0, total_w]: perturbed /
+    # shifted or rescaled weights must never yield p1 outside [0,1].
+    total1 = min(max(float(total1), 0.0), float(total_w))
     parent_gini = _gini(total_w, total1)
     best = None  # (score, gain, feature, tau)
     atk_all = np.sort(X[y == 1]) if total1_raw > 0 else None
@@ -228,8 +309,13 @@ def _best_split(X, y, allowed, lam, robust, min_samples_leaf, sample_weight=None
             # capping preserves the asymmetric-margin intent at the
             # data's own scale.
             feat_range = float(sv[-1] - sv[0]) if len(sv) else 0.0
-            eps_up = min(float(EPS_UP[j]), 0.05 * feat_range)
-            eps_down = min(float(EPS_DOWN[j]), 0.05 * feat_range)
+            # eps_scale (tier1 eps_t1) scales the EPSILON budgets
+            # before the 5%-of-range cap, so eps_scale=0 disables
+            # the danger band and large scales saturate at the cap.
+            _eps_scale = max(0.0, float(eps_scale))
+            eps_up = min(float(EPS_UP[j]) * _eps_scale, 0.05 * feat_range)
+            eps_down = min(float(EPS_DOWN[j]) * _eps_scale,
+                           0.05 * feat_range)
             # Moved ATTACK WEIGHTS in the danger band (searchsorted on
             # sorted attack feature values + prefix weight sums).
             moved_from_left = (
@@ -246,12 +332,18 @@ def _best_split(X, y, allowed, lam, robust, min_samples_leaf, sample_weight=None
                                left1 + moved_from_right)
             left1_p = np.clip(left1_p, 0, left_w)
         else:
-            left1_p = left1
-        right1_p = float(total1) - left1_p
-        # Gini per child (vectorized).
+            left1_p = np.clip(left1, 0, left_w)
+        # Clamp BOTH child attack counts into [0, n_child], parent
+        # count already clamped above: every gini input is in range
+        # even under extreme perturbation fractions / label noise.
+        right1_p = np.clip(float(total1) - left1_p, 0, right_w)
+        # Gini per child (vectorized), counts clamped to [0, n].
         def _gini_arr(nn, n1):
-            p = np.where(nn > 0, n1 / np.maximum(nn, 1e-12), 0.0)
-            return 2.0 * p * (1.0 - p)
+            nn_f = np.asarray(nn, dtype=np.float64)
+            n1_c = np.clip(np.asarray(n1, dtype=np.float64), 0, nn_f)
+            p1 = np.where(nn_f > 0, n1_c / np.maximum(nn_f, 1e-12), 0.0)
+            p0 = 1.0 - p1
+            return np.clip(1.0 - p0 * p0 - p1 * p1, 0.0, 0.5)
         gl = _gini_arr(left_w, left1_p)
         gr = _gini_arr(right_w, right1_p)
         weighted = (left_w * gl + right_w * gr) / float(total_w)
@@ -272,7 +364,7 @@ class CostAwareRobustTree:
 
     def __init__(self, max_depth_edges=3, allowed_features=None, lam=1.5,
                  robust=True, min_gain=0.001, min_samples_leaf=5,
-                 min_samples_split=10, max_nodes=1024):
+                 min_samples_split=10, max_nodes=1024, eps_scale=1.0):
         self.max_depth_edges = int(max_depth_edges)
         self.allowed_features = (list(range(NUM_FEATURES))
                                  if allowed_features is None
@@ -283,6 +375,9 @@ class CostAwareRobustTree:
         self.min_samples_leaf = int(min_samples_leaf)
         self.min_samples_split = int(min_samples_split)
         self.max_nodes = int(max_nodes)
+        # Scales the EPSILON danger-band budgets in _best_split
+        # (values < 0 are clamped to 0 = clean split scoring).
+        self.eps_scale = max(0.0, float(eps_scale))
         self.nodes_ = []
         self.depth_edges_ = 0
         self.n_nodes_ = 0
@@ -323,7 +418,7 @@ class CostAwareRobustTree:
                 return node
             best = _best_split(Xs, ys, self.allowed_features, self.lam,
                                self.robust, self.min_samples_leaf,
-                               sample_weight=ws)
+                               sample_weight=ws, eps_scale=self.eps_scale)
             if best is None or best[1] < self.min_gain:
                 return node
             _, _, j, tau = best
@@ -446,12 +541,12 @@ def eval_tier1_nodes(nodes, feat):
     return 2
 
 
-def eval_tier2_expert_nodes(nodes, feat):
+def eval_tier2_expert_nodes(nodes, feat, visits=TIER2_MAX_VISITS):
     """Mirror og_tier2_eval_array for one expert: max 10 visits."""
     if not nodes:
         return (0, 0)
     idx = 0
-    for _ in range(TIER2_MAX_VISITS):
+    for _ in range(int(visits)):
         if idx < 0 or idx >= len(nodes):
             return (0, 0)
         node = nodes[idx]
@@ -468,25 +563,70 @@ def eval_tier2_expert_nodes(nodes, feat):
     return (0, 0)
 
 
-def eval_tier2_all(nodes_by_expert, feat, expert_id, sticky=20, threshold=0):
+def og_norm_consensus(scores, sticky_id, sticky_weight=30, other_weight=10):
+    """v2 normalized tier2 consensus (kernel og_norm_consensus_v2).
+
+    weighted = sticky_weight * scores[sticky_id]
+             + other_weight * (the other two expert scores)
+    norm_score = trunc_toward_zero(weighted * 10 / total) with
+    total = sticky_weight + 2*other_weight, computed by magnitude
+    division exactly as the kernel (weighted*10) // total with
+    sign handling. Kernel defaults: OG-MTD weights 30/10
+    (total 50), NoMTD 10/10 (total 30). Fallbacks: if both weights
+    are 0 they default to 10/10; if total <= 0 the result is 0.
+    A sticky_id outside 0..2 leaves every expert at other_weight
+    (total is still sticky_weight + 2*other_weight), matching the
+    kernel else-branch. Result is in [-1000, 1000] for expert
+    scores in [-100, 100] with non-negative weights.
+    """
+    sc = [int(x) for x in list(scores)]
+    if len(sc) != 3:
+        raise ValueError("og_norm_consensus expects exactly 3 expert scores")
+    sw = int(sticky_weight)
+    ow = int(other_weight)
+    if sw == 0 and ow == 0:
+        sw = 10
+        ow = 10
+    total = sw + 2 * ow
+    if total <= 0:
+        return 0
+    sid = int(sticky_id)
+    if sid in (0, 1, 2):
+        weighted = ow * (sc[0] + sc[1] + sc[2]) + (sw - ow) * sc[sid]
+    else:
+        weighted = ow * (sc[0] + sc[1] + sc[2])
+    scaled = weighted * 10
+    if scaled >= 0:
+        return scaled // total
+    return -((-scaled) // total)
+
+
+def eval_tier2_all(nodes_by_expert, feat, expert_id, sticky_weight=30,
+                   other_weight=10, threshold=0, visits=10):
+    """Evaluate all 3 tier2 experts and combine with og_norm_consensus.
+
+    BREAKING (v2): the old (sticky=20, threshold) x10-weighted
+    signature is replaced by (sticky_weight=30, other_weight=10,
+    threshold=0) in the normalized scale; weighted_score is kept
+    as an alias of the new norm_score key. is_attack is 1 exactly
+    when norm_score >= threshold.
+    """
     scores = []
     clss = []
     for e in range(3):
         nodes = nodes_by_expert.get(e) if nodes_by_expert else None
         if nodes:
-            s, c = eval_tier2_expert_nodes(nodes, feat)
+            s, c = eval_tier2_expert_nodes(nodes, feat, visits=visits)
         else:
             s, c = (0, 0)
         scores.append(int(s))
         clss.append(int(c))
-    weights = [10, 10, 10]
-    if expert_id in (0, 1, 2):
-        weights[int(expert_id)] = int(sticky)
-    total = sum(w * s for w, s in zip(weights, scores))
-    weighted = _trunc_div10(total)
+    norm_score = og_norm_consensus(scores, expert_id, sticky_weight,
+                                   other_weight)
     disagree = 1 if not (clss[0] == clss[1] == clss[2]) else 0
-    return {"weighted_score": int(weighted),
-            "is_attack": 1 if weighted >= int(threshold) else 0,
+    return {"weighted_score": int(norm_score),
+            "norm_score": int(norm_score),
+            "is_attack": 1 if norm_score >= int(threshold) else 0,
             "disagreement_flag": int(disagree),
             "expert_scores": scores, "expert_classes": clss}
 
@@ -521,14 +661,15 @@ def mcc_from_counts(tp, fp, tn, fn):
 
 
 def predict_cascade_nodes(tier1_nodes, tier2_by_expert, feat, expert_id,
-                          sticky=20, threshold=0):
+                          sticky_weight=30, other_weight=10, threshold=0):
     t1 = eval_tier1_nodes(tier1_nodes, feat)
     if t1 == 0:
         return (t1, 0, None, 0)
     if t1 == 1:
         return (t1, 1, None, 0)
-    soft = eval_tier2_all(tier2_by_expert, feat, expert_id, sticky, threshold)
-    return (t1, int(soft["is_attack"]), int(soft["weighted_score"]),
+    soft = eval_tier2_all(tier2_by_expert, feat, expert_id,
+                          sticky_weight, other_weight, threshold)
+    return (t1, int(soft["is_attack"]), int(soft["norm_score"]),
             int(soft["disagreement_flag"]))
 
 
@@ -646,15 +787,242 @@ def downsample_slowloris(X, y, families, expert_ids=None, seed=42,
             (None if exps is None else exps[keep]), stats)
 
 
+def _pkt_count_of(feat):
+    """win_pkts value of a v2 feature row (index 6; row[0] fallback
+    only for short legacy rows with no index 6).
+    """
+    try:
+        n = len(feat)
+    except TypeError:
+        n = 0
+    if n > IDX_WIN_PKTS:
+        return int(feat[IDX_WIN_PKTS])
+    return int(feat[0])
+
+
+def perturbed_attack_copies(X_attack):
+    """Deterministic one-sided perturbations of attack rows (v2).
+
+    For each attack row (18-wide v2 row) generate, in order:
+    - len copies for dl in PERTURB_LEN_DELTAS (64, 128, 256):
+      f1 (ewma_pkt_len) += dl; f2 (win_min_pkt_len) += dl;
+      f3 (win_max_pkt_len) += dl; f4 (win_pkt_len_span) unchanged;
+      f0 (win_bytes) += dl * max(f6, 1) with f6 = win_pkts;
+      f5 (win_small_pkt_cnt) = 0 if (original f1 + dl) > 100
+      else unchanged.
+    - jitter copies for dt in PERTURB_JITTER_DELTAS_US
+      (50000, 200000): f8 (ewma_iat_us) += dt;
+      f9 (win_min_iat_us) += dt; f10 (win_max_iat_us) += dt;
+      f7 (win_duration_us) += dt * max(f6, 1);
+      f11 (win_iat_span_us) unchanged.
+    All other features are copied unchanged. Returns an int64
+    array of shape (5*n, 18) (len copies grouped by dl first),
+    or shape (0, 18) for an empty input.
+    """
+    Xa = np.asarray(X_attack, dtype=np.int64)
+    if Xa.size == 0:
+        return np.zeros((0, NUM_FEATURES), dtype=np.int64)
+    if Xa.ndim != 2 or Xa.shape[1] != NUM_FEATURES:
+        raise ValueError("X_attack must have shape (n, 18)")
+    pkts = np.maximum(Xa[:, IDX_WIN_PKTS], 1)
+    copies = []
+    for dl in PERTURB_LEN_DELTAS:
+        c = Xa.copy()
+        c[:, 1] += int(dl)
+        c[:, 2] += int(dl)
+        c[:, 3] += int(dl)
+        c[:, 0] += int(dl) * pkts
+        c[:, 5] = np.where(Xa[:, 1] + int(dl) > 100, 0, c[:, 5])
+        copies.append(c)
+    for dt in PERTURB_JITTER_DELTAS_US:
+        c = Xa.copy()
+        c[:, 8] += int(dt)
+        c[:, 9] += int(dt)
+        c[:, 10] += int(dt)
+        c[:, 7] += int(dt) * pkts
+        copies.append(c)
+    return np.vstack(copies).astype(np.int64, copy=False)
+
+
+_perturbed_attack_copies = perturbed_attack_copies
+
+
+def _resolve_single_tree_nodes(tree_or_nodes):
+    """(nodes, leaf_labels_explicit) for a tree object or node list.
+
+    A CostAwareRobustTree trained by train_single_tree carries
+    single_tree_labeled_; a bare CostAwareRobustTree has all-zero
+    leaf_class fields and is reported as not explicit (callers then
+    derive the majority class from n_attack/n). Explicit node
+    dicts (e.g. baselines/tier2 node lists) are trusted as labeled.
+    """
+    if isinstance(tree_or_nodes, CostAwareRobustTree):
+        return list(tree_or_nodes.nodes_), bool(
+            getattr(tree_or_nodes, "single_tree_labeled_", False))
+    nodes_attr = getattr(tree_or_nodes, "nodes_", None)
+    if nodes_attr is not None:
+        return list(nodes_attr), bool(
+            getattr(tree_or_nodes, "single_tree_labeled_", False))
+    return list(tree_or_nodes), True
+
+
+def _single_tree_leaf_class(node, labeled):
+    if labeled:
+        return int(node.get("leaf_class", 0))
+    wn = float(node.get("w_n", 0) or 0)
+    wa = float(node.get("w_attack", 0) or 0)
+    if wn > 0:
+        return 1 if (wa / wn) > 0.5 else 0
+    n = float(node.get("n", 0) or 0)
+    na = float(node.get("n_attack", 0) or 0)
+    if n > 0:
+        return 1 if (na / n) > 0.5 else 0
+    return int(node.get("leaf_class", 0))
+
+
+def train_single_tree(X, y, allowed_features=None, max_depth_edges=8,
+                      lam=1.5, robust=True, sample_weight=None,
+                      min_gain=0.001, min_samples_leaf=5, max_nodes=1024):
+    """Train one cost-aware robust tree and label its leaves.
+
+    Thin wrapper over CostAwareRobustTree: leaves are labeled by
+    weighted-majority attack fraction (class 1 iff p_attack > 0.5,
+    score via _leaf_score) so the returned tree predicts and
+    exports sensibly as a standalone single tree. Returns the
+    fitted CostAwareRobustTree (with single_tree_labeled_ set).
+    """
+    tree = CostAwareRobustTree(
+        max_depth_edges=int(max_depth_edges),
+        allowed_features=(list(range(NUM_FEATURES))
+                        if allowed_features is None
+                        else list(allowed_features)),
+        lam=float(lam), robust=bool(robust), min_gain=float(min_gain),
+        min_samples_leaf=int(min_samples_leaf), max_nodes=int(max_nodes))
+    tree.fit(X, y, sample_weight=sample_weight)
+    for node in tree.nodes_:
+        if int(node.get("is_leaf", 0)):
+            wn = float(node.get("w_n", 0) or 0)
+            wa = float(node.get("w_attack", 0) or 0)
+            if wn > 0:
+                p = wa / wn
+            else:
+                n = float(node.get("n", 0) or 0)
+                na = float(node.get("n_attack", 0) or 0)
+                p = (na / n) if n > 0 else 0.0
+            node["leaf_class"] = 1 if p > 0.5 else 0
+            node["leaf_score"] = _leaf_score(p)
+        else:
+            node["leaf_class"] = 0
+            node["leaf_score"] = 0
+    tree.single_tree_labeled_ = True
+    return tree
+
+
+def predict_single_tree(tree_or_nodes, feat):
+    """Predict with a single tree (tree object or flat node list).
+
+    Mirrors c_tree_eval (og_eval_tree_array): at most
+    SINGLE_TREE_MAX_VISITS (12) node visits, feat <= threshold goes
+    left, exhaustion or an out-of-range feature id returns 0.
+    """
+    nodes, labeled = _resolve_single_tree_nodes(tree_or_nodes)
+    if not nodes:
+        return 0
+    idx = 0
+    for _ in range(SINGLE_TREE_MAX_VISITS):
+        if idx < 0 or idx >= len(nodes):
+            return 0
+        node = nodes[idx]
+        if int(node.get("is_leaf", 0)):
+            return int(_single_tree_leaf_class(node, labeled))
+        fid = int(node.get("feature_id", 0))
+        if fid < 0 or fid >= len(feat):
+            return 0
+        if int(feat[fid]) <= int(node.get("threshold", 0)):
+            idx = int(node.get("left_child", 0))
+        else:
+            idx = int(node.get("right_child", 0))
+    return 0
+
+
+def export_single_tree_csv(tree, path):
+    """Write a c_tree_eval-compatible single-tree model CSV.
+
+    Format learned from data_plane/c_tree_eval.c (og_parse_model)
+    and models/phase3/vanilla.csv: header
+    node_id,feature_id,is_leaf,leaf_class,left_child,right_child,
+    threshold with exactly 7 integer fields per row in flat node
+    order (node_id sequential from 0; leaf rows carry feature_id
+    0 and zeroed children/threshold). Feature ids are written
+    AS-IS (v2 ids 0..17): today's c_tree_eval.c still parses the
+    legacy 12-feature flows columns, so 18-mode support (model
+    feature ids > 11 against v2 flows columns) lands with the
+    c_tree_eval.c update in the T1b brief; this exporter
+    deliberately does not remap ids, which would change semantics.
+    Leaf classes: explicit labels are used as-is; a bare
+    CostAwareRobustTree (all-zero leaf_class after fit) is exported
+    with weighted-majority leaf classes derived from its counts.
+    """
+    nodes, labeled = _resolve_single_tree_nodes(tree)
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(["node_id", "feature_id", "is_leaf", "leaf_class",
+                    "left_child", "right_child", "threshold"])
+        for i, nd in enumerate(nodes):
+            if int(nd.get("is_leaf", 0)):
+                cls = _single_tree_leaf_class(nd, labeled)
+                w.writerow([i, 0, 1, int(cls), 0, 0, 0])
+            else:
+                w.writerow([i, int(nd.get("feature_id", 0)), 0,
+                            int(nd.get("leaf_class", 0)),
+                            int(nd.get("left_child", 0)),
+                            int(nd.get("right_child", 0)),
+                            int(nd.get("threshold", 0))])
+
+
 class OrthoGuardTrainer:
     def __init__(self, bidir=True, lam=1.5, min_gain=0.001,
-                 tier1_min_samples_leaf=5, lam_t1=None, lam_t2=None):
+                 tier1_min_samples_leaf=5, lam_t1=None, lam_t2=None,
+                 eps_t1=1.0, leaf_escape_budget=0.05, mtd=True):
         self.bidir = bool(bidir)
         self.lam_t2 = float(lam if lam_t2 is None else lam_t2)
         self.lam = self.lam_t2
         self.lam_t1 = float(0.0 if lam_t1 is None else lam_t1)
         self.min_gain = float(min_gain)
         self.tier1_min_samples_leaf = int(tier1_min_samples_leaf)
+        # Tier1 robust danger-band scale (EPSILON tables x eps_t1,
+        # still capped at 5% of the node feature range in
+        # _best_split) and the per-leaf perturbed-escape demotion
+        # budget used by calibrate().
+        self.eps_t1 = max(0.0, float(eps_t1))
+        self.eps_t1_ = self.eps_t1
+        self.leaf_escape_budget = float(leaf_escape_budget)
+        if not (0.0 <= self.leaf_escape_budget <= 1.0):
+            raise ValueError("leaf_escape_budget must be in [0, 1]")
+        # Normalized-consensus weights: OG-MTD 30/10 (total 50) when
+        # mtd=True, NoMTD 10/10 (total 30) when mtd=False. Re-derived
+        # from self.mtd at fit() time.
+        self.mtd = bool(mtd)
+        if self.mtd:
+            self.sticky_weight_ = 30
+            self.other_weight_ = 10
+        else:
+            self.sticky_weight_ = 10
+            self.other_weight_ = 10
+        self.sticky_weight = self.sticky_weight_
+        self.other_weight = self.other_weight_
+        # Structural guard: the three expert views consulted by
+        # _expert_subsets() must be pairwise (and internally)
+        # disjoint; a corrupted view table is a hard error.
+        _views = [list(VIEW0_PAYLOAD), list(VIEW1_TEMPORAL),
+                  list(VIEW2_BIDIR if self.bidir else VIEW2_UNIDIR)]
+        _seen = set()
+        for _v in _views:
+            for _f in _v:
+                if int(_f) in _seen:
+                    raise ValueError(
+                        "tier2 expert views must be pairwise disjoint")
+                _seen.add(int(_f))
         self.tier1_tree = None
         self.expert_trees = []
         self.tier1_nodes = []
@@ -666,8 +1034,11 @@ class OrthoGuardTrainer:
         self.calibration_ = None
 
     def _expert_subsets(self):
-        e2 = [9, 10, 11, 14, 15, 16, 17] if self.bidir else [9, 10, 11, 14, 12, 13]
-        return [[0, 1, 2, 3, 4, 12], [5, 6, 7, 8, 13, 0], e2]
+        # Exactly [VIEW0_PAYLOAD, VIEW1_TEMPORAL, VIEW2_BIDIR] (or
+        # VIEW2_UNIDIR when bidir=False); disjointness is asserted
+        # structurally in __init__.
+        return [list(VIEW0_PAYLOAD), list(VIEW1_TEMPORAL),
+                list(VIEW2_BIDIR if self.bidir else VIEW2_UNIDIR)]
 
     def fit(self, X, y, expert_ids=None, families=None, sample_weight=None):
         X = np.asarray(X, dtype=np.int64).copy()
@@ -687,6 +1058,17 @@ class OrthoGuardTrainer:
             weights = family_sample_weights(families, y)
         self.sample_weight_ = weights
         weighted = weights is not None
+        # Normalized-consensus weights from the mtd flag (OG-MTD
+        # 30/10 vs NoMTD 10/10); stored for predict/calibrate.
+        if bool(getattr(self, "mtd", True)):
+            self.sticky_weight_ = 30
+            self.other_weight_ = 10
+        else:
+            self.sticky_weight_ = 10
+            self.other_weight_ = 10
+        self.sticky_weight = self.sticky_weight_
+        self.other_weight = self.other_weight_
+        self.eps_t1_ = float(getattr(self, "eps_t1", 1.0))
         # A fresh fit invalidates any prior calibration defaults.
         self.min_pkts_to_eval_ = 4
         self.tier2_threshold_ = 0
@@ -696,23 +1078,27 @@ class OrthoGuardTrainer:
             X[:, 16] = 0
             X[:, 17] = 0
         # Tier 1 (max 3 edges = 4 visits, eval bound in BPF).
-        # Phase 4.5B tier1 restricted to ingress features 0..14
-        # (15..17 bidirectional srv features excluded -- they are
-        # ~0 at live pkt_count=5 first evaluation and collapse
-        # under asymmetric routing; they remain available to
-        # Tier-2 expert 2 when bidir=1 via _expert_subsets).
-        # Backward-compat: exported tier1 CSV node feature ids
-        # remain global ids 0..14, loader/BPF unchanged.
-        # Clean fast-path (Phase 5B Fix-1): tier1 is only a fast-path
-        # filter, so it is trained with clean weighted Gini
-        # (robust=False => epsilon=0, no danger-band attack movement)
-        # and lam_t1 (default 0.0 when lam_t1=None). Robustness to
-        # bounded perturbations belongs to tier2, whose experts are
-        # unchanged (robust=True, lam_t2 default 1.5).
+        # v2 tier1 restricted to TIER1_ALLOWED_FEATURES =
+        # [0..11, 13, 14] (manipulable ingress payload/temporal
+        # features plus win_psh/win_ack counters). Excluded:
+        # handshake_rtt_us (12, implausible to forge faster than
+        # the real RTT, but unavailable/one-sided at first eval)
+        # and the srv features 15..17 (server-coupled; they remain
+        # available to Tier-2 expert 2 in bidir mode via
+        # _expert_subsets). Exported tier1 CSV node feature ids
+        # remain global v2 ids.
+        # Always robust (one-sided danger band from the EPSILON
+        # tables, scaled by eps_t1 and capped at 5% of each node
+        # feature range in _best_split) with lam_t1 (default 0.0
+        # when lam_t1=None); calibrate() additionally demotes
+        # CLEAR_BENIGN leaves whose perturbed-attack escape rate
+        # exceeds leaf_escape_budget.
         t1 = CostAwareRobustTree(
-            max_depth_edges=3, allowed_features=list(range(15)),
-            lam=self.lam_t1, robust=False, min_gain=self.min_gain,
-            min_samples_leaf=self.tier1_min_samples_leaf, max_nodes=32)
+            max_depth_edges=3,
+            allowed_features=list(TIER1_ALLOWED_FEATURES),
+            lam=self.lam_t1, robust=True, min_gain=self.min_gain,
+            min_samples_leaf=self.tier1_min_samples_leaf, max_nodes=32,
+            eps_scale=float(getattr(self, "eps_t1", 1.0)))
         t1.fit(X, y, sample_weight=weights)
         # Initial labels only, from pooled TRAINING purity.
         # calibrate() relabels tier1 leaves by first-eval VALIDATION
@@ -776,6 +1162,12 @@ class OrthoGuardTrainer:
             "expert_nodes": [len(self.tier2_by_expert[e]) for e in range(3)],
             "bidir": int(self.bidir),
             "weighted": bool(weighted),
+            "mtd": bool(getattr(self, "mtd", True)),
+            "sticky_weight": int(self.sticky_weight_),
+            "other_weight": int(self.other_weight_),
+            "eps_t1": float(getattr(self, "eps_t1", 1.0)),
+            "leaf_escape_budget": float(
+                getattr(self, "leaf_escape_budget", 0.05)),
         }
         return self
 
@@ -812,74 +1204,129 @@ class OrthoGuardTrainer:
     def predict_tier1(self, feat):
         return eval_tier1_nodes(self.tier1_nodes, feat)
 
-    def predict_tier2(self, feat, expert_id, sticky=20, threshold=0):
+    def predict_tier2(self, feat, expert_id, sticky_weight=None,
+                      other_weight=None, threshold=None):
+        """Tier2 consensus for one row; None args default to the
+        stored MTD weights (sticky_weight_/other_weight_, set at
+        fit) and the calibrated tier2 threshold (0 before
+        calibration)."""
+        if sticky_weight is None:
+            sticky_weight = int(getattr(self, "sticky_weight_", 30))
+        if other_weight is None:
+            other_weight = int(getattr(self, "other_weight_", 10))
+        if threshold is None:
+            threshold = int(getattr(self, "tier2_threshold_", 0))
         return eval_tier2_all(self.tier2_by_expert, feat, expert_id,
-                              sticky, threshold)
+                              int(sticky_weight), int(other_weight),
+                              int(threshold))
 
-    def _cascade_predict_calibrated(self, feat, expert_id, min_pkts, threshold):
-        """Cascade final label for calibration: rows with pkt_count
-        below min_pkts are never evaluated live and predict benign
-        (0); evaluated rows go tier1 leaf0->0, leaf1->1, leaf2->tier2
-        consensus with the given vote threshold (sticky=20)."""
-        if int(feat[0]) < int(min_pkts):
+    def _cascade_predict_calibrated(self, feat, expert_id, min_pkts,
+                                    threshold, sticky_weight=None,
+                                    other_weight=None):
+        """Cascade final label for calibration: rows whose
+        win_pkts (feature 6) is below min_pkts are never evaluated
+        live and predict benign (0); evaluated rows go tier1
+        leaf0->0, leaf1->1 (calibrated leaf classes), leaf2->tier2
+        normalized consensus with the given vote threshold and
+        the stored MTD weights (unless explicitly overridden)."""
+        if sticky_weight is None:
+            sticky_weight = int(getattr(self, "sticky_weight_", 30))
+        if other_weight is None:
+            other_weight = int(getattr(self, "other_weight_", 10))
+        if _pkt_count_of(feat) < int(min_pkts):
             return 0
         t1 = eval_tier1_nodes(self.tier1_nodes, feat)
         if t1 == 0:
             return 0
         if t1 == 1:
             return 1
-        soft = eval_tier2_all(self.tier2_by_expert, feat, expert_id, 20, threshold)
+        soft = eval_tier2_all(self.tier2_by_expert, feat, expert_id,
+                              int(sticky_weight), int(other_weight),
+                              int(threshold))
         return int(soft["is_attack"])
 
-    def calibrate(self, X_val, y_val, families_val, expert_ids_val,
+    def calibrate(self, X_cal, y_cal, fam_cal, expert_ids_cal=None,
                   flow_keys=None, alpha_fpr=0.025):
-        """Flow-grouped FPR-constrained calibration (Phase 5B Fix-1).
+        """Flow-grouped FPR-constrained calibration (single split).
+
+        Positional compat with the previous
+        (X_val, y_val, families_val, expert_ids_val) call form is
+        kept; keyword callers must use the new names.
 
         Validation rows are horizon snapshots; rows sharing a flow
         key (flow_keys; row-as-flow fallback when None) are grouped
         and only each flow's FIRST evaluated snapshot (smallest
-        pkt_count >= min_pkts candidate) counts -- matching live
-        latched FPR/recall semantics. Tier1 labels come from
-        FIRST-EVAL VALIDATION purity (family_sample_weights over
-        validation rows, routed first-eval rows only): leaf 0 iff
-        weighted benign fraction >= p_ben and raw routed count
-        >= TIER1_N_MIN, leaf 1 iff weighted attack fraction >=
-        p_atk and raw >= TIER1_N_MIN, else 2. Tier1 sweep: p_ben in
+        win_pkts, feature 6, >= min_pkts candidate) counts --
+        matching live latched FPR/recall semantics. Tier1 labels
+        come from FIRST-EVAL VALIDATION purity
+        (family_sample_weights over validation rows, routed
+        first-eval rows only): leaf 0 iff weighted benign fraction
+        >= p_ben and raw routed count >= TIER1_N_MIN, leaf 1 iff
+        weighted attack fraction >= p_atk and raw >= TIER1_N_MIN,
+        else 2. Tier1 sweep: p_ben in
         {0.80,0.85,0.88,0.90,0.92,0.95,0.97} x p_atk in
-        {0.95,0.97,0.99} x min_pkts in {4,5,6}. Tier1 feasible
-        (strict tier) iff pooled benign fastdrop FPR <= 0.01 AND
-        every benign subgroup (distinct y==0 family among evaluated
-        rows, eval >= 1) fastdrop FPR <= 0.01 AND attack escape
-        (leaf0 on evaluated attacks) <= 0.05; a relaxed tier allows
-        escape <= 0.08 (chosen only when the strict tier is empty,
-        recorded via tier1_escape_relaxed, feasible_tier1 stays
-        False). Among feasible candidates maximize evaluated pooled
-        benign offload (fastpass fraction), tie-break LOWER
-        p_ben+p_atk then smaller min_pkts. Tier2 sweep: thresholds
-        10..300 step 5, feasible iff pooled benign cascade FPR
-        <= alpha_fpr (default 0.025) AND every benign subgroup FPR
-        <= alpha AND evaluated attack recall >= 0.70; among
-        feasible maximize recall, tie-break lowest threshold.
-        Fallbacks are documented in calibration_ candidates.
+        {0.95,0.97,0.99} x min_pkts in {4,5,6}.
+
+        ONE-SIDED ROBUST LEAF QUALIFICATION (after purity
+        labeling, before constraint evaluation, per candidate):
+        perturbed copies of every calibration attack row (y==1)
+        are generated deterministically (perturbed_attack_copies:
+        len padding dl in (64,128,256) raises f1/f2/f3 by dl,
+        f0 by dl*max(f6,1), zeroes f5 when f1+dl>100; jitter
+        dt in (50000,200000) us raises f8/f9/f10 by dt and f7 by
+        dt*max(f6,1); spans f4/f11 unchanged). For each candidate
+        CLEAR_BENIGN leaf, escape_rate = (#perturbed copies whose
+        tier1 eval lands in the leaf) / (#perturbed copies total);
+        if escape_rate > leaf_escape_budget the leaf is demoted
+        to UNCERTAIN (2) and all candidate metrics below use the
+        demoted labels. overall_perturbed_tier1_escape is the
+        fraction of perturbed copies landing in ANY (post-
+        demotion) CLEAR_BENIGN leaf.
+
+        Selection: a candidate is robust-feasible iff the strict
+        clean tier holds (pooled benign fastdrop FPR <= 0.01 AND
+        every benign subgroup FPR <= 0.01 AND clean attack escape
+        <= 0.05) AND overall_perturbed_tier1_escape <= 0.05 AND
+        tier1_fast_drop_fpr (pooled, existing definition) <=
+        0.01. Among robust-feasible candidates maximize evaluated
+        pooled benign offload, tie-break LOWER p_ben+p_atk then
+        smaller min_pkts. If none satisfies both robust
+        constraints, the candidate minimizing total violation
+        max(0,overall_perturbed-0.05) + max(0,fastdrop_fpr-0.01)
+        + max(0,clean_escape-0.05) + max(0,max_subgroup_fpr-0.01)
+        (then maximizing offload, then the same tie-breaks) is
+        chosen and feasible_tier1 stays False --
+        tier1_constraint_satisfied / feasible_tier1 are never set
+        True unless the constraints actually hold (the pre-v2
+        relaxed clean-escape tier, escape <= 0.08, is still
+        recorded per candidate and via tier1_escape_relaxed when
+        the chosen candidate comes from it). Tier2 sweep:
+        thresholds 10..300 step 5 in the NORMALIZED consensus
+        scale (stored MTD weights via og_norm_consensus),
+        feasible iff pooled benign cascade FPR <= alpha_fpr
+        (default 0.025) AND every benign subgroup FPR <= alpha
+        AND evaluated attack recall >= 0.70; among feasible
+        maximize recall, tie-break lowest threshold. Fallbacks
+        are documented in calibration_ candidates.
         """
         if self.tier1_tree is None or not self.tier1_nodes:
             raise ValueError("calibrate requires a fitted trainer")
-        Xv = np.asarray(X_val, dtype=np.int64)
-        yv = np.asarray(y_val, dtype=np.int64).reshape(-1)
+        Xv = np.asarray(X_cal, dtype=np.int64)
+        yv = np.asarray(y_cal, dtype=np.int64).reshape(-1)
         if Xv.ndim != 2 or Xv.shape[1] != NUM_FEATURES:
-            raise ValueError("X_val must have shape (n, 18)")
+            raise ValueError("X_cal must have shape (n, 18)")
         n_val = int(len(yv))
         if len(Xv) != n_val or len(Xv) == 0:
-            raise ValueError("X_val/y_val length mismatch or empty")
-        fams = [str(f) for f in list(families_val)]
+            raise ValueError("X_cal/y_cal length mismatch or empty")
+        fams = [str(f) for f in list(fam_cal)]
         if len(fams) != n_val:
-            raise ValueError("families_val length mismatch")
-        if expert_ids_val is None:
+            raise ValueError("fam_cal length mismatch")
+        if expert_ids_cal is None:
             exps = np.zeros((n_val,), dtype=np.int64)
         else:
-            exps = np.asarray(expert_ids_val, dtype=np.int64).reshape(-1)
+            exps = np.asarray(expert_ids_cal, dtype=np.int64).reshape(-1)
             if len(exps) != n_val:
-                raise ValueError("expert_ids_val length mismatch")
+                raise ValueError("expert_ids_cal length mismatch")
         if flow_keys is None:
             flow_list = [str(i) for i in range(n_val)]
         else:
@@ -894,16 +1341,20 @@ class OrthoGuardTrainer:
         group_list = list(groups.values())
 
         def _first_eval(idxs, min_pkts):
+            # First evaluated snapshot: smallest win_pkts (v2
+            # feature 6) that reaches the min_pkts gate.
             best = None
             for i in idxs:
-                if int(Xv[i, 0]) >= int(min_pkts) and (
-                        best is None or int(Xv[i, 0]) < int(Xv[best, 0])):
+                if int(Xv[i, IDX_WIN_PKTS]) >= int(min_pkts) and (
+                        best is None
+                        or int(Xv[i, IDX_WIN_PKTS])
+                        < int(Xv[best, IDX_WIN_PKTS])):
                     best = i
             return best
 
         # Validation family weights for first-eval leaf purity.
         # NOTE: weights are computed over ALL validation rows via
-        # family_sample_weights(families_val, y_val); the routed
+        # family_sample_weights(fam_cal, y_cal); the routed
         # first-eval subset inherits each row's weight, so family
         # totals in a leaf reflect the first-eval subset, not a
         # re-normalization over that subset.
@@ -936,6 +1387,25 @@ class OrthoGuardTrainer:
                 return 1
             return 2
 
+        # Perturbed attack copies for the one-sided robust leaf
+        # qualification: the tier1 leaf each deterministic copy
+        # lands in depends only on the (fixed) tree structure, so
+        # landing counts are precomputed once and reused by every
+        # (p_ben, p_atk, min_pkts) candidate.
+        _atk_rows = Xv[yv == 1] if int((yv == 1).sum()) > 0 else np.zeros(
+            (0, NUM_FEATURES), dtype=np.int64)
+        _perturbed = perturbed_attack_copies(_atk_rows)
+        pert_total = int(len(_perturbed))
+        pert_leaf_counts = {}
+        for _row in _perturbed:
+            _lid = _tier1_leaf_id(nodes, _row)
+            if _lid >= 0:
+                pert_leaf_counts[int(_lid)] = (
+                    pert_leaf_counts.get(int(_lid), 0) + 1)
+        leaf_ids_all = [idx for idx, nd in enumerate(nodes)
+                        if int(nd.get("is_leaf", 0))]
+        escape_budget = float(getattr(self, "leaf_escape_budget", 0.05))
+
         tier1_candidates = []
         leaf_stats_by_min = {}
         for min_pkts in (4, 5, 6):
@@ -956,6 +1426,30 @@ class OrthoGuardTrainer:
             leaf_stats_by_min[int(min_pkts)] = stats
             for p_ben in (0.80, 0.85, 0.88, 0.90, 0.92, 0.95, 0.97):
                 for p_atk in (0.95, 0.97, 0.99):
+                    # Purity labeling, then one-sided robust
+                    # demotion: a CLEAR_BENIGN leaf whose perturbed
+                    # attack escape rate exceeds the leaf budget
+                    # becomes UNCERTAIN for this candidate.
+                    effective_labels = {}
+                    leaf_escape_rates = {}
+                    demoted_leaves = []
+                    for _lid in leaf_ids_all:
+                        _lab = _label_from_stats(stats, _lid, p_ben, p_atk)
+                        if _lab == 0:
+                            _rate = (pert_leaf_counts.get(_lid, 0)
+                                     / float(pert_total)) if pert_total else 0.0
+                            leaf_escape_rates[int(_lid)] = float(_rate)
+                            if _rate > escape_budget:
+                                _lab = 2
+                                demoted_leaves.append(int(_lid))
+                        effective_labels[int(_lid)] = int(_lab)
+                    _pert_escape_num = sum(
+                        pert_leaf_counts.get(_lid, 0)
+                        for _lid, _lab2 in effective_labels.items()
+                        if _lab2 == 0)
+                    overall_perturbed_escape = (
+                        _pert_escape_num / float(pert_total)
+                        if pert_total else 0.0)
                     subgroups = {}
                     pooled_ev = 0
                     pooled_fp = 0
@@ -963,7 +1457,7 @@ class OrthoGuardTrainer:
                     atk_ev = 0
                     atk_escape = 0
                     for i, lid in first_pairs:
-                        c = _label_from_stats(stats, lid, p_ben, p_atk)
+                        c = effective_labels.get(int(lid), 2)
                         if int(yv[i]) == 0:
                             ent = subgroups.setdefault(fams[i], [0, 0, 0])
                             ent[0] += 1
@@ -1001,6 +1495,16 @@ class OrthoGuardTrainer:
                                      and max_subgroup_fpr <= 0.01)
                     feasible_005 = bool(fpr_ok_t1 and escape <= 0.05)
                     feasible_008 = bool(fpr_ok_t1 and escape <= 0.08)
+                    robust_ok = bool(
+                        overall_perturbed_escape <= OVERALL_PERTURBED_ESCAPE_MAX
+                        and pooled_fpr <= TIER1_FASTDROP_FPR_MAX)
+                    feasible_robust = bool(feasible_005 and robust_ok)
+                    constraint_violation = float(
+                        max(0.0, overall_perturbed_escape
+                            - OVERALL_PERTURBED_ESCAPE_MAX)
+                        + max(0.0, pooled_fpr - TIER1_FASTDROP_FPR_MAX)
+                        + max(0.0, escape - 0.05)
+                        + max(0.0, max_subgroup_fpr - TIER1_FASTDROP_FPR_MAX))
                     tier1_candidates.append({
                         "p_ben": float(p_ben), "p_atk": float(p_atk),
                         "min_pkts": int(min_pkts),
@@ -1019,44 +1523,64 @@ class OrthoGuardTrainer:
                         "feasible": bool(feasible_005),
                         "feasible_005": bool(feasible_005),
                         "feasible_008": bool(feasible_008),
+                        "feasible_robust": bool(feasible_robust),
                         "tier1_escape_relaxed": bool(feasible_008
                                                      and not feasible_005),
+                        "overall_perturbed_tier1_escape": float(
+                            overall_perturbed_escape),
+                        "overall_perturbed_escape": float(
+                            overall_perturbed_escape),
+                        "tier1_fast_drop_fpr": float(pooled_fpr),
+                        "leaf_escape_rates": dict(leaf_escape_rates),
+                        "demoted_leaves": list(demoted_leaves),
+                        "perturbed_copies_total": int(pert_total),
+                        "perturbed_escape_ok": bool(
+                            overall_perturbed_escape
+                            <= OVERALL_PERTURBED_ESCAPE_MAX),
+                        "fast_drop_fpr_ok": bool(
+                            pooled_fpr <= TIER1_FASTDROP_FPR_MAX),
+                        "constraint_violation": float(constraint_violation),
+                        "effective_leaf_labels": dict(effective_labels),
                     })
-        feasible_t1 = [c for c in tier1_candidates if c["feasible"]]
-        relaxed_t1 = [c for c in tier1_candidates
-                      if c.get("feasible_008") and not c["feasible"]]
+        # Selection (see docstring): robust-feasible candidates
+        # (strict clean tier AND overall perturbed escape <= 0.05
+        # AND pooled fastdrop FPR <= 0.01) maximize offload; if
+        # none satisfies both robust constraints, minimize total
+        # constraint violation and leave feasible_tier1 False.
+        robust_feasible_t1 = [c for c in tier1_candidates
+                              if c.get("feasible_robust")]
         tier1_escape_relaxed = False
-        if feasible_t1:
+        tier1_constraint_satisfied = False
+        if robust_feasible_t1:
             chosen_t1 = sorted(
-                feasible_t1,
+                robust_feasible_t1,
                 key=lambda c: (-c["offload_eval"],
                                (c["p_ben"] + c["p_atk"]),
                                c["min_pkts"]))[0]
             feasible_tier1 = True
-        elif relaxed_t1:
-            chosen_t1 = sorted(
-                relaxed_t1,
-                key=lambda c: (-c["offload_eval"],
-                               (c["p_ben"] + c["p_atk"]),
-                               c["min_pkts"]))[0]
-            feasible_tier1 = False
-            tier1_escape_relaxed = True
+            tier1_constraint_satisfied = True
         else:
             chosen_t1 = sorted(
                 tier1_candidates,
-                key=lambda c: (c["fastdrop_fpr_pooled"],
-                               c["escape_attack"], -c["offload_eval"],
+                key=lambda c: (c["constraint_violation"],
+                               -c["offload_eval"],
                                (c["p_ben"] + c["p_atk"]),
                                c["min_pkts"]))[0]
             feasible_tier1 = False
+            tier1_escape_relaxed = bool(chosen_t1.get("feasible_008")
+                                        and not chosen_t1.get("feasible_005"))
         chosen_p_ben = float(chosen_t1["p_ben"])
         chosen_p_atk = float(chosen_t1["p_atk"])
         chosen_min_pkts = int(chosen_t1["min_pkts"])
         chosen_stats = leaf_stats_by_min.get(chosen_min_pkts, {})
+        _chosen_effective = chosen_t1.get("effective_leaf_labels", {})
         for idx, nd in enumerate(nodes):
             if int(nd.get("is_leaf", 0)):
-                nd["leaf_class"] = _label_from_stats(
-                    chosen_stats, idx, chosen_p_ben, chosen_p_atk)
+                # Post-demotion label chosen by the sweep (robust
+                # demotion already applied); fall back to purity.
+                nd["leaf_class"] = int(_chosen_effective.get(
+                    int(idx), _label_from_stats(
+                        chosen_stats, idx, chosen_p_ben, chosen_p_atk)))
             else:
                 nd["leaf_class"] = 0
         self.min_pkts_to_eval_ = chosen_min_pkts
@@ -1069,12 +1593,20 @@ class OrthoGuardTrainer:
             c = eval_tier1_nodes(nodes, Xv[i])
             score = None
             if c == 2:
-                soft = eval_tier2_all(self.tier2_by_expert, Xv[i],
-                                      int(exps[i]), 20, 0)
-                score = int(soft["weighted_score"])
+                # Normalized consensus score (stored MTD weights);
+                # the threshold sweep below compares this norm
+                # score directly (NORM scale).
+                soft = eval_tier2_all(
+                    self.tier2_by_expert, Xv[i], int(exps[i]),
+                    int(getattr(self, "sticky_weight_", 30)),
+                    int(getattr(self, "other_weight_", 10)), 0)
+                score = int(soft["norm_score"])
             flow_evals.append((i, int(yv[i]), fams[i], int(c), score))
 
         def _final(c, score, thr):
+            # score is the normalized consensus (og_norm_consensus);
+            # tier1 leaf classes are the calibrated (post-demotion)
+            # labels, so leaf0->0, leaf1->1, leaf2->threshold vote.
             if c == 1:
                 return 1
             if c == 2 and score is not None and score >= int(thr):
@@ -1230,16 +1762,36 @@ class OrthoGuardTrainer:
 
         chosen_benign_subgroups_t1 = dict(chosen_t1.get("benign_subgroups", {}))
         chosen_benign_subgroups_t2 = dict(chosen_t2.get("benign_subgroups", {}))
+        _sticky_w = int(getattr(self, "sticky_weight_", 30))
+        _other_w = int(getattr(self, "other_weight_", 10))
         base = {
             "min_pkts_to_eval": chosen_min_pkts,
             "tier1_p_ben": chosen_p_ben,
+            "p_ben": chosen_p_ben,
             "tier1_p_atk": chosen_p_atk,
             "tier2_vote_threshold": chosen_thr,
-            "sticky_weight_x10": 20,
+            "threshold": chosen_thr,
+            "sticky_weight": _sticky_w,
+            "other_weight": _other_w,
+            "sticky_weight_x10": _sticky_w,
+            "mtd": bool(getattr(self, "mtd", True)),
+            "eps_t1": float(getattr(self, "eps_t1", 1.0)),
+            "leaf_escape_budget": float(escape_budget),
             "feasible_tier1": bool(feasible_tier1),
             "feasible_tier2": bool(feasible_tier2),
+            "tier1_constraint_satisfied": bool(tier1_constraint_satisfied),
+            "tier1_robust_feasible": bool(tier1_constraint_satisfied),
             "tier1_offload_eval": float(chosen_t1["offload_eval"]),
+            "offload": float(chosen_t1["offload_eval"]),
             "tier1_escape_rate": float(chosen_t1["escape_attack"]),
+            "overall_perturbed_tier1_escape": float(
+                chosen_t1["overall_perturbed_tier1_escape"]),
+            "overall_perturbed_escape": float(
+                chosen_t1["overall_perturbed_tier1_escape"]),
+            "tier1_fast_drop_fpr": float(chosen_t1["fastdrop_fpr_pooled"]),
+            "leaf_escape_rates": dict(chosen_t1.get("leaf_escape_rates", {})),
+            "demoted_leaves": list(chosen_t1.get("demoted_leaves", [])),
+            "perturbed_copies_total": int(pert_total),
             "tier1_escape_relaxed": bool(tier1_escape_relaxed),
             "tier2_attack_recall": float(chosen_t2["attack_recall"]),
             "benign_subgroups": dict(chosen_benign_subgroups_t1),
@@ -1254,6 +1806,18 @@ class OrthoGuardTrainer:
                 "tier1_offload_eval": float(chosen_t1["offload_eval"]),
                 "tier1_escape_attack": float(chosen_t1["escape_attack"]),
                 "tier1_escape_rate": float(chosen_t1["escape_attack"]),
+                "overall_perturbed_tier1_escape": float(
+                    chosen_t1["overall_perturbed_tier1_escape"]),
+                "tier1_fast_drop_fpr": float(
+                    chosen_t1["fastdrop_fpr_pooled"]),
+                "leaf_escape_rates": dict(
+                    chosen_t1.get("leaf_escape_rates", {})),
+                "demoted_leaves": list(chosen_t1.get("demoted_leaves", [])),
+                "perturbed_copies_total": int(pert_total),
+                "tier1_constraint_satisfied": bool(
+                    tier1_constraint_satisfied),
+                "sticky_weight": _sticky_w,
+                "other_weight": _other_w,
                 "tier1_escape_relaxed": bool(tier1_escape_relaxed),
                 "tier1_fastdrop_fpr_normal": float(
                     chosen_t1["fastdrop_fpr_normal"]),
@@ -1272,17 +1836,25 @@ class OrthoGuardTrainer:
         self.calibration_["tier2_candidates"] = tier2_candidates
         return base
 
-    def predict_cascade(self, feat, expert_id, sticky=None, threshold=None):
+    def predict_cascade(self, feat, expert_id, sticky_weight=None,
+                        other_weight=None, threshold=None):
         # Stored calibration defaults: min_pkts_to_eval_ (4 before
-        # calibration, 4/5/6 after) and tier2_threshold_ (0 before
-        # calibration). Explicit sticky/threshold args override.
+        # calibration, 4/5/6 after) on win_pkts (feature 6),
+        # tier2_threshold_ (0 before calibration), and the stored
+        # MTD consensus weights. Explicit args override. Tier1
+        # leaf classes are the calibrated (post-demotion) labels
+        # and the tier2 vote is the normalized consensus compared
+        # against the (normalized-scale) threshold.
         # Sub-threshold rows return (2, 0, None, 0): not-evaluated pass
         # (class slot 2 is a documented sentinel here, final label 0).
-        if sticky is None:
-            sticky = 20
+        if sticky_weight is None:
+            sticky_weight = int(getattr(self, "sticky_weight_", 30))
+        if other_weight is None:
+            other_weight = int(getattr(self, "other_weight_", 10))
         if threshold is None:
             threshold = int(getattr(self, "tier2_threshold_", 0))
-        if int(feat[0]) < int(getattr(self, "min_pkts_to_eval_", 4)):
+        if _pkt_count_of(feat) < int(getattr(self, "min_pkts_to_eval_", 4)):
             return (2, 0, None, 0)
         return predict_cascade_nodes(self.tier1_nodes, self.tier2_by_expert,
-                                     feat, expert_id, sticky, threshold)
+                                     feat, expert_id, int(sticky_weight),
+                                     int(other_weight), int(threshold))

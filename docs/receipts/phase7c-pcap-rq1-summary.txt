@@ -1,0 +1,60 @@
+Phase 7C RQ1 - real-pcap evaluation summary
+============================================================
+status=pass primary_ok=True parity_ok=True replay_pass=True exit_code=0
+
+Inventory
+------------------------------------------------------------
+ctu13_scen2_neris_20110811.pcap scenario=ctu43_neris group=primary exists=True flows=19481 malware=19481 benign=0 packets_skipped=573 size=36261479
+ctu13_scen3_rbot_20110812.pcap scenario=ctu13_rbot group=primary exists=True flows=31527 malware=31527 benign=0 packets_skipped=18635 size=128575191
+real_benign_ctu_normal.pcap scenario=ctu_normal group=primary exists=True flows=1856 malware=0 benign=1856 packets_skipped=42824 size=16753738
+real_benign_smallflows.pcap scenario=smallflows group=primary exists=True flows=632 malware=0 benign=632 packets_skipped=52 size=9444731
+real_malware_ctu_botnet.pcap scenario=ctu45_rbotdos group=primary exists=True flows=156 malware=156 benign=0 packets_skipped=28329 size=30672708
+real_malware_ctu_tcp.pcap scenario=ctu42_neris group=primary exists=True flows=14444 malware=14444 benign=0 packets_skipped=1667 size=58266506
+NOTE: MCFP botnet captures are infected-VM-centric: flows not touching 147.32.84.165 are absent (benign==0 per malware file in inventory); primary benign rows come from ctu_normal + smallflows with per-file temporal splits
+
+Splits (merged primary) and overlap check
+------------------------------------------------------------
+merged={'n_train': 34047, 'n_cal': 10212, 'n_test': 23837, 'train_class_counts': {'benign': 1244, 'malware': 32803}, 'cal_class_counts': {'benign': 372, 'malware': 9840}, 'test_class_counts': {'benign': 872, 'malware': 22965}}
+overlap={'train_cal_overlap': 0, 'train_test_overlap': 0, 'cal_test_overlap': 0, 'golden_overlap': 0, 'golden_size': 0, 'assert_disjoint_flow_splits': 'pass'}
+shared_min_pkts=6
+
+PRIMARY (all test flows, short -> 0)
+------------------------------------------------------------
+og_bidir fpr=0.0092 recall=0.6728 precision=0.9995 f1=0.8043 mcc=0.2610 tp=15452 fp=8 tn=864 fn=7513 tg_all=0.025087049544825272 tg_eval=0.03555422766656707
+og_unidir fpr=0.0310 recall=0.6737 precision=0.9983 f1=0.8045 mcc=0.2530 tp=15471 fp=27 tn=845 fn=7494 tg_all=0.025087049544825272 tg_eval=0.03555422766656707
+og_nomtd fpr=0.0080 recall=0.6753 precision=0.9995 f1=0.8061 mcc=0.2628 tp=15509 fp=7 tn=865 fn=7456 tg_all=0.025087049544825272 tg_eval=0.03555422766656707
+vanilla fpr=0.0034 recall=0.7094 precision=0.9998 f1=0.8300 mcc=0.2850 tp=16292 fp=3 tn=869 fn=6673 tg=n/a
+advtrain fpr=0.5080 recall=0.7094 precision=0.9735 f1=0.8208 mcc=0.0827 tp=16292 fp=443 tn=429 fn=6673 tg=n/a
+costaware_static fpr=0.0115 recall=0.6519 precision=0.9993 f1=0.7891 mcc=0.2488 tp=14971 fp=10 tn=862 fn=7994 tg=n/a
+
+SECONDARY (evaluated subset win_pkts>=shared)
+------------------------------------------------------------
+og_bidir fpr=0.0181 recall=0.9484 precision=0.9995 f1=0.9733 mcc=0.5630 tp=15452 fp=8 tn=435 fn=840 short_benign=429 short_malware=6673
+og_unidir fpr=0.0609 recall=0.9496 precision=0.9983 f1=0.9733 mcc=0.5453 tp=15471 fp=27 tn=416 fn=821 short_benign=429 short_malware=6673
+og_nomtd fpr=0.0158 recall=0.9519 precision=0.9995 f1=0.9752 mcc=0.5783 tp=15509 fp=7 tn=436 fn=783 short_benign=429 short_malware=6673
+vanilla fpr=0.0068 recall=1.0000 precision=0.9998 f1=0.9999 mcc=0.9965 tp=16292 fp=3 tn=440 fn=0 short_benign=429 short_malware=6673
+advtrain fpr=1.0000 recall=1.0000 precision=0.9735 f1=0.9866 mcc=0.0000 tp=16292 fp=443 tn=0 fn=0 short_benign=429 short_malware=6673
+costaware_static fpr=0.0226 recall=0.9189 precision=0.9993 f1=0.9574 mcc=0.4698 tp=14971 fp=10 tn=433 fn=1321 short_benign=429 short_malware=6673
+
+CROSS-NETWORK (benign only; FPR per file)
+------------------------------------------------------------
+
+Parity (C vs Python)
+------------------------------------------------------------
+total_mismatches=0 og_final_mismatches=0 pass=True
+og/og_bidir compared=1000 mismatches=0 pass=True rc=0
+og/og_nomtd compared=1000 mismatches=0 pass=True rc=0
+og/og_unidir compared=1000 mismatches=0 pass=True rc=0
+single_tree/advtrain compared=1000 mismatches=0 pass=True rc=0
+single_tree/costaware_static compared=1000 mismatches=0 pass=True rc=0
+single_tree/vanilla compared=1000 mismatches=0 pass=True rc=0
+
+Live replay
+------------------------------------------------------------
+status=completed pass=True matched_evaluated=1 mismatches=0 unmatched_kernel=0 unmatched_extractor=58
+verdict_semantics: og-dump-flows 'verdict' column is ever_flagged (latched once any evaluated window flags the flow; og_loader.c dump comment)
+
+Models: /mnt/c/OrthoGuard-XDP/models/phase7c_pcap
+Calibration: /mnt/c/OrthoGuard-XDP/models/phase7c_pcap/calibration.json
+Replay log: /tmp/og_testbed/phase7c_replay.log
+

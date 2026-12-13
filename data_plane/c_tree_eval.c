@@ -16,6 +16,21 @@
  *   Columns are located by header name, so column order may vary; the
  *   12 feature columns are matched by name exactly.
  *
+ * Additive v2 mode (Phase 7C): if the flows header contains the v2
+ * feature column "win_bytes" and the 12 legacy feature columns are
+ * not all present, the 18 v2 feature columns (og_common.h order:
+ * win_bytes, ewma_pkt_len, win_min_pkt_len, win_max_pkt_len,
+ * win_pkt_len_span, win_small_pkt_cnt, win_pkts, win_duration_us,
+ * ewma_iat_us, win_min_iat_us, win_max_iat_us, win_iat_span_us,
+ * handshake_rtt_us, win_psh_cnt, win_ack_cnt, win_srv_pkts,
+ * win_srv_bytes, win_asym_ratio_x100) are matched by name exactly
+ * and model feature_id may be 0..17. Legacy mode is unchanged when
+ * the header has the legacy names. common_defs.h stays at 12
+ * features, so v2 traverses with the file-local
+ * og_eval_tree_array_v2 below (same <=thr-left semantics, 12 node
+ * visits, leaf_class return; exhaustion / out-of-range index /
+ * bad feature_id -> class 0).
+ *
  * out.csv: header "pred_class", then one integer leaf_class per input
  * data row, in input order.
  *
@@ -56,6 +71,71 @@ static const char *const og_feature_names[OG_NUM_FEATURES] = {
 	"psh_cnt",
 	"ack_cnt",
 };
+
+/* v2 feature count and column names in og_common.h order. This TU
+ * includes only common_defs.h, where OG_NUM_FEATURES is the legacy
+ * enum value 12, so the v2 width needs its own constant. */
+#define OG_C_TREE_V2_FEATURES 18
+
+static const char *const og_feature_names_v2[OG_C_TREE_V2_FEATURES] = {
+	"win_bytes",
+	"ewma_pkt_len",
+	"win_min_pkt_len",
+	"win_max_pkt_len",
+	"win_pkt_len_span",
+	"win_small_pkt_cnt",
+	"win_pkts",
+	"win_duration_us",
+	"ewma_iat_us",
+	"win_min_iat_us",
+	"win_max_iat_us",
+	"win_iat_span_us",
+	"handshake_rtt_us",
+	"win_psh_cnt",
+	"win_ack_cnt",
+	"win_srv_pkts",
+	"win_srv_bytes",
+	"win_asym_ratio_x100",
+};
+
+/*
+ * v2 mirror of og_eval_tree_array / og_tree_next (common_defs.h),
+ * which bound feature_id by the legacy OG_NUM_FEATURES (12) in this
+ * translation unit. Semantics are identical apart from the width:
+ * at most VANILLA_MAX_DEPTH (12) node visits; is_leaf returns
+ * leaf_class; an internal node with feature_id >= 18 returns class
+ * 0; feat[feature_id] <= threshold descends left, otherwise right;
+ * an out-of-range index or exhausted visit bound returns class 0.
+ */
+static __u8 og_eval_tree_array_v2(const __s64 feat[OG_C_TREE_V2_FEATURES],
+				  const struct dt_node *nodes,
+				  __u32 num_nodes)
+{
+	__u32 idx = 0;
+	int step = 0;
+
+	if (!feat || !nodes || num_nodes == 0)
+		return 0;
+
+	for (step = 0; step < VANILLA_MAX_DEPTH; step++) {
+		const struct dt_node *node;
+
+		if (idx >= num_nodes)
+			return 0;
+
+		node = &nodes[idx];
+		if (node->is_leaf)
+			return node->leaf_class;
+		if (node->feature_id >= OG_C_TREE_V2_FEATURES)
+			return 0;
+		if (feat[node->feature_id] <= node->threshold)
+			idx = (__u32)node->left_child;
+		else
+			idx = (__u32)node->right_child;
+	}
+
+	return 0;
+}
 
 static int og_parse_ll_field(const char *text, long long *out)
 {
@@ -224,8 +304,11 @@ int main(int argc, char **argv)
 	FILE *out;
 	char line[OG_LINE_MAX];
 	char *header_fields[OG_MAX_COLUMNS];
-	int column_index[OG_NUM_FEATURES];
+	int column_index[OG_C_TREE_V2_FEATURES];
 	int ncols = 0;
+	int num_features = OG_NUM_FEATURES;
+	int v2_mode = 0;
+	const char *const *active_feature_names = og_feature_names;
 	int i;
 
 	if (argc != 4) {
@@ -265,7 +348,48 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
-	for (i = 0; i < OG_NUM_FEATURES; i++) {
+	/* Mode detection (Phase 7C): v2 iff the header carries the v2
+	 * "win_bytes" column and the legacy 12-feature mapping is not
+	 * complete. A complete legacy header keeps the legacy path. */
+	{
+		int j;
+		int has_win_bytes = 0;
+		int legacy_complete = 1;
+
+		for (j = 0; j < ncols; j++) {
+			char *name = header_fields[j];
+
+			while (*name == ' ' || *name == '\t')
+				name++;
+			if (strcmp(name, og_feature_names_v2[0]) == 0)
+				has_win_bytes = 1;
+		}
+		for (i = 0; i < OG_NUM_FEATURES && legacy_complete; i++) {
+			int found = 0;
+
+			for (j = 0; j < ncols; j++) {
+				char *name = header_fields[j];
+
+				while (*name == ' ' || *name == '\t')
+					name++;
+				if (strcmp(name, og_feature_names[i]) == 0) {
+					found = 1;
+					break;
+				}
+			}
+			if (!found)
+				legacy_complete = 0;
+		}
+		if (has_win_bytes && !legacy_complete) {
+			v2_mode = 1;
+		}
+	}
+	if (v2_mode) {
+		num_features = OG_C_TREE_V2_FEATURES;
+		active_feature_names = og_feature_names_v2;
+	}
+
+	for (i = 0; i < num_features; i++) {
 		int j;
 		int found = -1;
 
@@ -274,7 +398,7 @@ int main(int argc, char **argv)
 
 			while (*name == ' ' || *name == '\t')
 				name++;
-			if (strcmp(name, og_feature_names[i]) == 0) {
+			if (strcmp(name, active_feature_names[i]) == 0) {
 				found = j;
 				break;
 			}
@@ -282,7 +406,7 @@ int main(int argc, char **argv)
 		if (found < 0) {
 			fprintf(stderr,
 				"c_tree_eval: flows header is missing feature column '%s'\n",
-				og_feature_names[i]);
+				active_feature_names[i]);
 			fclose(flows);
 			return 1;
 		}
@@ -300,7 +424,7 @@ int main(int argc, char **argv)
 
 	while (fgets(line, sizeof(line), flows) != NULL) {
 		char *fields[OG_MAX_COLUMNS];
-		__s64 feat[12];
+		__s64 feat[OG_C_TREE_V2_FEATURES];
 		int nfields;
 		int errors = 0;
 
@@ -316,7 +440,9 @@ int main(int argc, char **argv)
 			return 1;
 		}
 
-		for (i = 0; i < OG_NUM_FEATURES; i++) {
+		for (i = 0; i < OG_C_TREE_V2_FEATURES; i++)
+			feat[i] = 0;
+		for (i = 0; i < num_features; i++) {
 			long long v = 0;
 
 			if (column_index[i] >= nfields ||
@@ -332,9 +458,15 @@ int main(int argc, char **argv)
 			return 1;
 		}
 
-		fprintf(out, "%u\n",
-			(unsigned int)og_eval_tree_array(feat, nodes,
-							 (__u32)num_nodes));
+		if (v2_mode) {
+			fprintf(out, "%u\n",
+				(unsigned int)og_eval_tree_array_v2(
+					feat, nodes, (__u32)num_nodes));
+		} else {
+			fprintf(out, "%u\n",
+				(unsigned int)og_eval_tree_array(
+					feat, nodes, (__u32)num_nodes));
+		}
 	}
 
 	if (ferror(flows)) {

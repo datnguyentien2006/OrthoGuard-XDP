@@ -1,0 +1,79 @@
+OrthoGuard-XDP Phase 7C live RQ2 summary
+receipt: docs/receipts/phase7c-live-rq2.json
+
+summary:
+  summary.captures_complete = True
+  summary.disjoint_pass = True
+  summary.exit_code_basis = exit 0 iff captures complete AND disjoint pass AND parity 0 mismatches AND live sections recorded
+  summary.live_recorded_complete = True
+  summary.parity_pass = True
+  summary.parity_total_mismatches = 0
+  summary.pins_gone_after_detach = True
+  summary.rule9_disclaimer = Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.
+  summary.runtime_s = 1264.898
+  summary.status = complete
+
+capture:
+  capture.complete = True
+  capture.disjoint.error = None
+  capture.disjoint.note = keys are raw 5-tuples as per-split sets; any overlap count above is reported as-is, keys are NOT window-prefixed
+  capture.disjoint.pass = True
+  capture.disjoint.seeds.cal = 224737
+  capture.disjoint.seeds.chaos = 611953
+  capture.disjoint.seeds.eval = 479909
+  capture.disjoint.seeds.golden = 350377
+  capture.disjoint.seeds.train = 104729
+  capture.split_key_overlaps.cal/eval = 725
+  capture.split_key_overlaps.cal/golden = 700
+  capture.split_key_overlaps.golden/eval = 730
+  capture.split_key_overlaps.train/cal = 739
+  capture.split_key_overlaps.train/eval = 657
+  capture.split_key_overlaps.train/golden = 675
+  capture.status = complete
+  capture.windows_ok = 37
+  capture.windows_total = 37
+
+parity:
+  pass=True total_mismatches=0 vectors_per_model=1000
+
+offline_eval (full-denominator fpr / recall):
+  advtrain fpr=0.0194 f1=0.9847 recall=0.9750 n=19719
+  costaware_static fpr=0.0081 f1=0.9923 recall=0.9868 n=19719
+  og_bidir fpr=0.3745 f1=0.9481 recall=0.9933 n=19719
+  og_nomtd fpr=0.3704 f1=0.9483 recall=0.9926 n=19719
+  og_unidir fpr=0.3733 f1=0.9459 recall=0.9886 n=19719
+  vanilla fpr=0.0024 f1=0.9979 recall=0.9965 n=19719
+
+live (per model):
+  og_bidir status=attached recorded_complete=True
+    benign chaos_noise completion=0.9952764656849125 p95_ms=0.5751439994128305 live_fpr_proxy=0.0 offload=0.0
+    benign chunked_upload completion=0.9767441860465116 p95_ms=325.5906849999519 live_fpr_proxy=0.0 offload=0.0
+    benign flash completion=0.9947561615102255 p95_ms=206.09786800014263 live_fpr_proxy=0.0 offload=0.0
+    benign http2 completion=0.33303964757709253 p95_ms=4.393 live_fpr_proxy=0.0 offload=0.0
+    benign normal completion=0.9233870967741935 p95_ms=359.6943970005668 live_fpr_proxy=0.0 offload=0.0
+    benign sse completion=1.0 p95_ms=6301.173544999983 live_fpr_proxy=0.0 offload=0.0
+    attack https_c2 tier2_drop=0 rst=17 soft=18 probe_success=1.0
+    attack rudy tier2_drop=0 rst=64 soft=0 probe_success=0.782608695652174
+    attack slowloris tier2_drop=0 rst=115 soft=0 probe_success=1.0
+  og_nomtd status=attached recorded_complete=True
+    benign chaos_noise completion=0.9790301441677588 p95_ms=179.31351300012466 live_fpr_proxy=0.0 offload=0.0
+    benign chunked_upload completion=0.991869918699187 p95_ms=327.1554800003287 live_fpr_proxy=0.0 offload=0.0
+    benign flash completion=0.9839924670433146 p95_ms=171.36123500040412 live_fpr_proxy=0.0 offload=0.0
+    benign http2 completion=0.33363886342804766 p95_ms=6.3660000000000005 live_fpr_proxy=0.0 offload=0.0
+    benign normal completion=0.9884615384615385 p95_ms=182.41756600036751 live_fpr_proxy=0.0 offload=0.0
+    benign sse completion=1.0 p95_ms=6231.846687000143 live_fpr_proxy=0.0 offload=0.0
+    attack https_c2 tier2_drop=0 rst=5 soft=0 probe_success=1.0
+    attack rudy tier2_drop=0 rst=65 soft=0 probe_success=0.8888888888888888
+    attack slowloris tier2_drop=0 rst=144 soft=0 probe_success=0.9444444444444444
+  og_unidir status=attached recorded_complete=True
+    benign chaos_noise completion=0.9645569620253165 p95_ms=276.17012500013516 live_fpr_proxy=0.0 offload=0.0
+    benign chunked_upload completion=0.9927536231884058 p95_ms=326.86677999936364 live_fpr_proxy=0.0 offload=0.0
+    benign flash completion=0.9117647058823529 p95_ms=418.7924200005 live_fpr_proxy=0.0 offload=0.0
+    benign http2 completion=0.33363390441839497 p95_ms=5.191000000000001 live_fpr_proxy=0.0 offload=0.0
+    benign normal completion=0.9234042553191489 p95_ms=337.8091639997365 live_fpr_proxy=0.0 offload=0.0
+    benign sse completion=1.0 p95_ms=6233.395535999989 live_fpr_proxy=0.0 offload=0.0
+    attack https_c2 tier2_drop=0 rst=18 soft=3 probe_success=0.875
+    attack rudy tier2_drop=0 rst=64 soft=0 probe_success=0.6666666666666666
+    attack slowloris tier2_drop=0 rst=127 soft=0 probe_success=1.0
+
+Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.
