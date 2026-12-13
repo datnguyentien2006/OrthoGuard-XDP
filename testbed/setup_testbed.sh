@@ -98,6 +98,10 @@ ip -n og_vic addr add fd00:10:2::2/64 dev veth_vic nodad
 
 ip netns exec og_mid sysctl -w net.ipv4.ip_forward=1
 ip netns exec og_mid sysctl -w net.ipv6.conf.all.forwarding=1
+# Loose RPF on the forwarding middlebox: strict rp_filter drops
+# martian sources (random-source floods never reach the victim,
+# which would mask Layer-0 admission behavior under test).
+ip netns exec og_mid sysctl -w net.ipv4.conf.all.rp_filter=0 net.ipv4.conf.veth_wan.rp_filter=0 net.ipv4.conf.veth_lan.rp_filter=0
 
 ip netns exec og_att ip route add default via 10.10.1.1 dev veth_att
 ip netns exec og_vic ip route add default via 10.10.2.1 dev veth_vic
@@ -110,10 +114,10 @@ ip -n og_vic route add default via fd00:10:2::1 dev veth_vic
 # (veth may reject some flags): guarded by command -v, warn not fatal,
 # and each ethtool -k feature line is logged for the physics check.
 if command -v ethtool >/dev/null 2>&1; then
-    ip netns exec og_att ethtool -K veth_att gso off tso off gro off || echo "[setup] WARNING: ethtool -K veth_att gso/tso/gro off not accepted (best effort)"
-    ip netns exec og_mid ethtool -K veth_wan gso off tso off gro off || echo "[setup] WARNING: ethtool -K veth_wan gso/tso/gro off not accepted (best effort)"
-    ip netns exec og_mid ethtool -K veth_lan gso off tso off gro off || echo "[setup] WARNING: ethtool -K veth_lan gso/tso/gro off not accepted (best effort)"
-    ip netns exec og_vic ethtool -K veth_vic gso off tso off gro off || echo "[setup] WARNING: ethtool -K veth_vic gso/tso/gro off not accepted (best effort)"
+    ip netns exec og_att ethtool -K veth_att gso off tso off gro off tx off rx off || echo "[setup] WARNING: ethtool -K veth_att gso/tso/gro/tx/rx off not accepted (best effort)"
+    ip netns exec og_mid ethtool -K veth_wan gso off tso off gro off tx off rx off || echo "[setup] WARNING: ethtool -K veth_wan gso/tso/gro/tx/rx off not accepted (best effort)"
+    ip netns exec og_mid ethtool -K veth_lan gso off tso off gro off tx off rx off || echo "[setup] WARNING: ethtool -K veth_lan gso/tso/gro/tx/rx off not accepted (best effort)"
+    ip netns exec og_vic ethtool -K veth_vic gso off tso off gro off tx off rx off || echo "[setup] WARNING: ethtool -K veth_vic gso/tso/gro/tx/rx off not accepted (best effort)"
     echo "[setup] ethtool -k veth_att (og_att):"
     ip netns exec og_att ethtool -k veth_att 2>/dev/null | grep -E 'checksumming|segmentation|receive-offload' || true
     echo "[setup] ethtool -k veth_wan (og_mid):"

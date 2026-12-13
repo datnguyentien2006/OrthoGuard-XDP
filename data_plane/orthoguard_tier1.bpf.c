@@ -1,40 +1,53 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * OrthoGuard-XDP Phase 2 tier-1 (fast path) XDP program.
+ * OrthoGuard-XDP Phase 7B v2 tier-1 (fast path) XDP program:
+ * single-host victim ingress.
  *
- * Inline decision-tree evaluation (at most OG_TIER1_MAX_DEPTH node
- * visits, per-node ARRAY map lookups, no recursion) clears benign
- * flows and drops clear attacks in enforce mode. Uncertain flows,
- * forced-tier2 flows, and suspect-resident flows are promoted to the
- * isolated suspect map and handed to tier2 with one bpf_tail_call
- * through prog_array[0], carrying the 18-feature vector in the
- * per-CPU tier2_scratchpad.
+ * Parses Ethernet (+ up to 2 VLAN tags), IPv4 (IHL validated,
+ * historical frag_policy retained) or IPv6 (fixed 40-byte header,
+ * next_header TCP/UDP only), builds the canonical client->server
+ * og_flow_key (ports/addresses stored as-on-wire), and runs, in
+ * this mandatory per-packet order for tracked flows:
+ *   (4) window+legacy stats update -> (5) epoch rollover ->
+ *   (2) quarantine expiry -> quarantine action (teardown-drop
+ *   first among actions, then soft-rate-limit / hard-drop /
+ *   shadow) -> (6) epoch fast-path cache with probabilistic
+ *   audit -> (7) normal tier1 eval (min-pkts gate, forced tier2,
+ *   bounded tree walk) or, for suspect-resident flows, tier2
+ *   escalation as before. Uncertain/forced/audit flows are
+ *   promoted to suspect_flow_map and handed to tier2 via one
+ *   bpf_tail_call through prog_array[0] with the 18-feature
+ *   vector in the per-CPU tier2_scratchpad.
  *
- * Verifier discipline: every packet dereference is bounds-checked
- * against data_end before use; every map lookup result is checked;
- * all feature ids and tree indices are range-checked before use; all
- * loops are compile-time bounded; all arithmetic is integer; the
- * stack stays under the 512-byte limit (the 144-byte feature vector
- * lives in disjoint branch scopes and the scratchpad is filled
- * through the per-CPU map pointer, never copied on the stack).
+ * Layer-0 admission (tuple in NEITHER suspect_flow_map NOR
+ * flow_table, checked first) precedes normal flow creation:
+ * SYN (stateless cache or legacy), ACK-type (egress-reply
+ * evidence + unsolicited-ACK policy), UDP (subnet bucket), and
+ * other TCP flag combinations (legacy admit). The historical
+ * admission CMS gate still applies to legacy-mode SYN creation
+ * when no egress reply exists yet; Layer-0 takes precedence for
+ * new flows.
+ *
+ * Verifier discipline: every packet dereference bounds-checked
+ * against data_end; VLAN loop unrolled to at most 2 tags with
+ * constant offsets; tree walk bounded by OG_TIER1_MAX_DEPTH;
+ * every map lookup checked; integer arithmetic only; the
+ * 328-byte flow state is never built on the stack (admission
+ * copies a file-scope zero state into the map and initializes
+ * the looked-up pointer in place).
  *
  * Honesty notes (project-memory Rules 3 and 9): XDP sees ingress
- * only, so bidirectional features come from the separate LAN-facing
- * program (orthoguard_lan_rx.bpf.c) through lan_reply_map, never from
- * egress inspection on this host. Through og_loader this program is
- * attached in generic SKB mode; any number produced under WSL2 /
- * veth / NetNS must be labeled as such. byte_count counts whole
- * frames (data_end - data).
+ * only; server->client reply accounting comes from the separate
+ * TC egress program on this same host (orthoguard_egress_tc.bpf.c,
+ * egress_reply_map), never from a LAN middlebox in v2. Through
+ * og_loader this program attaches in generic SKB mode under
+ * WSL2 / veth / NetNS; any number produced there must be labeled
+ * as such, never as a native-XDP line-rate result. byte_count
+ * and win_bytes count whole frames (data_end - data).
  *
- * Bank choice: tier1 evaluates against the bank pinned to the flow
- * at creation (flow state's model_gen_id), not the currently active
- * bank, so a hot-swap never changes the model mid-flow (Rule 7).
- * og_loader validates active_bank_idx to 0..1 before writing config;
- * a defensive clamp below keeps a corrupt value in range.
- *
- * admission_admitted counts every new flow created in the flow-table
- * step (whether or not the admission gate applied to that packet):
- * one admitted counter per created flow, kept simple and documented.
+ * Bank choice: tier1 evaluates against the bank pinned to the
+ * flow at creation (model_gen_id), clamped to 0..1, so a hot-swap
+ * never changes the model mid-flow (Rule 7).
  */
 
 #include <linux/bpf.h>
@@ -44,6 +57,9 @@
 #include "og_common.h"
 
 #define OG_ETH_P_IP 0x0800
+#define OG_ETH_P_IPV6 0x86dd
+#define OG_ETH_P_8021Q 0x8100
+#define OG_ETH_P_8021AD 0x88a8
 #define OG_IPPROTO_TCP 6
 #define OG_IPPROTO_UDP 17
 
@@ -74,6 +90,15 @@ struct ipv4_hdr {
 	__be32 daddr;
 } __attribute__((packed));
 
+struct ipv6_hdr {
+	__u8 ver_tc_flow[4];
+	__be16 payload_len;
+	__u8 next_header;
+	__u8 hop_limit;
+	__be32 saddr[4];
+	__be32 daddr[4];
+} __attribute__((packed));
+
 struct tcp_hdr {
 	__be16 source;
 	__be16 dest;
@@ -93,6 +118,9 @@ struct udp_hdr {
 	__be16 check;
 } __attribute__((packed));
 
+/* ---- pinned maps (names/types preserved from the pre-v2 object;
+ * loader pinning in A4 adapts to this final set) ---- */
+
 struct {
 	__uint(type, BPF_MAP_TYPE_LRU_HASH);
 	__uint(max_entries, OG_FLOW_TABLE_MAX);
@@ -107,12 +135,42 @@ struct {
 	__type(value, struct og_flow_state);
 } suspect_flow_map SEC(".maps");
 
+/* Legacy LAN reply map (pre-v2 middlebox tap). Retained defined
+ * for pinned-name compatibility; v2 reply accounting uses
+ * egress_reply_map below and this program never reads it. */
 struct {
 	__uint(type, BPF_MAP_TYPE_LRU_HASH);
 	__uint(max_entries, OG_LAN_REPLY_MAX);
 	__type(key, struct og_flow_key);
 	__type(value, struct og_lan_reply_state);
 } lan_reply_map SEC(".maps");
+
+/* v2 server->client reply accounting, written by the TC egress
+ * program on this host, read by tier1 for features 15-17 and
+ * handshake RTT. Non-per-CPU HASH so __sync_fetch_and_add on
+ * value pointers works from both programs. */
+struct {
+	__uint(type, BPF_MAP_TYPE_LRU_HASH);
+	__uint(max_entries, OG_EGRESS_REPLY_MAX);
+	__type(key, struct og_flow_key);
+	__type(value, struct og_egress_reply);
+} egress_reply_map SEC(".maps");
+
+/* v2 stateless SYN cache (canonical key -> SYN timestamp). */
+struct {
+	__uint(type, BPF_MAP_TYPE_LRU_HASH);
+	__uint(max_entries, OG_SYN_CACHE_MAX);
+	__type(key, struct og_flow_key);
+	__type(value, struct og_syn_cache_entry);
+} syn_cache_map SEC(".maps");
+
+/* v2 per-subnet token buckets (/24 IPv4, /48 IPv6). */
+struct {
+	__uint(type, BPF_MAP_TYPE_LRU_HASH);
+	__uint(max_entries, OG_SUBNET_RL_MAX);
+	__type(key, struct og_subnet_key);
+	__type(value, struct og_subnet_rl);
+} subnet_rl_map SEC(".maps");
 
 /* CMS buckets are __u32 in the map even though the logical counters
  * are u16-range (capped at 60000 below): BPF atomics support only
@@ -175,21 +233,46 @@ struct {
 
 struct {
 	__uint(type, BPF_MAP_TYPE_RINGBUF);
-	__uint(max_entries, 262144);
+	/* 4 MiB: burst headroom for the testbed, where no ringbuf
+	 * consumer drains during verification runs (production
+	 * telemetry drains continuously, Wave 4). */
+	__uint(max_entries, 4194304);
 } suspect_ringbuf SEC(".maps");
 
 char _license[] SEC("license") = "GPL";
 
+/* File-scope zero flow state for map insertion by copy, so the
+ * 328-byte state never occupies the BPF stack. Its address is a
+ * .bss global; bpf_map_update_elem copies sizeof(state) bytes
+ * from it. (If a verifier ever rejects a .bss value pointer,
+ * fall back to field-by-field stack initialization as in the
+ * pre-v2 program.) */
+static struct og_flow_state og_zero_flow_state;
+
 /* Shared per-packet statistics update for flow and suspect states.
- * tcp_flags is the raw TCP flags byte, or 0 for UDP packets. The
- * second packet initializes min/max IAT; a zero pkt_count (freshly
- * inserted state) defensively initializes first/last timestamps and
- * the length bounds. */
+ * tcp_flags is the raw TCP flags byte, or 0 for UDP packets.
+ *
+ * Legacy cumulative counters (pkt_count, byte_count, min/max len,
+ * small_pkt_cnt <= 100, syn/ack/psh/fin/rst cumulative, legacy
+ * min/max/sum IAT) are maintained exactly as before this redesign.
+ *
+ * v2 window counters: on the first packet of a flow (win_pkts==0)
+ * seed win_start_ns/min/max/ewma_pkt_len; otherwise blend
+ * ewma_pkt_len via og_ewma_u32 and update win min/max. win_bytes,
+ * win_small_pkt_cnt, win_pkts, win_psh_cnt and win_ack_cnt always
+ * advance. Window IAT: ewma_iat_us is seeded with the flow's
+ * first IAT sample (second packet overall) and blended thereafter;
+ * per-window win_min/max_iat_us seed on the window's second packet
+ * (win_pkts==1 before increment, which rollover also resets to 1)
+ * and update thereafter. last_pkt_ns is stamped last. */
 static __always_inline void og_update_flow_stats(struct og_flow_state *st,
 						 __u64 pkt_len, __u64 ts,
 						 __u8 tcp_flags)
 {
-	if (st->pkt_count == 0) {
+	__u64 pkt_count_before = st->pkt_count;
+	__u64 win_pkts_before = st->win_pkts;
+
+	if (pkt_count_before == 0) {
 		st->min_pkt_len = pkt_len;
 		st->max_pkt_len = pkt_len;
 		st->first_ts_ns = ts;
@@ -200,7 +283,7 @@ static __always_inline void og_update_flow_stats(struct og_flow_state *st,
 		if (ts >= st->last_ts_ns)
 			iat_us = (ts - st->last_ts_ns) / 1000;
 
-		if (st->pkt_count == 1) {
+		if (pkt_count_before == 1) {
 			st->min_iat_us = iat_us;
 			st->max_iat_us = iat_us;
 		} else {
@@ -220,7 +303,7 @@ static __always_inline void og_update_flow_stats(struct og_flow_state *st,
 
 	st->pkt_count++;
 	st->byte_count += pkt_len;
-	if (pkt_len <= 100)
+	if (pkt_len <= OG_SMALL_PKT_MAX_BYTES)
 		st->small_pkt_cnt++;
 	if (tcp_flags & OG_TCP_SYN)
 		st->syn_cnt++;
@@ -232,16 +315,62 @@ static __always_inline void og_update_flow_stats(struct og_flow_state *st,
 		st->fin_cnt++;
 	if (tcp_flags & OG_TCP_RST)
 		st->rst_cnt++;
+
+	/* v2 window state. */
+	if (win_pkts_before == 0) {
+		st->win_start_ns = ts;
+		st->win_min_pkt_len = pkt_len;
+		st->win_max_pkt_len = pkt_len;
+		st->ewma_pkt_len = pkt_len;
+	} else {
+		st->ewma_pkt_len =
+			(__u64)og_ewma_u32((__u32)st->ewma_pkt_len,
+					  (__u32)pkt_len);
+		if (pkt_len < st->win_min_pkt_len)
+			st->win_min_pkt_len = pkt_len;
+		if (pkt_len > st->win_max_pkt_len)
+			st->win_max_pkt_len = pkt_len;
+	}
+
+	st->win_bytes += pkt_len;
+	if (pkt_len <= OG_SMALL_PKT_MAX_BYTES)
+		st->win_small_pkt_cnt++;
+
+	if (pkt_count_before > 0 && st->last_pkt_ns != 0 &&
+	    ts >= st->last_pkt_ns) {
+		__u64 iat_us = (ts - st->last_pkt_ns) / 1000;
+
+		if (pkt_count_before == 1)
+			st->ewma_iat_us = iat_us;
+		else
+			st->ewma_iat_us =
+				(__u64)og_ewma_u32((__u32)st->ewma_iat_us,
+						  (__u32)iat_us);
+
+		if (win_pkts_before <= 1) {
+			st->win_min_iat_us = iat_us;
+			st->win_max_iat_us = iat_us;
+		} else {
+			if (iat_us < st->win_min_iat_us)
+				st->win_min_iat_us = iat_us;
+			if (iat_us > st->win_max_iat_us)
+				st->win_max_iat_us = iat_us;
+		}
+	}
+
+	st->win_pkts++;
+	if (tcp_flags & OG_TCP_PSH)
+		st->win_psh_cnt++;
+	if (tcp_flags & OG_TCP_ACK)
+		st->win_ack_cnt++;
+	st->last_pkt_ns = ts;
 }
 
 /* Two-row count-min style admission estimate over rotating banks
- * (Phase 4.5A): increment row A at hash_a(key) % OG_CMS_BUCKETS and
- * row B at OG_CMS_BUCKETS + hash_b(key) % OG_CMS_BUCKETS, each capped
- * at OG_CMS_CAP, and return the smaller bucket value. The bank
- * offset is (bank & 1) * (OG_CMS_ROWS * OG_CMS_BUCKETS), so at the
- * contract defaults every index is bank*8192 + row*4096 + bucket
- * inside the 16384-entry ARRAY. A missing bucket (unreachable for
- * ARRAY) fails open with the largest __u32 value. */
+ * (Phase 4.5A), unchanged: increment row A at hash_a(key) % buckets
+ * and row B at buckets + hash_b(key) % buckets, each capped at
+ * OG_CMS_CAP, return the smaller bucket value. A missing bucket
+ * (unreachable for ARRAY) fails open with the largest __u32. */
 static __always_inline __u32 og_cms_estimate(const struct og_flow_key *key,
 					     __u32 salt, __u32 bank)
 {
@@ -267,8 +396,104 @@ static __always_inline __u32 og_cms_estimate(const struct og_flow_key *key,
 	return est0 < est1 ? est0 : est1;
 }
 
+/* Per-subnet token-bucket consume shared by the Layer-0 SYN and
+ * UDP paths. Returns 1 when one token was consumed (admitted),
+ * 0 when the bucket is empty (throttled). A missing bucket is
+ * created full (tokens = subnet_rl_burst, last_ns = now) using
+ * NO_EXIST so a racing creator never loses its refill, then
+ * re-looked-up; if it is still missing the call fails open (1)
+ * so a map failure never blackholes a subnet. Callers count and
+ * enforce the 0 case.
+ *
+ * Byte order: packet address bytes b0 b1 b2 b3 sit in memory in
+ * network order; the __u32 word stored in og_flow_key.src_ip[0]
+ * was loaded from those bytes, so on the little-endian x86-64
+ * BPF target its numeric value is b0 | b1<<8 | b2<<16 | b3<<24.
+ * A /24 keeps b0,b1,b2, i.e. mask 0x00FFFFFF on that word. For
+ * IPv6 /48: the first word is kept whole and the second word is
+ * masked to its low 16 bits (bytes 4,5 in LE load), 0x0000FFFF.
+ * This assumes the LE load above (Makefile -D__TARGET_ARCH_x86). */
+static __always_inline __u32 og_subnet_consume(
+	const struct og_flow_key *key, const struct og_rt_config *cfg,
+	__u64 now_ns)
+{
+	struct og_subnet_key sk;
+	struct og_subnet_rl *bucket;
+	struct og_subnet_rl init_bucket;
+	int i;
+
+	for (i = 0; i < 4; i++)
+		sk.prefix[i] = 0;
+	sk.pad = 0;
+	if (key->family == OG_AF_INET6) {
+		sk.family = OG_AF_INET6;
+		sk.prefix_len = 48;
+		sk.prefix[0] = key->src_ip[0];
+		sk.prefix[1] = key->src_ip[1] & 0x0000FFFFU;
+	} else {
+		sk.family = OG_AF_INET;
+		sk.prefix_len = 24;
+		sk.prefix[0] = key->src_ip[0] & 0x00FFFFFFU;
+	}
+
+	bucket = bpf_map_lookup_elem(&subnet_rl_map, &sk);
+	if (!bucket) {
+		init_bucket.last_ns = now_ns;
+		init_bucket.tokens = cfg->subnet_rl_burst;
+		init_bucket.pad = 0;
+		bpf_map_update_elem(&subnet_rl_map, &sk, &init_bucket,
+				    BPF_NOEXIST);
+		bucket = bpf_map_lookup_elem(&subnet_rl_map, &sk);
+		if (!bucket)
+			return 1;
+	}
+
+	og_tb_refill(&bucket->last_ns, &bucket->tokens,
+		     cfg->subnet_rl_rate, cfg->subnet_rl_burst, now_ns);
+	if (bucket->tokens == 0)
+		return 0;
+	bucket->tokens--;
+	return 1;
+}
+
+/* Create a fresh flow_table entry (best-effort NO_EXIST insert of
+ * the zero state, then in-place initialization of the looked-up
+ * pointer) and return its pointer, or NULL if the entry cannot be
+ * obtained. Initialization is idempotent under a two-CPU creation
+ * race (expert/bank are pure functions of key+config; base/RTT
+ * snapshots may differ by at most the packets racing the insert).
+ * epoch_id starts 0, win_start_ns = now (the window update that
+ * follows re-seeds it identically), soft bucket starts empty with
+ * last_ns 0 (first refill saturates to burst by og_tb_refill). */
+static __always_inline struct og_flow_state *og_admit_flow(
+	const struct og_flow_key *key, const struct og_rt_config *cfg,
+	__u64 base_srv_pkts, __u64 base_srv_bytes, __u64 handshake_rtt_us,
+	__u64 now_ns)
+{
+	struct og_flow_state *st;
+
+	bpf_map_update_elem(&flow_table, key, &og_zero_flow_state,
+			    BPF_NOEXIST);
+	st = bpf_map_lookup_elem(&flow_table, key);
+	if (!st)
+		return NULL;
+
+	if (st->pkt_count == 0 && st->win_pkts == 0) {
+		st->expert_id = og_expert_id(key, cfg->epoch_salt);
+		st->model_gen_id = cfg->active_bank_idx;
+		st->tier_state = OG_TIER_STATE_FLOW;
+		st->epoch_id = 0;
+		st->fast_pass_cached_epoch = 0;
+		st->win_start_ns = now_ns;
+		st->base_srv_pkts = base_srv_pkts;
+		st->base_srv_bytes = base_srv_bytes;
+		st->handshake_rtt_us = handshake_rtt_us;
+	}
+	return st;
+}
+
 /* Fill the per-CPU scratchpad through its map pointer (no stack copy
- * of the 200-byte context) and tail-call tier2. tier1_escalate_t2
+ * of the 224-byte context) and tail-call tier2. tier1_escalate_t2
  * counts every escalation attempt, including a missing scratchpad
  * slot. After bpf_tail_call the program is replaced by tier2, so the
  * fall-through return is unreachable on success but must still be a
@@ -318,23 +543,14 @@ static __always_inline int og_escalate_to_tier2(
 	return XDP_PASS;
 }
 
-/* Phase 4A live-horizon snapshot capture. When enforce_mode==0 and
- * capture_horizons_mode==1 and pkt_count is a horizon in
- * {min_pkts_to_eval, 6, 8, 12, 20} (a single boolean test, so a
- * min_pkts_to_eval equal to a constant emits at most once per
- * packet), reserve one og_suspect_event from suspect_ringbuf
- * (sizeof(struct og_suspect_event)) and submit it with flags 0.
- * Callers pass the already-computed feature vector (shared with the
- * eval/escalate path, computed via og_compute_features18 with the
- * canonical-key LAN lookup only when bidirectional_mode==1) and the
- * clamped bank used for eval (model_gen_id clamped to 0..1).
- * Capture mode bypasses the ring-buffer cooldown and token bucket
- * entirely: no ringbuf_* counter is touched and last_ringbuf_ns is
- * not altered. A NULL reserve skips silently with no counter
- * change. Emission never affects verdict or drop behaviour (and is
- * only enabled when enforce_mode==0). final_verdict is the flow's
- * ever_flagged latch at the emission moment; expert_scores are
- * {0,0,0} and disagreement_flag is 0 in capture events. */
+/* Phase 4A live-horizon snapshot capture, unchanged: when
+ * enforce_mode==0 and capture_horizons_mode==1 and pkt_count is a
+ * horizon in {min_pkts_to_eval, 6, 8, 12, 20}, reserve one
+ * og_suspect_event and submit it. Callers pass the already-computed
+ * feature vector (og_compute_features18 with the v2 egress_reply
+ * lookup when bidirectional_mode==1) and the clamped bank. Capture
+ * bypasses the ringbuf cooldown/token bucket entirely. A NULL
+ * reserve skips silently. Emission never affects the verdict. */
 static __always_inline void og_capture_horizon_if_needed(
 	const struct og_rt_config *cfg, const struct og_flow_key *key,
 	const struct og_flow_state *st, const __s64 feat[18], __u32 bank,
@@ -384,17 +600,24 @@ int orthoguard_tier1(struct xdp_md *ctx)
 	struct og_metrics *met = bpf_map_lookup_elem(&og_metrics_map, &zero);
 	struct og_rt_config *cfg = bpf_map_lookup_elem(&og_config_map, &zero);
 	__u32 ihl = 0;
+	__u32 l2_len = (__u32)sizeof(struct eth_hdr);
 	__u8 ip_proto = 0;
-	__u32 pkt_saddr = 0;
-	__u32 pkt_daddr = 0;
+	__u32 pkt_saddr_words[4];
+	__u32 pkt_daddr_words[4];
 	struct og_flow_key key;
-	struct og_flow_state *st;
+	struct og_flow_state *st = NULL;
 	struct og_flow_state *suspect_st;
+	struct og_egress_reply *egress_st = NULL;
 	__u64 ts;
 	__u64 pkt_len;
-	__u16 src_port = 0;
-	__u16 dst_port = 0;
+	__be16 src_port = 0;
+	__be16 dst_port = 0;
 	__u8 tcp_flags = 0;
+	__u8 is_tcp = 0;
+	__u8 is_v6 = 0;
+	__u32 is_suspect = 0;
+	__u32 audit_escalate = 0;
+	int wi;
 
 	if (met)
 		met->rx_pkts++;
@@ -402,66 +625,48 @@ int orthoguard_tier1(struct xdp_md *ctx)
 	if (!cfg)
 		return XDP_PASS;
 
-	/* Packet parsing (verifier-friendly): bounds-check via the
-	 * data base register first, then derive each header pointer
-	 * after its check and extract scalars immediately. No
-	 * long-lived eth/iph pointer copy is made before a bounds
-	 * check, so every field read uses a pointer whose tracked
-	 * range covers it. Header layouts match vanilla_xdp.bpf.c.
-	 * Check order and bypass conditions are unchanged. */
+	for (wi = 0; wi < 4; wi++) {
+		pkt_saddr_words[wi] = 0;
+		pkt_daddr_words[wi] = 0;
+	}
+
+	/* Ethernet + up to 2 VLAN tags, constant offsets only:
+	 * tag 1 etherType at 12, next etherType at 16, L3 at 18;
+	 * tag 2 etherType at 20, L3 at 22. A third tag or any
+	 * truncation bypasses (PASS + bypass_pkts). vlan_pkts counts
+	 * a packet once when at least one tag was seen. */
 	if ((void *)data + sizeof(struct eth_hdr) > data_end) {
 		if (met)
 			met->bypass_pkts++;
 		return XDP_PASS;
 	}
-
-	if (((struct eth_hdr *)data)->proto != bpf_htons(OG_ETH_P_IP)) {
-		if (met)
-			met->bypass_pkts++;
-		return XDP_PASS;
-	}
-
-	if ((void *)data + sizeof(struct eth_hdr) +
-	    sizeof(struct ipv4_hdr) > data_end) {
-		if (met)
-			met->bypass_pkts++;
-		return XDP_PASS;
-	}
 	{
-		struct ipv4_hdr *iph = (struct ipv4_hdr *)((void *)data +
-						  sizeof(struct eth_hdr));
+		__be16 ethertype = ((struct eth_hdr *)data)->proto;
 
-		ihl = (__u32)(iph->version_ihl & 0x0f) * 4;
-
-		if (ihl < (unsigned int)sizeof(struct ipv4_hdr) || ihl > 60U ||
-		    (void *)iph + ihl > data_end) {
+		if (ethertype == bpf_htons(OG_ETH_P_8021Q) ||
+		    ethertype == bpf_htons(OG_ETH_P_8021AD)) {
 			if (met)
-				met->bypass_pkts++;
-			return XDP_PASS;
-		}
-		/* Fragmented packets are not reassembled at XDP ingress.
-		 * Count every fragment before the policy decision so
-		 * ipv4_frag_dropped == ipv4_frag_pkts under policy 2.
-		 * Policy 0 keeps the historical behaviour: non-initial
-		 * fragments bypass, initial fragments (offset 0, MF set)
-		 * fall through to L4 parsing. */
-		{
-			__u16 frag = bpf_ntohs(iph->frag_off);
-			__u8 is_frag = ((frag & 0x3fffU) != 0) ? 1 : 0;
-			__u8 is_non_initial =
-				((frag & 0x1fffU) != 0) ? 1 : 0;
-
-			if (is_frag) {
+				met->vlan_pkts++;
+			if ((void *)data + 18 > data_end) {
 				if (met)
-					met->ipv4_frag_pkts++;
-				if (cfg->frag_policy == 2 ||
-				    (cfg->frag_policy == 1 &&
-				     is_non_initial)) {
+					met->bypass_pkts++;
+				return XDP_PASS;
+			}
+			ethertype = *(__be16 *)((void *)data + 16);
+			l2_len = 18;
+			if (ethertype == bpf_htons(OG_ETH_P_8021Q) ||
+			    ethertype == bpf_htons(OG_ETH_P_8021AD)) {
+				if ((void *)data + 22 > data_end) {
 					if (met)
-						met->ipv4_frag_dropped++;
-					return XDP_DROP;
+						met->bypass_pkts++;
+					return XDP_PASS;
 				}
-				if (is_non_initial) {
+				ethertype = *(__be16 *)((void *)data + 20);
+				l2_len = 22;
+				if (ethertype ==
+						bpf_htons(OG_ETH_P_8021Q) ||
+				    ethertype ==
+						bpf_htons(OG_ETH_P_8021AD)) {
 					if (met)
 						met->bypass_pkts++;
 					return XDP_PASS;
@@ -469,26 +674,110 @@ int orthoguard_tier1(struct xdp_md *ctx)
 			}
 		}
 
-		ip_proto = iph->protocol;
-		pkt_saddr = (__u32)iph->saddr;
-		pkt_daddr = (__u32)iph->daddr;
+		if (ethertype == bpf_htons(OG_ETH_P_IP)) {
+			struct ipv4_hdr *iph;
+
+			if ((void *)data + l2_len +
+			    sizeof(struct ipv4_hdr) > data_end) {
+				if (met)
+					met->bypass_pkts++;
+				return XDP_PASS;
+			}
+			iph = (struct ipv4_hdr *)((void *)data + l2_len);
+
+			ihl = (__u32)(iph->version_ihl & 0x0f) * 4;
+			if (ihl < (unsigned int)sizeof(struct ipv4_hdr) ||
+			    ihl > 60U || (void *)iph + ihl > data_end) {
+				if (met)
+					met->bypass_pkts++;
+				return XDP_PASS;
+			}
+			/* Fragment policy, retained exactly: count every
+			 * fragment first; policy 2 drops all, policy 1
+			 * drops non-initial, policy 0 bypasses
+			 * non-initial and lets initial (offset 0, MF)
+			 * fragments fall through to L4 parsing. */
+			{
+				__u16 frag = bpf_ntohs(iph->frag_off);
+				__u8 is_frag = ((frag & 0x3fffU) != 0) ? 1 : 0;
+				__u8 is_non_initial =
+					((frag & 0x1fffU) != 0) ? 1 : 0;
+
+				if (is_frag) {
+					if (met)
+						met->ipv4_frag_pkts++;
+					if (cfg->frag_policy == 2 ||
+					    (cfg->frag_policy == 1 &&
+					     is_non_initial)) {
+						if (met)
+							met->ipv4_frag_dropped++;
+						return XDP_DROP;
+					}
+					if (is_non_initial) {
+						if (met)
+							met->bypass_pkts++;
+						return XDP_PASS;
+					}
+				}
+			}
+
+			ip_proto = iph->protocol;
+			pkt_saddr_words[0] = (__u32)iph->saddr;
+			pkt_daddr_words[0] = (__u32)iph->daddr;
+
+			/* Historical single-host filter, IPv4 only (no
+			 * IPv6 victim field exists in og_rt_config). */
+			if (cfg->victim_ip_be != 0 &&
+			    pkt_daddr_words[0] != cfg->victim_ip_be) {
+				if (met)
+					met->bypass_pkts++;
+				return XDP_PASS;
+			}
+		} else if (ethertype == bpf_htons(OG_ETH_P_IPV6)) {
+			struct ipv6_hdr *iph6;
+
+			if (met)
+				met->ipv6_pkts++;
+			if ((void *)data + l2_len +
+			    sizeof(struct ipv6_hdr) > data_end) {
+				if (met)
+					met->bypass_pkts++;
+				return XDP_PASS;
+			}
+			iph6 = (struct ipv6_hdr *)((void *)data + l2_len);
+			ihl = sizeof(struct ipv6_hdr);
+
+			if (iph6->next_header != OG_IPPROTO_TCP &&
+			    iph6->next_header != OG_IPPROTO_UDP) {
+				if (met)
+					met->bypass_pkts++;
+				return XDP_PASS;
+			}
+			ip_proto = iph6->next_header;
+			is_v6 = 1;
+			for (wi = 0; wi < 4; wi++) {
+				pkt_saddr_words[wi] =
+					(__u32)iph6->saddr[wi];
+				pkt_daddr_words[wi] =
+					(__u32)iph6->daddr[wi];
+			}
+		} else {
+			if (met)
+				met->bypass_pkts++;
+			return XDP_PASS;
+		}
 	}
 
-	if (cfg->victim_ip_be != 0 && pkt_daddr != cfg->victim_ip_be) {
-		if (met)
-			met->bypass_pkts++;
-		return XDP_PASS;
-	}
-
+	/* L4: TCP/UDP only (both families); anything else bypasses.
+	 * Ports are kept as-on-wire (__be16) for the v2 key. */
 	if (ip_proto == OG_IPPROTO_TCP) {
-		void *l4 = (void *)data + sizeof(struct eth_hdr) + ihl;
+		void *l4 = (void *)data + l2_len + ihl;
 
 		if ((void *)l4 + sizeof(struct tcp_hdr) > data_end) {
 			if (met)
 				met->bypass_pkts++;
 			return XDP_PASS;
 		}
-
 		{
 			struct tcp_hdr *tcp = (struct tcp_hdr *)l4;
 			__u32 doff = (__u32)(tcp->doff_res >> 4);
@@ -498,25 +787,24 @@ int orthoguard_tier1(struct xdp_md *ctx)
 					met->bypass_pkts++;
 				return XDP_PASS;
 			}
-
-			src_port = bpf_ntohs(tcp->source);
-			dst_port = bpf_ntohs(tcp->dest);
+			src_port = tcp->source;
+			dst_port = tcp->dest;
 			tcp_flags = tcp->flags;
+			is_tcp = 1;
 		}
 	} else if (ip_proto == OG_IPPROTO_UDP) {
-		void *l4 = (void *)data + sizeof(struct eth_hdr) + ihl;
+		void *l4 = (void *)data + l2_len + ihl;
 
 		if ((void *)l4 + sizeof(struct udp_hdr) > data_end) {
 			if (met)
 				met->bypass_pkts++;
 			return XDP_PASS;
 		}
-
 		{
 			struct udp_hdr *udp = (struct udp_hdr *)l4;
 
-			src_port = bpf_ntohs(udp->source);
-			dst_port = bpf_ntohs(udp->dest);
+			src_port = udp->source;
+			dst_port = udp->dest;
 		}
 	} else {
 		if (met)
@@ -524,86 +812,127 @@ int orthoguard_tier1(struct xdp_md *ctx)
 		return XDP_PASS;
 	}
 
-	key.src_ip = pkt_saddr;
-	key.dst_ip = pkt_daddr;
+	/* Canonical client->server key, as-on-wire ports/addresses. */
+	key.family = is_v6 ? OG_AF_INET6 : OG_AF_INET;
+	key.proto = ip_proto;
 	key.src_port = src_port;
 	key.dst_port = dst_port;
-	key.proto = ip_proto;
-	key.pad[0] = 0;
-	key.pad[1] = 0;
-	key.pad[2] = 0;
+	key.pad = 0;
+	for (wi = 0; wi < 4; wi++) {
+		key.src_ip[wi] = pkt_saddr_words[wi];
+		key.dst_ip[wi] = pkt_daddr_words[wi];
+	}
 
 	ts = bpf_ktime_get_ns();
 	pkt_len = (__u64)((char *)data_end - (char *)data);
 
-	/* Step A: suspect-resident flows skip tier1 evaluation and go
-	 * straight to tier2 (the suspect map is the isolation tier for
-	 * uncertain or flagged flows, Rule 6). A flagged suspect in
-	 * enforce mode drops here without a tail call. */
+	/* Tracked? Suspect-resident first (today's Step A precedence),
+	 * then flow_table. Layer-0 below runs only when neither hits. */
 	suspect_st = bpf_map_lookup_elem(&suspect_flow_map, &key);
 	if (suspect_st) {
+		st = suspect_st;
+		is_suspect = 1;
 		if (met)
 			met->suspect_hits++;
-
-		og_update_flow_stats(suspect_st, pkt_len, ts, tcp_flags);
-
-		{
-			__s64 feat[18];
-			struct og_lan_reply_state *lan_st = NULL;
-			__u32 bank = suspect_st->model_gen_id;
-
-			if (bank > 1)
-				bank = 1;
-			/* lan_reply_map is keyed by the canonical
-			 * client->victim key (lan_rx stores each
-			 * reversed reply under that key), so look
-			 * up with key directly, never a reversed key. */
-			if (cfg->bidirectional_mode == 1)
-				lan_st = bpf_map_lookup_elem(&lan_reply_map,
-							     &key);
-			og_compute_features18(suspect_st, lan_st,
-					      cfg->bidirectional_mode, feat);
-			/* Phase 4A capture after stats update, before the
-			 * enforce drop / tier2 escalation below; shares the
-			 * feat[] computed above. Emission does not affect
-			 * the verdict/drop behaviour. */
-			og_capture_horizon_if_needed(cfg, &key, suspect_st,
-						     feat, bank, ts);
-			if (suspect_st->ever_flagged &&
-			    suspect_st->pkt_count >= cfg->min_pkts_to_eval &&
-			    cfg->enforce_mode == 1) {
-				if (met)
-					met->tier1_fast_drop++;
-				return XDP_DROP;
-			}
-			return og_escalate_to_tier2(ctx, met, &key, feat,
-						    suspect_st, bank,
-						    OG_TIER1_REASON_NONE,
-						    pkt_len, ts, 1);
-		}
+	} else {
+		st = bpf_map_lookup_elem(&flow_table, &key);
 	}
 
-	/* Step B: flow-table lookup, admission gate on creation, then
-	 * the shared in-place statistics update. */
-	st = bpf_map_lookup_elem(&flow_table, &key);
 	if (!st) {
-		__u8 gate_applies = 0;
+		__u64 admit_rtt_us = 0;
+		__u64 base_pkts = 0;
+		__u64 base_bytes = 0;
+		struct og_egress_reply *eg =
+			bpf_map_lookup_elem(&egress_reply_map, &key);
 
-		if (cfg->admission_threshold > 1 &&
-		    ip_proto == OG_IPPROTO_TCP &&
-		    (tcp_flags & OG_TCP_SYN) && !(tcp_flags & OG_TCP_ACK)) {
-			/* Canonical-key presence here means the victim
-			 * already replied to this flow (see above). */
-			struct og_lan_reply_state *canon_lan =
-				bpf_map_lookup_elem(&lan_reply_map, &key);
+		/* ---- Layer-0 admission for untracked tuples ---- */
+		if (is_tcp && (tcp_flags & OG_TCP_SYN) &&
+		    !(tcp_flags & OG_TCP_ACK)) {
+			/* SYN, no ACK: subnet bucket first. */
+			if (!og_subnet_consume(&key, cfg, ts)) {
+				if (met)
+					met->subnet_rl_dropped++;
+				return cfg->enforce_mode == 1 ? XDP_DROP :
+							       XDP_PASS;
+			}
+			if (cfg->syn_admission_mode == 1) {
+				struct og_syn_cache_entry se;
 
-			if (!canon_lan)
-				gate_applies = 1;
+				se.syn_ts_ns = ts;
+				se.pad = 0;
+				bpf_map_update_elem(&syn_cache_map, &key,
+						    &se, BPF_ANY);
+				if (met)
+					met->syn_stateless_passed++;
+				return XDP_PASS;
+			}
+			/* syn_admission_mode==0: legacy fall-through to
+			 * CMS gate + normal creation below. The subnet
+			 * token stays consumed. */
+		} else if (is_tcp && (tcp_flags & OG_TCP_ACK) &&
+			   !(tcp_flags & OG_TCP_SYN)) {
+			/* ACK-type, untracked: require egress-reply
+			 * evidence when the policy demands it. */
+			if (!eg && cfg->unsolicited_ack_policy == 1) {
+				if (met)
+					met->unsolicited_ack_filtered++;
+				return cfg->enforce_mode == 1 ? XDP_DROP :
+							       XDP_PASS;
+			}
+			if (eg) {
+				struct og_syn_cache_entry *sce =
+					bpf_map_lookup_elem(&syn_cache_map,
+							    &key);
+
+				if (sce && eg->first_reply_ns >
+						   sce->syn_ts_ns)
+					admit_rtt_us =
+						(eg->first_reply_ns -
+						 sce->syn_ts_ns) /
+						1000;
+			}
+		} else if (ip_proto == OG_IPPROTO_UDP) {
+			if (!og_subnet_consume(&key, cfg, ts)) {
+				if (met)
+					met->subnet_rl_dropped++;
+				return cfg->enforce_mode == 1 ? XDP_DROP :
+							       XDP_PASS;
+			}
+			/* Stateless-first-packet UDP admission (mode 1):
+			 * cache the tuple and PASS without allocating;
+			 * a repeat packet of the same tuple admits below.
+			 * Random-tuple UDP floods therefore create ~0 flows. */
+			if (cfg->syn_admission_mode == 1 &&
+			    !bpf_map_lookup_elem(&syn_cache_map, &key)) {
+				struct og_syn_cache_entry se;
+
+				se.syn_ts_ns = ts;
+				se.pad = 0;
+				bpf_map_update_elem(&syn_cache_map, &key,
+						    &se, BPF_ANY);
+				if (met)
+					met->syn_stateless_passed++;
+				return XDP_PASS;
+			}
+		} else {
+			/* Other TCP flag combinations (FIN/RST/bare/SYN+FIN
+			 * etc.): admit normally, legacy behaviour. */
 		}
 
-		if (gate_applies) {
+		if (eg) {
+			base_pkts = eg->srv_pkts;
+			base_bytes = eg->srv_bytes;
+		}
+
+		/* Historical CMS admission gate, legacy SYN creation
+		 * only: applies when threshold > 1 and the victim has
+		 * not replied yet (no egress entry). Layer-0 above
+		 * has already handled stateless-SYN mode. */
+		if (cfg->admission_threshold > 1 && is_tcp &&
+		    (tcp_flags & OG_TCP_SYN) && !(tcp_flags & OG_TCP_ACK) &&
+		    !eg) {
 			__u32 est = og_cms_estimate(&key, cfg->epoch_salt,
-						   cfg->cms_bank_idx);
+						    cfg->cms_bank_idx);
 
 			if (est < cfg->admission_threshold) {
 				if (met)
@@ -612,65 +941,171 @@ int orthoguard_tier1(struct xdp_md *ctx)
 			}
 		}
 
-		{
-			struct og_flow_state init_state;
-
-			init_state.pkt_count = 0;
-			init_state.byte_count = 0;
-			init_state.min_pkt_len = 0;
-			init_state.max_pkt_len = 0;
-			init_state.first_ts_ns = 0;
-			init_state.last_ts_ns = 0;
-			init_state.min_iat_us = 0;
-			init_state.max_iat_us = 0;
-			init_state.sum_iat_us = 0;
-			init_state.syn_cnt = 0;
-			init_state.ack_cnt = 0;
-			init_state.psh_cnt = 0;
-			init_state.fin_cnt = 0;
-			init_state.rst_cnt = 0;
-			init_state.small_pkt_cnt = 0;
-			/* Sticky expert and epoch-pinned bank: assigned
-			 * once here, via the 5-tuple hash plus epoch
-			 * salt, and never changed for this flow. */
-			init_state.expert_id =
-				og_expert_id(&key, cfg->epoch_salt);
-			init_state.model_gen_id = cfg->active_bank_idx;
-			init_state.tier_state = OG_TIER_STATE_FLOW;
-			init_state.ever_evaluated = 0;
-			init_state.ever_flagged = 0;
-			init_state.last_ringbuf_ns = 0;
-			init_state.verdict = 0;
-			init_state.eval_count = 0;
-
-			if (bpf_map_update_elem(&flow_table, &key, &init_state,
-						BPF_ANY) != 0)
-				return XDP_PASS;
-			if (met) {
-				met->flow_creates++;
-				met->admission_admitted++;
-			}
-
-			st = bpf_map_lookup_elem(&flow_table, &key);
-			if (!st)
-				return XDP_PASS;
+		st = og_admit_flow(&key, cfg, base_pkts, base_bytes,
+				   admit_rtt_us, ts);
+		if (!st)
+			return XDP_PASS;
+		if (met) {
+			met->flow_creates++;
+			met->admission_admitted++;
 		}
 	}
 
+	/* ---- Tracked-flow processing, mandatory order ----
+	 * (4) window update -> (5) epoch rollover -> (2) quarantine
+	 * expiry -> quarantine action -> (6) fast-path cache ->
+	 * (7) eval. Newly admitted flows join here so the first
+	 * packet is never skipped by accounting. */
+
+	/* (4) window + legacy stats update. */
 	og_update_flow_stats(st, pkt_len, ts, tcp_flags);
 
-	/* Step C: features are computed first (shared by capture and
-	 * eval) so Phase 4A horizon capture can run after the stats
-	 * update and before eval/drop logic, including horizons below
-	 * min_pkts_to_eval. Below the evaluation threshold the packet
-	 * then passes unevaluated and counts sub_threshold_pass (never
-	 * tier1_fast_pass). At or above it, latch the eval/flag
-	 * counters (unique_flows_eval on the first eval of this flow,
-	 * flow_flag_latched when the flow was already flagged before
-	 * this eval entry) and run tier1 unless forced into tier2. */
+	/* (5) epoch rollover past the window width: bump epoch,
+	 * re-base server counters from the egress entry (0 when
+	 * absent), reset window counters to just this packet.
+	 * EWMA and handshake RTT are retained; the cached fast-pass
+	 * epoch is cleared explicitly. */
+	if (st->win_pkts > OG_WINDOW_PKTS) {
+		struct og_egress_reply *eg =
+			bpf_map_lookup_elem(&egress_reply_map, &key);
+
+		st->epoch_id++;
+		st->base_srv_pkts = eg ? eg->srv_pkts : 0;
+		st->base_srv_bytes = eg ? eg->srv_bytes : 0;
+		st->win_bytes = pkt_len;
+		st->win_min_pkt_len = pkt_len;
+		st->win_max_pkt_len = pkt_len;
+		st->win_small_pkt_cnt =
+			(pkt_len <= OG_SMALL_PKT_MAX_BYTES) ? 1 : 0;
+		st->win_pkts = 1;
+		st->win_start_ns = ts;
+		st->win_psh_cnt = (tcp_flags & OG_TCP_PSH) ? 1 : 0;
+		st->win_ack_cnt = (tcp_flags & OG_TCP_ACK) ? 1 : 0;
+		st->win_min_iat_us = 0;
+		st->win_max_iat_us = 0;
+		st->fast_pass_cached_epoch = 0;
+	}
+
+	/* (2) quarantine expiry. */
+	if (st->quarantine_until_ns && ts >= st->quarantine_until_ns) {
+		st->ever_flagged = 0;
+		st->tier_state = 0;
+		st->teardown_rst_sent = 0;
+		st->quarantine_until_ns = 0;
+		st->action_taken = 0;
+		if (met)
+			met->quarantine_expired++;
+	}
+
+	/* Quarantine action enforcement (still ever_flagged after
+	 * expiry handling). Teardown-drop is evaluated first among
+	 * the actions. action_taken==0 (unset, e.g. legacy tier1
+	 * clear-attack latch) resolves to HARD_DROP, the historical
+	 * enforce-mode drop. SHADOW falls through to eval. Soft
+	 * limit: a token buys an immediate PASS without eval (the
+	 * window update above already ran, keeping features fresh);
+	 * exhaustion counts soft_rl_throttled and drops in enforce
+	 * mode, passes (counted) in observe mode. A teardown action
+	 * with no RST sent yet injects one in place into this TCP
+	 * packet (pointer re-derived, first 20 bytes re-checked) and
+	 * passes the modified packet so the RST actually leaves;
+	 * later packets drop at the teardown-drop check above.
+	 * UDP cannot carry an injected RST and drops. */
+	if (st->ever_flagged) {
+		__u32 act = st->action_taken;
+
+		if (act == OG_ACT_ACTIVE_TEARDOWN && st->teardown_rst_sent)
+			return XDP_DROP;
+
+		if (act == OG_ACT_ACTIVE_TEARDOWN) {
+			/* Re-derive the TCP pointer with a fresh bounds
+			 * check (first 20 bytes) rather than relying on
+			 * packet-pointer tracking across the flow code. */
+			void *tcp_now = (void *)data + l2_len + ihl;
+
+			if (is_tcp && tcp_now + 20 <= data_end) {
+				og_inject_tcp_rst_inplace(tcp_now, st, cfg,
+							  met, ts);
+				if (!st->quarantine_until_ns)
+					st->quarantine_until_ns =
+						ts + cfg->quarantine_ttl_ns;
+				return XDP_PASS;
+			}
+			return XDP_DROP;
+		}
+
+		if (act == OG_ACT_SOFT_RATE_LIMIT) {
+			__u32 tok = og_tb_refill(&st->soft_rl_last_ns,
+						 &st->soft_rl_tokens,
+						 cfg->soft_rl_pps,
+						 cfg->soft_rl_burst, ts);
+
+			if (tok > 0) {
+				st->soft_rl_tokens--;
+				return XDP_PASS;
+			}
+			if (met)
+				met->soft_rl_throttled++;
+			return cfg->enforce_mode == 1 ? XDP_DROP : XDP_PASS;
+		}
+
+		if (act == OG_ACT_SHADOW_ALERT) {
+			/* fall through to eval normally */
+		} else if (cfg->enforce_mode == 1) {
+			/* HARD_DROP (1), unset/PASS (0), unknown: legacy */
+			return XDP_DROP;
+		}
+		/* observe-mode HARD_DROP: fall through to eval/tier2 */
+	}
+
+	/* (6) epoch fast-path cache. Valid iff the cached epoch
+	 * equals the flow epoch AND epoch > 0: epoch 0 is every new
+	 * flow's initial epoch, so an unguarded equality would
+	 * false-hit all first-epoch flows. Consequence: no flow
+	 * can cache-hit during its first epoch; caching starts
+	 * after the first rollover (documented v2 behaviour).
+	 * Audit: mask==0 disables auditing (cache always hits);
+	 * otherwise an (h & mask)==0 draw (probability 1/(mask+1))
+	 * escalates to tier2 as an audited uncertain packet. */
+	if (st->epoch_id > 0 &&
+	    st->fast_pass_cached_epoch == st->epoch_id) {
+		__u32 mask = cfg->fast_path_audit_mask;
+
+		if (mask == 0) {
+			if (met) {
+				met->fast_path_cache_hits++;
+				met->tier1_fast_pass++;
+			}
+			return XDP_PASS;
+		}
+		{
+			__u32 h = og_hash32_a(&key, cfg->epoch_salt) ^
+				  (__u32)(ts >> 8) ^ (__u32)st->win_pkts;
+
+			if ((h & mask) == 0) {
+				if (met)
+					met->probabilistic_audits++;
+				audit_escalate = 1;
+			} else {
+				if (met) {
+					met->fast_path_cache_hits++;
+					met->tier1_fast_pass++;
+				}
+				return XDP_PASS;
+			}
+		}
+	}
+
+	/* (7) eval section. Features first (shared by capture, the
+	 * audit/suspect escalations and tier1 eval). Egress lookup
+	 * when bidirectional features are on or the handshake RTT
+	 * is still unset; if a SYN+ACK reply was latched by the TC
+	 * egress program and the stateless SYN cache has the SYN
+	 * timestamp, derive handshake_rtt_us now (first observation
+	 * only). Flows admitted by the ACK Layer-0 path already got
+	 * their RTT at admission and skip this. */
 	{
 		__s64 feat[18];
-		struct og_lan_reply_state *lan_st = NULL;
 		__u32 latched_before = st->ever_flagged ? 1 : 0;
 		__u32 bank = st->model_gen_id;
 		__u8 decision = (__u8)OG_LEAF_UNCERTAIN_ESCALATE;
@@ -679,12 +1114,58 @@ int orthoguard_tier1(struct xdp_md *ctx)
 
 		if (bank > 1)
 			bank = 1;
-		/* Canonical-key lookup, as in the suspect path. */
-		if (cfg->bidirectional_mode == 1)
-			lan_st = bpf_map_lookup_elem(&lan_reply_map, &key);
-		og_compute_features18(st, lan_st, cfg->bidirectional_mode, feat);
 
+		if (cfg->bidirectional_mode == 1 || st->handshake_rtt_us == 0)
+			egress_st = bpf_map_lookup_elem(&egress_reply_map,
+							&key);
+		if (egress_st && st->handshake_rtt_us == 0 &&
+		    egress_st->syn_ack_seen) {
+			struct og_syn_cache_entry *sce =
+				bpf_map_lookup_elem(&syn_cache_map, &key);
+
+			if (sce && egress_st->first_reply_ns > sce->syn_ts_ns)
+				st->handshake_rtt_us =
+					(egress_st->first_reply_ns -
+					 sce->syn_ts_ns) /
+					1000;
+		}
+		if (cfg->bidirectional_mode != 1)
+			egress_st = NULL;
+
+		og_compute_features18(st, egress_st, cfg->bidirectional_mode,
+				      feat);
 		og_capture_horizon_if_needed(cfg, &key, st, feat, bank, ts);
+
+		/* Probabilistic-audit escalation (fast-path cache
+		 * draw): like the uncertain path. Suspect-resident
+		 * flows already live in the suspect map. */
+		if (audit_escalate) {
+			if (!is_suspect) {
+				st->tier_state =
+					OG_TIER_STATE_SUSPECT_ESCALATED;
+				if (bpf_map_update_elem(&suspect_flow_map,
+							&key, st,
+							BPF_ANY) == 0 &&
+				    met)
+					met->suspect_promotions++;
+			}
+			return og_escalate_to_tier2(
+				ctx, met, &key, feat, st, bank,
+				is_suspect ? OG_TIER1_REASON_NONE :
+					     OG_TIER1_REASON_UNCERTAIN,
+				pkt_len, ts, is_suspect);
+		}
+
+		/* Suspect-resident flows skip tier1 tree eval and go
+		 * straight to tier2, exactly as before this redesign
+		 * (their quarantine handling already happened above;
+		 * observe-mode flagged suspects reach tier2 here). */
+		if (is_suspect) {
+			return og_escalate_to_tier2(ctx, met, &key, feat, st,
+						    bank,
+						    OG_TIER1_REASON_NONE,
+						    pkt_len, ts, 1);
+		}
 
 		if (st->pkt_count < cfg->min_pkts_to_eval) {
 			if (met)
@@ -700,8 +1181,6 @@ int orthoguard_tier1(struct xdp_md *ctx)
 		if (latched_before && met)
 			met->flow_flag_latched++;
 
-		/* bank/lan_st/feat were computed above (shared with
-		 * capture) before the sub-threshold return. */
 		if (cfg->force_tier2_mode == 1) {
 			st->tier_state = OG_TIER_STATE_SUSPECT_ESCALATED;
 			if (bpf_map_update_elem(&suspect_flow_map, &key, st,
@@ -751,6 +1230,7 @@ int orthoguard_tier1(struct xdp_md *ctx)
 			 * attack); uncertain/forced flows are counted by
 			 * tier2 eval_count in the suspect copy instead. */
 			st->eval_count++;
+			st->fast_pass_cached_epoch = st->epoch_id;
 			if (met)
 				met->tier1_fast_pass++;
 			return XDP_PASS;

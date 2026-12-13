@@ -7,7 +7,7 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 7A (v2 Wave 1 infrastructure) executed; Phases 0–6 as before.** Phase 7A (below) fixes testbed physics/seeds/traffic with zero `*.bpf.c` changes; Wave 2 (kernel v2 redesign) not started. Previously: **Phase 6 (final) executed and committed.** Phases 0–5B as before, plus
+> **Phase 7B (v2 Wave 2 dataplane) executed; Phases 0–6 + 7A as before.** Phase 7B (below) is the single-host XDP+tc kernel redesign; Wave 3 (ML trainer v2) not started. Phase 7A fixed testbed physics/seeds/traffic with zero `*.bpf.c` changes. Previously: **Phase 6 (final) executed and committed.** Phases 0–5B as before, plus
 > Phase 6 (RQ4 systems/CPU-isolation benchmarks, receipt-driven publication
 > figures, reproducible artifact package, complete IEEE manuscript).
 > Phase 5B (below in history) re-verified Phase 5 with root-cause fixes:
@@ -51,7 +51,7 @@ offloads. The manuscript is `paper/orthoguard_xdp_paper.tex`
 reproduction entry point is `scripts/reproduce_all.sh`
 (see `ARTIFACT.md`).
 
-### Master verified results (Phases 0–6 + 7A)
+### Master verified results (Phases 0–6 + 7A + 7B)
 
 | Phase | Deliverable | Key verified result (receipt) |
 |---|---|---|
@@ -66,6 +66,8 @@ reproduction entry point is `scripts/reproduce_all.sh`
 | 5 | Continual defense v1 + PCAP track | Guard vacuous (REJECT at eta=0); PCAP Vanilla MCC 0.8173 (`phase5-rq3-summary.txt`, `phase5-pcap-summary.txt`) |
 | 5B | Root-cause fixes + re-verification | Offload 0.8234/0.8913/0.8965; guarded ACCEPT + swap; PCAP OG MCC 0.8628 (`phase5b-rq3-summary.txt`, `phase5b-pcap-summary.txt`) |
 | 6 | RQ4 systems + paper + artifact | Benches noop 5 / vanilla 48 / advtrain 43 / OG-fast 58 / OG-slow 107 ns; L_eff 63.1–66.7 ns; OG maps 1624.2 KB vs Vanilla 265.5 KB (`phase6-rq4-summary.txt`) |
+| 7A | v2 Wave 1 testbed physics | Offloads off/MTU1500, max_frame 1514/162 segs, TLS deadlock 100/100, CPU 1.4990%/10.6010% (`phase7a-physics-summary.txt`) |
+| 7B | v2 Wave 2 single-host dataplane | Probe teardown 0.9375/1.0000/0.9524 vs hard 0.3810/0.3810/0.0952; floods 20/20 alive, creates 0 (`phase7b-dataplane-summary.txt`) |
 
 ### Quick start
 
@@ -786,10 +788,47 @@ Measured (`phase7a-physics-summary.txt`, all pass, no XDP attached):
   api/assets 31356/31356; hygiene unit pass
   (`phase7a-unit-check.txt`).
 
+## Phase 7B (v2 Wave 2) single-host dataplane results (Tests 7B-1..7B-5)
+
+Single-host kernel redesign (XDP ingress + `tc` egress on the one
+victim NIC `og_vic:veth_vic`, in-place RFC1624 TCP RST teardown,
+stateless SYN/ACK/UDP admission, dual-stack IPv4/IPv6+VLAN,
+32-packet sliding-window EWMA features (18 = 6+6+6 disjoint),
+65K flow tables, normalized 3:1:1 MTD consensus `[-1000,+1000]`,
+fixed token bucket). Deterministic test-oracle models (Wave 3 trains
+the real model). Measured (`phase7b-dataplane-summary.txt`, all
+pass, WSL2/veth SKB XDP+TC, no line-rate claim):
+
+- **7B-1:** attach on `og_vic` only (`tc_attached=true`, no XDP on
+  og_mid/og_att); v4+v6 flows both `win_srv_pkts>0`,
+  `win_srv_bytes>0`, `handshake_rtt_us>0`; egress_reply_updates
+  delta 29, ipv6_pkts delta 13.
+- **7B-2:** probe success HARD_DROP -> ACTIVE_TEARDOWN: slowloris
+  0.3810 -> **0.9375** (138 RSTs), RUDY 0.3810 -> **1.0000** (63),
+  SlowRead 0.0952 -> **0.9524** (246); slowloris-captured RSTs
+  138/138 checksum-valid (RUDY/Slow-Read counts are stats deltas
+  only, no capture).
+- **7B-3:** shared `:8443` soft rate-limit (tcp-action SHADOW(4),
+  tls-action soft-RL on :8443): soft_rl_throttled 225,
+  rst_injected delta 0, benign HTTPS after load 200 rc0.
+- **7B-4:** SYN/ACK/UDP floods: 20/20 tracked flows alive,
+  syn_stateless_passed 44872, unsolicited_ack_filtered 22277,
+  flow_creates delta 0.
+- **7B-5:** mimicry flow epoch>=1 (not itself flagged/RST;
+  global rst delta=1 during window); token bucket 473 total
+  emitted (whole-window delta), 8 sampled 1s buckets
+  [142,35,29,32,29,39,31,40] all >0 (sampled sum 377),
+  reserve_failed 0; epoch cache hits 41,
+  probabilistic audits 2; verifier tier1 175754 / tier2 6866 /
+  egress_tc 1862 insns. Unit parity (`phase7b-unit-parity-check`):
+  csum 100/100, MTD 914 vectors 0 mismatches (canonical +200),
+  vanilla depth-10 truncation-free.
+
 ## Honesty Lists
 
 ### Verified
 
+- Phase 7B dataplane (7B-1..7B-5 all pass, `phase7b-dataplane-summary.txt` + `phase7b-dataplane-verify.json`): single-host XDP+tc attach on og_vic only, dual-stack v4/v6 flow proof, RST teardown probe recovery (0.9375/1.0000/0.9524 vs hard-drop 0.3810/0.3810/0.0952; slowloris RSTs 138/138 checksum-valid, RUDY/Slow-Read stats-only), :8443 soft-throttle 225 with 0 RSTs (tcp-action SHADOW(4) in that test), flood survival 20/20 with 44872 stateless SYN + 22277 filtered ACK + 0 flow creates, token bucket 473 whole-window emitted (8 sampled buckets sum 377, all >0) reserve_failed 0, epoch cache 41 hits / 2 audits; build `phase7b-build-check.txt`, unit `phase7b-unit-parity-check.txt`, kernel probe `phase7b-kernel-check.txt`, teardown `phase7b-teardown-check.txt` (0 netns/pins/lingering).
 - Phase 7A physics (7A-1..7A-5 all pass, `phase7a-physics-summary.txt`/
   `.json`): offloads off/MTU 1500 x4, IPv6 ping6 0% loss + curl6 200,
   max_frame_len 1514 with 162 payload segments, upload bytes_read

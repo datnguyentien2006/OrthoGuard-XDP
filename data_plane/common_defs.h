@@ -21,12 +21,27 @@
 #include <linux/types.h>
 
 #ifndef OG_MAX_TREE_DEPTH
-#define OG_MAX_TREE_DEPTH 8
+#define OG_MAX_TREE_DEPTH 12
 #endif
 
 #ifndef OG_MAX_TREE_NODES
 #define OG_MAX_TREE_NODES 512
 #endif
+
+/* Vanilla (Phase 1) traversal bound in node visits: 12 visits examine
+ * the root plus up to 11 further nodes along a path, which supports
+ * depth-10 trees. Kept identical to OG_MAX_TREE_DEPTH so the BPF
+ * vanilla loop and the userspace og_eval_tree_array helper share one
+ * bound. No array in common_defs.h, vanilla_xdp.bpf.c or
+ * c_tree_eval.c is sized by tree depth (node storage stays
+ * OG_MAX_TREE_NODES), so raising the visit bound needs no storage
+ * change. */
+#ifndef VANILLA_MAX_DEPTH
+#define VANILLA_MAX_DEPTH OG_MAX_TREE_DEPTH
+#endif
+
+_Static_assert(OG_MAX_TREE_DEPTH == VANILLA_MAX_DEPTH,
+	       "OG_MAX_TREE_DEPTH and VANILLA_MAX_DEPTH must match");
 
 #ifndef VANILLA_LRU_MAX_ENTRIES
 #define VANILLA_LRU_MAX_ENTRIES 2048
@@ -247,9 +262,13 @@ static inline __attribute__((always_inline)) int og_tree_next(const struct dt_no
 }
 
 /*
- * Userspace array evaluation: bounded loop, at most OG_MAX_TREE_DEPTH
- * (8) steps, every index guarded against num_nodes. Any out-of-range
- * index, NULL input, or exhausted depth yields class 0.
+ * Userspace array evaluation: bounded loop, at most VANILLA_MAX_DEPTH
+ * (12) node visits (one visit examines one node; visit 1 is the root,
+ * so the bound covers the root plus up to 11 descents along a path,
+ * which supports depth-10 trees), every index guarded against
+ * num_nodes. Any out-of-range index, NULL input, or exhausted visit
+ * bound yields class 0. This is the same 12-visit traversal used by
+ * the vanilla BPF program and by c_tree_eval.
  */
 static inline __attribute__((always_inline)) __u8 og_eval_tree_array(const __s64 feat[12],
 				      const struct dt_node *nodes,
@@ -262,7 +281,7 @@ static inline __attribute__((always_inline)) __u8 og_eval_tree_array(const __s64
 	if (!feat || !nodes || num_nodes == 0)
 		return 0;
 
-	for (step = 0; step < OG_MAX_TREE_DEPTH; step++) {
+	for (step = 0; step < VANILLA_MAX_DEPTH; step++) {
 		__u16 next = 0;
 		int rc = 0;
 

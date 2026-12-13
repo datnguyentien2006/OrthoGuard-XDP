@@ -1,11 +1,46 @@
 /*
- * OrthoGuard-XDP Phase 2 offline cascaded evaluator (userspace twin
- * of the tier1 + tier2 BPF programs; shared integer logic lives in
- * og_common.h).
+ * OrthoGuard-XDP Phase 7B v2 offline cascaded evaluator (userspace
+ * twin of the tier1 + tier2 BPF programs; shared integer logic lives
+ * in og_common.h).
  *
  * Usage:
  *   c_og_eval <tier1.csv> <tier2.csv> <flows18.csv> <out.csv>
- *             [--sticky-weight-x10 N] [--tier2-threshold N]
+ *             [--sticky-weight-x10 N] [--sticky-weight N]
+ *             [--other-weight N] [--tier2-threshold N]
+ *   c_og_eval --test-csum
+ *
+ * Tier2 consensus mapping (v2, predictable for parity tests):
+ * og_tier2_consensus in og_common.h is NOT used here. Instead the
+ * file-local og_norm_consensus_v2 below mirrors
+ * orthoguard_tier2.bpf.c exactly: sticky expert weight sw,
+ * other experts weight ow, both-zero defaults to sw=ow=10,
+ * norm_score = ((__s64)weighted * 10) / (sw + 2*ow) in [-1000,1000]
+ * (computed by unsigned magnitude, identical for total > 0), and
+ * tier2_class = 1 exactly when norm_score >= threshold.
+ *
+ * Legacy CLI mapping: --sticky-weight-x10 Wx (default 20, now
+ * required 0..1000; the legacy negative range cannot map to the
+ * v2 unsigned weights) maps to sw = Wx with ow = 10 fixed. This
+ * preserves the old sticky:other ratio exactly (old weights were
+ * Wx:10:10, new weights are Wx:10:10); only the score scale
+ * changes, from the old weighted sum divided by 10 to the
+ * normalized score above. --sticky-weight N, when given, sets sw
+ * directly and takes precedence over --sticky-weight-x10;
+ * --other-weight N sets ow directly (default 10). Giving both
+ * --sticky-weight-x10 and --sticky-weight is allowed, with
+ * --sticky-weight winning regardless of argument order.
+ * --tier2-threshold is now in the new normalized scale
+ * [-1000, 1000] (the tier2 cfg field tier2_vote_threshold), NOT
+ * the old x10-weighted scale: callers must convert old thresholds
+ * (e.g. old 10 at Wx=20 is decision-equivalent to about 25 here,
+ * since norm = old_weighted * 100 / (Wx + 20) before truncations)
+ * or pass a threshold calibrated in the new scale. The BPF twin
+ * compares norm_score >= cfg->tier2_vote_threshold directly, and
+ * this tool mirrors that comparison exactly.
+ *
+ * --test-csum mode: deterministic self-test of og_csum_replace2
+ * (see og_run_test_csum below). Prints exactly one JSON line and
+ * nothing else; exit 0 iff all 100 cases pass.
  *
  * tier1.csv contract:
  *   header node_id,feature_id,is_leaf,leaf_class,left_child,
@@ -19,15 +54,22 @@
  *   most 1024 nodes per expert; leaf_score is an integer in
  *   [-100, 100] (stored 0 on internal nodes).
  *
- * flows18.csv contract: the 18 feature columns (pkt_count,
- * byte_count, mean_pkt_len, min_pkt_len, max_pkt_len, duration_us,
- * mean_iat_us, min_iat_us, max_iat_us, syn_cnt, psh_cnt, ack_cnt,
- * pkt_len_span, iat_span_us, small_pkt_cnt, srv_pkts, srv_bytes,
- * asym_ratio_x100) plus expert_id, located by header name.
+ * flows18.csv contract: the 18 features in v2 contract order
+ * (win_bytes, ewma_pkt_len, win_min_pkt_len, win_max_pkt_len,
+ * win_pkt_len_span, win_small_pkt_cnt, win_pkts, win_duration_us,
+ * ewma_iat_us, win_min_iat_us, win_max_iat_us, win_iat_span_us,
+ * handshake_rtt_us, win_psh_cnt, win_ack_cnt, win_srv_pkts,
+ * win_srv_bytes, win_asym_ratio_x100) plus expert_id, located by
+ * header name. The legacy pre-v2 column names (pkt_count,
+ * byte_count, mean_pkt_len, ... asym_ratio_x100) are still accepted
+ * as aliases for the same positions, so existing flows files keep
+ * working; v2 names win when both are present for a feature.
  *
  * out.csv: header tier1_class,tier2_class,weighted_score,
- * disagreement_flag, then one row per input data row. tier2_class
- * is 1 exactly when weighted_score >= the tier2 threshold.
+ * disagreement_flag (column names unchanged for compatibility),
+ * then one row per input data row. weighted_score now carries the
+ * v2 norm_score, and tier2_class is 1 exactly when it is >= the
+ * tier2 threshold (new normalized scale).
  *
  * All arithmetic is integer. CSV splitting is a manual comma split
  * that preserves empty fields, so an empty numeric field is an
@@ -46,7 +88,31 @@
 #define OG_MAX_COLUMNS 64
 #define OG_LINE_MAX 2048
 
+/* v2 (og_feature_id18) column names, in contract order. */
 static const char *const og_feature_names18[OG_NUM_FEATURES] = {
+	"win_bytes",
+	"ewma_pkt_len",
+	"win_min_pkt_len",
+	"win_max_pkt_len",
+	"win_pkt_len_span",
+	"win_small_pkt_cnt",
+	"win_pkts",
+	"win_duration_us",
+	"ewma_iat_us",
+	"win_min_iat_us",
+	"win_max_iat_us",
+	"win_iat_span_us",
+	"handshake_rtt_us",
+	"win_psh_cnt",
+	"win_ack_cnt",
+	"win_srv_pkts",
+	"win_srv_bytes",
+	"win_asym_ratio_x100",
+};
+
+/* Legacy pre-v2 column names for the same 18 positions, accepted
+ * as aliases so existing flows18.csv files keep working. */
+static const char *const og_feature_names18_legacy[OG_NUM_FEATURES] = {
 	"pkt_count",
 	"byte_count",
 	"mean_pkt_len",
@@ -70,6 +136,195 @@ static const char *const og_feature_names18[OG_NUM_FEATURES] = {
 static struct og_dt_node og_tier1_nodes[OG_TIER1_MAX_NODES];
 static struct og_dt_node og_tier2_nodes[OG_NUM_EXPERTS]
 				       [OG_TIER2_MAX_NODES_PER_EXPERT];
+
+/*
+ * Normalized tier2 consensus (v2; identical logic to
+ * orthoguard_tier2.bpf.c). See the file header for the formula
+ * and the legacy CLI mapping. cfg carries sticky_weight /
+ * other_weight; a NULL cfg uses the 10/10 default; both-zero
+ * weights also default to 10/10. The unsigned-magnitude division
+ * equals the C truncating signed result for total > 0.
+ */
+static inline __attribute__((always_inline)) __s32 og_norm_consensus_v2(
+	const __s16 scores[3], __u32 sticky_id, const struct og_rt_config *cfg)
+{
+	__u32 sw = 10;
+	__u32 ow = 10;
+	__u64 total = 0;
+	__s64 weighted = 0;
+	__s64 scaled = 0;
+
+	if (!scores)
+		return 0;
+
+	if (cfg) {
+		sw = cfg->sticky_weight;
+		ow = cfg->other_weight;
+	}
+	if (sw == 0 && ow == 0) {
+		sw = 10;
+		ow = 10;
+	}
+
+	total = (__u64)sw + 2ULL * (__u64)ow;
+	if (total == 0)
+		return 0;
+
+	if (sticky_id == 0) {
+		weighted = (__s64)sw * (__s64)scores[0] +
+			   (__s64)ow * (__s64)scores[1] +
+			   (__s64)ow * (__s64)scores[2];
+	} else if (sticky_id == 1) {
+		weighted = (__s64)ow * (__s64)scores[0] +
+			   (__s64)sw * (__s64)scores[1] +
+			   (__s64)ow * (__s64)scores[2];
+	} else if (sticky_id == 2) {
+		weighted = (__s64)ow * (__s64)scores[0] +
+			   (__s64)ow * (__s64)scores[1] +
+			   (__s64)sw * (__s64)scores[2];
+	} else {
+		weighted = (__s64)ow * ((__s64)scores[0] +
+					(__s64)scores[1] +
+					(__s64)scores[2]);
+	}
+
+	scaled = weighted * 10;
+	if (scaled >= 0)
+		return (__s32)((__u64)scaled / total);
+	return -(__s32)((__u64)(-scaled) / total);
+}
+
+/* Deterministic LCG (Numerical Recipes constants), fixed seed in
+ * og_run_test_csum below; the high byte is used per step. */
+static __u32 og_lcg_next(__u32 *state)
+{
+	*state = *state * 1664525U + 1013904223U;
+	return *state;
+}
+
+static unsigned char og_lcg_byte(__u32 *state)
+{
+	return (unsigned char)(og_lcg_next(state) >> 24);
+}
+
+/* Host-domain 16-bit load used by the checksum self-test, so the
+ * words summed here are in exactly the representation
+ * og_csum_replace2 sees through its __be16 pointers. */
+static __be16 og_rd16(const unsigned char *p)
+{
+	__be16 v = 0;
+
+	memcpy(&v, p, sizeof(v));
+	return v;
+}
+
+/* Full ones-complement TCP checksum over pseudo-header + the
+ * 20-byte TCP header in tcph (checksum word treated as zero),
+ * returned as the __be16 value to store at tcph+16. Folding is
+ * end-around-carry, matching og_csum_replace2. */
+static __be16 og_full_tcp_csum(const unsigned char *pseudo,
+			       unsigned int pseudo_len,
+			       const unsigned char *tcph)
+{
+	__u32 sum = 0;
+	unsigned int i;
+
+	for (i = 0; i + 1U < pseudo_len; i += 2U)
+		sum += (__u32)og_rd16(pseudo + i);
+	for (i = 0; i + 1U < 20U; i += 2U) {
+		if (i == 16U)
+			continue;
+		sum += (__u32)og_rd16(tcph + i);
+	}
+	while (sum > 0xffffU)
+		sum = (sum & 0xffffU) + (sum >> 16);
+	return (__be16)((~sum) & 0xffffU);
+}
+
+union og_tcph_buf {
+	unsigned char b[20];
+	__be16 w[10];
+};
+
+/*
+ * --test-csum self-test: 100 deterministic cases alternating an
+ * IPv4 pseudo-header (src/dst 4 bytes each, zero, proto 6, length
+ * 20) and an IPv6 pseudo-header (src/dst 16 bytes each, length 20,
+ * next header 6). Per case the checksum field is filled with
+ * og_full_tcp_csum, the header is copied, the flags byte at
+ * offset 13 is mutated to (old & 0xD0) | 0x04, the copied checksum
+ * is fixed with og_csum_replace2, and the full checksum is
+ * recomputed on the copy and compared. Ones-complement has dual
+ * zero representations (0x0000 and 0xffff denote the same residue),
+ * so those two values compare equal here. Prints exactly one JSON
+ * line; returns 0 iff every case passes.
+ */
+static int og_run_test_csum(void)
+{
+	__u32 state = 0x9e3779b9U;
+	int failed = 0;
+	int tc_i;
+
+	for (tc_i = 0; tc_i < 100; tc_i++) {
+		unsigned char pseudo[40];
+		unsigned int pseudo_len = 0;
+		union og_tcph_buf tcph_u;
+		union og_tcph_buf copy_u;
+		__be16 old_word = 0;
+		__be16 new_word = 0;
+		__be16 expected = 0;
+		__be16 actual = 0;
+		int equal;
+		int i;
+
+		memset(pseudo, 0, sizeof(pseudo));
+		if ((tc_i & 1) == 0) {
+			pseudo_len = 12;
+			for (i = 0; i < 8; i++)
+				pseudo[i] = og_lcg_byte(&state);
+			pseudo[8] = 0;
+			pseudo[9] = 6;
+			pseudo[10] = 0;
+			pseudo[11] = 20;
+		} else {
+			pseudo_len = 40;
+			for (i = 0; i < 32; i++)
+				pseudo[i] = og_lcg_byte(&state);
+			pseudo[32] = 0;
+			pseudo[33] = 0;
+			pseudo[34] = 0;
+			pseudo[35] = 20;
+			pseudo[36] = 6;
+			pseudo[37] = 0;
+			pseudo[38] = 0;
+			pseudo[39] = 0;
+		}
+
+		for (i = 0; i < 20; i++)
+			tcph_u.b[i] = og_lcg_byte(&state);
+		tcph_u.w[8] = og_full_tcp_csum(pseudo, pseudo_len,
+					      tcph_u.b);
+
+		memcpy(copy_u.b, tcph_u.b, sizeof(copy_u.b));
+		old_word = copy_u.w[6];
+		copy_u.b[13] = (unsigned char)((copy_u.b[13] & 0xD0U) |
+					       0x04U);
+		new_word = copy_u.w[6];
+		og_csum_replace2(&copy_u.w[8], old_word, new_word);
+
+		expected = og_full_tcp_csum(pseudo, pseudo_len, copy_u.b);
+		actual = copy_u.w[8];
+		equal = (expected == actual) ||
+			((expected == 0 || expected == 0xffffU) &&
+			 (actual == 0 || actual == 0xffffU));
+		if (!equal)
+			failed++;
+	}
+
+	printf("{\"test_csum\":{\"cases\":100,\"pass\":%s,\"failed\":%d}}\n",
+	       failed == 0 ? "true" : "false", failed);
+	return failed == 0 ? 0 : 1;
+}
 
 static int og_parse_ll_field(const char *text, long long *out)
 {
@@ -353,8 +608,15 @@ int main(int argc, char **argv)
 	const char *flows_path;
 	const char *out_path;
 	long long sticky_ll = 20;
+	long long sticky_new_ll = 0;
+	long long other_ll = 10;
 	long long threshold_ll = 0;
-	__s32 sticky_weight_x10;
+	int sticky_x10_given = 0;
+	int sticky_given = 0;
+	int other_given = 0;
+	__u32 sticky_weight = 20;
+	__u32 other_weight = 10;
+	struct og_rt_config consensus_cfg;
 	__s32 tier2_threshold;
 	int num_tier1 = 0;
 	int tier2_counts[OG_NUM_EXPERTS];
@@ -368,9 +630,12 @@ int main(int argc, char **argv)
 	int i;
 	int argi;
 
+	if (argc >= 2 && strcmp(argv[1], "--test-csum") == 0)
+		return og_run_test_csum();
+
 	if (argc < 5) {
 		fprintf(stderr,
-			"usage: %s <tier1.csv> <tier2.csv> <flows18.csv> <out.csv> [--sticky-weight-x10 N] [--tier2-threshold N]\n",
+			"usage: %s <tier1.csv> <tier2.csv> <flows18.csv> <out.csv> [--sticky-weight-x10 N] [--sticky-weight N] [--other-weight N] [--tier2-threshold N] | --test-csum\n",
 			argv[0]);
 		return 2;
 	}
@@ -381,13 +646,38 @@ int main(int argc, char **argv)
 
 	for (argi = 5; argi < argc; argi++) {
 		if (strcmp(argv[argi], "--sticky-weight-x10") == 0) {
+			/* Legacy: Wx maps to sw = Wx, ow = 10. The
+			 * legacy negative range has no v2 unsigned
+			 * mapping and is rejected here. */
 			if (argi + 1 >= argc ||
 			    og_parse_ll_field(argv[++argi], &sticky_ll) != 0 ||
-			    sticky_ll < -1000 || sticky_ll > 1000) {
+			    sticky_ll < 0 || sticky_ll > 1000) {
 				fprintf(stderr,
 					"c_og_eval: bad --sticky-weight-x10 value\n");
 				return 2;
 			}
+			sticky_x10_given = 1;
+		} else if (strcmp(argv[argi], "--sticky-weight") == 0) {
+			if (argi + 1 >= argc ||
+			    og_parse_ll_field(argv[++argi],
+					      &sticky_new_ll) != 0 ||
+			    sticky_new_ll < 0 ||
+			    sticky_new_ll > INT_MAX) {
+				fprintf(stderr,
+					"c_og_eval: bad --sticky-weight value\n");
+				return 2;
+			}
+			sticky_given = 1;
+		} else if (strcmp(argv[argi], "--other-weight") == 0) {
+			if (argi + 1 >= argc ||
+			    og_parse_ll_field(argv[++argi],
+					      &other_ll) != 0 ||
+			    other_ll < 0 || other_ll > INT_MAX) {
+				fprintf(stderr,
+					"c_og_eval: bad --other-weight value\n");
+				return 2;
+			}
+			other_given = 1;
 		} else if (strcmp(argv[argi], "--tier2-threshold") == 0) {
 			if (argi + 1 >= argc ||
 			    og_parse_ll_field(argv[++argi],
@@ -403,7 +693,22 @@ int main(int argc, char **argv)
 			return 2;
 		}
 	}
-	sticky_weight_x10 = (__s32)sticky_ll;
+	/* Precedence: --sticky-weight over --sticky-weight-x10 over
+	 * the historical default 20; ow is 10 unless --other-weight
+	 * was given. */
+	if (sticky_given)
+		sticky_weight = (__u32)sticky_new_ll;
+	else if (sticky_x10_given)
+		sticky_weight = (__u32)sticky_ll;
+	else
+		sticky_weight = 20;
+	if (other_given)
+		other_weight = (__u32)other_ll;
+	else
+		other_weight = 10;
+	memset(&consensus_cfg, 0, sizeof(consensus_cfg));
+	consensus_cfg.sticky_weight = sticky_weight;
+	consensus_cfg.other_weight = other_weight;
 	tier2_threshold = (__s32)threshold_ll;
 
 	if (og_parse_tier1_model(tier1_path, &num_tier1) != 0)
@@ -435,15 +740,24 @@ int main(int argc, char **argv)
 	for (i = 0; i < OG_NUM_FEATURES; i++) {
 		int j;
 		int found = -1;
+		int alias;
 
-		for (j = 0; j < ncols; j++) {
-			char *name = header_fields[j];
+		/* v2 name first, then the legacy alias for the same
+		 * position, so existing flows files keep working. */
+		for (alias = 0; alias < 2 && found < 0; alias++) {
+			const char *want = alias == 0 ?
+				og_feature_names18[i] :
+				og_feature_names18_legacy[i];
 
-			while (*name == ' ' || *name == '\t')
-				name++;
-			if (strcmp(name, og_feature_names18[i]) == 0) {
-				found = j;
-				break;
+			for (j = 0; j < ncols; j++) {
+				char *name = header_fields[j];
+
+				while (*name == ' ' || *name == '\t')
+					name++;
+				if (strcmp(name, want) == 0) {
+					found = j;
+					break;
+				}
 			}
 		}
 		if (found < 0) {
@@ -492,7 +806,7 @@ int main(int argc, char **argv)
 		__u8 tier1_class;
 		__s16 scores[3];
 		__u8 clss[3];
-		__s32 weighted_score = 0;
+		__s32 norm_score = 0;
 		__u8 disagreement = 0;
 		__u32 tier2_class;
 
@@ -536,12 +850,15 @@ int main(int argc, char **argv)
 				feat, og_tier2_nodes[e],
 				(__u32)tier2_counts[e], &clss[e]);
 		}
-		og_tier2_consensus(scores, clss, (__u32)expert_ll,
-				   sticky_weight_x10, &weighted_score, &disagreement);
-		tier2_class = weighted_score >= tier2_threshold ? 1U : 0U;
+		norm_score = og_norm_consensus_v2(scores,
+						    (__u32)expert_ll,
+						    &consensus_cfg);
+		disagreement = (clss[0] != clss[1] ||
+				clss[1] != clss[2]) ? 1 : 0;
+		tier2_class = norm_score >= tier2_threshold ? 1U : 0U;
 
 		fprintf(out, "%u,%u,%d,%u\n", (unsigned int)tier1_class,
-			(unsigned int)tier2_class, (int)weighted_score,
+			(unsigned int)tier2_class, (int)norm_score,
 			(unsigned int)disagreement);
 	}
 

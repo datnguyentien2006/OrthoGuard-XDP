@@ -1,0 +1,1080 @@
+OrthoGuard-XDP Phase 7B dataplane verification summary
+phase = phase7b-dataplane
+all_pass = True
+failed_tests = []
+runtime_s = 284.8200
+  python = /home/usertiendat/.venvs/orthoguard/bin/python
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made from these results.
+
+== Models ==
+  models.route = primary
+  models.fallback_used = False
+  models.fallback_reason = not needed: og_parse_tier1_csv/og_parse_tier2_csv formats and the BPF walk semantics (og_tier1_step, tier2 <= left) were fully determined from the loader/BPF sources
+  models.tier1_path = /tmp/og_testbed/models7b/tier1_7b.csv
+  models.tier2_path = /tmp/og_testbed/models7b/tier2_7b.csv
+  models.tier1_nodes = 5
+  models.tier2_nodes_per_expert = 11
+  models.tier2_nodes_total = 33
+  models.sha256_tier1 = 00a4e22d017bb88eb19af92ae89746bd2e573e69eb0d14702cf26b8075b011bc
+  models.sha256_tier2 = f88d2f8b8f085e839b9f6fe9a6ecdc2bebc69140cd72096e4e6bf3bf613d58f1
+  models.min_pkts_at_attach = 3
+  models.tier2_threshold = 0
+  models.sticky_weight = 30
+  models.other_weight = 10
+  models.design.walk = feat <= threshold -> left_child (og_tier1_step / tier2)
+  models.design.tier1_leaf0 = ewma_pkt_len>200, or window duration<=500ms
+  models.design.tier1_leaf2 = ewma_pkt_len<=200 and window duration>500ms escalates to tier2
+  models.design.tier2_attack_+100 = duration>200ms and win_srv_bytes<65536 and ((win_srv_bytes<=600 and win_srv_pkts>=3) or (win_srv_bytes>4096 and win_pkts>=16) or (win_psh_cnt<=2 and win_pkts>=16))
+  models.design.tier2_benign_-100 = duration<=200ms, or >=65536 server bytes, or sparse PSH-backed windows with 600<srv_bytes<=4096 (keep-alive GETs)
+
+== Attach ==
+  attach.argv = [list len=57 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  attach.rc = 0
+  attach.timeout = False
+  attach.tc_attached = True
+  attach.json.tier1.verifier_processed_insns = 175754
+  attach.json.tier1.jited_prog_len = 14471
+  attach.json.tier1.xlated_prog_len = 23200
+  attach.json.tier1.nr_prog_insns = 2818
+  attach.json.tier2.verifier_processed_insns = 6866
+  attach.json.tier2.jited_prog_len = 9094
+  attach.json.tier2.xlated_prog_len = 15512
+  attach.json.tier2.nr_prog_insns = 1656
+  attach.json.egress_tc.verifier_processed_insns = 1862
+  attach.json.egress_tc.jited_prog_len = 1513
+  attach.json.egress_tc.xlated_prog_len = 2600
+  attach.json.egress_tc.nr_prog_insns = 307
+  attach.json.iface = veth_vic
+  attach.json.pin_dir = /sys/fs/bpf/og_host
+  attach.json.tc_attached = True
+  attach.json.attached._list_len = 1
+  attach.json.attached.first = veth_vic
+  attach.verifier_counts.tier1 = 175754
+  attach.verifier_counts.tier2 = 6866
+  attach.verifier_counts.egress_tc = 1862
+  attach.stdout_tail = {"tier1":{"verifier_processed_insns":175754,"jited_prog_len":14471,"xlated_prog_len":23200,"nr_prog_insns":2818},"tier2":{"verifier_processed_insns":6866,"jited_prog_len":9094,"xlated_prog_len":15512,"nr_prog_insns":1656},"egress_tc":{"verifier_processed_insns":1862,"jited_prog_len":1513,"xlated_prog_len":2600,"nr_prog_insns":307},"iface":"veth_vic","pin_dir":"/sys/fs/bpf/og_host","tc_attached":true,"attached":["veth_vic"]}
+
+  attach.stderr_tail =  found key [21], sz = 40.
+libbpf: map 'egress_reply_map': found value [29], sz = 40.
+libbpf: map 'egress_reply_map': found max_entries = 65536.
+libbpf: map 'og_config_map': at sec_idx 6, offset 64.
+libbpf: map 'og_config_map': found type = 2.
+libbpf: map 'og_config_map': found key [8], sz = 4.
+libbpf: map 'og_config_map': found value [35], sz = 136.
+libbpf: map 'og_config_map': found max_entries = 1.
+libbpf: map 'orthogua.bss' (global data): at sec_idx 7, offset 0, flags 0.
+libbpf: map 3 is "orthogua.bss"
+libbpf: sec '.reltc': collecting relocation for section(3) 'tc'
+libbpf: sec '.reltc': rel
+  attach.stats_baseline_rc = 0
+
+== 7B-1 status=pass pass=True ==
+  7B-1.attach_tc_attached = True
+  7B-1.single_host.og_mid.ns = og_mid
+  7B-1.single_host.og_mid.dev = veth_wan
+  7B-1.single_host.og_mid.rc = 0
+  7B-1.single_host.og_mid.timeout = False
+  7B-1.single_host.og_mid.has_xdp_section = False
+  7B-1.single_host.og_mid.stdout_tail = 3: veth_wan@if4: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether ee:12:16:58:fd:53 brd ff:ff:ff:ff:ff:ff link-netns og_att promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
+    veth addrgenmode eui64 numtxqueues 16 numrxqueues 16 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 
+
+  7B-1.single_host.og_mid.stderr_tail = 
+  7B-1.single_host.og_att.ns = og_att
+  7B-1.single_host.og_att.dev = veth_att
+  7B-1.single_host.og_att.rc = 0
+  7B-1.single_host.og_att.timeout = False
+  7B-1.single_host.og_att.has_xdp_section = False
+  7B-1.single_host.og_att.stdout_tail = 4: veth_att@if3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc prio state UP mode DEFAULT group default qlen 1000
+    link/ether 7e:f9:6b:74:fa:dd brd ff:ff:ff:ff:ff:ff link-netns og_mid promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
+    veth addrgenmode eui64 numtxqueues 16 numrxqueues 16 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 
+
+  7B-1.single_host.og_att.stderr_tail = 
+  7B-1.single_host.og_vic_control.ns = og_vic
+  7B-1.single_host.og_vic_control.dev = veth_vic
+  7B-1.single_host.og_vic_control.rc = 0
+  7B-1.single_host.og_vic_control.timeout = False
+  7B-1.single_host.og_vic_control.has_xdp_section = True
+  7B-1.single_host.og_vic_control.stdout_tail = 5: veth_vic@if6: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 xdpgeneric qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 42:ab:42:36:48:27 brd ff:ff:ff:ff:ff:ff link-netns og_mid promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
+    veth addrgenmode eui64 numtxqueues 16 numrxqueues 16 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 
+    prog/xdp id 440 name orthoguard_tier tag ce7c935e69cf0d6e jited load_time 4381869729888 created_by_uid 0 btf_id 563 
+
+  7B-1.single_host.og_vic_control.stderr_tail = 
+  7B-1.curls.v4_small.argv = [list len=12 first=nsenter]
+  7B-1.curls.v4_small.rc = 0
+  7B-1.curls.v4_small.timeout = False
+  7B-1.curls.v4_small.http_code = 200
+  7B-1.curls.v4_small.size_download = 200
+  7B-1.curls.v4_small.ok = True
+  7B-1.curls.v4_small.stderr_tail = 
+  7B-1.curls.v4_large.argv = [list len=12 first=nsenter]
+  7B-1.curls.v4_large.rc = 0
+  7B-1.curls.v4_large.timeout = False
+  7B-1.curls.v4_large.http_code = 200
+  7B-1.curls.v4_large.size_download = 262144
+  7B-1.curls.v4_large.ok = True
+  7B-1.curls.v4_large.stderr_tail = 
+  7B-1.curls.v6_https_small.argv = [list len=14 first=nsenter]
+  7B-1.curls.v6_https_small.rc = 0
+  7B-1.curls.v6_https_small.timeout = False
+  7B-1.curls.v6_https_small.http_code = 200
+  7B-1.curls.v6_https_small.size_download = 200
+  7B-1.curls.v6_https_small.ok = True
+  7B-1.curls.v6_https_small.stderr_tail = 
+  7B-1.stats.baseline_error = None
+  7B-1.stats.egress_reply_updates_delta = 29
+  7B-1.stats.egress_reply_updates_after = 29
+  7B-1.stats.ipv6_pkts_delta = 13
+  7B-1.stats.ipv6_pkts_after = 13
+  7B-1.stats.stats_cmd.argv[0] = /mnt/c/OrthoGuard-XDP/data_plane/og_loader
+  7B-1.stats.stats_cmd.argv[1] = og-stats
+  7B-1.stats.stats_cmd.argv[2] = /sys/fs/bpf/og_host
+  7B-1.stats.stats_cmd.rc = 0
+  7B-1.stats.stats_cmd.timeout = False
+  7B-1.flows.dump.path = /tmp/og_testbed/models7b/dump_7b1.csv
+  7B-1.flows.dump.rc = 0
+  7B-1.flows.dump.row_count = 3
+  7B-1.flows.dump.header = [list len=47 first=family]
+  7B-1.flows.v4.found = True
+  7B-1.flows.v4.win_srv_pkts = 3
+  7B-1.flows.v4.win_srv_bytes = 520
+  7B-1.flows.v4.handshake_rtt_us = 30
+  7B-1.flows.v4.ok = True
+  7B-1.flows.v4.row.family = 4
+  7B-1.flows.v4.row.proto = 6
+  7B-1.flows.v4.row.src_ip = 10.10.1.2
+  7B-1.flows.v4.row.src_port = 41114
+  7B-1.flows.v4.row.dst_ip = 10.10.2.2
+  7B-1.flows.v4.row.dst_port = 8080
+  7B-1.flows.v4.row.src = 10.10.1.2:41114
+  7B-1.flows.v4.row.dst = 10.10.2.2:8080
+  7B-1.flows.v4.row.expert_id = 0
+  7B-1.flows.v4.row.model_gen_id = 0
+  7B-1.flows.v4.row.tier_state = 0
+  7B-1.flows.v4.row.ever_evaluated = 1
+  7B-1.flows.v4.row.ever_flagged = 0
+  7B-1.flows.v4.row.pkt_count = 5
+  7B-1.flows.v4.row.byte_count = 416
+  7B-1.flows.v4.row.mean_pkt_len = 83
+  7B-1.flows.v4.row.min_pkt_len = 66
+  7B-1.flows.v4.row.max_pkt_len = 152
+  7B-1.flows.v4.row.duration_us = 550
+  7B-1.flows.v4.row.mean_iat_us = 136
+  7B-1.flows.v4.row.min_iat_us = 58
+  7B-1.flows.v4.row.max_iat_us = 251
+  7B-1.flows.v4.row.syn_cnt = 0
+  7B-1.flows.v4.row.psh_cnt = 1
+  7B-1.flows.v4.row.ack_cnt = 5
+  7B-1.flows.v4.row.fin_cnt = 1
+  7B-1.flows.v4.row.rst_cnt = 0
+  7B-1.flows.v4.row.small_pkt_cnt = 4
+  7B-1.flows.v4.row.pkt_len_span = 86
+  7B-1.flows.v4.row.iat_span_us = 193
+  7B-1.flows.v4.row.srv_pkts = 4
+  7B-1.flows.v4.row.srv_bytes = 580
+  7B-1.flows.v4.row.asym_ratio_x100 = 100
+  7B-1.flows.v4.row.verdict = 0
+  7B-1.flows.v4.row.eval_count = 3
+  7B-1.flows.v4.row.epoch_id = 0
+  7B-1.flows.v4.row.win_pkts = 5
+  7B-1.flows.v4.row.win_bytes = 416
+  7B-1.flows.v4.row.ewma_pkt_len = 74
+  7B-1.flows.v4.row.ewma_iat_us = 109
+  7B-1.flows.v4.row.handshake_rtt_us = 30
+  7B-1.flows.v4.row.quarantine_until_ns = 0
+  7B-1.flows.v4.row.teardown_rst_sent = 0
+  7B-1.flows.v4.row.action_taken = 0
+  7B-1.flows.v4.row.fast_pass_cached_epoch = 0
+  7B-1.flows.v4.row.win_srv_pkts = 3
+  7B-1.flows.v4.row.win_srv_bytes = 520
+  7B-1.flows.v6.found = True
+  7B-1.flows.v6.win_srv_pkts = 9
+  7B-1.flows.v6.win_srv_bytes = 3017
+  7B-1.flows.v6.handshake_rtt_us = 42
+  7B-1.flows.v6.ok = True
+  7B-1.flows.v6.row.family = 6
+  7B-1.flows.v6.row.proto = 6
+  7B-1.flows.v6.row.src_ip = fd00:10:1::3
+  7B-1.flows.v6.row.src_port = 41322
+  7B-1.flows.v6.row.dst_ip = fd00:10:2::2
+  7B-1.flows.v6.row.dst_port = 8443
+  7B-1.flows.v6.row.src = fd00:10:1::3:41322
+  7B-1.flows.v6.row.dst = fd00:10:2::2:8443
+  7B-1.flows.v6.row.expert_id = 0
+  7B-1.flows.v6.row.model_gen_id = 0
+  7B-1.flows.v6.row.tier_state = 0
+  7B-1.flows.v6.row.ever_evaluated = 1
+  7B-1.flows.v6.row.ever_flagged = 0
+  7B-1.flows.v6.row.pkt_count = 12
+  7B-1.flows.v6.row.byte_count = 1823
+  7B-1.flows.v6.row.mean_pkt_len = 151
+  7B-1.flows.v6.row.min_pkt_len = 86
+  7B-1.flows.v6.row.max_pkt_len = 603
+  7B-1.flows.v6.row.duration_us = 4248
+  7B-1.flows.v6.row.mean_iat_us = 385
+  7B-1.flows.v6.row.min_iat_us = 2
+  7B-1.flows.v6.row.max_iat_us = 1308
+  7B-1.flows.v6.row.syn_cnt = 0
+  7B-1.flows.v6.row.psh_cnt = 5
+  7B-1.flows.v6.row.ack_cnt = 12
+  7B-1.flows.v6.row.fin_cnt = 1
+  7B-1.flows.v6.row.rst_cnt = 0
+  7B-1.flows.v6.row.small_pkt_cnt = 7
+  7B-1.flows.v6.row.pkt_len_span = 517
+  7B-1.flows.v6.row.iat_span_us = 1306
+  7B-1.flows.v6.row.srv_pkts = 10
+  7B-1.flows.v6.row.srv_bytes = 3097
+  7B-1.flows.v6.row.asym_ratio_x100 = 109
+  7B-1.flows.v6.row.verdict = 0
+  7B-1.flows.v6.row.eval_count = 10
+  7B-1.flows.v6.row.epoch_id = 0
+  7B-1.flows.v6.row.win_pkts = 12
+  7B-1.flows.v6.row.win_bytes = 1823
+  7B-1.flows.v6.row.ewma_pkt_len = 110
+  7B-1.flows.v6.row.ewma_iat_us = 230
+  7B-1.flows.v6.row.handshake_rtt_us = 42
+  7B-1.flows.v6.row.quarantine_until_ns = 0
+  7B-1.flows.v6.row.teardown_rst_sent = 0
+  7B-1.flows.v6.row.action_taken = 0
+  7B-1.flows.v6.row.fast_pass_cached_epoch = 0
+  7B-1.flows.v6.row.win_srv_pkts = 9
+  7B-1.flows.v6.row.win_srv_bytes = 3017
+  7B-1.attach_rc = 0
+  7B-1.criteria.attach_rc0_and_tc_attached = True
+  7B-1.criteria.no_xdp_og_mid_og_att = True
+  7B-1.criteria.xdp_present_og_vic_control = True
+  7B-1.criteria.curls_ok = True
+  7B-1.criteria.egress_reply_updates_gt0 = True
+  7B-1.criteria.ipv6_pkts_gt0 = True
+  7B-1.criteria.v4_flow_ok = True
+  7B-1.criteria.v6_flow_ok = True
+  7B-1.pass = True
+  7B-1.status = pass
+
+== 7B-2 status=pass pass=True ==
+  7B-2.mode_config.hard_drop.argv = [list len=9 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  7B-2.mode_config.hard_drop.rc = 0
+  7B-2.mode_config.hard_drop.timeout = False
+  7B-2.mode_config.hard_drop.stdout_tail = 
+  7B-2.mode_config.hard_drop.stderr_tail = 
+  7B-2.mode_config.active_teardown.argv = [list len=9 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  7B-2.mode_config.active_teardown.rc = 0
+  7B-2.mode_config.active_teardown.timeout = False
+  7B-2.mode_config.active_teardown.stdout_tail = 
+  7B-2.mode_config.active_teardown.stderr_tail = 
+  7B-2.runs.hard_drop/slowloris.mode = hard_drop
+  7B-2.runs.hard_drop/slowloris.tcp_action = 1
+  7B-2.runs.hard_drop/slowloris.attack = slowloris
+  7B-2.runs.hard_drop/slowloris.argv = [list len=14 first=slowhttptest]
+  7B-2.runs.hard_drop/slowloris.probe_argv = [list len=16 first=nsenter]
+  7B-2.runs.hard_drop/slowloris.attack_wait.rc = 0
+  7B-2.runs.hard_drop/slowloris.attack_wait.timeout = False
+  7B-2.runs.hard_drop/slowloris.probe_wait.rc = 0
+  7B-2.runs.hard_drop/slowloris.probe_wait.timeout = False
+  7B-2.runs.hard_drop/slowloris.stats_delta.active_teardown_rst_injected = 0
+  7B-2.runs.hard_drop/slowloris.stats_delta.soft_rl_throttled = 0
+  7B-2.runs.hard_drop/slowloris.stats_delta.tier2_drop = 59
+  7B-2.runs.hard_drop/slowloris.stats_delta.tier2_pass = 0
+  7B-2.runs.hard_drop/slowloris.ss.method = ss -tn state established sport = :8080 in og_vic, 1/s
+  7B-2.runs.hard_drop/slowloris.ss.samples = [list len=21 first=1]
+  7B-2.runs.hard_drop/slowloris.ss.active_max = 61
+  7B-2.runs.hard_drop/slowloris.probe.flows_attempted = 21
+  7B-2.runs.hard_drop/slowloris.probe.flows_completed = 8
+  7B-2.runs.hard_drop/slowloris.probe.http_200 = 8
+  7B-2.runs.hard_drop/slowloris.probe.errors = 13
+  7B-2.runs.hard_drop/slowloris.probe.probe_success_http200 = 0.3810
+  7B-2.runs.hard_drop/slowloris.probe.probe_success_completed = 0.3810
+  7B-2.runs.hard_drop/slowloris.probe.nginx_active_max_from_probe = 0
+  7B-2.runs.hard_drop/slowloris.probe.median_latency_ms = 0.6235
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.duration_s = 21.2803
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.errors = 13
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.flows_attempted = 21
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.flows_completed = 8
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.http_200 = 8
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.last_sample = None
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.latency_sample_count = 8
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.median_latency_ms = 0.6235
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.nginx_active_max = 0
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.nginx_active_mean = 0.0000
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.nginx_waiting_max = 0
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.nginx_waiting_mean = 0.0000
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.p95_latency_ms = 2.7446
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.probe_samples._list_len = 0
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.probe_samples.first = None
+  7B-2.runs.hard_drop/slowloris.probe.parsed_trimmed.source_ip = 10.10.1.2
+  7B-2.runs.hard_drop/slowloris.probe.stderr_tail = 
+  7B-2.runs.hard_drop/rudy.mode = hard_drop
+  7B-2.runs.hard_drop/rudy.tcp_action = 1
+  7B-2.runs.hard_drop/rudy.attack = rudy
+  7B-2.runs.hard_drop/rudy.argv = [list len=15 first=slowhttptest]
+  7B-2.runs.hard_drop/rudy.probe_argv = [list len=16 first=nsenter]
+  7B-2.runs.hard_drop/rudy.attack_wait.rc = 0
+  7B-2.runs.hard_drop/rudy.attack_wait.timeout = False
+  7B-2.runs.hard_drop/rudy.probe_wait.rc = 0
+  7B-2.runs.hard_drop/rudy.probe_wait.timeout = False
+  7B-2.runs.hard_drop/rudy.stats_delta.active_teardown_rst_injected = 0
+  7B-2.runs.hard_drop/rudy.stats_delta.soft_rl_throttled = 0
+  7B-2.runs.hard_drop/rudy.stats_delta.tier2_drop = 118
+  7B-2.runs.hard_drop/rudy.stats_delta.tier2_pass = 0
+  7B-2.runs.hard_drop/rudy.ss.method = ss -tn state established sport = :8080 in og_vic, 1/s
+  7B-2.runs.hard_drop/rudy.ss.samples = [list len=22 first=1]
+  7B-2.runs.hard_drop/rudy.ss.active_max = 60
+  7B-2.runs.hard_drop/rudy.probe.flows_attempted = 21
+  7B-2.runs.hard_drop/rudy.probe.flows_completed = 8
+  7B-2.runs.hard_drop/rudy.probe.http_200 = 8
+  7B-2.runs.hard_drop/rudy.probe.errors = 13
+  7B-2.runs.hard_drop/rudy.probe.probe_success_http200 = 0.3810
+  7B-2.runs.hard_drop/rudy.probe.probe_success_completed = 0.3810
+  7B-2.runs.hard_drop/rudy.probe.nginx_active_max_from_probe = 0
+  7B-2.runs.hard_drop/rudy.probe.median_latency_ms = 0.5479
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.duration_s = 21.5067
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.errors = 13
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.flows_attempted = 21
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.flows_completed = 8
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.http_200 = 8
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.last_sample = None
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.latency_sample_count = 8
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.median_latency_ms = 0.5479
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.nginx_active_max = 0
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.nginx_active_mean = 0.0000
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.nginx_waiting_max = 0
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.nginx_waiting_mean = 0.0000
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.p95_latency_ms = 2.0235
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.probe_samples._list_len = 0
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.probe_samples.first = None
+  7B-2.runs.hard_drop/rudy.probe.parsed_trimmed.source_ip = 10.10.1.2
+  7B-2.runs.hard_drop/rudy.probe.stderr_tail = 
+  7B-2.runs.hard_drop/slow_read.mode = hard_drop
+  7B-2.runs.hard_drop/slow_read.tcp_action = 1
+  7B-2.runs.hard_drop/slow_read.attack = slow_read
+  7B-2.runs.hard_drop/slow_read.argv = [list len=12 first=slowhttptest]
+  7B-2.runs.hard_drop/slow_read.probe_argv = [list len=16 first=nsenter]
+  7B-2.runs.hard_drop/slow_read.attack_wait.rc = 0
+  7B-2.runs.hard_drop/slow_read.attack_wait.timeout = False
+  7B-2.runs.hard_drop/slow_read.probe_wait.rc = 0
+  7B-2.runs.hard_drop/slow_read.probe_wait.timeout = False
+  7B-2.runs.hard_drop/slow_read.stats_delta.active_teardown_rst_injected = 0
+  7B-2.runs.hard_drop/slow_read.stats_delta.soft_rl_throttled = 0
+  7B-2.runs.hard_drop/slow_read.stats_delta.tier2_drop = 118
+  7B-2.runs.hard_drop/slow_read.stats_delta.tier2_pass = 0
+  7B-2.runs.hard_drop/slow_read.ss.method = ss -tn state established sport = :8080 in og_vic, 1/s
+  7B-2.runs.hard_drop/slow_read.ss.samples = [list len=23 first=1]
+  7B-2.runs.hard_drop/slow_read.ss.active_max = 60
+  7B-2.runs.hard_drop/slow_read.probe.flows_attempted = 21
+  7B-2.runs.hard_drop/slow_read.probe.flows_completed = 2
+  7B-2.runs.hard_drop/slow_read.probe.http_200 = 2
+  7B-2.runs.hard_drop/slow_read.probe.errors = 19
+  7B-2.runs.hard_drop/slow_read.probe.probe_success_http200 = 0.0952
+  7B-2.runs.hard_drop/slow_read.probe.probe_success_completed = 0.0952
+  7B-2.runs.hard_drop/slow_read.probe.nginx_active_max_from_probe = 0
+  7B-2.runs.hard_drop/slow_read.probe.median_latency_ms = 1.5307
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.duration_s = 21.7176
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.errors = 19
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.flows_attempted = 21
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.flows_completed = 2
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.http_200 = 2
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.last_sample = None
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.latency_sample_count = 2
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.median_latency_ms = 1.5307
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.nginx_active_max = 0
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.nginx_active_mean = 0.0000
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.nginx_waiting_max = 0
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.nginx_waiting_mean = 0.0000
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.p95_latency_ms = 2.4674
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.probe_samples._list_len = 0
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.probe_samples.first = None
+  7B-2.runs.hard_drop/slow_read.probe.parsed_trimmed.source_ip = 10.10.1.2
+  7B-2.runs.hard_drop/slow_read.probe.stderr_tail = 
+  7B-2.runs.active_teardown/slowloris.mode = active_teardown
+  7B-2.runs.active_teardown/slowloris.tcp_action = 2
+  7B-2.runs.active_teardown/slowloris.attack = slowloris
+  7B-2.runs.active_teardown/slowloris.argv = [list len=14 first=slowhttptest]
+  7B-2.runs.active_teardown/slowloris.probe_argv = [list len=16 first=nsenter]
+  7B-2.runs.active_teardown/slowloris.tcpdump_argv = [list len=12 first=nsenter]
+  7B-2.runs.active_teardown/slowloris.attack_wait.rc = 0
+  7B-2.runs.active_teardown/slowloris.attack_wait.timeout = False
+  7B-2.runs.active_teardown/slowloris.tcpdump_stop_rc = 0
+  7B-2.runs.active_teardown/slowloris.rst_capture.linktype = 1
+  7B-2.runs.active_teardown/slowloris.rst_capture.frames_total = 138
+  7B-2.runs.active_teardown/slowloris.rst_capture.rst_frames = 138
+  7B-2.runs.active_teardown/slowloris.rst_capture.rst_checksum_valid = 138
+  7B-2.runs.active_teardown/slowloris.rst_capture.parse_errors = 0
+  7B-2.runs.active_teardown/slowloris.rst_capture.all_rst_valid = True
+  7B-2.runs.active_teardown/slowloris.rst_capture.pcap_path = /tmp/og_testbed/7b2_rst.pcap
+  7B-2.runs.active_teardown/slowloris.probe_wait.rc = 0
+  7B-2.runs.active_teardown/slowloris.probe_wait.timeout = False
+  7B-2.runs.active_teardown/slowloris.stats_delta.active_teardown_rst_injected = 138
+  7B-2.runs.active_teardown/slowloris.stats_delta.soft_rl_throttled = 0
+  7B-2.runs.active_teardown/slowloris.stats_delta.tier2_drop = 0
+  7B-2.runs.active_teardown/slowloris.stats_delta.tier2_pass = 138
+  7B-2.runs.active_teardown/slowloris.ss.method = ss -tn state established sport = :8080 in og_vic, 1/s
+  7B-2.runs.active_teardown/slowloris.ss.samples = [list len=22 first=1]
+  7B-2.runs.active_teardown/slowloris.ss.active_max = 41
+  7B-2.runs.active_teardown/slowloris.probe.flows_attempted = 16
+  7B-2.runs.active_teardown/slowloris.probe.flows_completed = 15
+  7B-2.runs.active_teardown/slowloris.probe.http_200 = 15
+  7B-2.runs.active_teardown/slowloris.probe.errors = 1
+  7B-2.runs.active_teardown/slowloris.probe.probe_success_http200 = 0.9375
+  7B-2.runs.active_teardown/slowloris.probe.probe_success_completed = 0.9375
+  7B-2.runs.active_teardown/slowloris.probe.nginx_active_max_from_probe = 0
+  7B-2.runs.active_teardown/slowloris.probe.median_latency_ms = 0.6922
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.duration_s = 21.4579
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.errors = 1
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.flows_attempted = 16
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.flows_completed = 15
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.http_200 = 15
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.last_sample = None
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.latency_sample_count = 15
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.median_latency_ms = 0.6922
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.nginx_active_max = 0
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.nginx_active_mean = 0.0000
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.nginx_waiting_max = 0
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.nginx_waiting_mean = 0.0000
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.p95_latency_ms = 3.6121
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.probe_samples._list_len = 0
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.probe_samples.first = None
+  7B-2.runs.active_teardown/slowloris.probe.parsed_trimmed.source_ip = 10.10.1.2
+  7B-2.runs.active_teardown/slowloris.probe.stderr_tail = 
+  7B-2.runs.active_teardown/rudy.mode = active_teardown
+  7B-2.runs.active_teardown/rudy.tcp_action = 2
+  7B-2.runs.active_teardown/rudy.attack = rudy
+  7B-2.runs.active_teardown/rudy.argv = [list len=15 first=slowhttptest]
+  7B-2.runs.active_teardown/rudy.probe_argv = [list len=16 first=nsenter]
+  7B-2.runs.active_teardown/rudy.attack_wait.rc = 0
+  7B-2.runs.active_teardown/rudy.attack_wait.timeout = False
+  7B-2.runs.active_teardown/rudy.probe_wait.rc = 0
+  7B-2.runs.active_teardown/rudy.probe_wait.timeout = False
+  7B-2.runs.active_teardown/rudy.stats_delta.active_teardown_rst_injected = 63
+  7B-2.runs.active_teardown/rudy.stats_delta.soft_rl_throttled = 0
+  7B-2.runs.active_teardown/rudy.stats_delta.tier2_drop = 0
+  7B-2.runs.active_teardown/rudy.stats_delta.tier2_pass = 63
+  7B-2.runs.active_teardown/rudy.ss.method = ss -tn state established sport = :8080 in og_vic, 1/s
+  7B-2.runs.active_teardown/rudy.ss.samples = [list len=25 first=1]
+  7B-2.runs.active_teardown/rudy.ss.active_max = 60
+  7B-2.runs.active_teardown/rudy.probe.flows_attempted = 16
+  7B-2.runs.active_teardown/rudy.probe.flows_completed = 16
+  7B-2.runs.active_teardown/rudy.probe.http_200 = 16
+  7B-2.runs.active_teardown/rudy.probe.errors = 0
+  7B-2.runs.active_teardown/rudy.probe.probe_success_http200 = 1.0000
+  7B-2.runs.active_teardown/rudy.probe.probe_success_completed = 1.0000
+  7B-2.runs.active_teardown/rudy.probe.nginx_active_max_from_probe = 0
+  7B-2.runs.active_teardown/rudy.probe.median_latency_ms = 0.6335
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.duration_s = 21.3841
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.errors = 0
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.flows_attempted = 16
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.flows_completed = 16
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.http_200 = 16
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.last_sample = None
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.latency_sample_count = 16
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.median_latency_ms = 0.6335
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.nginx_active_max = 0
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.nginx_active_mean = 0.0000
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.nginx_waiting_max = 0
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.nginx_waiting_mean = 0.0000
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.p95_latency_ms = 2.2703
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.probe_samples._list_len = 0
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.probe_samples.first = None
+  7B-2.runs.active_teardown/rudy.probe.parsed_trimmed.source_ip = 10.10.1.2
+  7B-2.runs.active_teardown/rudy.probe.stderr_tail = 
+  7B-2.runs.active_teardown/slow_read.mode = active_teardown
+  7B-2.runs.active_teardown/slow_read.tcp_action = 2
+  7B-2.runs.active_teardown/slow_read.attack = slow_read
+  7B-2.runs.active_teardown/slow_read.argv = [list len=12 first=slowhttptest]
+  7B-2.runs.active_teardown/slow_read.probe_argv = [list len=16 first=nsenter]
+  7B-2.runs.active_teardown/slow_read.attack_wait.rc = 0
+  7B-2.runs.active_teardown/slow_read.attack_wait.timeout = False
+  7B-2.runs.active_teardown/slow_read.probe_wait.rc = 0
+  7B-2.runs.active_teardown/slow_read.probe_wait.timeout = False
+  7B-2.runs.active_teardown/slow_read.stats_delta.active_teardown_rst_injected = 246
+  7B-2.runs.active_teardown/slow_read.stats_delta.soft_rl_throttled = 0
+  7B-2.runs.active_teardown/slow_read.stats_delta.tier2_drop = 0
+  7B-2.runs.active_teardown/slow_read.stats_delta.tier2_pass = 246
+  7B-2.runs.active_teardown/slow_read.ss.method = ss -tn state established sport = :8080 in og_vic, 1/s
+  7B-2.runs.active_teardown/slow_read.ss.samples = [list len=23 first=1]
+  7B-2.runs.active_teardown/slow_read.ss.active_max = 60
+  7B-2.runs.active_teardown/slow_read.probe.flows_attempted = 21
+  7B-2.runs.active_teardown/slow_read.probe.flows_completed = 20
+  7B-2.runs.active_teardown/slow_read.probe.http_200 = 20
+  7B-2.runs.active_teardown/slow_read.probe.errors = 1
+  7B-2.runs.active_teardown/slow_read.probe.probe_success_http200 = 0.9524
+  7B-2.runs.active_teardown/slow_read.probe.probe_success_completed = 0.9524
+  7B-2.runs.active_teardown/slow_read.probe.nginx_active_max_from_probe = 0
+  7B-2.runs.active_teardown/slow_read.probe.median_latency_ms = 0.5863
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.duration_s = 21.5232
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.errors = 1
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.flows_attempted = 21
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.flows_completed = 20
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.http_200 = 20
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.last_sample = None
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.latency_sample_count = 20
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.median_latency_ms = 0.5863
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.nginx_active_max = 0
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.nginx_active_mean = 0.0000
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.nginx_waiting_max = 0
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.nginx_waiting_mean = 0.0000
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.p95_latency_ms = 0.8713
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.probe_samples._list_len = 0
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.probe_samples.first = None
+  7B-2.runs.active_teardown/slow_read.probe.parsed_trimmed.source_ip = 10.10.1.2
+  7B-2.runs.active_teardown/slow_read.probe.stderr_tail = 
+  7B-2.tool.slowhttptest.path = /usr/bin/slowhttptest
+  7B-2.tool.slowhttptest.rc = 1
+  7B-2.tool.slowhttptest.timeout = False
+  7B-2.tool.slowhttptest.stdout_head = 
+slowhttptest, a tool to test for slow HTTP DoS vulnerabilities - version 1.9.0
+Usage: slowhttptest [options ...]
+Test modes:
+  -H               slow headers a.k.a. Slowloris (default)
+  -B               slow body a.k.a R-U-Dead-Yet
+  -R               range attack a.k.a Apache killer
+  -X               slow read a.k.a Slow Read
+
+Reporting options:
+
+  -g               generate statistics with socket state changes (off)
+  7B-2.tool.slowhttptest.stderr_head = 
+  7B-2.criteria.teardown_slowloris_ge_0.80 = True
+  7B-2.criteria.teardown_rudy_ge_0.80 = True
+  7B-2.criteria.teardown_slow_read_ge_0.80 = True
+  7B-2.criteria.rst_all_checksums_valid = True
+  7B-2.contrast_hard_vs_teardown.slowloris.hard_drop = 0.3810
+  7B-2.contrast_hard_vs_teardown.slowloris.active_teardown = 0.9375
+  7B-2.contrast_hard_vs_teardown.slowloris.hard_lt_teardown = True
+  7B-2.contrast_hard_vs_teardown.rudy.hard_drop = 0.3810
+  7B-2.contrast_hard_vs_teardown.rudy.active_teardown = 1.0000
+  7B-2.contrast_hard_vs_teardown.rudy.hard_lt_teardown = True
+  7B-2.contrast_hard_vs_teardown.slow_read.hard_drop = 0.0952
+  7B-2.contrast_hard_vs_teardown.slow_read.active_teardown = 0.9524
+  7B-2.contrast_hard_vs_teardown.slow_read.hard_lt_teardown = True
+  7B-2.pass = True
+  7B-2.status = pass
+
+== 7B-3 status=pass pass=True ==
+  7B-3.set_config.argv = [list len=13 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  7B-3.set_config.rc = 0
+  7B-3.set_config.timeout = False
+  7B-3.set_config.stdout_tail = 
+  7B-3.set_config.stderr_tail = 
+  7B-3.benign_before.stage = before_https_c2
+  7B-3.benign_before.argv = [list len=14 first=nsenter]
+  7B-3.benign_before.rc = 0
+  7B-3.benign_before.timeout = False
+  7B-3.benign_before.http_code = 200
+  7B-3.benign_before.size_download = 200
+  7B-3.benign_before.stderr_tail = 
+  7B-3.sse_short.argv[0] = nsenter
+  7B-3.sse_short.argv[1] = --net=/var/run/netns/og_att
+  7B-3.sse_short.argv[2] = --
+  7B-3.sse_short.argv[3] = curl
+  7B-3.sse_short.argv[4] = -sS
+  7B-3.sse_short.argv[5] = --max-time
+  7B-3.sse_short.argv[6] = 3
+  7B-3.sse_short.argv[7] = http://10.10.2.2:8080/sse
+  7B-3.sse_short.rc = 28
+  7B-3.sse_short.timeout = False
+  7B-3.sse_short.stdout_len = 365
+  7B-3.sse_short.stdout_head = data: {"seq":0,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":1,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":2,"event":"sse","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}
+
+data: {"seq":
+  7B-3.sse_short.stderr_tail = curl: (28) Operation timed out after 3001 milliseconds with 365 bytes received
+
+  7B-3.stats_before_c2.rx_pkts = 9532
+  7B-3.stats_before_c2.bypass_pkts = 6
+  7B-3.stats_before_c2.admission_syn_filtered = 0
+  7B-3.stats_before_c2.admission_admitted = 1040
+  7B-3.stats_before_c2.flow_creates = 1040
+  7B-3.stats_before_c2.suspect_promotions = 498
+  7B-3.stats_before_c2.suspect_hits = 4550
+  7B-3.stats_before_c2.unique_flows_eval = 663
+  7B-3.stats_before_c2.unique_flows_flagged = 802
+  7B-3.stats_before_c2.flow_flag_latched = 4
+  7B-3.stats_before_c2.tier1_fast_pass = 1358
+  7B-3.stats_before_c2.tier1_fast_drop = 0
+  7B-3.stats_before_c2.tier1_escalate_t2 = 806
+  7B-3.stats_before_c2.tier2_execs = 806
+  7B-3.stats_before_c2.tier2_pass = 511
+  7B-3.stats_before_c2.tier2_drop = 295
+  7B-3.stats_before_c2.tail_call_failures = 0
+  7B-3.stats_before_c2.ringbuf_emitted = 668
+  7B-3.stats_before_c2.ringbuf_cooldown_suppressed = 4
+  7B-3.stats_before_c2.ringbuf_rate_limited = 134
+  7B-3.stats_before_c2.ringbuf_reserve_failed = 0
+  7B-3.stats_before_c2.lan_reply_updates = 0
+  7B-3.stats_before_c2.sub_threshold_pass = 2080
+  7B-3.stats_before_c2.ipv4_frag_pkts = 0
+  7B-3.stats_before_c2.ipv4_frag_dropped = 0
+  7B-3.stats_before_c2.lan_reply_dropped_asym = 0
+  7B-3.stats_before_c2.ipv6_pkts = 17
+  7B-3.stats_before_c2.vlan_pkts = 0
+  7B-3.stats_before_c2.syn_stateless_passed = 1040
+  7B-3.stats_before_c2.unsolicited_ack_filtered = 0
+  7B-3.stats_before_c2.subnet_rl_dropped = 0
+  7B-3.stats_before_c2.active_teardown_rst_injected = 506
+  7B-3.stats_before_c2.soft_rl_throttled = 0
+  7B-3.stats_before_c2.fast_path_cache_hits = 18
+  7B-3.stats_before_c2.probabilistic_audits = 0
+  7B-3.stats_before_c2.quarantine_expired = 304
+  7B-3.stats_before_c2.egress_reply_updates = 5688
+  7B-3.tls_slow_argv = [list len=18 first=nsenter]
+  7B-3.tls_slow_wait.rc = 0
+  7B-3.tls_slow_wait.timeout = False
+  7B-3.tls_slow_result.alive_at_end = 8
+  7B-3.tls_slow_result.conns_opened = 8
+  7B-3.tls_slow_result.errors = 0
+  7B-3.tls_slow_result.lines_sent = 616
+  7B-3.https_c2_argv = [list len=26 first=nsenter]
+  7B-3.https_c2_argv_note = c2.victim.local reached as --target 10.10.2.2 --sni c2.victim.local
+  7B-3.https_c2_wait.rc = 0
+  7B-3.https_c2_wait.timeout = False
+  7B-3.https_c2_result.beacons_attempted = 578
+  7B-3.https_c2_result.beacons_delivered = 578
+  7B-3.https_c2_result.beacons_per_conn = 40
+  7B-3.https_c2_result.bytes_sent = 90060
+  7B-3.https_c2_result.clients = 4
+  7B-3.https_c2_result.connections = 17
+  7B-3.https_c2_result.delivered_ratio = 1.0000
+  7B-3.https_c2_result.duration_s = 12.0558
+  7B-3.https_c2_result.errors = 0
+  7B-3.https_c2_result.jitter_ms = 0.0000
+  7B-3.https_c2_result.maxseg = 0
+  7B-3.https_c2_result.mode = baseline
+  7B-3.https_c2_result.padding_bytes = 0
+  7B-3.https_c2_result.port = 8443
+  7B-3.https_c2_result.sni = c2.victim.local
+  7B-3.https_c2_result.target = 10.10.2.2
+  7B-3.https_c2_result.transport = https-c2
+  7B-3.benign_after.stage = after_https_c2
+  7B-3.benign_after.argv = [list len=14 first=nsenter]
+  7B-3.benign_after.rc = 0
+  7B-3.benign_after.timeout = False
+  7B-3.benign_after.http_code = 200
+  7B-3.benign_after.size_download = 200
+  7B-3.benign_after.stderr_tail = 
+  7B-3.stats_delta.soft_rl_throttled = 225
+  7B-3.stats_delta.active_teardown_rst_injected = 0
+  7B-3.stats_delta.tier2_drop = 0
+  7B-3.stats_delta.stats_keys_present = [list len=37 first=active_teardown_rst_injected]
+  7B-3.stats_delta.note = deltas measured from just before the :8443 load starts (after benign/SSE phase); tcp-action is SHADOW(4) in this test so only the tls-port action can throttle/reset :8443 flows
+  7B-3.criteria.soft_rl_throttled_gt0 = True
+  7B-3.criteria.rst_injected_delta_eq0 = True
+  7B-3.criteria.benign_after_200_rc0 = True
+  7B-3.pass = True
+  7B-3.status = pass
+
+== 7B-4 status=pass pass=True ==
+  7B-4.tool.hping3_path = /usr/sbin/hping3
+  7B-4.tracked.pre_worker_established_8080.rc = 0
+  7B-4.tracked.pre_worker_established_8080.timeout = False
+  7B-4.tracked.pre_worker_established_8080.stdout_tail = Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+
+  7B-4.tracked.worker_argv = [list len=24 first=nsenter]
+  7B-4.tracked.ready.count = 20
+  7B-4.tracked.ready.error = None
+  7B-4.tracked.ready.first_statuses = [list len=20 first=200]
+  7B-4.tracked.ready.ports = [list len=20 first=40265]
+  7B-4.tracked.ready_seen = True
+  7B-4.tracked.worker_wait.rc = 0
+  7B-4.tracked.worker_wait.timeout = False
+  7B-4.tracked.result.alive = 20
+  7B-4.tracked.result.count = 20
+  7B-4.tracked.result.final_statuses._list_len = 20
+  7B-4.tracked.result.final_statuses.first = 200
+  7B-4.tracked.result.first_statuses._list_len = 20
+  7B-4.tracked.result.first_statuses.first = 200
+  7B-4.tracked.result.go_seen = True
+  7B-4.tracked.result.ports._list_len = 20
+  7B-4.tracked.result.ports.first = 40265
+  7B-4.tracked.result.refresh_fail = 0
+  7B-4.tracked.result.refresh_ok = 80
+  7B-4.tracked.result.refreshes = 4
+  7B-4.tracked.result.setup_error = None
+  7B-4.flow_count_before = 1085
+  7B-4.floods.syn.argv = [list len=11 first=nsenter]
+  7B-4.floods.syn.stop_rc = 1
+  7B-4.floods.syn.method = start_bg in og_att, SIGTERM after 6.0s
+  7B-4.floods.syn.stdout_tail = HPING 10.10.2.2 (veth_att 10.10.2.2): S set, 40 headers + 0 data bytes
+
+  7B-4.floods.syn.stderr_tail = 
+--- 10.10.2.2 hping statistic ---
+24719 packets transmitted, 0 packets received, 100% packet loss
+round-trip min/avg/max = 0.0/0.0/0.0 ms
+
+  7B-4.floods.ack.argv = [list len=11 first=nsenter]
+  7B-4.floods.ack.stop_rc = 1
+  7B-4.floods.ack.method = start_bg in og_att, SIGTERM after 6.0s
+  7B-4.floods.ack.stdout_tail = HPING 10.10.2.2 (veth_att 10.10.2.2): A set, 40 headers + 0 data bytes
+
+  7B-4.floods.ack.stderr_tail = 
+--- 10.10.2.2 hping statistic ---
+23926 packets transmitted, 0 packets received, 100% packet loss
+round-trip min/avg/max = 0.0/0.0/0.0 ms
+
+  7B-4.floods.udp.argv = [list len=11 first=nsenter]
+  7B-4.floods.udp.stop_rc = 1
+  7B-4.floods.udp.method = start_bg in og_att, SIGTERM after 6.0s
+  7B-4.floods.udp.stdout_tail = HPING 10.10.2.2 (veth_att 10.10.2.2): udp mode set, 28 headers + 0 data bytes
+
+  7B-4.floods.udp.stderr_tail = 
+--- 10.10.2.2 hping statistic ---
+23697 packets transmitted, 0 packets received, 100% packet loss
+round-trip min/avg/max = 0.0/0.0/0.0 ms
+
+  7B-4.flow_count_after = 1085
+  7B-4.flow_count_delta = 0
+  7B-4.stats_delta.syn_stateless_passed = 44872
+  7B-4.stats_delta.unsolicited_ack_filtered = 22277
+  7B-4.stats_delta.subnet_rl_dropped = 0
+  7B-4.stats_delta.flow_creates = 0
+  7B-4.criteria.hping3_present = True
+  7B-4.criteria.tracked_ready_20 = True
+  7B-4.criteria.alive_20_of_20 = True
+  7B-4.criteria.flow_count_delta_lt_500 = True
+  7B-4.criteria.syn_stateless_passed_gt0 = True
+  7B-4.criteria.unsolicited_ack_filtered_gt0 = True
+  7B-4.criteria_note = subnet_rl_dropped recorded but not gating: per-/24 rand-source spread may stay under the subnet bucket (brief fallback criterion)
+  7B-4.pass = True
+  7B-4.status = pass
+
+== 7B-5 status=pass pass=True ==
+  7B-5.a_mimicry.set_config.argv = [list len=9 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  7B-5.a_mimicry.set_config.rc = 0
+  7B-5.a_mimicry.set_config.timeout = False
+  7B-5.a_mimicry.set_config.stdout_tail = 
+  7B-5.a_mimicry.set_config.stderr_tail = 
+  7B-5.a_mimicry.worker.argv = [list len=18 first=nsenter]
+  7B-5.a_mimicry.worker.rc = 0
+  7B-5.a_mimicry.worker.timeout = False
+  7B-5.a_mimicry.worker.result.clean_statuses_tail[0] = 200
+  7B-5.a_mimicry.worker.result.clean_statuses_tail[1] = 200
+  7B-5.a_mimicry.worker.result.clean_statuses_tail[2] = 200
+  7B-5.a_mimicry.worker.result.clean_statuses_tail[3] = 200
+  7B-5.a_mimicry.worker.result.clean_statuses_tail[4] = 200
+  7B-5.a_mimicry.worker.result.drip_outcomes = [list len=80 first=sent]
+  7B-5.a_mimicry.worker.result.error = None
+  7B-5.a_mimicry.worker.result.gets_completed = 35
+  7B-5.a_mimicry.worker.result.gets_failed = 0
+  7B-5.a_mimicry.worker.result.outcome = timeout_open
+  7B-5.a_mimicry.worker.result.outcome_bytes = 0
+  7B-5.a_mimicry.worker.result.src_port = 43559
+  7B-5.a_mimicry.worker.stderr_tail = 
+  7B-5.a_mimicry.dump.path = /tmp/og_testbed/models7b/dump_7b5a.csv
+  7B-5.a_mimicry.dump.rc = 0
+  7B-5.a_mimicry.dump.row_count = 1086
+  7B-5.a_mimicry.flow.found = True
+  7B-5.a_mimicry.flow.epoch_id = 1
+  7B-5.a_mimicry.flow.action_taken = 0
+  7B-5.a_mimicry.flow.teardown_rst_sent = 0
+  7B-5.a_mimicry.flow.ever_flagged = 0
+  7B-5.a_mimicry.flow.row.family = 4
+  7B-5.a_mimicry.flow.row.proto = 6
+  7B-5.a_mimicry.flow.row.src_ip = 10.10.1.2
+  7B-5.a_mimicry.flow.row.src_port = 43559
+  7B-5.a_mimicry.flow.row.dst_ip = 10.10.2.2
+  7B-5.a_mimicry.flow.row.dst_port = 8080
+  7B-5.a_mimicry.flow.row.src = 10.10.1.2:43559
+  7B-5.a_mimicry.flow.row.dst = 10.10.2.2:8080
+  7B-5.a_mimicry.flow.row.expert_id = 1
+  7B-5.a_mimicry.flow.row.model_gen_id = 0
+  7B-5.a_mimicry.flow.row.tier_state = 1
+  7B-5.a_mimicry.flow.row.ever_evaluated = 1
+  7B-5.a_mimicry.flow.row.ever_flagged = 0
+  7B-5.a_mimicry.flow.row.pkt_count = 41
+  7B-5.a_mimicry.flow.row.byte_count = 5090
+  7B-5.a_mimicry.flow.row.mean_pkt_len = 124
+  7B-5.a_mimicry.flow.row.min_pkt_len = 66
+  7B-5.a_mimicry.flow.row.max_pkt_len = 134
+  7B-5.a_mimicry.flow.row.duration_us = 779867
+  7B-5.a_mimicry.flow.row.mean_iat_us = 19496
+  7B-5.a_mimicry.flow.row.min_iat_us = 50
+  7B-5.a_mimicry.flow.row.max_iat_us = 270978
+  7B-5.a_mimicry.flow.row.syn_cnt = 0
+  7B-5.a_mimicry.flow.row.psh_cnt = 39
+  7B-5.a_mimicry.flow.row.ack_cnt = 41
+  7B-5.a_mimicry.flow.row.fin_cnt = 0
+  7B-5.a_mimicry.flow.row.rst_cnt = 0
+  7B-5.a_mimicry.flow.row.small_pkt_cnt = 6
+  7B-5.a_mimicry.flow.row.pkt_len_span = 68
+  7B-5.a_mimicry.flow.row.iat_span_us = 270928
+  7B-5.a_mimicry.flow.row.srv_pkts = 40
+  7B-5.a_mimicry.flow.row.srv_bytes = 14828
+  7B-5.a_mimicry.flow.row.asym_ratio_x100 = 100
+  7B-5.a_mimicry.flow.row.verdict = 0
+  7B-5.a_mimicry.flow.row.eval_count = 31
+  7B-5.a_mimicry.flow.row.epoch_id = 1
+  7B-5.a_mimicry.flow.row.win_pkts = 9
+  7B-5.a_mimicry.flow.row.win_bytes = 938
+  7B-5.a_mimicry.flow.row.ewma_pkt_len = 87
+  7B-5.a_mimicry.flow.row.ewma_iat_us = 150775
+  7B-5.a_mimicry.flow.row.handshake_rtt_us = 22
+  7B-5.a_mimicry.flow.row.quarantine_until_ns = 0
+  7B-5.a_mimicry.flow.row.teardown_rst_sent = 0
+  7B-5.a_mimicry.flow.row.action_taken = 0
+  7B-5.a_mimicry.flow.row.fast_pass_cached_epoch = 1
+  7B-5.a_mimicry.flow.row.win_srv_pkts = 8
+  7B-5.a_mimicry.flow.row.win_srv_bytes = 2236
+  7B-5.a_mimicry.stats_delta.active_teardown_rst_injected = 1
+  7B-5.a_mimicry.stats_delta.tier2_drop = 0
+  7B-5.a_mimicry.pass_a = True
+  7B-5.b_token_bucket.set_config.argv = [list len=13 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  7B-5.b_token_bucket.set_config.rc = 0
+  7B-5.b_token_bucket.set_config.timeout = False
+  7B-5.b_token_bucket.set_config.stdout_tail = 
+  7B-5.b_token_bucket.set_config.stderr_tail = 
+  7B-5.b_token_bucket.attack_argv = [list len=17 first=nsenter]
+  7B-5.b_token_bucket.attack_wait.rc = 0
+  7B-5.b_token_bucket.attack_wait.timeout = False
+  7B-5.b_token_bucket.series_1s = [list len=9 first={"ringbuf_emitted": 786, "t_rel": 4.0}]
+  7B-5.b_token_bucket.buckets_per_sec[0] = 142
+  7B-5.b_token_bucket.buckets_per_sec[1] = 35
+  7B-5.b_token_bucket.buckets_per_sec[2] = 29
+  7B-5.b_token_bucket.buckets_per_sec[3] = 32
+  7B-5.b_token_bucket.buckets_per_sec[4] = 29
+  7B-5.b_token_bucket.buckets_per_sec[5] = 39
+  7B-5.b_token_bucket.buckets_per_sec[6] = 31
+  7B-5.b_token_bucket.buckets_per_sec[7] = 40
+  7B-5.b_token_bucket.total_emitted_delta = 473
+  7B-5.b_token_bucket.reserve_failed_delta = 0
+  7B-5.b_token_bucket.rate_limited_delta = 87
+  7B-5.b_token_bucket.cooldown_suppressed_delta = 0
+  7B-5.b_token_bucket.stats_keys_present = [list len=37 first=active_teardown_rst_injected]
+  7B-5.b_token_bucket.attack_result.active_at_end = 59
+  7B-5.b_token_bucket.attack_result.bytes_sent = 13816
+  7B-5.b_token_bucket.attack_result.conns_failed = 614
+  7B-5.b_token_bucket.attack_result.conns_opened = 673
+  7B-5.b_token_bucket.attack_result.conns_requested = 160
+  7B-5.b_token_bucket.attack_result.duration_s = 14.0073
+  7B-5.b_token_bucket.attack_result.failed_attempts = 0
+  7B-5.b_token_bucket.attack_result.keepalives_sent = 381
+  7B-5.b_token_bucket.attack_result.mode = baseline
+  7B-5.b_token_bucket.attack_result.replacements = 0
+  7B-5.b_token_bucket.attack_result.send_errors = 0
+  7B-5.b_token_bucket.pass_b = True
+  7B-5.b_token_bucket.criterion_note = pass_b requires total emitted delta >=250, every 1s bucket >0 and reserve_failed delta ==0 (brief criterion, recorded as measured)
+  7B-5.c_epoch_cache.set_config.argv = [list len=17 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  7B-5.c_epoch_cache.set_config.rc = 0
+  7B-5.c_epoch_cache.set_config.timeout = False
+  7B-5.c_epoch_cache.set_config.stdout_tail = 
+  7B-5.c_epoch_cache.set_config.stderr_tail = 
+  7B-5.c_epoch_cache.downloads[0].rc = 28
+  7B-5.c_epoch_cache.downloads[0].http_code = 200
+  7B-5.c_epoch_cache.downloads[0].size_download = 131072
+  7B-5.c_epoch_cache.downloads[1].rc = 0
+  7B-5.c_epoch_cache.downloads[1].http_code = 200
+  7B-5.c_epoch_cache.downloads[1].size_download = 262144
+  7B-5.c_epoch_cache.downloads[2].rc = 0
+  7B-5.c_epoch_cache.downloads[2].http_code = 200
+  7B-5.c_epoch_cache.downloads[2].size_download = 262144
+  7B-5.c_epoch_cache.downloads[3].rc = 0
+  7B-5.c_epoch_cache.downloads[3].http_code = 200
+  7B-5.c_epoch_cache.downloads[3].size_download = 262144
+  7B-5.c_epoch_cache.downloads[4].rc = 0
+  7B-5.c_epoch_cache.downloads[4].http_code = 200
+  7B-5.c_epoch_cache.downloads[4].size_download = 262144
+  7B-5.c_epoch_cache.downloads[5].rc = 0
+  7B-5.c_epoch_cache.downloads[5].http_code = 200
+  7B-5.c_epoch_cache.downloads[5].size_download = 262144
+  7B-5.c_epoch_cache.curl.argv = [list len=12 first=nsenter]
+  7B-5.c_epoch_cache.curl.rc = 0
+  7B-5.c_epoch_cache.curl.timeout = False
+  7B-5.c_epoch_cache.curl.http_code = 200
+  7B-5.c_epoch_cache.curl.size_download = 262144
+  7B-5.c_epoch_cache.curl.stderr_tail = 
+  7B-5.c_epoch_cache.fast_path_cache_hits_delta = 41
+  7B-5.c_epoch_cache.probabilistic_audits_delta = 2
+  7B-5.c_epoch_cache.pass_c = True
+  7B-5.d_verifier_snapshot.attach_json_counts.tier1.verifier_processed_insns = 175754
+  7B-5.d_verifier_snapshot.attach_json_counts.tier1.jited_prog_len = 14471
+  7B-5.d_verifier_snapshot.attach_json_counts.tier1.xlated_prog_len = 23200
+  7B-5.d_verifier_snapshot.attach_json_counts.tier1.nr_prog_insns = 2818
+  7B-5.d_verifier_snapshot.attach_json_counts.tier2.verifier_processed_insns = 6866
+  7B-5.d_verifier_snapshot.attach_json_counts.tier2.jited_prog_len = 9094
+  7B-5.d_verifier_snapshot.attach_json_counts.tier2.xlated_prog_len = 15512
+  7B-5.d_verifier_snapshot.attach_json_counts.tier2.nr_prog_insns = 1656
+  7B-5.d_verifier_snapshot.attach_json_counts.egress_tc.verifier_processed_insns = 1862
+  7B-5.d_verifier_snapshot.attach_json_counts.egress_tc.jited_prog_len = 1513
+  7B-5.d_verifier_snapshot.attach_json_counts.egress_tc.xlated_prog_len = 2600
+  7B-5.d_verifier_snapshot.attach_json_counts.egress_tc.nr_prog_insns = 307
+  7B-5.d_verifier_snapshot.attach_stderr_tail = 
+  7B-5.d_verifier_snapshot.og_bench.argv = [list len=10 first=/mnt/c/OrthoGuard-XDP/data_plane/og_loader]
+  7B-5.d_verifier_snapshot.og_bench.rc = 0
+  7B-5.d_verifier_snapshot.og_bench.timeout = False
+  7B-5.d_verifier_snapshot.og_bench.json.mode = cascaded
+  7B-5.d_verifier_snapshot.og_bench.json.repeats = 200
+  7B-5.d_verifier_snapshot.og_bench.json.duration_ns_per_pkt = 74010
+  7B-5.d_verifier_snapshot.og_bench.json.wall_ns_per_pkt = 74010
+  7B-5.d_verifier_snapshot.og_bench.json.kernel_duration_ns_per_pkt = 227
+  7B-5.d_verifier_snapshot.og_bench.json.total_wall_ns = 14801913
+  7B-5.d_verifier_snapshot.og_bench.json.ret_val = 2
+  7B-5.d_verifier_snapshot.og_bench.json.tier1.verifier_processed_insns = 175754
+  7B-5.d_verifier_snapshot.og_bench.json.tier1.jited_prog_len = 14471
+  7B-5.d_verifier_snapshot.og_bench.json.tier1.xlated_prog_len = 23200
+  7B-5.d_verifier_snapshot.og_bench.json.tier1.nr_prog_insns = 2818
+  7B-5.d_verifier_snapshot.og_bench.json.tier2.verifier_processed_insns = 6866
+  7B-5.d_verifier_snapshot.og_bench.json.tier2.jited_prog_len = 9094
+  7B-5.d_verifier_snapshot.og_bench.json.tier2.xlated_prog_len = 15512
+  7B-5.d_verifier_snapshot.og_bench.json.tier2.nr_prog_insns = 1656
+  7B-5.d_verifier_snapshot.og_bench.json.lan_rx = None
+  7B-5.d_verifier_snapshot.og_bench.json.tier1_fast_pass = 60
+  7B-5.d_verifier_snapshot.og_bench.json.tier2_execs = 138
+  7B-5.d_verifier_snapshot.og_bench.json.tier1_escalate_t2 = 138
+  7B-5.d_verifier_snapshot.og_bench.json.tail_call_failures = 0
+  7B-5.d_verifier_snapshot.og_bench.json.model_loaded = True
+  7B-5.d_verifier_snapshot.og_bench.json.input_flows = None
+  7B-5.d_verifier_snapshot.og_bench.json.bench_pkt_len = 54
+  7B-5.d_verifier_snapshot.og_bench.json.seeded_flow = False
+  7B-5.d_verifier_snapshot.og_bench.stderr_tail = bpf: map 'tier2_scratchpad': skipping creation (preset fd=24)
+libbpf: map 'og_metrics_map': skipping creation (preset fd=30)
+libbpf: map 'og_config_map': skipping creation (preset fd=28)
+libbpf: map 'tier2_nodes': skipping creation (preset fd=22)
+libbpf: map 'suspect_flow_map': skipping creation (preset fd=26)
+libbpf: map 'ringbuf_rl_map': skipping creation (preset fd=32)
+libbpf: map 'suspect_ringbuf': skipping creation (preset fd=34)
+libbpf: map 'flow_table': created successfully, fd=36
+libbpf: prog 'orthoguard_tier2': -- BEGIN PROG LOAD LOG --
+processed 6866 insns (limit 1000000) max_states_
+  7B-5.d_verifier_snapshot.vanilla.argv[0] = /mnt/c/OrthoGuard-XDP/data_plane/og_loader
+  7B-5.d_verifier_snapshot.vanilla.argv[1] = bench
+  7B-5.d_verifier_snapshot.vanilla.argv[2] = /mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.o
+  7B-5.d_verifier_snapshot.vanilla.argv[3] = --repeats
+  7B-5.d_verifier_snapshot.vanilla.argv[4] = 200
+  7B-5.d_verifier_snapshot.vanilla.rc = 0
+  7B-5.d_verifier_snapshot.vanilla.timeout = False
+  7B-5.d_verifier_snapshot.vanilla.verifier_processed_insns = 1753
+  7B-5.d_verifier_snapshot.vanilla.nr_prog_insns = 516
+  7B-5.d_verifier_snapshot.vanilla.duration_ns_per_pkt = 118555
+  7B-5.d_verifier_snapshot.vanilla.stderr_tail = against 'tree_nodes'
+libbpf: prog 'xdp_prog': found map 3 (tree_nodes, sec 6, off 96) for insn #438
+libbpf: map 'metrics_map': created successfully, fd=4
+libbpf: map 'config_map': created successfully, fd=5
+libbpf: map 'flow_table': created successfully, fd=6
+libbpf: map 'tree_nodes': created successfully, fd=7
+libbpf: prog 'xdp_prog': -- BEGIN PROG LOAD LOG --
+processed 1753 insns (limit 1000000) max_states_per_insn 3 total_states 69 peak_states 66 mark_read 0
+-- END PROG LOAD LOG --
+loaded prog=xdp_prog jited_prog_len=2405 xlated_prog_len=4096 nr_prog_insns=516 verifier_processed_insns=1753
+
+  7B-5.d_verifier_snapshot.noop.argv[0] = /mnt/c/OrthoGuard-XDP/data_plane/og_loader
+  7B-5.d_verifier_snapshot.noop.argv[1] = bench
+  7B-5.d_verifier_snapshot.noop.argv[2] = /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o
+  7B-5.d_verifier_snapshot.noop.argv[3] = --repeats
+  7B-5.d_verifier_snapshot.noop.argv[4] = 200
+  7B-5.d_verifier_snapshot.noop.rc = 0
+  7B-5.d_verifier_snapshot.noop.timeout = False
+  7B-5.d_verifier_snapshot.noop.verifier_processed_insns = 2
+  7B-5.d_verifier_snapshot.noop.nr_prog_insns = 2
+  7B-5.d_verifier_snapshot.noop.duration_ns_per_pkt = 167273
+  7B-5.d_verifier_snapshot.noop.stderr_tail = _plane/xdp_pass_noop.bpf.o is GPL
+libbpf: elf: section(13) .BTF, size 528, link 0, flags 0, type=1
+libbpf: elf: section(15) .BTF.ext, size 80, link 0, flags 0, type=1
+libbpf: elf: section(23) .symtab, size 288, link 1, flags 0, type=2
+libbpf: looking for externs among 12 symbols...
+libbpf: collected 0 externs total
+libbpf: prog 'xdp_pass_noop': -- BEGIN PROG LOAD LOG --
+processed 2 insns (limit 1000000) max_states_per_insn 0 total_states 0 peak_states 0 mark_read 0
+-- END PROG LOAD LOG --
+loaded prog=xdp_pass_noop jited_prog_len=27 xlated_prog_len=16 nr_prog_insns=2 verifier_processed_insns=2
+
+  7B-5.d_verifier_snapshot.all_counts_present = True
+  7B-5.d_verifier_snapshot.pass_d = True
+  7B-5.criteria.a_mimicry = True
+  7B-5.criteria.b_token_bucket = True
+  7B-5.criteria.c_epoch_cache = True
+  7B-5.criteria.d_verifier_snapshot = True
+  7B-5.pass = True
+  7B-5.status = pass
+
+== Cleanup ==
+  cleanup.pre_detach.argv[0] = /mnt/c/OrthoGuard-XDP/data_plane/og_loader
+  cleanup.pre_detach.argv[1] = og-detach-host
+  cleanup.pre_detach.argv[2] = veth_vic
+  cleanup.pre_detach.argv[3] = /sys/fs/bpf/og_host
+  cleanup.pre_detach.argv[4] = --netns
+  cleanup.pre_detach.argv[5] = og_vic
+  cleanup.pre_detach.rc = 0
+  cleanup.pre_detach.timeout = False
+  cleanup.pre_detach.json.iface = veth_vic
+  cleanup.pre_detach.json.pin_dir = /sys/fs/bpf/og_host
+  cleanup.pre_detach.json.tc_detached = False
+  cleanup.pre_detach.json.tc_hook_destroyed = True
+  cleanup.pre_detach.json.egress_prog_pin_found = False
+  cleanup.pre_detach.stderr_tail = 
+  cleanup.detach.argv[0] = /mnt/c/OrthoGuard-XDP/data_plane/og_loader
+  cleanup.detach.argv[1] = og-detach-host
+  cleanup.detach.argv[2] = veth_vic
+  cleanup.detach.argv[3] = /sys/fs/bpf/og_host
+  cleanup.detach.argv[4] = --netns
+  cleanup.detach.argv[5] = og_vic
+  cleanup.detach.rc = 0
+  cleanup.detach.timeout = False
+  cleanup.detach.json.iface = veth_vic
+  cleanup.detach.json.pin_dir = /sys/fs/bpf/og_host
+  cleanup.detach.json.tc_detached = False
+  cleanup.detach.json.tc_hook_destroyed = True
+  cleanup.detach.json.egress_prog_pin_found = True
+  cleanup.detach.stdout_tail = {"iface":"veth_vic","pin_dir":"/sys/fs/bpf/og_host","tc_detached":false,"tc_hook_destroyed":true,"egress_prog_pin_found":true}
+
+  cleanup.detach.stderr_tail = og_loader: warning: TC detach on 'veth_vic' reported Invalid argument (-22)
+
+  cleanup.tc_filter_show_og_vic.argv = [list len=11 first=nsenter]
+  cleanup.tc_filter_show_og_vic.rc = 0
+  cleanup.tc_filter_show_og_vic.timeout = False
+  cleanup.tc_filter_show_og_vic.stdout = 
+  cleanup.tc_filter_show_og_vic.stderr_tail = 
+  cleanup.tc_filter_show_og_vic.stdout_empty = True
+  cleanup.xdp_after_detach_og_vic.argv = [list len=11 first=nsenter]
+  cleanup.xdp_after_detach_og_vic.rc = 0
+  cleanup.xdp_after_detach_og_vic.has_xdp_prog = False
+  cleanup.xdp_after_detach_og_vic.stdout_tail = 5: veth_vic@if6: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP mode DEFAULT group default qlen 1000
+    link/ether 42:ab:42:36:48:27 brd ff:ff:ff:ff:ff:ff link-netns og_mid promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
+    veth addrgenmode eui64 numtxqueues 16 numrxqueues 16 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 
+
+
+== Environment ==
+  environment.uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  environment.nproc = 16
+  environment.netns_list[0] = og_vic
+  environment.netns_list[1] = og_mid
+  environment.netns_list[2] = og_att
+  environment.netns_list_rc = 0
+  environment.binaries.og_loader.path = /mnt/c/OrthoGuard-XDP/data_plane/og_loader
+  environment.binaries.og_loader.exists = True
+  environment.binaries.og_loader.size = 109224
+  environment.binaries.tier1_obj.path = /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier1.bpf.o
+  environment.binaries.tier1_obj.exists = True
+  environment.binaries.tier1_obj.size = 139840
+  environment.binaries.tier2_obj.path = /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_tier2.bpf.o
+  environment.binaries.tier2_obj.exists = True
+  environment.binaries.tier2_obj.size = 80712
+  environment.binaries.egress_obj.path = /mnt/c/OrthoGuard-XDP/data_plane/orthoguard_egress_tc.bpf.o
+  environment.binaries.egress_obj.exists = True
+  environment.binaries.egress_obj.size = 28472
+  environment.binaries.vanilla_obj.path = /mnt/c/OrthoGuard-XDP/data_plane/vanilla_xdp.bpf.o
+  environment.binaries.vanilla_obj.exists = True
+  environment.binaries.vanilla_obj.size = 36368
+  environment.binaries.noop_obj.path = /mnt/c/OrthoGuard-XDP/data_plane/xdp_pass_noop.bpf.o
+  environment.binaries.noop_obj.exists = True
+  environment.binaries.noop_obj.size = 4552
+  environment.nsenter_methods.og_mid = nsenter --net=/var/run/netns/og_mid (fallback: no pid found in og_mid)
+  environment.nsenter_methods.og_att = nsenter --net=/var/run/netns/og_att (fallback: no pid found in og_att)
+  environment.nsenter_methods.og_vic = nsenter -t 535 -n
+
+== Tools ==
+  tools.curl.path = /usr/bin/curl
+  tools.curl.first_line = curl 8.5.0 (x86_64-pc-linux-gnu) libcurl/8.5.0 OpenSSL/3.0.13 zlib/1.3 brotli/1.1.0 zstd/1.5.5 libidn2/2.3.7 libpsl/0.21.2 (+libidn2/2.3.7) libssh/0.10.6/openssl/zlib nghttp2/1.59.0 librtmp/2.3 OpenLDAP/2.6.10
+  tools.curl.rc = 0
+  tools.ss.path = /usr/bin/ss
+  tools.ss.first_line = Usage: ss [ OPTIONS ]
+  tools.ss.rc = 0
+  tools.tcpdump.path = /usr/bin/tcpdump
+  tools.tcpdump.first_line = tcpdump version 4.99.4
+  tools.tcpdump.rc = 0
+  tools.slowhttptest.path = /usr/bin/slowhttptest
+  tools.slowhttptest.first_line = slowhttptest, a tool to test for slow HTTP DoS vulnerabilities - version 1.9.0
+  tools.slowhttptest.rc = 1
+  tools.hping3_path = /usr/sbin/hping3
+  tools.tc_path = /usr/sbin/tc

@@ -4,7 +4,10 @@
  *
  * Ingress fast path: track flows destined to the configured victim IP,
  * maintain integer per-flow statistics in an LRU hash, and evaluate a
- * depth-bounded decision tree (at most 8 steps, per-node ARRAY lookups)
+ * depth-bounded decision tree (at most VANILLA_MAX_DEPTH (12) node
+ * visits, per-node ARRAY lookups; visit 1 is the root, so 12 visits
+ * cover the root plus up to 11 descents along a path, which supports
+ * depth-10 trees)
  * once a flow reaches min_pkts_to_eval packets. In enforce mode a
  * leaf_class of 1 drops the packet; everything else passes.
  *
@@ -35,6 +38,8 @@
 #include <bpf/bpf_endian.h>
 
 #include "common_defs.h"
+
+_Static_assert(VANILLA_MAX_DEPTH == 12, "VANILLA_MAX_DEPTH must be 12 node visits");
 
 #define OG_ETH_P_IP 0x0800
 #define OG_IPPROTO_TCP 6
@@ -399,7 +404,11 @@ int xdp_prog(struct xdp_md *ctx)
 
 		og_compute_features(st, feat);
 
-		for (step = 0; step < OG_MAX_TREE_DEPTH; step++) {
+		/* At most VANILLA_MAX_DEPTH (12) node visits: visit 1 is the
+		 * root and each further visit descends one edge, so 12 visits
+		 * cover a root-to-leaf path of 12 nodes (depth-10 trees in the
+		 * Phase 7 counting). */
+		for (step = 0; step < VANILLA_MAX_DEPTH; step++) {
 			__u32 idx32 = (__u32)idx;
 			struct dt_node *node;
 			__u16 next = 0;

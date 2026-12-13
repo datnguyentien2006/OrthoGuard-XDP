@@ -20,8 +20,12 @@
  * data row, in input order.
  *
  * This tool is the userspace twin of the BPF evaluator in
- * vanilla_xdp.bpf.c (shared logic in common_defs.h); exit status is
- * non-zero on any parse error.
+ * vanilla_xdp.bpf.c (shared logic in common_defs.h). Traversal uses
+ * og_eval_tree_array from common_defs.h, bounded by VANILLA_MAX_DEPTH
+ * (== OG_MAX_TREE_DEPTH == 12 node visits: the root plus up to 11
+ * descents along a path, which supports depth-10 trees) -- the same
+ * 12-visit bound as the vanilla BPF loop, enforced by the static
+ * asserts below. Exit status is non-zero on any parse error.
  */
 
 #include <errno.h>
@@ -30,6 +34,9 @@
 #include <string.h>
 
 #include "common_defs.h"
+
+_Static_assert(VANILLA_MAX_DEPTH == 12, "VANILLA_MAX_DEPTH must be 12 node visits");
+_Static_assert(OG_MAX_TREE_DEPTH == 12, "OG_MAX_TREE_DEPTH must be 12 node visits");
 
 #define OG_MAX_COLUMNS 64
 #define OG_COLUMN_NAME_MAX 64

@@ -1,0 +1,81 @@
+=== uname ===
+Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+16
+=== clang/libbpf ===
+Ubuntu clang version 18.1.3 (1ubuntu1)
+Target: x86_64-pc-linux-gnu
+/usr/include/bpf/libbpf.h
+1203:enum bpf_tc_attach_point {
+1219:	enum bpf_tc_attach_point attach_point;
+1236:LIBBPF_API int bpf_tc_hook_create(struct bpf_tc_hook *hook);
+1237:LIBBPF_API int bpf_tc_hook_destroy(struct bpf_tc_hook *hook);
+1238:LIBBPF_API int bpf_tc_attach(const struct bpf_tc_hook *hook,
+1240:LIBBPF_API int bpf_tc_detach(const struct bpf_tc_hook *hook,
+=== BPF TC constants ===
+/usr/include/bpf/libbpf.h:1203:enum bpf_tc_attach_point {
+/usr/include/bpf/libbpf.h:1219:	enum bpf_tc_attach_point attach_point;
+=== hping3 ===
+/usr/sbin/hping3
+=== git ===
+4cea0c4
+?? docs/receipts/phase7b-kernel-check.txt
+?? scripts/_phase7b_probe_tmp.sh
+=== data_plane ===
+total 624
+drwxrwxrwx 1 usertiendat usertiendat    512 Dec 12 23:04 .
+drwxrwxrwx 1 usertiendat usertiendat    512 Dec 12 22:50 ..
+-rwxrwxrwx 1 usertiendat usertiendat      0 Dec 12 01:22 .gitkeep
+-rwxrwxrwx 1 usertiendat usertiendat  21008 Dec 12 23:04 c_og_eval
+-rwxrwxrwx 1 usertiendat usertiendat  13909 Dec 12 06:57 c_og_eval.c
+-rwxrwxrwx 1 usertiendat usertiendat  16744 Dec 12 23:04 c_tree_eval
+-rwxrwxrwx 1 usertiendat usertiendat   7883 Dec 12 02:36 c_tree_eval.c
+-rwxrwxrwx 1 usertiendat usertiendat   8297 Dec 12 06:11 common_defs.h
+-rwxrwxrwx 1 usertiendat usertiendat  20650 Dec 12 16:11 og_common.h
+-rwxrwxrwx 1 usertiendat usertiendat  96312 Dec 12 23:04 og_loader
+-rwxrwxrwx 1 usertiendat usertiendat 157966 Dec 12 20:03 og_loader.c
+-rwxrwxrwx 1 usertiendat usertiendat   7424 Dec 12 16:11 orthoguard_lan_rx.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  24640 Dec 12 23:04 orthoguard_lan_rx.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat  23120 Dec 12 16:11 orthoguard_tier1.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  80488 Dec 12 23:04 orthoguard_tier1.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat   8683 Dec 12 06:21 orthoguard_tier2.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  60368 Dec 12 23:04 orthoguard_tier2.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat  11068 Dec 12 16:12 vanilla_xdp.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat  36368 Dec 12 23:04 vanilla_xdp.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat    462 Dec 12 01:55 xdp_pass_noop.bpf.c
+-rwxrwxrwx 1 usertiendat usertiendat   4552 Dec 12 23:04 xdp_pass_noop.bpf.o
+   295 data_plane/common_defs.h
+   701 data_plane/og_common.h
+   271 data_plane/orthoguard_lan_rx.bpf.c
+   794 data_plane/orthoguard_tier1.bpf.c
+   329 data_plane/orthoguard_tier2.bpf.c
+   442 data_plane/vanilla_xdp.bpf.c
+    19 data_plane/xdp_pass_noop.bpf.c
+   563 data_plane/c_og_eval.c
+   349 data_plane/c_tree_eval.c
+  5592 data_plane/og_loader.c
+   271 data_plane/orthoguard_lan_rx.bpf.c
+   794 data_plane/orthoguard_tier1.bpf.c
+   329 data_plane/orthoguard_tier2.bpf.c
+   442 data_plane/vanilla_xdp.bpf.c
+    19 data_plane/xdp_pass_noop.bpf.c
+    57 Makefile
+ 11267 total
+=== veth csum probe (phase7b) ===
+200
+[setup] testbed ready
+=== veth checksum probe (tx/rx off applied by setup) ===
+--- ethtool -k og_vic:veth_vic (tx/rx) ---
+rx-checksumming: off
+tx-checksumming: off
+	tx-checksum-ipv4: off [fixed]
+	tx-checksum-ip-generic: off
+	tx-checksum-ipv6: off [fixed]
+	tx-checksum-fcoe-crc: off [fixed]
+	tx-checksum-sctp: off
+--- tcpdump -vv cksum lines (expect correct) ---
+    10.10.1.2.42954 > 10.10.2.2.http-alt: Flags [S], cksum 0xd4dd (correct), seq 1108529564, win 64240, options [mss 1460,sackOK,TS val 2761154937 ecr 0,nop,wscale 10], length 0
+    10.10.2.2.http-alt > 10.10.1.2.42954: Flags [S.], cksum 0x92e4 (correct), seq 2677231668, ack 1108529565, win 65160, options [mss 1460,sackOK,TS val 1987565584 ecr 2761154937,nop,wscale 10], length 0
+    10.10.1.2.42954 > 10.10.2.2.http-alt: Flags [.], cksum 0xbffd (correct), seq 1, ack 1, win 63, options [nop,nop,TS val 2761154937 ecr 1987565584], length 0
+    10.10.1.2.42954 > 10.10.2.2.http-alt: Flags [P.], cksum 0x0771 (correct), seq 1:94, ack 1, win 63, options [nop,nop,TS val 2761154937 ecr 1987565584], length 93: HTTP, length: 93
+    10.10.2.2.http-alt > 10.10.1.2.42954: Flags [.], cksum 0xbf9f (correct), seq 1, ack 94, win 64, options [nop,nop,TS val 1987565584 ecr 2761154937], length 0
+    10.10.2.2.http-alt > 10.10.1.2.42954: Flags [P.], cksum 0x5f88 (correct), seq 1:254, ack 94, win 64, options [nop,nop,TS val 1987565584 ecr 2761154937], length 253: HTTP, length: 253

@@ -1,6 +1,6 @@
 # OrthoGuard-XDP — Project Memory (canonical design & standing rules)
 
-> **Status: Phase 7A (v2 Wave 1 infrastructure) executed (Phases 0–6 + 7A receipts on disk); Phases 0–6 text below retained.** Phase 6 adds
+> **Status: Phase 7B (v2 Wave 2 dataplane) executed (Phases 0–6 + 7A + 7B receipts on disk).** Phase 6 adds
 > RQ4 systems benchmarks (5-path og-bench, L_eff 63.1-66.7ns, OG maps
 > 1624.2KB vs Vanilla 265.5KB, CPU-isolation idle/pinned/unpinned),
 > 6 receipt-driven publication figures, ACM artifact package
@@ -308,6 +308,7 @@ performance number states its environment (WSL2, VM, bare metal, NIC, driver).
   smoke test PASS; all numbers receipt-backed (see README master
   table). No further phases planned.
 - **Phase 7+ (pre-7A plan):** not planned; superseded by v2 Wave 1 (7A) below.
+- **Phase 7B (v2 Wave 2 data plane):** og_common v2 (40B dual-stack key, 18 disjoint EWMA/window features, 65K/16K maps, tiered actions + TTL quarantine, og_tb_refill/og_csum_replace2/RST helpers); new egress_tc (reversed-key reply accounting on same NIC); tier1 redesign (VLAN/IPv6, Layer-0 stateless SYN/unsol-ACK/UDP admission via subnet buckets + syn_cache, 32-pkt windows + EWMA + epoch fast-path cache/audit); tier2 normalized 3:1:1 consensus [-1000,1000] + fixed token bucket + tiered actions (teardown RST in-place/pass, soft-RL :8443, shadow); vanilla 12-visit depth fix; og_loader og-attach-host/og-detach-host + v2 knobs; setup tx/rx csum off (real checksums on veth) + og_mid rp_filter=0 (martian rand-source would never reach victim). Live verify ALL PASS (phase7b-dataplane-*): probe HARD->TEARDOWN slowloris .3810->.9375 (138 RST), RUDY .3810->1.0000 (63), SlowRead .0952->.9524 (246), slowloris RST cksums 138/138 valid (others stats-only); :8443 soft 225/rst0 (tcp SHADOW in test); floods 20/20 alive syn44872 ack22277 creates0; token 473 whole-window emitted (8 sampled buckets sum 377, all>0)/reserve0; cache hits41 audits2; verifier t1 175754 t2 6866 tc 1862. Deterministic TEST-oracle model only (Wave3 trains real). Multiple verify reruns during bring-up (model iterations); final receipt is the passing run. Receipts phase7b-{kernel-check,build-check,unit-parity-check,dataplane-verify,dataplane-summary,teardown-check}. Wave 3 (7C ML) not started.
 - **Phase 7A (v2 Wave 1, infrastructure only, zero .bpf.c changes):**
   ethtool gso/tso/gro off + MTU 1500 all 4 veths (was 64KiB super-
   frames); dual-stack ULA fd00:10:1::/64 + fd00:10:2::/64 (nodad,

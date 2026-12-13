@@ -1,22 +1,41 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * OrthoGuard-XDP Phase 2 tier-2 (slow path) XDP program.
+ * OrthoGuard-XDP Phase 7B v2 tier-2 (slow path) XDP program.
  *
  * Reached only by a bpf_tail_call from tier1. The 18-feature vector
  * and flow scalars arrive in the per-CPU tier2_scratchpad. Three
  * hardened experts (one node bank slice each, at most
  * OG_TIER2_MAX_DEPTH visits per expert) vote with integer leaf
- * scores; the flow-sticky expert carries the configured sticky
- * weight and the weighted score uses the same truncating signed
- * division as userspace (og_tier2_consensus). Suspect events are
- * emitted to suspect_ringbuf under a per-CPU token bucket with a
- * per-flow cooldown (Rule 6); the control plane drains the ring.
+ * scores in [-100, 100]; og_norm_consensus_v2 combines them into a
+ * normalized score in [-1000, 1000] (sticky weight
+ * cfg->sticky_weight, other weight cfg->other_weight) and the packet
+ * is an attack exactly when norm_score >=
+ * (__s32)cfg->tier2_vote_threshold. The same helper text is mirrored
+ * in c_og_eval.c (see the mapping documented there).
+ *
+ * Suspect events are emitted to suspect_ringbuf before any action
+ * is applied, under a per-flow cooldown and the per-CPU token
+ * bucket refilled by og_tb_refill (og_common.h); the control plane
+ * drains the ring. When the verdict is attack, tiered actions are
+ * then dispatched from cfg: shadow alert when not enforcing, the
+ * TLS-port action for TCP traffic to cfg->tls_shared_port_be, the
+ * TCP mitigation action for other TCP traffic, and hard drop for
+ * UDP. Actions are applied to the flow_table entry (see the
+ * dispatch at the end of orthoguard_tier2): hard drop and soft
+ * rate limiting set ever_flagged/action_taken/quarantine_until_ns,
+ * active teardown additionally rewrites the packet's TCP flags to
+ * RST via og_inject_tcp_rst_inplace (re-parsing the packet here),
+ * and soft rate limiting enforces the per-flow token bucket.
  *
  * Verifier discipline: the scratchpad pointer, config pointer,
- * every tree-node map lookup, and every suspect lookup are checked;
- * feature ids and child indices are range-checked before use; all
- * loops are compile-time bounded and unrolled; all arithmetic is
- * integer; stack use is a few scalars plus two 3-element arrays.
+ * every tree-node map lookup, and every suspect/flow lookup are
+ * checked; feature ids and child indices are range-checked before
+ * use; the teardown re-parse bounds-checks every header against
+ * data_end before dereference (Ethernet plus at most two VLAN tags
+ * at constant offsets, then IPv4 IHL or fixed IPv6, then the full
+ * 20-byte TCP header); all loops are compile-time bounded and
+ * unrolled; all arithmetic is integer; stack use stays well under
+ * the 512-byte limit.
  *
  * Honesty notes (project-memory Rules 3, 6 and 9): this program
  * runs only on ingress packets handed over by tier1, in generic SKB
@@ -26,7 +45,8 @@
  *
  * Map definitions below are byte-identical in type, size, key, and
  * value to the tier1 object so og_loader can reuse the pinned fds
- * (bpf_map__reuse_fd) instead of creating second instances.
+ * (bpf_map__reuse_fd) instead of creating second instances;
+ * flow_table uses OG_FLOW_TABLE_MAX to match tier1 (A2).
  */
 
 #include <linux/bpf.h>
@@ -34,6 +54,59 @@
 #include <bpf/bpf_endian.h>
 
 #include "og_common.h"
+
+#define OG_ETH_P_IP 0x0800
+#define OG_ETH_P_IPV6 0x86dd
+#define OG_ETH_P_8021Q 0x8100
+#define OG_ETH_P_8021AD 0x88a8
+#define OG_IPPROTO_TCP 6
+
+struct eth_hdr {
+	__u8 dst[6];
+	__u8 src[6];
+	__be16 proto;
+} __attribute__((packed));
+
+struct ipv4_hdr {
+	__u8 version_ihl;
+	__u8 tos;
+	__be16 tot_len;
+	__be16 id;
+	__be16 frag_off;
+	__u8 ttl;
+	__u8 protocol;
+	__be16 check;
+	__be32 saddr;
+	__be32 daddr;
+} __attribute__((packed));
+
+struct ipv6_hdr {
+	__u8 ver_tc_flow[4];
+	__be16 payload_len;
+	__u8 next_header;
+	__u8 hop_limit;
+	__be32 saddr[4];
+	__be32 daddr[4];
+} __attribute__((packed));
+
+struct tcp_hdr {
+	__be16 source;
+	__be16 dest;
+	__be32 seq;
+	__be32 ack_seq;
+	__u8 doff_res;
+	__u8 flags;
+	__be16 window;
+	__be16 check;
+	__be16 urg_ptr;
+} __attribute__((packed));
+
+struct {
+	__uint(type, BPF_MAP_TYPE_LRU_HASH);
+	__uint(max_entries, OG_FLOW_TABLE_MAX);
+	__type(key, struct og_flow_key);
+	__type(value, struct og_flow_state);
+} flow_table SEC(".maps");
 
 struct {
 	__uint(type, BPF_MAP_TYPE_ARRAY);
@@ -84,10 +157,80 @@ struct {
 
 char _license[] SEC("license") = "GPL";
 
+/*
+ * Normalized tier2 consensus (v2; identical logic mirrored in
+ * c_og_eval.c as og_norm_consensus_v2). Expert scores are in
+ * [-100, 100] from og_clamp_score. The sticky expert (sticky_id)
+ * carries cfg->sticky_weight and the other two carry
+ * cfg->other_weight; when both weights are 0 they default to
+ * 10 and 10. total = sw + 2*ow is then always > 0 (guarded).
+ *
+ *   weighted   = s[sticky]*sw + s[other1]*ow + s[other2]*ow
+ *   norm_score = ((__s64)weighted * 10) / total
+ *
+ * so norm_score is in [-1000, 1000]. A NULL cfg uses the 10/10
+ * default; NULL scores return 0. A sticky_id outside 0..2 leaves
+ * every expert at the other weight (as in the legacy
+ * og_tier2_consensus). The division is done as unsigned magnitude
+ * (total > 0) because the BPF backend has no portable signed
+ * division; for a positive divisor this is exactly the C
+ * truncating signed result of the formula above.
+ */
+static __always_inline __s32 og_norm_consensus_v2(const __s16 scores[3],
+						  __u32 sticky_id,
+						  const struct og_rt_config *cfg)
+{
+	__u32 sw = 10;
+	__u32 ow = 10;
+	__u64 total = 0;
+	__s64 weighted = 0;
+	__s64 scaled = 0;
+
+	if (!scores)
+		return 0;
+
+	if (cfg) {
+		sw = cfg->sticky_weight;
+		ow = cfg->other_weight;
+	}
+	if (sw == 0 && ow == 0) {
+		sw = 10;
+		ow = 10;
+	}
+
+	total = (__u64)sw + 2ULL * (__u64)ow;
+	if (total == 0)
+		return 0;
+
+	if (sticky_id == 0) {
+		weighted = (__s64)sw * (__s64)scores[0] +
+			   (__s64)ow * (__s64)scores[1] +
+			   (__s64)ow * (__s64)scores[2];
+	} else if (sticky_id == 1) {
+		weighted = (__s64)ow * (__s64)scores[0] +
+			   (__s64)sw * (__s64)scores[1] +
+			   (__s64)ow * (__s64)scores[2];
+	} else if (sticky_id == 2) {
+		weighted = (__s64)ow * (__s64)scores[0] +
+			   (__s64)ow * (__s64)scores[1] +
+			   (__s64)sw * (__s64)scores[2];
+	} else {
+		weighted = (__s64)ow * ((__s64)scores[0] +
+					(__s64)scores[1] +
+					(__s64)scores[2]);
+	}
+
+	scaled = weighted * 10;
+	if (scaled >= 0)
+		return (__s32)((__u64)scaled / total);
+	return -(__s32)((__u64)(-scaled) / total);
+}
+
 SEC("xdp")
 int orthoguard_tier2(struct xdp_md *ctx)
 {
-	(void)ctx; /* verdict comes from the scratchpad, not the packet */
+	/* ctx is used only by the ACTIVE_TEARDOWN re-parse below; the
+	 * verdict itself comes from the scratchpad. */
 	__u32 zero = 0;
 	struct og_tier2_ctx *scratch =
 		bpf_map_lookup_elem(&tier2_scratchpad, &zero);
@@ -102,17 +245,23 @@ int orthoguard_tier2(struct xdp_md *ctx)
 	__u64 now_ns;
 	__u64 last_ringbuf_ns;
 	__u32 cfg_enforce = 0;
-	__s32 sticky_weight_x10 = 20;
 	__s32 vote_threshold = 0;
 	__u32 ringbuf_enabled = 0;
 	__u32 ringbuf_rate = 300;
 	__u32 ringbuf_burst = 32;
 	__u64 ringbuf_cooldown_ns = 5000000000ULL;
+	__u32 tcp_mitigation_action = OG_ACT_HARD_DROP;
+	__u32 tls_port_action = OG_ACT_HARD_DROP;
+	__be16 tls_shared_port_be = 0;
+	__u32 soft_rl_pps = 0;
+	__u32 soft_rl_burst = 0;
+	__u64 quarantine_ttl_ns = 0;
 	__s16 scores[3];
 	__u8 clss[3];
-	__s32 weighted_score = 0;
+	__s32 norm_score = 0;
 	__u8 disagreement = 0;
 	__u8 is_attack = 0;
+	__u32 eff_action = OG_ACT_PASS;
 	int e;
 
 	if (!scratch)
@@ -141,12 +290,17 @@ int orthoguard_tier2(struct xdp_md *ctx)
 	cfg = bpf_map_lookup_elem(&og_config_map, &zero);
 	if (cfg) {
 		cfg_enforce = cfg->enforce_mode;
-		sticky_weight_x10 = (__s32)cfg->sticky_weight_x10;
 		vote_threshold = (__s32)cfg->tier2_vote_threshold;
 		ringbuf_enabled = cfg->ringbuf_enabled;
 		ringbuf_rate = cfg->ringbuf_rate_per_sec;
 		ringbuf_burst = cfg->ringbuf_burst;
 		ringbuf_cooldown_ns = cfg->ringbuf_cooldown_ns;
+		tcp_mitigation_action = cfg->tcp_mitigation_action;
+		tls_port_action = cfg->tls_port_action;
+		tls_shared_port_be = cfg->tls_shared_port_be;
+		soft_rl_pps = cfg->soft_rl_pps;
+		soft_rl_burst = cfg->soft_rl_burst;
+		quarantine_ttl_ns = cfg->quarantine_ttl_ns;
 	}
 
 	scores[0] = 0;
@@ -206,9 +360,9 @@ int orthoguard_tier2(struct xdp_md *ctx)
 		clss[e] = cls;
 	}
 
-	og_tier2_consensus(scores, clss, expert_id, sticky_weight_x10,
-			   &weighted_score, &disagreement);
-	is_attack = weighted_score >= vote_threshold ? 1 : 0;
+	norm_score = og_norm_consensus_v2(scores, expert_id, cfg);
+	is_attack = norm_score >= vote_threshold ? 1 : 0;
+	disagreement = (clss[0] != clss[1] || clss[1] != clss[2]) ? 1 : 0;
 
 	/* Suspect bookkeeping: statistics were already updated by
 	 * tier1 before the tail call. Latch flags use the same
@@ -252,26 +406,14 @@ int orthoguard_tier2(struct xdp_md *ctx)
 			if (!rl) {
 				emit = 0;
 			} else {
-				if (now_ns > rl->last_refill_ns) {
-					__u64 elapsed_ms =
-						(now_ns - rl->last_refill_ns) /
-						1000000ULL;
-					__u64 refill =
-						elapsed_ms *
-						(__u64)ringbuf_rate / 1000ULL;
-
-					if (refill > (__u64)ringbuf_burst) {
-						rl->tokens = ringbuf_burst;
-					} else {
-						__u64 nt = (__u64)rl->tokens +
-							   refill;
-
-						if (nt > (__u64)ringbuf_burst)
-							nt = (__u64)ringbuf_burst;
-						rl->tokens = (__u32)nt;
-					}
-					rl->last_refill_ns = now_ns;
-				}
+				/* og_tb_refill never sets last_refill_ns
+				 * to now when the refill is 0, so
+				 * sub-token elapsed time is preserved
+				 * (the old manual refill discarded it
+				 * by overwriting last_refill_ns). */
+				og_tb_refill(&rl->last_refill_ns,
+					     &rl->tokens, ringbuf_rate,
+					     ringbuf_burst, now_ns);
 
 				if (rl->tokens == 0) {
 					if (met)
@@ -317,13 +459,239 @@ int orthoguard_tier2(struct xdp_md *ctx)
 		}
 	}
 
-	if (is_attack && cfg_enforce == 1) {
+	/* Tiered action dispatch (v2). The ring-buffer alert above
+	 * has already been emitted subject to its bucket, so the
+	 * control plane sees every emitted attack regardless of the
+	 * action applied here. unique_flows_flagged accounting stays
+	 * in the suspect bookkeeping above; the flow_table mutations
+	 * below deliberately do not recount it. */
+	if (!is_attack) {
+		if (met)
+			met->tier2_pass++;
+		return XDP_PASS;
+	}
+
+	if (cfg_enforce == 0)
+		eff_action = (__u32)OG_ACT_SHADOW_ALERT;
+	else if (key.proto == OG_IPPROTO_TCP &&
+		 key.dst_port == tls_shared_port_be)
+		eff_action = tls_port_action;
+	else if (key.proto == OG_IPPROTO_TCP)
+		eff_action = tcp_mitigation_action;
+	else
+		eff_action = (__u32)OG_ACT_HARD_DROP;
+
+	if (eff_action == (__u32)OG_ACT_SHADOW_ALERT ||
+	    eff_action == (__u32)OG_ACT_PASS) {
+		/* Shadow mode (and a configured PASS action) passes;
+		 * the ring-buffer emit above is the only effect.
+		 * For attacked flows, latch action_taken=SHADOW on
+		 * the resident state (flow_table or suspect) so
+		 * tier1's quarantine path falls through to normal
+		 * evaluation instead of resolving action 0 to a
+		 * hard drop on subsequent packets. */
+		if (is_attack) {
+			struct og_flow_state *sflow =
+				bpf_map_lookup_elem(&flow_table, &key);
+
+			if (!sflow)
+				sflow = bpf_map_lookup_elem(&suspect_flow_map, &key);
+			if (sflow)
+				sflow->action_taken =
+				    (__u32)OG_ACT_SHADOW_ALERT;
+		}
+		if (met)
+			met->tier2_pass++;
+		return XDP_PASS;
+	}
+
+	if (eff_action == (__u32)OG_ACT_HARD_DROP) {
+		struct og_flow_state *flow =
+			bpf_map_lookup_elem(&flow_table, &key);
+
+		if (!flow)
+			flow = bpf_map_lookup_elem(&suspect_flow_map, &key);
+
+		if (flow) {
+			flow->ever_flagged = 1;
+			flow->action_taken = (__u32)OG_ACT_HARD_DROP;
+			flow->quarantine_until_ns =
+				now_ns + quarantine_ttl_ns;
+		}
 		if (met)
 			met->tier2_drop++;
 		return XDP_DROP;
 	}
 
+	if (eff_action == (__u32)OG_ACT_ACTIVE_TEARDOWN) {
+		void *data = (void *)(unsigned long)ctx->data;
+		void *data_end = (void *)(unsigned long)ctx->data_end;
+		struct og_flow_state *flow = NULL;
+		void *tcph = NULL;
+		__u8 parse_ok = 0;
+		__u32 l2_len = sizeof(struct eth_hdr);
+		__be16 ethertype = 0;
+
+		/* Constant-offset re-parse mirroring tier1 (A2):
+		 * Ethernet, at most two VLAN tags, then IPv4 IHL
+		 * or the fixed IPv6 header, then the full 20-byte
+		 * TCP header (the helper precondition). IPv6
+		 * extension headers are not walked: a non-TCP
+		 * next_header (including extension-header values)
+		 * fails the parse and takes the hard-drop fallback
+		 * below. A third VLAN tag likewise fails here. */
+		if ((void *)data + sizeof(struct eth_hdr) <= data_end) {
+			ethertype = ((struct eth_hdr *)data)->proto;
+			if (ethertype == bpf_htons(OG_ETH_P_8021Q) ||
+			    ethertype == bpf_htons(OG_ETH_P_8021AD)) {
+				if ((void *)data + 18 <= data_end) {
+					ethertype =
+						*(__be16 *)((void *)data + 16);
+					l2_len = 18;
+					if (ethertype ==
+						    bpf_htons(OG_ETH_P_8021Q) ||
+					    ethertype ==
+						    bpf_htons(OG_ETH_P_8021AD)) {
+						if ((void *)data + 22 <=
+						    data_end) {
+							ethertype =
+								*(__be16 *)((void *)data + 20);
+							l2_len = 22;
+						}
+					}
+				}
+			}
+			if (ethertype == bpf_htons(OG_ETH_P_IP)) {
+				if ((void *)data + l2_len +
+					    sizeof(struct ipv4_hdr) <=
+					    data_end) {
+					struct ipv4_hdr *iph =
+						(struct ipv4_hdr *)((void *)data +
+								    l2_len);
+					__u32 ihl = (__u32)(iph->version_ihl &
+							    0x0f) * 4;
+
+					if (iph->protocol == OG_IPPROTO_TCP &&
+					    ihl >= sizeof(struct ipv4_hdr) &&
+					    ihl <= 60U &&
+					    (void *)iph + ihl +
+						    sizeof(struct tcp_hdr) <=
+						    data_end) {
+						tcph = (void *)iph + ihl;
+						parse_ok = 1;
+					}
+				}
+			} else if (ethertype == bpf_htons(OG_ETH_P_IPV6)) {
+				if ((void *)data + l2_len +
+					    sizeof(struct ipv6_hdr) +
+					    sizeof(struct tcp_hdr) <=
+					    data_end) {
+					struct ipv6_hdr *iph6 =
+						(struct ipv6_hdr *)((void *)data +
+								    l2_len);
+
+					if (iph6->next_header ==
+					    OG_IPPROTO_TCP) {
+						tcph = (void *)iph6 +
+						       sizeof(struct ipv6_hdr);
+						parse_ok = 1;
+					}
+				}
+			}
+		}
+
+		if (!parse_ok) {
+			/* HARD_DROP fallback: unparseable or
+			 * non-TCP packet under ACTIVE_TEARDOWN. */
+			flow = bpf_map_lookup_elem(&flow_table, &key);
+			if (!flow)
+				flow = bpf_map_lookup_elem(&suspect_flow_map, &key);
+			if (flow) {
+				flow->ever_flagged = 1;
+				flow->action_taken =
+					(__u32)OG_ACT_HARD_DROP;
+				flow->quarantine_until_ns =
+					now_ns + quarantine_ttl_ns;
+			}
+			if (met)
+				met->tier2_drop++;
+			return XDP_DROP;
+		}
+
+		flow = bpf_map_lookup_elem(&flow_table, &key);
+		if (!flow)
+			flow = bpf_map_lookup_elem(&suspect_flow_map, &key);
+		if (!flow) {
+			if (met)
+				met->tier2_drop++;
+			return XDP_DROP;
+		}
+		flow->ever_flagged = 1;
+		flow->action_taken = (__u32)OG_ACT_ACTIVE_TEARDOWN;
+		flow->quarantine_until_ns = now_ns + quarantine_ttl_ns;
+		if (og_inject_tcp_rst_inplace(tcph, flow, cfg, met,
+					      now_ns)) {
+			/* RST written into this packet and passed
+			 * to the victim stack. The helper latches
+			 * teardown_rst_sent and action_taken and
+			 * counts active_teardown_rst_injected. */
+			if (met)
+				met->tier2_pass++;
+			return XDP_PASS;
+		}
+		/* RST already sent for this flow entry: drop. */
+		if (met)
+			met->tier2_drop++;
+		return XDP_DROP;
+	}
+
+	if (eff_action == (__u32)OG_ACT_SOFT_RATE_LIMIT) {
+		struct og_flow_state *flow =
+			bpf_map_lookup_elem(&flow_table, &key);
+
+		if (!flow)
+			flow = bpf_map_lookup_elem(&suspect_flow_map, &key);
+		__u32 tokens = 0;
+
+		if (!flow) {
+			/* Fail closed (documented): no flow entry
+			 * exists to hold the per-flow bucket. */
+			if (met)
+				met->tier2_drop++;
+			return XDP_DROP;
+		}
+		/* First packet of a fresh flow has tokens=0 and
+		 * last_ns=0, so this refill saturates to
+		 * soft_rl_burst (bucket starts effectively full).
+		 * soft_rl_pps is passed as-is; 0 disables refill
+		 * and leaves the bucket empty (drop). */
+		tokens = og_tb_refill(&flow->soft_rl_last_ns,
+				      &flow->soft_rl_tokens, soft_rl_pps,
+				      soft_rl_burst, now_ns);
+		/* The flow stays in soft-throttle mode until the
+		 * quarantine TTL: flag/action/expiry are set
+		 * unconditionally so tier1's quarantined soft
+		 * branch re-checks this same bucket per packet
+		 * (without re-evaluating) and passes or drops per
+		 * token. */
+		flow->ever_flagged = 1;
+		flow->action_taken = (__u32)OG_ACT_SOFT_RATE_LIMIT;
+		flow->quarantine_until_ns = now_ns + quarantine_ttl_ns;
+		if (tokens > 0) {
+			flow->soft_rl_tokens--;
+			if (met)
+				met->tier2_pass++;
+			return XDP_PASS;
+		}
+		if (met)
+			met->soft_rl_throttled++;
+		if (met)
+			met->tier2_drop++;
+		return XDP_DROP;
+	}
+
+	/* Unknown OG_ACT_* value from config: fail closed. */
 	if (met)
-		met->tier2_pass++;
-	return XDP_PASS;
+		met->tier2_drop++;
+	return XDP_DROP;
 }
