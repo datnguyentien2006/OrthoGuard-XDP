@@ -1,5 +1,5 @@
 OrthoGuard-XDP Phase 7D-2 teardown check (primary-run)
-Mon Dec 14 02:39:54 UTC 2026
+Mon Dec 14 10:24:32 UTC 2026
 [teardown] no lingering upload_sink/tls_c2_server processes before netns deletion
 [teardown] deleting netns og_att
 [teardown] deleting netns og_mid

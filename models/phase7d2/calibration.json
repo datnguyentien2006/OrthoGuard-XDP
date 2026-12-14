@@ -4,8 +4,8 @@
     "feasible_tier2": true,
     "min_pkts_to_eval": 4,
     "sticky_weight_x10": 30,
-    "tier1_p_atk": 0.97,
+    "tier1_p_atk": 0.99,
     "tier1_p_ben": 0.8,
-    "tier2_vote_threshold": 160
+    "tier2_vote_threshold": 210
   }
 }

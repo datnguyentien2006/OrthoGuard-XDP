@@ -5963,6 +5963,10 @@ static int og_cmd_og_set_config(int argc, char **argv)
 	fd = og_open_pinned(pin_dir, "og_config_map");
 	if (fd < 0)
 		return 1;
+	if (og_rt_config_check_size(fd) != 0) {
+		close(fd);
+		return 1;
+	}
 	if (bpf_map_lookup_elem(fd, &k, &cfg) != 0) {
 		fprintf(stderr, "og_loader: cannot read og_config_map: %s\n",
 			strerror(errno));

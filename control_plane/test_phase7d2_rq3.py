@@ -785,6 +785,38 @@ def _circuit_breaker_unit():
     clean_ok = bool(clean_res.get("tripped") is False
                     and rollback_calls2 == []
                     and int(len(clean_res.get("polls") or [])) >= 2)
+    _pure("err_rate_reset_trip_pure",
+          {"rst_per_sec": 1.0, "http_408_499": 0, "http_200": 17,
+           "http_5xx": 0, "err_rate": 1.0 / 17.0}, True, "ERROR RATE")
+    clock3 = _FakeClock()
+    fb_calls = []
+
+    def _fb_rollback(bank):
+        fb_calls.append(int(bank))
+        return {"bank": int(bank), "via": "og-set-config", "rc": 0}
+
+    def _bad_rollback(bank):
+        raise RuntimeError("flip-bank exploded")
+
+    forensic_err = _SeqForensic([
+        {"http_200_count": 0, "http_408_499_count": 0, "http_5xx_count": 0},
+        {"http_200_count": 17, "http_408_499_count": 0, "http_5xx_count": 0},
+        {"http_200_count": 34, "http_408_499_count": 0, "http_5xx_count": 0},
+    ])
+    breaker3 = cb.RuntimeCircuitBreaker(
+        pin_dir="/nonexistent/og_b5_fake_pin", iface="ogb5fake0",
+        safe_bank=0, candidate_bank=1,
+        stats_fn=_seq_stats([0, 1, 2, 3]),
+        forensic=forensic_err, health_fn=lambda: 1.0,
+        poll_s=1.0, burn_in_s=5.0, rollback_fn=_bad_rollback,
+        rollback_fallback_fn=_fb_rollback,
+        clock=clock3, sleep=clock3.sleep)
+    err_res = breaker3.run_burn_in(5.0)
+    err_ok = bool(err_res.get("tripped") is True
+                  and "ERROR RATE" in str(err_res.get("trip_reason"))
+                  and bool(err_res.get("rollback_verified"))
+                  and bool(err_res.get("rollback_fallback_used"))
+                  and fb_calls == [0])
     pure_ok = bool(all(bool(v.get("pass")) for v in pure.values()))
     return {"pure_evaluate": pure,
             "burn_in_trip": {
@@ -803,7 +835,14 @@ def _circuit_breaker_unit():
                 "rollback_calls": [int(v) for v in rollback_calls2],
                 "polls": int(len(clean_res.get("polls") or [])),
                 "pass": bool(clean_ok)},
-            "pass": bool(pure_ok and trip_ok and clean_ok)}
+            "err_rate_reset_trip": {
+                "tripped": bool(err_res.get("tripped")),
+                "trip_reason": str(err_res.get("trip_reason")),
+                "rollback_verified": bool(err_res.get("rollback_verified")),
+                "rollback_fallback_used": bool(err_res.get("rollback_fallback_used")),
+                "fallback_calls": [int(v) for v in fb_calls],
+                "pass": bool(err_ok)},
+            "pass": bool(pure_ok and trip_ok and clean_ok and err_ok)}
 
 
 def _affinity_unit():
@@ -899,6 +938,26 @@ def _affinity_unit():
                             and int(child_pid) > 0
                             and isinstance(child_aff, list)
                             and all(source_checks.values()))
+        def _run_affine(extra, outname):
+            cmd2 = (([str(taskset_path)] + list(extra)) if (extra and real_taskset) else []) + [sys.executable, str(LEARNER_PATH), "retrain", "--pool-csv", str(pool_csv), "--golden-csv", str(golden_csv), "--replay-csv", str(replay_csv), "--mode", "guarded", "--seed", "42", "--out-dir", str(tmpd / outname)]
+            try:
+                p2 = subprocess.run(cmd2, capture_output=True, text=True, timeout=600)
+                lines2 = [ln for ln in (p2.stdout or "").splitlines() if ln.strip()]
+                rep2 = json.loads(lines2[-1]) if lines2 else {}
+                return {"rc": int(p2.returncode), "child_cpu_affinity": rep2.get("child_cpu_affinity"), "child_pid": rep2.get("child_pid")}
+            except Exception as exc:
+                return {"error": "%s: %s" % (type(exc).__name__, exc)}
+        aff1215 = _run_affine(["-c", "12-15"], "out1215") if real_taskset else None
+        if aff1215 is not None:
+            aff1215["pass"] = bool(aff1215.get("child_cpu_affinity") == [12, 13, 14, 15])
+        aff_def = _run_affine([], "outdef")
+        if has_sched:
+            aff_def["pass"] = bool(aff_def.get("child_cpu_affinity") == sorted(os.sched_getaffinity(0)))
+        else:
+            aff_def["pass"] = bool(isinstance(aff_def.get("child_cpu_affinity"), list))
+        info["affinity_12_15"] = aff1215
+        info["affinity_default"] = aff_def
+        logic_ok = bool(logic_ok and (aff1215 is None or aff1215.get("pass")) and aff_def.get("pass"))
         info["pass"] = bool(logic_ok)
         return info
 

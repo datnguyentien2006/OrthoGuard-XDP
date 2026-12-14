@@ -1326,7 +1326,12 @@ def _wave1_capture_and_label():
                        "log_out": str(_phase7d2_log_path(
                            "wave1-ringbuf.out")),
                        "sampler_start_error": sampler_error}
+    # Drain nginx forensic lines for still-open slowread conns
+    # (408/499 emitted on timeout/client-close after attack end).
+    time.sleep(15.0)
     try:
+        tailer.poll()
+        time.sleep(2.0)
         tailer.poll()
     except Exception:
         pass
@@ -2341,7 +2346,7 @@ def main():
               "connected": int(connected), "survived": int(survived),
               "alive": [bool(v) for v in alive], "errors": errors[:50],
               "target": "%s:%d" % (args.target, int(args.port)),
-              "source_ip": args.source_ip, "path": "/api/small",
+              "source_ip": args.source_ip, "path": "/assets/medium",
               "duration_s": float(args.duration)}
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(result, fh, sort_keys=True)
@@ -2513,8 +2518,6 @@ def _exp7d2_d(promoted_info, wave0_cal):
             type(exc).__name__, exc)}
     ws = _as_dict(section.get("with_swaps"))
     survived = ws.get("keepalive_survived")
-    section["criterion_keepalive_ge_9"] = bool(
-        survived is not None and int(survived) >= 9)
     section["keepalive_survived"] = survived
     bs = _as_dict(section.get("baseline_no_swaps"))
     _bs_surv = bs.get("keepalive_survived")
@@ -2839,8 +2842,9 @@ def _finalize_summary(receipt, t_start):
     a = _as_dict(receipt.get("exp7d2_a"))
     w2 = _as_dict(a.get("wave2"))
     slow_probe = _as_dict(w2.get("slowread")).get("probe_success")
-    c2rst = _as_int(_as_dict(_as_dict(w2.get("https_c2")).get(
-        "dump_8443_rst_attributed")).get("attributed_rst_sum"), 0)
+    _c2raw = _as_dict(_as_dict(w2.get("https_c2")).get(
+        "dump_8443_rst_attributed")).get("attributed_rst_sum")
+    c2rst = _c2raw if isinstance(_c2raw, int) else None
     c = _as_dict(receipt.get("exp7d2_c"))
     d = _as_dict(receipt.get("exp7d2_d"))
     criteria = {
@@ -2860,7 +2864,8 @@ def _finalize_summary(receipt, t_start):
             "in_exit_gate": True},
         "expA_wave2_c2_8443_rst_eq_0": {
             "value": c2rst,
-            "pass": bool(c2rst is not None and int(c2rst) == 0),
+            "pass": bool(c2rst is not None and int(c2rst) == 0
+                         and "error" not in _as_dict(w2.get("https_c2"))),
             "in_exit_gate": True},
         "expC_breaker_trip_rollback_verified": {
             "value": bool(c.get("criterion_breaker_trip_rollback_verified")),

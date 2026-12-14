@@ -138,6 +138,7 @@ def _http_counts(mapping):
         return 0, 0, 0
     h200 = _metric_int(mapping, ("http_200_count", "http_200", "200",
                                  "ok_count", "success_count"))
+    # (499 split extracted separately by _http_499())
     h5xx = _metric_int(mapping, ("http_5xx_count", "http_5xx", "5xx",
                                  "http_500_count"))
     h408_499 = _metric_int(mapping, ("http_408_499_count", "http_408_499",
@@ -147,6 +148,13 @@ def _http_counts(mapping):
         h408_499 += _metric_int(mapping, ("http_408_count", "408"))
         h408_499 += _metric_int(mapping, ("http_499_count", "499"))
     return int(h200), int(h408_499), int(h5xx)
+
+
+def _http_499(mapping):
+    """Separate HTTP 499 count when the source provides it (else 0)."""
+    if not isinstance(mapping, dict):
+        return 0
+    return int(_metric_int(mapping, ("http_499_count", "http_499", "499")))
 
 
 def _parse_json_lastline(text):
@@ -197,7 +205,9 @@ def evaluate(window_metrics, rst_per_sec_threshold=_DEFAULT_RST_PER_SEC_THRESHOL
        drop accompanied by a verified surge (>= ``surge_min``
        408/499 outcomes) is attack-caused and does not trip.
     3. ``err_rate > err_rate_max`` -> BENIGN HTTP ERROR RATE, where
-       ``err_rate`` counts 5xx outcomes only (see module docstring).
+       ``err_rate`` (computed by check_once) counts 5xx + 499 +
+       benign-reset RSTs (rst_delta when no 408/499 surge) over all
+       HTTP outcomes; the pure fallback counts 5xx+499 only.
     """
     if isinstance(window_metrics, dict) and isinstance(
             window_metrics.get("metrics"), dict) and not any(
@@ -251,7 +261,7 @@ def evaluate(window_metrics, rst_per_sec_threshold=_DEFAULT_RST_PER_SEC_THRESHOL
                                  "http_error_rate", "http_5xx_rate"))
     err_rate = _as_float_or_none(err_raw)
     if err_rate is None:
-        err_rate = (float(h5xx) / float(total)) if total > 0 else 0.0
+        err_rate = (float(h5xx + _http_499(m)) / float(total)) if total > 0 else 0.0
 
     if rst_per_sec >= rst_threshold and h408_499 == 0:
         return True, (
@@ -266,7 +276,7 @@ def evaluate(window_metrics, rst_per_sec_threshold=_DEFAULT_RST_PER_SEC_THRESHOL
     if err_rate > err_threshold:
         return True, (
             "BENIGN HTTP ERROR RATE: err_rate=%g > err_rate_max %g "
-            "(http_5xx fraction of http outcomes)"
+            "(5xx+499+benign-reset fraction of http outcomes)"
             % (err_rate, err_threshold))
     return False, None
 
@@ -324,6 +334,7 @@ class RuntimeCircuitBreaker:
                  forensic=None, health_fn=None, poll_s=1.0,
                  burn_in_s=5.0, rst_per_sec_threshold=10,
                  probe_min=0.85, err_rate_max=0.05, rollback_fn=None,
+                 rollback_fallback_fn=None,
                  clock=time.monotonic, sleep=time.sleep):
         self.pin_dir = pin_dir
         self.iface = iface
@@ -343,6 +354,9 @@ class RuntimeCircuitBreaker:
         self.err_rate_max = _finite_float(err_rate_max, _DEFAULT_ERR_RATE_MAX)
         self.rollback_fn = (rollback_fn if rollback_fn is not None
                             else self._default_rollback_fn)
+        self.rollback_fallback_fn = (
+            rollback_fallback_fn if rollback_fallback_fn is not None
+            else self._default_fallback_rollback_fn)
         self.clock = clock if callable(clock) else time.monotonic
         self.sleep = sleep if callable(sleep) else time.sleep
         self._prev_rst = None
@@ -378,6 +392,19 @@ class RuntimeCircuitBreaker:
             [self.loader_path, "og-flip-bank", self.pin_dir,
              "--bank", str(bank)], timeout=30)
 
+    def _default_fallback_rollback_fn(self, bank):
+        # og-set-config prints no JSON on success: rc==0 plus a
+        # synthetic bank dict (verified by _rollback_verified).
+        argv = [self.loader_path, "og-set-config", self.pin_dir,
+                "--bank", str(bank)]
+        res = subprocess.run([str(a) for a in argv], capture_output=True,
+                             text=True, errors="replace", timeout=30)
+        if res.returncode != 0:
+            raise RuntimeError(
+                "loader %s rc=%s stderr=%s" % (" ".join(argv), res.returncode,
+                                               (res.stderr or "").strip()[-800:]))
+        return {"bank": int(bank), "via": "og-set-config", "rc": 0}
+
     def _ensure_forensic(self):
         if self.forensic is not None:
             return self.forensic
@@ -412,7 +439,7 @@ class RuntimeCircuitBreaker:
             raise TypeError("forensic window_deltas() must return a dict")
         h200, h408_499, h5xx = _http_counts(raw)
         return {"http_200": int(h200), "http_408_499": int(h408_499),
-                "http_5xx": int(h5xx)}
+                "http_5xx": int(h5xx), "http_499": int(_http_499(raw))}
 
     def _probe(self, forensic_delta):
         """(probe, error_or_None) for this poll window."""
@@ -498,10 +525,11 @@ class RuntimeCircuitBreaker:
                 rst_delta = int(max(0, int(rst_cur) - int(self._prev_rst)))
                 rst_per_sec = float(rst_delta) / float(dt_s)
 
-        forensic_delta = {"http_200": 0, "http_408_499": 0, "http_5xx": 0}
+        forensic_delta = {"http_200": 0, "http_408_499": 0,
+                          "http_5xx": 0, "http_499": 0}
         if (not is_first and forensic_cur is not None
                 and self._prev_forensic is not None):
-            for key in ("http_200", "http_408_499", "http_5xx"):
+            for key in ("http_200", "http_408_499", "http_5xx", "http_499"):
                 cur_v = int(forensic_cur.get(key, 0))
                 prev_v = int(self._prev_forensic.get(key, 0))
                 # A decrease means the tailer was reset/rotated since
@@ -523,13 +551,16 @@ class RuntimeCircuitBreaker:
 
         http_total = int(forensic_delta["http_200"]) + int(
             forensic_delta["http_408_499"]) + int(forensic_delta["http_5xx"])
-        err_rate = (float(forensic_delta["http_5xx"]) / float(http_total)
+        _benign_rst = int(rst_delta) if int(forensic_delta["http_408_499"]) == 0 else 0
+        _reset_est = max(int(forensic_delta.get("http_499", 0)), _benign_rst)
+        err_rate = ((float(forensic_delta["http_5xx"]) + float(_reset_est)) / float(http_total)
                     if http_total > 0 else 0.0)
         metrics = {
             "rst_per_sec": float(rst_per_sec),
             "http_408_499": int(forensic_delta["http_408_499"]),
             "http_200": int(forensic_delta["http_200"]),
             "http_5xx": int(forensic_delta["http_5xx"]),
+            "http_499": int(forensic_delta.get("http_499", 0)),
             "err_rate": float(err_rate),
             "probe": probe,
             "rst_delta": int(rst_delta),
@@ -598,19 +629,35 @@ class RuntimeCircuitBreaker:
             if decision.get("trip"):
                 t0 = time.perf_counter()
                 rollback_error = None
+                rollback_fallback_used = False
                 try:
                     rollback_result = self.rollback_fn(self.safe_bank)
                 except Exception as exc:
                     rollback_error = "%s: %s" % (type(exc).__name__, exc)
                     rollback_result = {"error": rollback_error}
+                _verified = _rollback_verified(rollback_result, self.safe_bank)
+                if not _verified:
+                    try:
+                        _fb_result = self.rollback_fallback_fn(self.safe_bank)
+                        rollback_fallback_used = True
+                        if _rollback_verified(_fb_result, self.safe_bank):
+                            rollback_result = _fb_result
+                            _verified = True
+                        elif rollback_error is None:
+                            rollback_error = "primary rollback unverified"
+                    except Exception as exc:
+                        rollback_fallback_used = True
+                        if rollback_error is None:
+                            rollback_error = "fallback: %s: %s" % (type(exc).__name__, exc)
                 flip_us = float(time.perf_counter() - t0) * 1000000.0
                 return {
                     "tripped": True,
                     "trip_reason": decision.get("reason"),
                     "trip_detected_ms": float(elapsed) * 1000.0,
                     "rollback_flip_us": float(flip_us),
-                    "rollback_verified": bool(
-                        _rollback_verified(rollback_result, self.safe_bank)),
+                    "rollback_verified": bool(_verified),
+                    "rollback_fallback_used": bool(rollback_fallback_used),
+                    "rollback_primary_error": rollback_error,
                     "rollback_result": rollback_result,
                     "polls": polls,
                 }
