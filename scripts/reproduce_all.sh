@@ -1,22 +1,21 @@
 #!/usr/bin/env bash
-# OrthoGuard-XDP -- reproduction driver (Phase 6 artifact packaging).
+# OrthoGuard-XDP -- reproduction driver (Phase 7E artifact, v2).
 #
 # Usage:
 #   bash scripts/reproduce_all.sh [--smoke|--full]
 #
 #   (no flag) / --smoke : fast path. Builds the data plane, runs the
-#       Phase 5 continual-learning and Phase 4.5B trainer unit tests,
-#       regenerates the paper figures from the receipts under
-#       docs/receipts/, and verifies all 12 figure files
-#       (fig{1..6}_*.{pdf,png}) exist and are non-empty.
-#       Prints SMOKE_PASS on success.
-#   --full : --smoke steps, then fetches the real PCAPs, then runs the
-#       live suites in order: experiments/run_phase5_pcap_track.py,
-#       experiments/run_phase6_rq4.py, experiments/run_phase5_rq3.py.
-#       The live steps require root (they create and tear down the
-#       og_att/og_mid/og_vic NetNS testbed themselves and attach XDP
-#       in og_mid) and are long-running; see ARTIFACT.md for expected
-#       durations. Prints FULL_DONE and the receipt paths on success.
+#       Phase 7C/7D-1/7D-2 unit tests, regenerates the seven v2 paper
+#       figures from the receipts under docs/receipts/, and verifies
+#       all 14 figure files (fig{1..7}_*.{pdf,png}) exist and are
+#       non-empty. Prints SMOKE_PASS on success.
+#   --full : --smoke steps, then a PCAP provenance check (sha256sum
+#       over each corpus file present under datasets/real_pcaps/;
+#       absent files are recorded as SKIP, not failed), then the
+#       cross-layer audit (scripts/cross_layer_audit.py; must pass
+#       after the docs/figures are final), then a printed note on
+#       rerunning the live Phase 7E RQ4 suite manually. Prints
+#       FULL_DONE on success. Root is required for --full.
 #
 # Failure handling: set -u only (no global -e). Every step checks its
 # return code explicitly and exits 1 with a FAIL line on failure.
@@ -26,7 +25,8 @@
 #
 # Environment scope (Rule 9): the recorded results come from WSL2
 # with generic/SKB XDP on veth; no native-XDP or line-rate claim is
-# made by this driver or by ARTIFACT.md.
+# made by this driver or by ARTIFACT.md. See ARTIFACT.md sections 5-7
+# for the matching manual steps and the live-suite commands.
 
 set -u
 
@@ -48,7 +48,7 @@ case "${1:-}" in
     -h|--help)
         echo "Usage: bash scripts/reproduce_all.sh [--smoke|--full]"
         echo "  (no flag) or --smoke : build + unit tests + figure regeneration + figure check"
-        echo "  --full               : smoke steps + PCAP fetch + live PCAP/RQ4/RQ3 suites (root required, long-running)"
+        echo "  --full               : smoke steps + PCAP sha256 provenance + cross-layer audit + RQ4 rerun note (root required)"
         exit 0
         ;;
     *)
@@ -64,7 +64,7 @@ cd "$REPO_ROOT" || { echo "FAIL: cannot cd to repo root: $REPO_ROOT" >&2; exit 1
 echo "[reproduce] repo root: $REPO_ROOT"
 echo "[reproduce] mode: $MODE"
 
-# Project venv python when present (the recorded developer venv);
+# Project venv python when executable (the recorded developer venv);
 # otherwise fall back to python3 from PATH.
 PYTHON_BIN="python3"
 if [ -x "/home/usertiendat/.venvs/orthoguard/bin/python" ]; then
@@ -88,37 +88,44 @@ run_smoke() {
     _rc=$?
     [ "$_rc" -eq 0 ] || fail "make all failed rc=$_rc"
 
-    echo "== smoke: unit tests (test_phase5_continual --mode unit) =="
-    "$PYTHON_BIN" control_plane/test_phase5_continual.py --mode unit
+    echo "== smoke: unit tests (test_phase7c_trainer --mode unit) =="
+    "$PYTHON_BIN" control_plane/test_phase7c_trainer.py --mode unit
     _rc=$?
-    [ "$_rc" -eq 0 ] || fail "test_phase5_continual.py --mode unit failed rc=$_rc"
+    [ "$_rc" -eq 0 ] || fail "test_phase7c_trainer.py --mode unit failed rc=$_rc"
 
-    echo "== smoke: unit tests (test_phase45b_trainer --mode unit) =="
-    "$PYTHON_BIN" control_plane/test_phase45b_trainer.py --mode unit
+    echo "== smoke: unit tests (test_phase7d1_align --mode unit) =="
+    "$PYTHON_BIN" control_plane/test_phase7d1_align.py --mode unit
     _rc=$?
-    [ "$_rc" -eq 0 ] || fail "test_phase45b_trainer.py --mode unit failed rc=$_rc"
+    [ "$_rc" -eq 0 ] || fail "test_phase7d1_align.py --mode unit failed rc=$_rc"
+
+    echo "== smoke: unit tests (test_phase7d2_rq3 --mode unit) =="
+    "$PYTHON_BIN" control_plane/test_phase7d2_rq3.py --mode unit
+    _rc=$?
+    [ "$_rc" -eq 0 ] || fail "test_phase7d2_rq3.py --mode unit failed rc=$_rc"
 
     echo "== smoke: regenerate paper figures =="
     "$PYTHON_BIN" paper/generate_figures.py
     _rc=$?
     [ "$_rc" -eq 0 ] || fail "paper/generate_figures.py failed rc=$_rc"
 
-    echo "== smoke: verify 12 figure files exist and are non-empty =="
+    echo "== smoke: verify 14 figure files exist and are non-empty =="
     _checked=0
     _missing=0
     for _fig in \
-        "paper/figures/fig1_architecture.pdf" \
-        "paper/figures/fig1_architecture.png" \
-        "paper/figures/fig2_bench_offload.pdf" \
-        "paper/figures/fig2_bench_offload.png" \
-        "paper/figures/fig3_pcap_compound_cms.pdf" \
-        "paper/figures/fig3_pcap_compound_cms.png" \
-        "paper/figures/fig4_wave_adaptation.pdf" \
-        "paper/figures/fig4_wave_adaptation.png" \
-        "paper/figures/fig5_poison_eta.pdf" \
-        "paper/figures/fig5_poison_eta.png" \
-        "paper/figures/fig6_hotswap_cpu.pdf" \
-        "paper/figures/fig6_hotswap_cpu.png"
+        "paper/figures/fig1_v2_architecture.pdf" \
+        "paper/figures/fig1_v2_architecture.png" \
+        "paper/figures/fig2_rq1_real_pcap.pdf" \
+        "paper/figures/fig2_rq1_real_pcap.png" \
+        "paper/figures/fig3_active_teardown_and_flood.pdf" \
+        "paper/figures/fig3_active_teardown_and_flood.png" \
+        "paper/figures/fig4_whitebox_eot_and_modern_benign.pdf" \
+        "paper/figures/fig4_whitebox_eot_and_modern_benign.png" \
+        "paper/figures/fig5_rq3_zero_day_and_circuit_breaker.pdf" \
+        "paper/figures/fig5_rq3_zero_day_and_circuit_breaker.png" \
+        "paper/figures/fig6_rq3_poisoning_and_hotswap.pdf" \
+        "paper/figures/fig6_rq3_poisoning_and_hotswap.png" \
+        "paper/figures/fig7_rq4_kernel_and_isolation.pdf" \
+        "paper/figures/fig7_rq4_kernel_and_isolation.png"
     do
         _checked=$((_checked + 1))
         if [ ! -s "$_fig" ]; then
@@ -127,53 +134,63 @@ run_smoke() {
         fi
     done
     [ "$_missing" -eq 0 ] || fail "figure verification failed: $_missing of $_checked files missing/empty"
-    echo "[smoke] verified $_checked/12 figure files present and non-empty"
+    echo "[smoke] verified $_checked/14 figure files present and non-empty"
     echo "SMOKE_PASS"
 }
 
 run_smoke
 
 if [ "$MODE" = "full" ]; then
-    echo "== full: fetch real PCAPs (scripts/fetch_real_pcaps.sh) =="
-    bash scripts/fetch_real_pcaps.sh
-    _rc=$?
-    [ "$_rc" -eq 0 ] || fail "fetch_real_pcaps.sh failed rc=$_rc"
-
-    # The remaining steps are live NetNS/XDP runs; each experiment
-    # orchestrator sets up and tears down its own testbed, so they
-    # must be invoked as root.
+    # Full-mode steps are root-gated by design (see ARTIFACT.md sec. 5.2).
     if [ "$(id -u)" -ne 0 ]; then
-        echo "FAIL: --full live steps (experiments/run_phase5_pcap_track.py, experiments/run_phase6_rq4.py, experiments/run_phase5_rq3.py) require root (id -u != 0)." >&2
+        echo "FAIL: --full requires root (id -u != 0)." >&2
         echo "FAIL: re-run as root, e.g.: wsl -d Ubuntu-24.04 -u root -- bash -lc 'cd /mnt/c/OrthoGuard-XDP && bash scripts/reproduce_all.sh --full'" >&2
         exit 1
     fi
 
-    echo "== full: Phase 5B PCAP track (expected duration ~10 minutes) =="
-    "$PYTHON_BIN" experiments/run_phase5_pcap_track.py
-    _rc=$?
-    [ "$_rc" -eq 0 ] || fail "run_phase5_pcap_track.py failed rc=$_rc"
+    echo "== full: PCAP provenance (sha256sum over present corpus files) =="
+    command -v sha256sum >/dev/null 2>&1 || fail "sha256sum not found on PATH (coreutils required)"
+    _present=0
+    _absent=0
+    for _pcap in \
+        "datasets/real_pcaps/ctu13_scen2_neris_20110811.pcap" \
+        "datasets/real_pcaps/ctu13_scen3_rbot_20110812.pcap" \
+        "datasets/real_pcaps/real_benign_ctu_normal.pcap" \
+        "datasets/real_pcaps/real_benign_smallflows.pcap" \
+        "datasets/real_pcaps/real_malware_ctu_botnet.pcap" \
+        "datasets/real_pcaps/real_malware_ctu_tcp.pcap"
+    do
+        if [ -f "$_pcap" ]; then
+            sha256sum "$_pcap"
+            _rc=$?
+            [ "$_rc" -eq 0 ] || fail "sha256sum failed rc=$_rc for $_pcap"
+            _present=$((_present + 1))
+        else
+            echo "[full] SKIP (absent, recorded not failed): $_pcap"
+            _absent=$((_absent + 1))
+        fi
+    done
+    echo "[full] PCAP provenance recorded: $_present present, $_absent absent (compare digests with ARTIFACT.md sec. 4)"
 
-    echo "== full: Phase 6 RQ4 (bench, effective latency, memory, CPU isolation) =="
-    "$PYTHON_BIN" experiments/run_phase6_rq4.py
+    echo "== full: cross-layer audit (expected pass after docs/figures final) =="
+    "$PYTHON_BIN" scripts/cross_layer_audit.py
     _rc=$?
-    [ "$_rc" -eq 0 ] || fail "run_phase6_rq4.py failed rc=$_rc"
+    [ "$_rc" -eq 0 ] || fail "cross_layer_audit.py failed rc=$_rc (expected pass after docs/figures final)"
 
-    echo "WARNING: run_phase5_rq3.py is the long step (expected duration ~1-2 hours including the Exp5B sweeps on the reference WSL2 machine). Let it run to completion; it tears down its testbed itself."
-    echo "== full: Phase 5B RQ3 suite (Wave0/1/2, Exp5A/5B/5C; long-running) =="
-    "$PYTHON_BIN" experiments/run_phase5_rq3.py
-    _rc=$?
-    [ "$_rc" -eq 0 ] || fail "run_phase5_rq3.py failed rc=$_rc"
+    echo "NOTE: --full does not rerun the live Phase 7E RQ4 suite, because a rerun overwrites the final receipts."
+    echo "NOTE: to rerun RQ4 live (root, testbed already up), run exactly:"
+    echo "  \"$PYTHON_BIN\" experiments/run_phase7e_rq4.py"
+    echo "NOTE: that writes docs/receipts/phase7e-rq4-eval.json and docs/receipts/phase7e-rq4-summary.txt;"
+    echo "NOTE: afterwards re-run 'bash scripts/reproduce_all.sh --smoke' and then '--full' so figures/docs are rechecked."
 
     echo "FULL_DONE"
-    echo "[full] receipts written by the live suites:"
-    echo "  docs/receipts/phase5b-pcap-track.json"
-    echo "  docs/receipts/phase5b-pcap-summary.txt"
-    echo "  docs/receipts/phase6-rq4-eval.json"
-    echo "  docs/receipts/phase6-rq4-summary.txt"
-    echo "  docs/receipts/phase5b-rq3-eval.json"
-    echo "  docs/receipts/phase5b-rq3-summary.txt"
-    echo "[full] PCAP provenance manifests (refreshed by scripts/fetch_real_pcaps.sh):"
-    echo "  docs/receipts/phase4.5a-pcap-manifest.json"
-    echo "  docs/receipts/phase4.5b-pcap-manifest.json"
-    echo "[full] note: re-run 'bash scripts/reproduce_all.sh --smoke' (or paper/generate_figures.py) to refresh the figures from the new receipts."
+    echo "[full] receipts referenced by this mode:"
+    echo "  docs/receipts/phase7d1-pcap-rq1.json"
+    echo "  docs/receipts/phase7d1-live-align.json"
+    echo "  docs/receipts/phase7d2-rq3-eval.json"
+    echo "  docs/receipts/phase7e-rq4-eval.json"
+    echo "  docs/receipts/phase7e-figures-manifest.txt"
+    echo "  docs/receipts/phase7e-cross-layer-audit.json"
+    echo "  docs/receipts/phase7e-cross-layer-audit.txt"
+    echo "[full] note: re-run 'bash scripts/reproduce_all.sh --smoke' (or paper/generate_figures.py) to refresh the figures from the receipts."
 fi

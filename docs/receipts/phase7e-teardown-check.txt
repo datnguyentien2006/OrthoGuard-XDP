@@ -1,0 +1,16 @@
+OrthoGuard-XDP Phase 7E teardown check (primary-run)
+Mon Dec 14 10:59:20 UTC 2026
+[teardown] no lingering upload_sink/tls_c2_server processes before netns deletion
+[teardown] deleting netns og_att
+[teardown] deleting netns og_mid
+[teardown] deleting netns og_vic
+[teardown] remaining og netns count: 0
+[teardown] /sys/fs/bpf/og_phase1 absent
+[teardown] /tmp/og_testbed removed
+[teardown] lingering upload_sink/tls_c2_server count: 0
+--- ip netns list ---
+(empty above = 0 og netns)
+--- pins ---
+ls: cannot access '/sys/fs/bpf/og_host': No such file or directory
+--- backends ---
+none lingering

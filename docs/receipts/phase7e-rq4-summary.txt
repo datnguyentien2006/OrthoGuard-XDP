@@ -1,0 +1,62 @@
+OrthoGuard-XDP Phase 7E RQ4 summary
+phase = phase7e-rq4
+status = success
+exit_code = 0
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  cpu_count = 16 affinity = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] python = /home/usertiendat/.venvs/orthoguard/bin/python
+  loader_exists = True
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.
+
+== A. Kernel bench (trials=5 repeats=100000) ==
+  promoted_models = models/phase7d2_promoted
+  noop kernel_median_ns=11.0 kernel_iqr_ns=1.0 wall_median_ns=727.0 rcs=[0, 0, 0, 0, 0]
+  vanilla kernel_median_ns=369.0 kernel_iqr_ns=176.0 wall_median_ns=2595.0 rcs=[0, 0, 0, 0, 0]
+  advtrain kernel_median_ns=271.0 kernel_iqr_ns=298.0 wall_median_ns=2338.0 rcs=[0, 0, 0, 0, 0]
+  og_fast kernel_median_ns=475.0 kernel_iqr_ns=370.0 wall_median_ns=847.0 rcs=[0, 0, 0, 0, 0] seed_row_found=True tier2_execs_median=99906.0
+  og_slow kernel_median_ns=361.0 kernel_iqr_ns=47.0 wall_median_ns=640.0 rcs=[0, 0, 0, 0, 0] seed_row_found=False tier2_execs_median=99998.0
+  egress_tc_bench supported=True verifier=1862 attempts=2
+  L_fast_ns=475.0 L_slow_ns=361.0
+  L_eff[http2] r=0.4135 L_eff_ns=408.139
+  L_eff[pcap_evaluated] r=0.2595 L_eff_ns=390.58299999999997
+  L_eff[mixed_normal] r=0.0192 L_eff_ns=363.1888
+== Verifier (all_five_present=True) ==
+  tier1 verifier_processed_insns=176683 nr_prog_insns=2947 source=og-attach-host (this run)
+  tier2 verifier_processed_insns=7104 nr_prog_insns=1693 source=og-attach-host (this run)
+  egress_tc verifier_processed_insns=1862 nr_prog_insns=307 source=og-attach-host (this run)
+  vanilla verifier_processed_insns=18502 nr_prog_insns=908 source=og-attach-vanilla-host (this run)
+  noop verifier_processed_insns=2 nr_prog_insns=2 source=legacy bench noop trials (this run)
+== B. Memory audit ==
+  percpu_cpus_used=16 og_total_bytes=41929172 (39.987 MB) vanilla_total_bytes=29375308 (28.014 MB) unpriced_og=[] unpriced_vanilla=[]
+  program vanilla total_bytes=29375308 total_kb=28686.82421875 maps=['flow_table', 'og_config_map', 'og_metrics_map', 'vanilla_nodes', 'egress_reply_map']
+  program og_union_deduped total_bytes=41929172 total_kb=40946.45703125 maps=['flow_table', 'suspect_flow_map', 'lan_reply_map', 'egress_reply_map', 'syn_cache_map', 'subnet_rl_map', 'admission_cms', 'tier1_nodes', 'tier2_nodes', 'tier2_scratchpad', 'prog_array', 'og_config_map', 'og_metrics_map', 'ringbuf_rl_map', 'suspect_ringbuf']
+  note: excluded: totals are entries*(key+value) payload only; kernel LRU hash bookkeeping is not counted
+== C. CPU isolation (12s/condition) ==
+  idle req/s=78.08333333333333 completion=0.981151832460733 median_ms=0.3624229999985573 p95_ms=207.41104200000393 cp_iterations=0 cp_wall_ms=0.0 peak_rss_mb=- affinity=- drops_delta=0 tier2_drop_delta=0
+  pinned req/s=27.25 completion=0.9478260869565217 median_ms=3.4813249999956497 p95_ms=238.58645900000397 cp_iterations=14 cp_wall_ms=4793.133241000035 peak_rss_mb=37.97265625 affinity=[12, 13, 14, 15] drops_delta=0 tier2_drop_delta=0
+  unpinned req/s=41.416666666666664 completion=0.9669260700389105 median_ms=0.524398000010251 p95_ms=215.5773019999998 cp_iterations=16 cp_wall_ms=4552.8548399999945 peak_rss_mb=37.8984375 affinity=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] drops_delta=0 tier2_drop_delta=0
+== Cleanup ==
+  pins_gone=True pin_entries=[]
+== Criteria ==
+  bench_paths_recorded = True
+  bench_kernel_medians_present = True
+  og_fast_seed_row_found_recorded = True
+  og_fast_tier2_execs_recorded = True
+  og_slow_tier2_execs_recorded = True
+  effective_latency_regimes_recorded = True
+  verifier_all5_present = True
+  memory_totals_recorded = True
+  cpu_conditions_recorded = True
+  cpu_idle_no_cp = True
+  cpu_pinned_iterations_positive = True
+  cpu_unpinned_iterations_positive = True
+  cpu_pinned_affinity_recorded = True
+  cpu_unpinned_affinity_recorded = True
+  cpu_pinned_affinity_ok = True
+  cpu_unpinned_affinity_ok = True
+  egress_tc_bench_attempt_recorded = True
+  cleanup_pins_gone = True
+  criteria_method = exit 0 iff all sections recorded + all required criteria fields present + cleanup pins gone + no fatal error (brief T1); status=success additionally requires every criterion True, else complete_with_recorded_failures
+  receipts = /mnt/c/OrthoGuard-XDP/docs/receipts/phase7e-rq4-eval.json ; /mnt/c/OrthoGuard-XDP/docs/receipts/phase7e-rq4-summary.txt
+  logs = /tmp/og_testbed/phase7e_*.log

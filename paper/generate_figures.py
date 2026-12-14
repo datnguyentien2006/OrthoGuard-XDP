@@ -1,89 +1,95 @@
-"""OrthoGuard-XDP Phase 6 paper figures (generate_figures.py).
+"""OrthoGuard-XDP Phase 7E (v2) paper figures (generate_figures.py).
 
 Run (from the repository root, with the project venv python):
 
-    <venv-python> paper/generate_figures.py
+    /home/usertiendat/.venvs/orthoguard/bin/python paper/generate_figures.py
 
-Outputs: paper/figures/fig{1..6}_*.{pdf,png} (PNG at dpi=300).  The caller
-(primary agent) saves stdout to docs/receipts/phase6-figures-manifest.txt;
-this script itself writes only the figure files and prints one provenance
-line per figure ("FIGx <- receipt files read").
+The primary agent cleans ``paper/figures/`` before running this script.
+Outputs are exactly the seven v2 stems below, each as PDF + PNG at
+dpi=300, in ``paper/figures/``::
 
-Anti-paperware discipline: every plotted number is loaded dynamically from
-docs/receipts/*.json at runtime.  The only literals in this file are axis /
-label constants and the FIG1 architecture-diagram labels.  No metric value
-(F1, ASR, latency, offload, ...) is hardcoded; if a required receipt or key
-is missing the script raises FileNotFoundError / KeyError listing the
-expected paths (the primary agent runs Phase 6 RQ4 before figures).
+    fig1_v2_architecture
+    fig2_rq1_real_pcap
+    fig3_active_teardown_and_flood
+    fig4_whitebox_eot_and_modern_benign
+    fig5_rq3_zero_day_and_circuit_breaker
+    fig6_rq3_poisoning_and_hotswap
+    fig7_rq4_kernel_and_isolation
 
-Expected receipt schemas
-------------------------
-Phase 6 RQ4 (docs/receipts/phase6-rq4-eval.json; may be written by a parallel
-worker -- lookup is therefore coded defensively with alternate spellings):
+No other figure files are written.  In addition this script writes
+``docs/receipts/phase7e-figures-manifest.txt`` (one LF-terminated line
+per figure: provenance sources plus the on-disk byte sizes of the PDF
+and PNG just written) and prints one provenance line per figure to
+stdout in the existing style (``FIGn <- receipt.json,...``).
 
-    bench: {noop, vanilla, advtrain, og_fast, og_slow:
-              {kernel_median_ns, kernel_iqr_ns, ...}}
-    effective_latency: {<regime>: {effective_median_ns, effective_iqr_ns?,
-                                   offload?}}   # a "clean"/"live_clean" regime
-                                                 # is preferred for FIG2(a).
-        If no direct effective value is present, the cascaded effective
-        latency is computed as offload*L_fast + (1-offload)*L_slow, with
-        L_fast / L_slow from bench.og_fast / bench.og_slow and the offload
-        read from RQ4 fields (offload.live_clean,
-        regimes.live_clean.offload_fraction, ...).  As a last resort the
-        live-clean offload is read from phase5b-rq3 wave0.eval.clean.offload.
-    cpu_isolation: {idle, pinned, unpinned:
-                     {p95_ms, req_per_s, affinity}}
+Anti-paperware discipline (preserved from the Phase 7D1 QA pattern):
+every plotted number is loaded dynamically from ``docs/receipts/*.json``
+at runtime through the strict ``_get`` / ``_find`` / ``_num`` helpers
+with the ``_RAISE`` sentinel.  A missing required receipt or key raises
+``FileNotFoundError`` / ``KeyError`` listing the expected path; nothing
+silently defaults to 0.  The only literals in this file are axis and
+layout constants, labels, colours and the FIG1 diagram text.  No metric
+value is hardcoded.
 
-Existing receipts (key paths verified against the files on disk):
+Receipt key paths used (verified against the files on disk; each value
+is read through its single explicit path):
 
-    phase5b-rq3-eval.json
-        wave0.eval.clean.offload, wave0.eval.chaos_gilbert.offload
-        exp5a.wave1_enforcing.{rudy_B,slowread_X,feedback_tls}.detection_latched
-        exp5a.wave1_enforcing.rudy_B.probe_success
-        exp5a.wave2.{exact_rudy,exact_slowread,exact_feedback,
-                     near_variant_feedback,historical_slowheaders}
-            .detection_latched (+ .probe_success for exact_rudy)
-        exp5a.adaptation.{telemetry_ms_total,retrain_ms,canary_ms,
-                           shadow_write_ms,atomic_flip_us}
-        exp5b.poison_sweep.{config.fractions, table.<frac>.<mode>.
-            {wave10_golden_normal_fpr, accepts, rollbacks},
-            breaking_point_guarded_fraction, breaking_point_unguarded_fraction}
-        exp5b.eta_sweep.{config.etas, table.<eta>.<mode>.
-            {wave10_golden_normal_fpr, accepts, rollbacks},
-            breaking_point_guarded_eta, breaking_point_unguarded_eta}
-        exp5c.comparison.{baseline_no_swaps,with_swaps}.
-            {completion_rate, p95_ms, keepalive_survived,
-             keepalive_connected, swaps}
-    phase5b-pcap-track.json
-        metrics.{vanilla,advtrain,og_unidir}.flow_grouped.
-            {precision, recall, f1, mcc}
-        metrics.og_unidir.offload.offload   (fraction; vanilla/advtrain have
-            no offload field in this receipt -> plotted as n/a, not zero)
-    phase4b-rq2-eval.json
-        exp4b3.{vanilla,advtrain,og_bidir}.dump_detection_rate
-        exp4b3.{...}.stats_delta.flow_creates
-    phase4.5a-verify.json
-        test2_cms_rotation.run_a.stats_delta.admission_syn_filtered
-            (no rotation)
-        test2_cms_rotation.run_b.stats_delta.admission_syn_filtered
-            (rotating)
+    phase7d1-pcap-rq1.json
+        primary_metrics.models.<model>.metrics.{recall,f1,fpr}
+        primary_metrics.models.<og>.tier1_offload.offload_all
+        primary_metrics.models.<baseline>.tier1_offload.applicable
+        (the brief's ``tg_all`` shorthand resolves on disk to the
+        ``tier1_offload.offload_all`` fraction; baselines record
+        ``applicable == False`` and are plotted as ``n/a``)
+
+    phase7b-dataplane-verify.json
+        tests.7B-2.runs.<mode>/<attack>.probe.probe_success_completed
+        tests.7B-4.stats_delta.{syn_stateless_passed,
+                                unsolicited_ack_filtered,flow_creates}
+
+    phase7d1-live-align.json
+        check_7d1_3.models.<model>.runs.<B2|B4>.probe_success
+        check_7d1_3.compound.stats_delta.{syn_stateless_passed,
+            unsolicited_ack_filtered,flow_creates}
+        check_7d1_1.live_benign.subgroups
+        check_7d1_1.live_benign.models.og_bidir.benign.<subgroup>.
+            {live_fpr_proxy,live_offload.packet_frac}
+
+    phase7d2-rq3-eval.json
+        exp7d2_a.wave0_check.probe_success
+        exp7d2_a.wave2.slowread.probe_success
+        exp7d2_b.b0.windows.<window>.{events,
+            false_attack_rate_gated,false_attack_rate_ungated}
+        exp7d2_b.{eta_sweep,poison_sweep}.config.{etas,fractions}
+        exp7d2_b.{eta_sweep,poison_sweep}.table.<x>.<mode>.final.golden_fpr
+            (sweep table keys contain dots, so they are matched by the
+            float-key ``_table_entry`` helper, never by dotted path)
+        exp7d2_b.eta_sweep.breaking_point_{guarded,unguarded}_eta
+        exp7d2_b.poison_sweep.breaking_point_{guarded,unguarded}_fraction
+        exp7d2_c.run{1_no_breaker,2_breaker}.generator.completion_rate
+        exp7d2_c.run{1_no_breaker,2_breaker}.probe_success
+        exp7d2_d.with_swaps.swaps[].{shadow_write_ms,atomic_flip_us}
+
+    phase7e-rq4-eval.json
+        bench.<model>.{kernel_median_ns,kernel_iqr_ns}
+        effective_latency.regimes.<regime>.L_eff_ns
+        cpu_isolation.conditions.<condition>.{attempted_per_sec,p95_ms}
 
 Figures
 -------
-FIG1 architecture diagram (no data).
-FIG2 kernel latency + cascaded effective latency + offload regimes.
-FIG3 real-PCAP detection/offload + compound attack + rotating CMS.
-FIG4 Wave1-vs-Wave2 detection + adaptation latency breakdown.
-FIG5 poison sweep + label-noise (eta) sweep.
-FIG6 hot-swap continuity (Exp5C) + CPU isolation (RQ4).
+FIG1 architecture diagram (labels only, no plotted data).
+FIG2 real-PCAP full-denominator Recall/F1, clean FPR and Tier-1 offload.
+FIG3 active-teardown probe survival and Layer-0 flood counters.
+FIG4 white-box EoT probe success and live modern-benign subgroups.
+FIG5 zero-day wave probe, natural false-attack rates, circuit breaker.
+FIG6 label-noise/poison sweeps (golden FPR) and hot-swap timings.
+FIG7 kernel bench medians with IQR, effective-latency regimes, CPU load.
 """
 
 from __future__ import annotations
 
 import json
 import math
-import re
 from pathlib import Path
 
 import matplotlib
@@ -91,7 +97,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
-from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Patch
 
 plt.rcParams.update(
     {
@@ -110,6 +116,7 @@ plt.rcParams.update(
 REPO = Path(__file__).resolve().parents[1]
 RECEIPTS = REPO / "docs" / "receipts"
 OUT = REPO / "paper" / "figures"
+MANIFEST_PATH = RECEIPTS / "phase7e-figures-manifest.txt"
 
 # Okabe-Ito colourblind-safe palette (Tol/Wong 2011).
 OKABE_ITO = {
@@ -126,15 +133,16 @@ OKABE_ITO = {
 _MISSING = object()
 _RAISE = object()
 
-RQ4_NAME = "phase6-rq4-eval.json"
-RQ3_NAME = "phase5b-rq3-eval.json"
-PCAP_NAME = "phase5b-pcap-track.json"
-RQ2_NAME = "phase4b-rq2-eval.json"
-V45_NAME = "phase4.5a-verify.json"
+PCAP_NAME = "phase7d1-pcap-rq1.json"
+DATAPLANE_NAME = "phase7b-dataplane-verify.json"
+LIVE_NAME = "phase7d1-live-align.json"
+RQ3_NAME = "phase7d2-rq3-eval.json"
+RQ4_NAME = "phase7e-rq4-eval.json"
 
 
 # --------------------------------------------------------------------------
-# Tolerant receipt access helpers
+# Strict receipt access helpers (preserved 7D1 pattern: _get/_find/_num
+# with the _RAISE sentinel; a missing required key always raises).
 # --------------------------------------------------------------------------
 def _norm(key):
     return str(key).strip().lower().replace("-", "_").replace(" ", "_")
@@ -251,13 +259,16 @@ def _num_field(data, paths, find_subs, where):
     return _num(value, where)
 
 
-def _opt_fraction(value, where):
+def _frac(value, where):
+    """A receipt fraction that must lie in [0, 1]; anything else raises."""
     frac = _num(value, where)
     if 0.0 <= frac <= 1.0:
         return frac
-    if 1.0 < frac <= 100.0:
-        return frac / 100.0
-    raise KeyError("%s: offload fraction out of range: %r" % (where, value))
+    raise KeyError("%s: fraction out of range [0, 1]: %r" % (where, value))
+
+
+def _int_value(value, where):
+    return int(round(_num(value, where)))
 
 
 def _load_receipt(name):
@@ -265,8 +276,8 @@ def _load_receipt(name):
     if not path.is_file():
         raise FileNotFoundError(
             "Required receipt missing: %s -- run the owning experiment "
-            "first (the primary agent runs Phase 6 RQ4 before figures)"
-            % path
+            "first (the primary agent runs the Phase 7 experiments "
+            "before figures)" % path
         )
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -305,8 +316,29 @@ def _fmt_ns(value):
     return "%.0f" % value if abs(value) >= 10 else "%.1f" % value
 
 
+def _fmt_breaking(value, where):
+    """Format a receipt breaking-point field (required key, may be null)."""
+    if value is None:
+        return "none in tested range"
+    return "%g" % _num(value, where)
+
+
+def _table_entry(table, x_value):
+    """Sweep-table row whose string key parses to ``x_value`` (float match)."""
+    for key, entry in table.items():
+        try:
+            if float(key) == float(x_value):
+                return entry
+        except (TypeError, ValueError):
+            continue
+    raise KeyError(
+        "sweep table has no entry for x=%r (keys: %s)"
+        % (x_value, ", ".join(sorted(str(k) for k in table.keys())))
+    )
+
+
 # --------------------------------------------------------------------------
-# FIG1 -- architecture diagram (no plotted data)
+# FIG1 -- architecture diagram (labels only, no plotted data)
 # --------------------------------------------------------------------------
 def _box(ax, x, y, w, h, label, fc, ec="#000000", fontsize=8, alpha=1.0):
     patch = FancyBboxPatch(
@@ -349,27 +381,23 @@ def _arrow(ax, src, dst, rad=0.0):
 
 
 def fig1_architecture():
-    fig, ax = plt.subplots(figsize=(10.0, 5.2))
+    fig, ax = plt.subplots(figsize=(10.0, 5.6))
     ax.set_xlim(0.0, 10.0)
-    ax.set_ylim(0.0, 5.4)
+    ax.set_ylim(0.0, 5.6)
     ax.axis("off")
 
-    # Attacker (left) and victim (right); centres aligned with the Tier1 row.
-    _box(
-        ax, 0.25, 3.16, 1.75, 1.05,
-        "Attacker\nog_att / tcpreplay",
-        OKABE_ITO["orange"], fontsize=8.5,
-    )
-    _box(
-        ax, 7.45, 3.16, 1.95, 1.05,
-        "Victim\nog_vic\nnginx / C2",
-        OKABE_ITO["reddish_purple"], fontsize=8.5,
-    )
+    # Client -> transit -> victim NIC (single-NIC topology).
+    _box(ax, 0.20, 3.85, 1.45, 0.85, "Client\nog_att",
+         OKABE_ITO["orange"], fontsize=8.5)
+    _box(ax, 2.00, 3.85, 1.45, 0.85, "og_mid\n(transit)",
+         OKABE_ITO["sky_blue"], fontsize=8.5)
+    _arrow(ax, (1.65, 4.27), (1.98, 4.27))
+    _arrow(ax, (3.45, 4.27), (4.08, 4.27))
 
-    # og_mid container on veth_wan (translucent fill, then outline).
+    # og_vic:veth_vic single-NIC container holding XDP ingress + tc egress.
     ax.add_patch(
         FancyBboxPatch(
-            (2.35, 2.15), 4.75, 2.35,
+            (3.90, 2.05), 5.90, 3.20,
             boxstyle="round,pad=0.04,rounding_size=0.10",
             facecolor="none",
             edgecolor=OKABE_ITO["blue"],
@@ -377,972 +405,823 @@ def fig1_architecture():
         )
     )
     ax.text(
-        4.72, 4.28, "og_mid (veth_wan ingress)",
+        6.85, 5.02, "og_vic : veth_vic (single NIC)",
         ha="center", va="center", fontsize=9, weight="bold",
         color=OKABE_ITO["blue"],
     )
-
-    _box(ax, 2.55, 3.35, 1.30, 0.68, "IPv4 ihl/Frag\nGuard",
+    ax.text(
+        4.15, 4.62, "XDP ingress",
+        ha="left", va="center", fontsize=8, weight="bold",
+    )
+    _box(ax, 4.15, 3.80, 1.55, 0.68, "Layer-0 gate",
          OKABE_ITO["sky_blue"], fontsize=7.5)
-    _box(ax, 4.02, 3.35, 1.25, 0.68, "Rotating\n2-Bank CMS",
-         OKABE_ITO["sky_blue"], fontsize=7.5)
-    _box(ax, 5.44, 3.35, 1.45, 0.68, "Tier1 Fast-Path\n(0..14)",
+    _box(ax, 5.85, 3.80, 1.55, 0.68, "Tier1 robust",
          OKABE_ITO["bluish_green"], fontsize=7.5)
-    _box(ax, 2.55, 2.38, 1.30, 0.68, "bpf_tail_call",
-         OKABE_ITO["yellow"], fontsize=7.5)
-    _box(ax, 4.02, 2.38, 2.87, 0.68,
-         "Tier2: 3 Experts + lan_reply_map\n(from veth_lan) + Flow-Sticky MTD",
+    _box(ax, 7.55, 3.80, 1.95, 0.68, "Tier2\n6+6+6 MTD",
          OKABE_ITO["bluish_green"], fontsize=7.5)
+    _arrow(ax, (5.70, 4.14), (5.83, 4.14))
+    _arrow(ax, (7.40, 4.14), (7.53, 4.14))
 
-    _arrow(ax, (2.00, 3.69), (2.53, 3.69))          # attacker -> guard
-    _arrow(ax, (3.85, 3.69), (4.00, 3.69))          # guard -> CMS
-    _arrow(ax, (5.27, 3.69), (5.42, 3.69))          # CMS -> Tier1
-    _arrow(ax, (6.16, 3.35), (3.25, 3.08), rad=0.22)  # Tier1 -> tail call
-    ax.text(4.72, 3.20, "escalate (tail call)", ha="center", va="center",
-            fontsize=7, style="italic")
-    _arrow(ax, (3.85, 2.72), (4.00, 2.72))          # tail call -> Tier2
-    _arrow(ax, (6.89, 2.72), (7.43, 3.30), rad=0.18)  # Tier2 -> victim
+    _box(ax, 4.15, 2.75, 2.30, 0.65, "tc egress",
+         OKABE_ITO["yellow"], fontsize=8)
+    _box(ax, 6.75, 2.75, 2.75, 0.65, "Actions: RST teardown /\nSOFT :8443",
+         OKABE_ITO["reddish_purple"], fontsize=7.5)
+    _arrow(ax, (4.92, 3.80), (4.92, 3.42))            # ingress -> tc egress
+    _arrow(ax, (6.45, 3.07), (6.73, 3.07))            # tc egress -> actions
+    _arrow(ax, (8.52, 3.80), (8.52, 3.42))            # Tier2 -> actions
 
-    # Telemetry + control loop below.
-    _box(ax, 2.55, 1.05, 1.75, 0.72, "suspect_ringbuf",
-         OKABE_ITO["sky_blue"], fontsize=8)
-    _arrow(ax, (3.42, 2.15), (3.42, 1.79))
-    _box(ax, 4.75, 0.82, 2.95, 1.18,
-         "Control Plane (cores 12-15)\nZero-DPI Telemetry +\nGating + Canary",
-         OKABE_ITO["orange"], fontsize=8)
-    _arrow(ax, (4.30, 1.41), (4.73, 1.41))
-    _arrow(ax, (7.70, 1.45), (7.12, 2.95), rad=-0.25)
-    ax.text(8.55, 2.20, "Paced shadow-bank\nhot-swap (atomic flip)",
-            ha="center", va="center", fontsize=7.5, style="italic")
+    # Control-plane loop below the NIC.
+    loop_labels = [
+        ("forensic\ntelemetry", OKABE_ITO["sky_blue"]),
+        ("continual\nlearner", OKABE_ITO["orange"]),
+        ("canary", OKABE_ITO["yellow"]),
+        ("hot-swap", OKABE_ITO["bluish_green"]),
+        ("circuit\nbreaker", OKABE_ITO["vermilion"]),
+    ]
+    x0 = 0.55
+    step = 1.85
+    width = 1.65
+    top_y = 1.40
+    for i, (label, colour) in enumerate(loop_labels):
+        bx = x0 + i * step
+        _box(ax, bx, 0.75, width, 0.65, label, colour, fontsize=7.5)
+        if i + 1 < len(loop_labels):
+            _arrow(ax, (bx + width, 1.07), (bx + step, 1.07))
+    # NIC telemetry feeds the loop; the loop feeds back into the NIC.
+    _arrow(ax, (4.90, 2.05), (1.37, 1.42), rad=0.18)
+    _arrow(ax, (8.90, 1.40), (8.90, 2.03))
+    ax.text(
+        9.02, 1.72, "feeds back", ha="left", va="center",
+        fontsize=7, style="italic",
+    )
 
-    _save(fig, "fig1_architecture")
+    _save(fig, "fig1_v2_architecture")
     return []
 
 
 # --------------------------------------------------------------------------
-# FIG2 -- kernel latency, cascaded effective latency, offload regimes
+# FIG2 -- real-PCAP Recall/F1 (full denominator), clean FPR, Tier-1 offload
 # --------------------------------------------------------------------------
-_BENCH_MODELS = [
-    ("noop", ["noop", "no_op", "nop", "null"]),
-    ("vanilla", ["vanilla"]),
-    ("advtrain", ["advtrain", "adv_train", "adversarial_train"]),
-    ("og_fast", ["og_fast", "og_tier1", "tier1_fast", "fast_path"]),
-    ("og_slow", ["og_slow", "og_tier2", "tier2_slow", "slow_path"]),
+_PCAPP_MODELS = [
+    # (receipt key, display label, is_og)
+    ("vanilla", "Vanilla", False),
+    ("advtrain", "AdvTrain", False),
+    ("costaware_static", "CostAware-\nStatic", False),
+    ("og_nomtd", "OG-NoMTD", True),
+    ("og_unidir", "OG-Unidir", True),
+    ("og_bidir", "OG-Bidir", True),
 ]
-_MEDIAN_PATHS = (
-    "kernel_median_ns", "median_ns", "kernel_median",
-    "median_kernel_ns", "median",
-)
-_IQR_PATHS = ("kernel_iqr_ns", "iqr_ns", "kernel_iqr", "iqr")
 
 
-def _rq4_bench(rq4):
-    container = _get(
-        rq4,
-        "bench", "benchmarks", "kernel_bench", "microbench",
-        "microbenchmarks", "bench.kernel_bench",
-        where="%s:bench container" % RQ4_NAME,
-    )
-    bench = {}
-    for model, aliases in _BENCH_MODELS:
-        entry = _MISSING
-        for alias in aliases:
-            entry = _lookup(container, alias)
-            if entry is not _MISSING:
-                break
-        if entry is _MISSING:
-            raise KeyError(
-                "%s: bench entry for model %r not found (tried %s); "
-                "available bench keys: [%s]"
-                % (RQ4_NAME, model, ", ".join(aliases),
-                   ", ".join(sorted(str(k) for k in container.keys()))
-                   if isinstance(container, dict) else type(container).__name__)
+def fig2_rq1_real_pcap(pcap):
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.4))
+    labels = [disp for _, disp, _ in _PCAPP_MODELS]
+    recalls, f1s, fprs, offload_pcts = [], [], [], []
+    for key, _disp, is_og in _PCAPP_MODELS:
+        where = "%s primary_metrics.models.%s" % (PCAP_NAME, key)
+        mets = "primary_metrics.models.%s.metrics" % key
+        recalls.append(_frac(_get(pcap, mets + ".recall", where=where),
+                             where + " recall"))
+        f1s.append(_frac(_get(pcap, mets + ".f1", where=where),
+                         where + " f1"))
+        fprs.append(_frac(_get(pcap, mets + ".fpr", where=where),
+                          where + " fpr"))
+        if is_og:
+            off = _frac(
+                _get(pcap,
+                     "primary_metrics.models.%s.tier1_offload.offload_all"
+                     % key, where=where),
+                where + " tier1_offload.offload_all",
             )
-        median = _num_field(entry, _MEDIAN_PATHS, ("median",),
-                            "%s bench.%s median" % (RQ4_NAME, model))
-        iqr_value = _get(entry, *_IQR_PATHS)
-        iqr = _num(iqr_value, "%s bench.%s iqr" % (RQ4_NAME, model))
-        bench[model] = (median, iqr)
-    return bench
-
-
-def _rq4_effective(rq4, rq3, bench):
-    """Direct effective latency if present, else offload-weighted compute."""
-    eff_container = _get(
-        rq4,
-        "effective_latency", "effective_latencies", "cascaded_latency",
-        "effective", "cascaded",
-        default=_MISSING,
-    )
-    if isinstance(eff_container, dict):
-        _regimes = eff_container.get("regimes")
-        if isinstance(_regimes, dict):
-            for _rk in ("live_clean", "clean"):
-                _rv = _regimes.get(_rk)
-                if isinstance(_rv, dict) and type(_rv.get("L_eff_ns")) in (int, float) and math.isfinite(float(_rv["L_eff_ns"])):
-                    return float(_rv["L_eff_ns"]), 0.0
-        regime = _MISSING
-        regime_name = ""
-        direct = _get(eff_container, *_MEDIAN_PATHS, default=_MISSING)
-        alt_median = _get(
-            eff_container,
-            "effective_median_ns", "effective_ns", "effective_median",
-            "cascaded_median_ns",
-            default=_MISSING,
-        )
-        if direct is not _MISSING:
-            regime = eff_container
-        elif alt_median is not _MISSING:
-            regime = eff_container
+            offload_pcts.append(off * 100.0)
         else:
-            for key in eff_container:
-                if "clean" in _norm(key):
-                    regime = eff_container[key]
-                    regime_name = str(key)
-                    break
-            if regime is _MISSING:
-                path, value = _find_path(eff_container, "clean")
-                if value is not _MISSING:
-                    regime, regime_name = value, path
-        if isinstance(regime, (int, float)) and not isinstance(regime, bool):
-            return float(regime), 0.0
-        if isinstance(regime, dict):
-            median = _num_field(
-                regime,
-                ("effective_median_ns", "effective_ns", "effective_median",
-                 "cascaded_median_ns") + _MEDIAN_PATHS,
-                ("effective", "median"),
-                "%s effective_latency.%s" % (RQ4_NAME, regime_name or "<direct>"),
+            applicable = _get(
+                pcap,
+                "primary_metrics.models.%s.tier1_offload.applicable" % key,
+                where=where,
             )
-            iqr_value = _get(
-                regime,
-                "effective_iqr_ns", "effective_iqr",
-                *_IQR_PATHS,
-            )
-            return median, _num(iqr_value, "effective iqr")
+            if applicable is not False:
+                raise KeyError(
+                    "%s: expected tier1_offload.applicable == False for "
+                    "baseline %r, got %r" % (where, key, applicable)
+                )
+            offload_pcts.append(0.0)
 
-    # Computed cascaded latency: offload*L_fast + (1-offload)*L_slow.
-    l_fast = bench["og_fast"][0]
-    l_slow = bench["og_slow"][0]
-    offload = _get(
-        rq4,
-        "offload.live_clean", "offload_fraction.live_clean",
-        "offloads.live_clean", "effective_offload.live_clean",
-        "regimes.live_clean.offload_fraction", "regimes.live_clean.offload",
-        default=_MISSING,
-    )
-    if offload is _MISSING:
-        _, offload = _find_path(rq4, "live", "offload")
-    if offload is _MISSING:
-        offload = _get(
-            rq3,
-            "wave0.eval.clean.offload", "wave0_eval.clean.offload",
-            where="%s live-clean offload fallback" % RQ3_NAME,
-        )
-    frac = _opt_fraction(offload, "live-clean offload")
-    return frac * l_fast + (1.0 - frac) * l_slow, 0.0
-
-
-def fig2_bench_offload(rq4, rq3, pcap):
-    bench = _rq4_bench(rq4)
-    eff_median, eff_iqr = _rq4_effective(rq4, rq3, bench)
-
-    fig, axes = plt.subplots(
-        1, 2, figsize=(10.0, 4.2),
-        gridspec_kw={"width_ratios": [1.35, 1.0]},
-    )
     ax = axes[0]
-    labels = ["noop", "vanilla", "advtrain", "og_fast", "og_slow",
-              "OG cascaded\neffective"]
-    medians = [bench[m][0] for m, _ in _BENCH_MODELS] + [eff_median]
-    iqrs = [bench[m][1] for m, _ in _BENCH_MODELS] + [eff_iqr]
-    colors = [
-        OKABE_ITO["black"], OKABE_ITO["sky_blue"], OKABE_ITO["vermilion"],
-        OKABE_ITO["bluish_green"], OKABE_ITO["reddish_purple"],
-        OKABE_ITO["orange"],
-    ]
     x = np.arange(len(labels))
-    # Error bars show median +/- IQR/2 (symmetric quartile approximation).
-    bars = ax.bar(
-        x, medians, yerr=[v / 2.0 for v in iqrs], capsize=3,
-        color=colors, edgecolor="#000000", linewidth=0.5,
+    width = 0.38
+    bars_r = ax.bar(
+        x - width / 2.0, recalls, width=width, label="Recall (full denom.)",
+        color=OKABE_ITO["blue"], edgecolor="#000000", linewidth=0.5,
     )
+    bars_f = ax.bar(
+        x + width / 2.0, f1s, width=width, label="F1 (full denom.)",
+        color=OKABE_ITO["orange"], edgecolor="#000000", linewidth=0.5,
+    )
+    _bar_labels(ax, [bars_r, bars_f], fmt="{:.3f}")
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=25, ha="right")
-    ax.set_ylabel("Kernel latency median (ns)")
-    ax.set_title("(a) Kernel latency and cascaded effective latency", loc="left")
-    top = max(m + iq / 2.0 for m, iq in zip(medians, iqrs))
-    ax.set_ylim(0.0, top * 1.18 if top > 0 else 1.0)
+    ax.set_xticklabels(labels, rotation=20, ha="right", fontsize=7.5)
+    ax.set_ylabel("Score (0-1)")
+    ax.set_title("(a) Real-PCAP full-denominator Recall and F1", loc="left")
+    _panel_a_top = max(recalls + f1s) * 1.30 if (recalls or f1s) else 1.0
+    ax.set_ylim(0.0, _panel_a_top if _panel_a_top > 0 else 1.0)
     _grid_y(ax)
-    for patch, value in zip(bars, medians):
-        ax.annotate(
-            _fmt_ns(value),
-            (patch.get_x() + patch.get_width() / 2.0, value),
+    ax.legend(frameon=False, loc="best")
+
+    axb = axes[1]
+    axr = axb.twinx()
+    bars_fpr = axb.bar(
+        x - width / 2.0, fprs, width=width, label="Clean FPR (primary)",
+        color=OKABE_ITO["sky_blue"], edgecolor="#000000", linewidth=0.5,
+    )
+    bars_off = axr.bar(
+        x + width / 2.0, offload_pcts, width=width,
+        label="Tier-1 offload % (offload_all)",
+        color=OKABE_ITO["bluish_green"], edgecolor="#000000", linewidth=0.5,
+    )
+    for xi, fpr_val in zip(x, fprs):
+        axb.annotate(
+            "%.3f" % fpr_val,
+            (xi - width / 2.0, fpr_val),
+            textcoords="offset points", xytext=(0, 14),
+            ha="center", va="bottom", fontsize=7.5,
+        )
+    for xi, (_key, _disp, is_og), val in zip(x, _PCAPP_MODELS, offload_pcts):
+        if is_og:
+            axr.annotate(
+                "%.2f%%" % val,
+                (xi + width / 2.0, val),
+                textcoords="offset points", xytext=(0, 2),
+                ha="center", va="bottom", fontsize=7.5,
+            )
+        else:
+            axr.annotate(
+                "n/a",
+                (xi + width / 2.0, 0.0),
+                textcoords="offset points", xytext=(0, 2),
+                ha="center", va="bottom", fontsize=7.5,
+            )
+    axb.set_xticks(x)
+    axb.set_xticklabels(labels, rotation=20, ha="right", fontsize=7.5)
+    axb.set_ylabel("Clean FPR (primary, 0-1 scale)")
+    axr.set_ylabel("Tier-1 offload (%)")
+    axb.set_title("(b) Clean FPR and Tier-1 offload", loc="left")
+    axb.set_ylim(0.0, max(fprs) * 1.35 if fprs and max(fprs) > 0 else 1.0)
+    axr.set_ylim(
+        0.0, max(offload_pcts) * 1.35 if offload_pcts and max(offload_pcts) > 0 else 100.0
+    )
+    _grid_y(axb)
+    handles = [bars_fpr, bars_off]
+    axb.legend(handles, [h.get_label() for h in handles],
+               frameon=False, loc="best")
+
+    _save(fig, "fig2_rq1_real_pcap")
+    return [PCAP_NAME]
+
+
+# --------------------------------------------------------------------------
+# FIG3 -- active teardown probe survival + Layer-0 flood counters
+# --------------------------------------------------------------------------
+def fig3_active_teardown_and_flood(dataplane, live):
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.4))
+    ax = axes[0]
+
+    attacks = [
+        ("slowloris", "Slowloris"),
+        ("rudy", "RUDY"),
+        ("slow_read", "SlowRead"),
+    ]
+    mode_specs = [("hard_drop", "HardDrop"),
+                  ("active_teardown", "ActiveTeardown")]
+    # Only modes actually recorded under tests.7B-2.runs are plotted.  The
+    # two required modes above always raise if absent; an undefended mode
+    # is appended only when such runs are present in the receipt.
+    runs = _get(dataplane, "tests.7B-2.runs",
+                where="%s tests.7B-2.runs" % DATAPLANE_NAME)
+    if not isinstance(runs, dict):
+        raise KeyError("%s: tests.7B-2.runs is not a mapping" % DATAPLANE_NAME)
+    known = [m for m, _ in mode_specs]
+    for run_key in sorted(runs.keys()):
+        prefix = str(run_key).split("/")[0]
+        if prefix in known:
+            continue
+        if "undefended" in _norm(prefix) or "no_defense" in _norm(prefix):
+            mode_specs.append((prefix, "Undefended"))
+            known.append(prefix)
+
+    values_by_mode = {}
+    for mode_key, _disp in mode_specs:
+        row = []
+        for attack_key, _adisp in attacks:
+            where = "%s tests.7B-2.runs.%s/%s probe" % (
+                DATAPLANE_NAME, mode_key, attack_key)
+            row.append(_frac(
+                _get(dataplane,
+                     "tests.7B-2.runs.%s/%s.probe.probe_success_completed"
+                     % (mode_key, attack_key), where=where),
+                where,
+            ))
+        values_by_mode[mode_key] = row
+
+    mode_colours = [OKABE_ITO["vermilion"], OKABE_ITO["bluish_green"],
+                    OKABE_ITO["black"]]
+    x = np.arange(len(attacks))
+    n_modes = len(mode_specs)
+    width = 0.38
+    for j, (mode_key, disp) in enumerate(mode_specs):
+        offset = (j - (n_modes - 1) / 2.0) * width
+        bars = ax.bar(
+            x + offset, values_by_mode[mode_key], width=width, label=disp,
+            color=mode_colours[j % len(mode_colours)],
+            edgecolor="#000000", linewidth=0.5,
+        )
+        _bar_labels(ax, [bars], fmt="{:.2f}")
+    ax.set_xticks(x)
+    ax.set_xticklabels([disp for _, disp in attacks])
+    ax.set_ylabel("Probe success (fraction completed)")
+    ax.set_title("(a) Probe survival by attack and mode (7B-2)", loc="left")
+    ax.set_ylim(0.0, 1.12)
+    _grid_y(ax)
+    ax.legend(frameon=False, loc="best")
+
+    # (b) Layer-0 flood counters: 7B-4 flood vs 7D1 compound window.
+    axb = axes[1]
+    sources = [
+        ("7B-4 flood", dataplane, "tests.7B-4.stats_delta", DATAPLANE_NAME),
+        ("7D1 compound", live, "check_7d1_3.compound.stats_delta", LIVE_NAME),
+    ]
+    metric_specs = [
+        ("syn_stateless_passed", "SYN stateless\npassed"),
+        ("unsolicited_ack_filtered", "Unsolicited ACK\nfiltered"),
+    ]
+    flow_text_parts = []
+    flood_values = {}
+    for src_label, data, prefix, receipt_name in sources:
+        row = []
+        for metric_key, _mdisp in metric_specs:
+            where = "%s %s.%s" % (receipt_name, prefix, metric_key)
+            row.append(_num(_get(data, "%s.%s" % (prefix, metric_key),
+                                 where=where), where))
+        flood_values[src_label] = row
+        flow_where = "%s %s.flow_creates" % (receipt_name, prefix)
+        flow_creates = _int_value(
+            _get(data, "%s.flow_creates" % prefix, where=flow_where),
+            flow_where,
+        )
+        flow_text_parts.append("%s: %s" % (src_label, format(flow_creates, ",")))
+
+    src_colours = [OKABE_ITO["blue"], OKABE_ITO["orange"]]
+    xb = np.arange(len(metric_specs))
+    width_b = 0.38
+    for j, (src_label, _data, _prefix, _name) in enumerate(sources):
+        offset = (j - (len(sources) - 1) / 2.0) * width_b
+        bars = axb.bar(
+            xb + offset, flood_values[src_label], width=width_b,
+            label=src_label, color=src_colours[j],
+            edgecolor="#000000", linewidth=0.5,
+        )
+        for patch in bars:
+            height = patch.get_height()
+            axb.annotate(
+                format(int(round(height)), ","),
+                (patch.get_x() + patch.get_width() / 2.0, height),
+                textcoords="offset points", xytext=(0, 2),
+                ha="center", va="bottom", fontsize=7.5,
+            )
+    axb.set_xticks(xb)
+    axb.set_xticklabels([disp for _, disp in metric_specs])
+    axb.set_ylabel("Packets (stats delta)")
+    axb.set_title("(b) Layer-0 flood counters", loc="left")
+    all_flood = [v for row in flood_values.values() for v in row]
+    axb.set_ylim(0.0, max(all_flood) * 1.22 if all_flood else 1.0)
+    _grid_y(axb)
+    axb.legend(frameon=False, loc="best")
+    axb.text(
+        0.02, 0.97, "flow_creates delta: " + "; ".join(flow_text_parts),
+        transform=axb.transAxes, ha="left", va="top", fontsize=7.5,
+    )
+
+    _save(fig, "fig3_active_teardown_and_flood")
+    return [DATAPLANE_NAME, LIVE_NAME]
+
+
+# --------------------------------------------------------------------------
+# FIG4 -- white-box EoT probe success + live modern-benign subgroups
+# --------------------------------------------------------------------------
+def fig4_whitebox_eot_and_modern_benign(live):
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.4))
+    ax = axes[0]
+
+    models = [
+        ("vanilla", "Vanilla"),
+        ("advtrain", "AdvTrain"),
+        ("og_nomtd", "OG-NoMTD"),
+        ("og_bidir", "OG-Bidir"),
+    ]
+    budgets = [("B2", OKABE_ITO["blue"]), ("B4", OKABE_ITO["vermilion"])]
+    values = {}
+    for model_key, _disp in models:
+        row = []
+        for budget, _colour in budgets:
+            where = "%s check_7d1_3.models.%s.runs.%s probe_success" % (
+                LIVE_NAME, model_key, budget)
+            row.append(_frac(
+                _get(live,
+                     "check_7d1_3.models.%s.runs.%s.probe_success"
+                     % (model_key, budget), where=where),
+                where,
+            ))
+        values[model_key] = row
+
+    x = np.arange(len(models))
+    width = 0.38
+    for j, (budget, colour) in enumerate(budgets):
+        offset = (j - (len(budgets) - 1) / 2.0) * width
+        bars = ax.bar(
+            x + offset, [values[m][j] for m, _ in models], width=width,
+            label=budget, color=colour,
+            edgecolor="#000000", linewidth=0.5,
+        )
+        _bar_labels(ax, [bars], fmt="{:.2f}")
+    ax.set_xticks(x)
+    ax.set_xticklabels([disp for _, disp in models])
+    ax.set_ylabel("EoT probe success")
+    ax.set_title("(a) White-box EoT probe success (7D1-3)", loc="left")
+    ax.set_ylim(0.0, 1.12)
+    _grid_y(ax)
+    ax.legend(frameon=False, loc="best")
+
+    # (b) Live benign subgroups for OG-Bidir: FPR proxy + offload %.
+    axb = axes[1]
+    axr = axb.twinx()
+    subgroup_specs = [
+        ("chaos_noise", "chaos"),
+        ("chunked_upload", "chunked"),
+        ("flash", "flash"),
+        ("http2", "http2"),
+        ("normal", "normal"),
+        ("sse", "sse"),
+    ]
+    recorded = _get(live, "check_7d1_1.live_benign.subgroups",
+                    where="%s check_7d1_1.live_benign.subgroups" % LIVE_NAME)
+    if not isinstance(recorded, list):
+        raise KeyError(
+            "%s: check_7d1_1.live_benign.subgroups is not a list" % LIVE_NAME)
+    fprs, offloads = [], []
+    benign_prefix = "check_7d1_1.live_benign.models.og_bidir.benign"
+    for sub_key, _disp in subgroup_specs:
+        if sub_key not in recorded:
+            raise KeyError(
+                "%s: subgroup %r not in recorded subgroups list %r"
+                % (LIVE_NAME, sub_key, recorded))
+        where = "%s %s.%s" % (LIVE_NAME, benign_prefix, sub_key)
+        fprs.append(_frac(
+            _get(live, "%s.%s.live_fpr_proxy" % (benign_prefix, sub_key),
+                 where=where + " live_fpr_proxy"),
+            where + " live_fpr_proxy",
+        ))
+        offloads.append(_frac(
+            _get(live, "%s.%s.live_offload.packet_frac"
+                 % (benign_prefix, sub_key),
+                 where=where + " live_offload.packet_frac"),
+            where + " live_offload.packet_frac",
+        ) * 100.0)
+
+    xb = np.arange(len(subgroup_specs))
+    bars_fpr = axb.bar(
+        xb - width / 2.0, fprs, width=width, label="Live FPR proxy",
+        color=OKABE_ITO["sky_blue"], edgecolor="#000000", linewidth=0.5,
+    )
+    bars_off = axr.bar(
+        xb + width / 2.0, offloads, width=width, label="Offload % (live)",
+        color=OKABE_ITO["bluish_green"], edgecolor="#000000", linewidth=0.5,
+    )
+    for xi, fpr_val in zip(xb, fprs):
+        axb.annotate(
+            "%.3f" % fpr_val, (xi - width / 2.0, fpr_val),
+            textcoords="offset points", xytext=(0, 14),
+            ha="center", va="bottom", fontsize=7.5,
+        )
+    for xi, off_val in zip(xb, offloads):
+        axr.annotate(
+            "%.1f%%" % off_val, (xi + width / 2.0, off_val),
             textcoords="offset points", xytext=(0, 2),
             ha="center", va="bottom", fontsize=7.5,
         )
+    axb.set_xticks(xb)
+    axb.set_xticklabels([disp for _, disp in subgroup_specs])
+    axb.set_ylabel("Live FPR proxy")
+    axr.set_ylabel("Offload (%)")
+    axb.set_title("(b) OG-Bidir modern-benign subgroups (7D1-1)", loc="left")
+    axb.set_ylim(0.0, max(fprs) * 1.35 if fprs and max(fprs) > 0 else 1.0)
+    axr.set_ylim(0.0, max(offloads) * 1.22 if offloads and max(offloads) > 0 else 100.0)
+    _grid_y(axb)
+    handles = [bars_fpr, bars_off]
+    axb.legend(handles, [h.get_label() for h in handles],
+               frameon=False, loc="best")
+
+    _save(fig, "fig4_whitebox_eot_and_modern_benign")
+    return [LIVE_NAME]
+
+
+# --------------------------------------------------------------------------
+# FIG5 -- zero-day adaptation, natural FAR, circuit breaker (Exp7D2 A/B0/C)
+# --------------------------------------------------------------------------
+def fig5_rq3_zero_day_and_circuit_breaker(rq3):
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.4))
+    ax = axes[0]
+
+    # (a) Slowread probe (Wave0 vs Wave2), then a visual gap, then natural
+    # FAR gated/ungated per ExpB0 window.  Event counts are annotated from
+    # the receipt on every FAR tick label.
+    positions, labels, values, colours = [], [], [], []
+    probe_specs = [
+        ("exp7d2_a.wave0_check.probe_success", "Wave0\nslowread probe",
+         OKABE_ITO["orange"]),
+        ("exp7d2_a.wave2.slowread.probe_success", "Wave2\nslowread probe",
+         OKABE_ITO["bluish_green"]),
+    ]
+    pos = 0
+    for path, disp, colour in probe_specs:
+        where = "%s %s" % (RQ3_NAME, path)
+        positions.append(pos)
+        labels.append(disp)
+        values.append(_frac(_get(rq3, path, where=where), where))
+        colours.append(colour)
+        pos += 1
+    gap_pos = pos
+    pos += 1  # visual gap between probe bars and FAR bars (layout only)
+
+    far_windows = [("chaos", "chaos"), ("severe_chaos", "severe chaos"),
+                   ("flash", "flash")]
+    far_colours = {"gated": OKABE_ITO["sky_blue"],
+                   "ungated": OKABE_ITO["vermilion"]}
+    for win_key, disp in far_windows:
+        prefix = "exp7d2_b.b0.windows.%s" % win_key
+        where = "%s %s" % (RQ3_NAME, prefix)
+        events = _int_value(_get(rq3, prefix + ".events",
+                                 where=where + " events"),
+                            where + " events")
+        for suffix, kind in (("false_attack_rate_gated", "gated"),
+                             ("false_attack_rate_ungated", "ungated")):
+            positions.append(pos)
+            labels.append("%s\n%s\n(n=%s)" % (disp, kind, format(events, ",")))
+            values.append(_frac(
+                _get(rq3, "%s.%s" % (prefix, suffix),
+                     where="%s %s" % (where, suffix)),
+                "%s %s" % (where, suffix),
+            ))
+            colours.append(far_colours[kind])
+            pos += 1
+
+    bars = ax.bar(positions, values, color=colours,
+                  edgecolor="#000000", linewidth=0.5)
+    _bar_labels(ax, [bars], fmt="{:.2f}")
+    ax.axvline(gap_pos, color="#000000", linestyle=":", linewidth=1.0)
+    ax.set_xticks(positions)
+    ax.set_xticklabels(labels, fontsize=7.5, rotation=55, ha="right")
+    ax.set_ylabel("Rate (0-1)")
+    ax.set_title("(a) Slowread probe (ExpA) + natural FAR (ExpB0)", loc="left")
+    ax.set_ylim(0.0, 1.15)
+    _grid_y(ax)
+    legend_handles = [
+        Patch(facecolor=OKABE_ITO["orange"], edgecolor="#000000",
+              label="Probe Wave0"),
+        Patch(facecolor=OKABE_ITO["bluish_green"], edgecolor="#000000",
+              label="Probe Wave2"),
+        Patch(facecolor=far_colours["gated"], edgecolor="#000000",
+              label="FAR gated"),
+        Patch(facecolor=far_colours["ungated"], edgecolor="#000000",
+              label="FAR ungated"),
+    ]
+    ax.legend(handles=legend_handles, frameon=False, loc="best", fontsize=7.5)
+
+    # (b) ExpC circuit breaker: completion + probe, breaker off vs on.
+    axb = axes[1]
+    runs = [
+        ("run1_no_breaker", "NoBreaker"),
+        ("run2_breaker", "WithBreaker"),
+    ]
+    completions, probes = [], []
+    for run_key, _disp in runs:
+        comp_where = "%s exp7d2_c.%s.generator.completion_rate" % (
+            RQ3_NAME, run_key)
+        completions.append(_frac(
+            _get(rq3, "exp7d2_c.%s.generator.completion_rate" % run_key,
+                 where=comp_where),
+            comp_where,
+        ))
+        probe_where = "%s exp7d2_c.%s.probe_success" % (RQ3_NAME, run_key)
+        probes.append(_frac(
+            _get(rq3, "exp7d2_c.%s.probe_success" % run_key,
+                 where=probe_where),
+            probe_where,
+        ))
+    xb = np.arange(len(runs))
+    width_b = 0.38
+    bars_c = axb.bar(
+        xb - width_b / 2.0, completions, width=width_b, label="Completion",
+        color=OKABE_ITO["blue"], edgecolor="#000000", linewidth=0.5,
+    )
+    bars_p = axb.bar(
+        xb + width_b / 2.0, probes, width=width_b, label="Probe success",
+        color=OKABE_ITO["bluish_green"], edgecolor="#000000", linewidth=0.5,
+    )
+    _bar_labels(axb, [bars_c, bars_p], fmt="{:.2f}")
+    axb.set_xticks(xb)
+    axb.set_xticklabels([disp for _, disp in runs])
+    axb.set_ylabel("Rate (0-1)")
+    axb.set_title("(b) ExpC circuit breaker (7D2-C)", loc="left")
+    axb.set_ylim(0.0, 1.12)
+    _grid_y(axb)
+    axb.legend(frameon=False, loc="best")
+
+    _save(fig, "fig5_rq3_zero_day_and_circuit_breaker")
+    return [RQ3_NAME]
+
+
+# --------------------------------------------------------------------------
+# FIG6 -- eta/poison sweeps (golden FPR) + ExpD hot-swap timings
+# --------------------------------------------------------------------------
+def _sweep_x_values(sweep, config_key, where):
+    raw = _get(sweep, "config.%s" % config_key, where=where)
+    if not isinstance(raw, list) or not raw:
+        raise KeyError("%s: expected a non-empty list, got %r" % (where, raw))
+    return [_num(v, where) for v in raw]
+
+
+def _sweep_golden_fpr(sweep, x_values, mode, where):
+    table = _get(sweep, "table", where=where + " table")
+    if not isinstance(table, dict):
+        raise KeyError("%s: sweep table is not a mapping" % where)
+    out = []
+    for xv in x_values:
+        entry = _table_entry(table, xv)
+        row_where = "%s x=%g mode=%s" % (where, xv, mode)
+        by_mode = _get(entry, mode, where=row_where)
+        out.append(_frac(
+            _get(by_mode, "final.golden_fpr", where=row_where),
+            row_where + " final.golden_fpr",
+        ))
+    return out
+
+
+def _plot_sweep(ax, sweep, x_key, bp_guarded_key, bp_unguarded_key,
+                xlabel, title, where):
+    xs = _sweep_x_values(sweep, x_key, where + " config." + x_key)
+    guarded = _sweep_golden_fpr(sweep, xs, "guarded", where)
+    unguarded = _sweep_golden_fpr(sweep, xs, "unguarded", where)
+    ax.plot(xs, unguarded, marker="o", linewidth=1.6,
+            color=OKABE_ITO["vermilion"], label="Unguarded")
+    ax.plot(xs, guarded, marker="s", linewidth=1.6,
+            color=OKABE_ITO["bluish_green"], label="Guarded")
+    for xv, val in zip(xs, unguarded):
+        ax.annotate("%.3f" % val, (xv, val),
+                    textcoords="offset points", xytext=(0, 6),
+                    ha="center", va="bottom", fontsize=7.5,
+                    color=OKABE_ITO["vermilion"])
+    for xv, val in zip(xs, guarded):
+        ax.annotate("%.3f" % val, (xv, val),
+                    textcoords="offset points", xytext=(0, 6),
+                    ha="center", va="bottom", fontsize=7.5,
+                    color=OKABE_ITO["bluish_green"])
+    bp_guarded_raw = _get(sweep, bp_guarded_key,
+                          where="%s %s" % (where, bp_guarded_key))
+    bp_unguarded_raw = _get(sweep, bp_unguarded_key,
+                            where="%s %s" % (where, bp_unguarded_key))
+    bp_guarded_txt = _fmt_breaking(
+        bp_guarded_raw, "%s %s" % (where, bp_guarded_key))
+    bp_unguarded_txt = _fmt_breaking(
+        bp_unguarded_raw, "%s %s" % (where, bp_unguarded_key))
+    all_vals = guarded + unguarded
+    top = max(all_vals) * 1.45 if all_vals and max(all_vals) > 0 else 1.0
+    ax.set_ylim(0.0, top)
+    if bp_guarded_raw is not None:
+        ax.axvline(_num(bp_guarded_raw, where + " " + bp_guarded_key),
+                   color=OKABE_ITO["bluish_green"], linestyle="--",
+                   linewidth=1.2)
+    if bp_unguarded_raw is not None:
+        bp_x = _num(bp_unguarded_raw, where + " " + bp_unguarded_key)
+        ax.axvline(bp_x, color=OKABE_ITO["vermilion"], linestyle="--",
+                   linewidth=1.2)
+    ax.text(
+        0.02, 0.97,
+        "breaking guarded: %s\nbreaking unguarded: %s"
+        % (bp_guarded_txt, bp_unguarded_txt),
+        transform=ax.transAxes, ha="left", va="top", fontsize=7.5,
+    )
+    ax.set_xlabel(xlabel)
+    ax.set_ylabel("Final golden FPR")
+    ax.set_title(title, loc="left")
+    _grid_y(ax)
+    ax.legend(frameon=False, loc="upper left",
+              bbox_to_anchor=(0.02, 0.84))
+
+
+def fig6_rq3_poisoning_and_hotswap(rq3):
+    fig = plt.figure(figsize=(10.0, 7.0))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.9],
+                          hspace=0.55, wspace=0.35)
+    ax_eta = fig.add_subplot(gs[0, 0])
+    ax_poison = fig.add_subplot(gs[0, 1])
+    ax_hot = fig.add_subplot(gs[1, :])
+
+    exp_b = _get(rq3, "exp7d2_b", where="%s exp7d2_b" % RQ3_NAME)
+    eta_sweep = _get(exp_b, "eta_sweep", where="exp7d2_b.eta_sweep")
+    poison_sweep = _get(exp_b, "poison_sweep", where="exp7d2_b.poison_sweep")
+    _plot_sweep(
+        ax_eta, eta_sweep, "etas",
+        "breaking_point_guarded_eta", "breaking_point_unguarded_eta",
+        "Label-flip rate eta", "(a1) Label-noise (eta) sweep",
+        "%s exp7d2_b.eta_sweep" % RQ3_NAME,
+    )
+    _plot_sweep(
+        ax_poison, poison_sweep, "fractions",
+        "breaking_point_guarded_fraction",
+        "breaking_point_unguarded_fraction",
+        "Poison fraction", "(a2) Poison sweep",
+        "%s exp7d2_b.poison_sweep" % RQ3_NAME,
+    )
+
+    # (b) ExpD hot-swap: shadow write per swap (bars) + atomic flip (twin).
+    swaps = _get(rq3, "exp7d2_d.with_swaps.swaps",
+                 where="%s exp7d2_d.with_swaps.swaps" % RQ3_NAME)
+    if not isinstance(swaps, list) or not swaps:
+        raise KeyError(
+            "%s: exp7d2_d.with_swaps.swaps is not a non-empty list"
+            % RQ3_NAME)
+    shadows, atomics = [], []
+    for i, swap in enumerate(swaps):
+        where = "%s exp7d2_d.with_swaps.swaps[%d]" % (RQ3_NAME, i)
+        if not isinstance(swap, dict):
+            raise KeyError("%s: swap entry is not a mapping" % where)
+        shadows.append(_num(
+            _get(swap, "shadow_write_ms", where=where), where + " shadow"))
+        atomics.append(_num(
+            _get(swap, "atomic_flip_us", where=where), where + " atomic"))
+    x = np.arange(len(swaps))
+    bars = ax_hot.bar(
+        x, shadows, color=OKABE_ITO["orange"], edgecolor="#000000",
+        linewidth=0.5, label="Shadow write",
+    )
+    _bar_labels(ax_hot, [bars], fmt="{:.1f}")
+    ax_hot.set_xticks(x)
+    ax_hot.set_xticklabels([str(i + 1) for i in x])
+    ax_hot.set_xlabel("Swap index (ExpD order)")
+    ax_hot.set_ylabel("Shadow write (ms)")
+    ax_hot.set_title(
+        "(b) ExpD hot-swap per swap (n=%d)" % len(swaps), loc="left")
+    ax_hot.set_ylim(0.0, max(shadows) * 1.22 if shadows else 1.0)
+    _grid_y(ax_hot)
+    axr = ax_hot.twinx()
+    line, = axr.plot(
+        x, atomics, color=OKABE_ITO["blue"], marker="D", linewidth=1.4,
+        markersize=5, label="Atomic flip",
+    )
+    for xi, val in zip(x, atomics):
+        axr.annotate(
+            "%g" % val, (xi, val),
+            textcoords="offset points", xytext=(8, 4),
+            ha="left", va="bottom", fontsize=7.5, color=OKABE_ITO["blue"],
+        )
+    axr.set_ylabel("Atomic flip (us)")
+    axr.set_ylim(0.0, max(atomics) * 1.45 if atomics and max(atomics) > 0 else 1.0)
+    handles = [bars, line]
+    ax_hot.legend(handles, [h.get_label() for h in handles],
+                  frameon=False, loc="best")
+
+    _save(fig, "fig6_rq3_poisoning_and_hotswap")
+    return [RQ3_NAME]
+
+
+# --------------------------------------------------------------------------
+# FIG7 -- RQ4 kernel bench + effective latency + CPU isolation
+# --------------------------------------------------------------------------
+def fig7_rq4_kernel_and_isolation(rq4):
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.4))
+    ax = axes[0]
+
+    bench_models = [
+        ("noop", "noop", OKABE_ITO["black"]),
+        ("vanilla", "vanilla", OKABE_ITO["sky_blue"]),
+        ("advtrain", "advtrain", OKABE_ITO["vermilion"]),
+        ("og_fast", "og_fast", OKABE_ITO["bluish_green"]),
+        ("og_slow", "og_slow", OKABE_ITO["reddish_purple"]),
+    ]
+    medians, iqrs, colours = [], [], []
+    for key, _disp, colour in bench_models:
+        where = "%s bench.%s" % (RQ4_NAME, key)
+        entry = _get(rq4, "bench.%s" % key, where=where)
+        medians.append(_num_field(
+            entry, ("kernel_median_ns",), (), where + " kernel_median_ns"))
+        iqrs.append(_num_field(
+            entry, ("kernel_iqr_ns",), (), where + " kernel_iqr_ns"))
+        colours.append(colour)
+
+    bench_x = list(range(len(bench_models)))
+    bars = ax.bar(
+        bench_x, medians,
+        yerr=[v / 2.0 for v in iqrs], capsize=3,
+        color=colours, edgecolor="#000000", linewidth=0.5,
+    )
+    for patch, value, iqr_val in zip(bars, medians, iqrs):
+        ax.annotate(
+            _fmt_ns(value),
+            (patch.get_x() + patch.get_width() / 2.0, value + iqr_val / 2.0),
+            textcoords="offset points", xytext=(0, 2),
+            ha="center", va="bottom", fontsize=7.5,
+        )
+
+    # L_eff regime points past a visual gap (same ns axis).
+    regime_specs = [
+        ("http2", "http2", OKABE_ITO["blue"]),
+        ("pcap_evaluated", "pcap", OKABE_ITO["orange"]),
+        ("mixed_normal", "mixed", OKABE_ITO["vermilion"]),
+    ]
+    gap_pos = len(bench_models)
+    regime_x = []
+    regime_vals = []
+    for offset, (key, disp, colour) in enumerate(regime_specs):
+        where = "%s effective_latency.regimes.%s.L_eff_ns" % (RQ4_NAME, key)
+        value = _num(
+            _get(rq4, "effective_latency.regimes.%s.L_eff_ns" % key,
+                 where=where),
+            where,
+        )
+        px = gap_pos + 1 + offset
+        regime_x.append(px)
+        regime_vals.append(value)
+        ax.scatter([px], [value], marker="D", s=60, color=colour,
+                   edgecolor="#000000", linewidth=0.7, zorder=5)
+        ax.annotate(
+            "%s ns" % _fmt_ns(value), (px, value),
+            textcoords="offset points", xytext=(0, 6),
+            ha="center", va="bottom", fontsize=7.5,
+        )
+    ax.axvline(gap_pos, color="#000000", linestyle=":", linewidth=1.0)
+
+    all_x = bench_x + [gap_pos] + regime_x
+    ax.set_xticks(bench_x + regime_x)
+    tick_labels = [disp for _, disp, _ in bench_models] + [
+        "L_eff\n%s" % disp for _, disp, _ in regime_specs
+    ]
+    ax.set_xticklabels(tick_labels, rotation=20, ha="right", fontsize=7.5)
+    ax.set_ylabel("Kernel latency (ns)")
+    ax.set_title("(a) Kernel median (IQR) + L_eff regimes", loc="left")
+    top_candidates = [m + q / 2.0 for m, q in zip(medians, iqrs)] + regime_vals
+    ax.set_ylim(0.0, max(top_candidates) * 1.18 if top_candidates else 1.0)
+    ax.set_xlim(min(all_x) - 0.6, max(all_x) + 0.6)
+    _grid_y(ax)
     ax.text(
         0.99, 0.96, "error bars: median +/- IQR/2",
         transform=ax.transAxes, ha="right", va="top", fontsize=7,
     )
 
-    ax2 = axes[1]
-    live_clean = _opt_fraction(
-        _get(rq3, "wave0.eval.clean.offload", "wave0_eval.clean.offload",
-             where="%s wave0 clean offload" % RQ3_NAME),
-        "live-clean offload",
-    )
-    live_chaos = _opt_fraction(
-        _get(rq3, "wave0.eval.chaos_gilbert.offload",
-             "wave0_eval.chaos_gilbert.offload",
-             where="%s wave0 chaos-gilbert offload" % RQ3_NAME),
-        "live Gilbert-chaos offload",
-    )
-    real_pcap = _opt_fraction(
-        _num_field(
-            pcap,
-            ("metrics.og_unidir.offload.offload",
-             "metrics.og_unidir.offload_fraction", "metrics.og_unidir.offload"),
-            ("offload",),
-            "%s metrics.og_unidir offload" % PCAP_NAME,
-        ),
-        "real-PCAP offload",
-    )
-    offload_labels = ["Live Clean", "Live Gilbert\nChaos", "Real PCAP"]
-    offload_values = [live_clean * 100.0, live_chaos * 100.0, real_pcap * 100.0]
-    x2 = np.arange(len(offload_labels))
-    bars2 = ax2.bar(
-        x2, offload_values,
-        color=[OKABE_ITO["blue"], OKABE_ITO["vermilion"],
-               OKABE_ITO["bluish_green"]],
+    # (b) CPU isolation: attempted/s bars + p95 bars on a twin axis.
+    axb = axes[1]
+    axr = axb.twinx()
+    conditions = [("idle", "idle"), ("pinned", "pinned"),
+                  ("unpinned", "unpinned")]
+    attempted, p95s = [], []
+    for key, _disp in conditions:
+        prefix = "cpu_isolation.conditions.%s" % key
+        where = "%s %s" % (RQ4_NAME, prefix)
+        attempted.append(_num(
+            _get(rq4, prefix + ".attempted_per_sec",
+                 where=where + " attempted_per_sec"),
+            where + " attempted_per_sec",
+        ))
+        p95s.append(_num(
+            _get(rq4, prefix + ".p95_ms", where=where + " p95_ms"),
+            where + " p95_ms",
+        ))
+    xb = np.arange(len(conditions))
+    width_b = 0.38
+    bars_a = axb.bar(
+        xb - width_b / 2.0, attempted, width=width_b,
+        label="Attempted/s", color=OKABE_ITO["blue"],
         edgecolor="#000000", linewidth=0.5,
     )
-    ax2.set_xticks(x2)
-    ax2.set_xticklabels(offload_labels)
-    ax2.set_ylabel("Tier-1 offload (%)")
-    ax2.set_title("(b) Tier-1 offload by regime", loc="left")
-    ax2.set_ylim(0.0, max(offload_values) * 1.15 if offload_values else 100.0)
-    _grid_y(ax2)
-    _bar_labels(ax2, [bars2], fmt="{:.1f}%")
-
-    _save(fig, "fig2_bench_offload")
-    return [RQ4_NAME, RQ3_NAME, PCAP_NAME]
-
-
-# --------------------------------------------------------------------------
-# FIG3 -- real-PCAP detection, compound attack, rotating CMS
-# --------------------------------------------------------------------------
-def fig3_pcap_compound_cms(pcap, rq2, v45):
-    fig = plt.figure(figsize=(10.0, 7.2))
-    gs = fig.add_gridspec(
-        2, 2, height_ratios=[1.15, 1.0], hspace=0.45, wspace=0.35,
-    )
-    ax_a = fig.add_subplot(gs[0, :])
-    ax_b1 = fig.add_subplot(gs[1, 0])
-    ax_b2 = fig.add_subplot(gs[1, 1])
-
-    # (a) Flow-grouped PCAP metrics + offload (fraction, same 0-1 scale).
-    models = [
-        ("vanilla", "Vanilla", OKABE_ITO["sky_blue"]),
-        ("advtrain", "AdvTrain", OKABE_ITO["vermilion"]),
-        ("og_unidir", "OG-Unidir", OKABE_ITO["bluish_green"]),
-    ]
-    metric_specs = [
-        ("precision", "Precision"), ("recall", "Recall"),
-        ("f1", "F1"), ("mcc", "MCC"), ("offload", "Offload"),
-    ]
-    values = {}
-    for metric, _label in metric_specs:
-        row = []
-        for model, _disp, _col in models:
-            where = "%s metrics.%s %s" % (PCAP_NAME, model, metric)
-            if metric == "offload":
-                raw = _get(
-                    pcap,
-                    "metrics.%s.offload.offload" % model,
-                    "metrics.%s.offload_fraction" % model,
-                    default=_MISSING,
-                )
-                if raw is _MISSING:
-                    holder = _lookup(pcap, "metrics.%s" % model)
-                    raw = _find(holder, "offload", default=_MISSING) \
-                        if isinstance(holder, dict) else _MISSING
-                if raw is _MISSING or isinstance(raw, dict):
-                    row.append(float("nan"))
-                else:
-                    row.append(_opt_fraction(raw, where))
-            else:
-                row.append(_num_field(
-                    pcap,
-                    ("metrics.%s.flow_grouped.%s" % (model, metric),
-                     "metrics.%s.%s" % (model, metric)),
-                    (),
-                    where,
-                ))
-        values[metric] = row
-
-    x = np.arange(len(metric_specs))
-    width = 0.24
-    for j, (_model, disp, colour) in enumerate(models):
-        heights = [values[metric][j] for metric, _ in metric_specs]
-        bars = ax_a.bar(
-            x + (j - 1) * width, heights, width=width, label=disp,
-            color=colour, edgecolor="#000000", linewidth=0.5,
-        )
-        _bar_labels(ax_a, [bars], fmt="{:.2f}")
-        offload_bar = bars[-1]
-        if math.isnan(heights[-1]):
-            ax_a.annotate(
-                "n/a",
-                (offload_bar.get_x() + offload_bar.get_width() / 2.0, 0.0),
-                textcoords="offset points", xytext=(0, 2),
-                ha="center", va="bottom", fontsize=7.5,
-            )
-    ax_a.set_xticks(x)
-    ax_a.set_xticklabels([label for _, label in metric_specs])
-    ax_a.set_ylabel("Flow-grouped score (0-1; offload as fraction)")
-    ax_a.set_title("(a) Real-PCAP flow-grouped detection and offload", loc="left")
-    finite = [v for row in values.values() for v in row if not math.isnan(v)]
-    lo = min(finite) if finite else 0.0
-    ax_a.set_ylim(min(0.0, lo - 0.05), max(1.05, (max(finite) if finite else 1.0) * 1.12))
-    _grid_y(ax_a)
-    ax_a.legend(frameon=False, loc="best")
-
-    # (b1) Compound attack Exp4B-3: dump detection + flow creates.
-    defenses = [
-        ("vanilla", "Vanilla", OKABE_ITO["sky_blue"]),
-        ("advtrain", "AdvTrain", OKABE_ITO["vermilion"]),
-        ("og_bidir", "OG-Bidir", OKABE_ITO["bluish_green"]),
-    ]
-    dump_values = []
-    flow_values = []
-    for defense, _disp, _col in defenses:
-        where = "%s exp4b3.%s" % (RQ2_NAME, defense)
-        dump_values.append(_num_field(
-            rq2,
-            ("exp4b3.%s.dump_detection_rate" % defense,
-             "exp4b3.%s.dump_detection" % defense,
-             "exp4b3.%s.detection_dump_rate" % defense),
-            ("dump_detection",),
-            where + " dump detection",
-        ))
-        holder = _lookup(rq2, "exp4b3.%s" % defense)
-        flow_values.append(_num_field(
-            holder if isinstance(holder, dict) else {},
-            ("stats_delta.flow_creates", "flow_creates",
-             "stats_delta.flow_creates_delta"),
-            ("flow_creates",),
-            where + " flow creates",
-        ))
-    xb = np.arange(len(defenses))
-    bars_b1 = ax_b1.bar(
-        xb, dump_values,
-        color=[c for _, _, c in defenses],
-        edgecolor="#000000", linewidth=0.5,
-    )
-    ax_b1.set_xticks(xb)
-    ax_b1.set_xticklabels([d for _, d, _ in defenses])
-    ax_b1.set_ylabel("Dump detection rate")
-    ax_b1.set_title("(b1) Exp4B-3 compound attack", loc="left")
-    ax_b1.set_ylim(0.0, max(dump_values) * 1.25 if dump_values else 1.0)
-    _grid_y(ax_b1)
-    _bar_labels(ax_b1, [bars_b1], fmt="{:.2f}")
-    ax_b1r = ax_b1.twinx()
-    ax_b1r.plot(
-        xb, flow_values, color=OKABE_ITO["black"], marker="o",
-        linewidth=1.2, markersize=4, label="Flow creates (delta)",
-    )
-    ax_b1r.set_ylabel("Flow creates (delta)")
-    ax_b1r.ticklabel_format(axis="y", style="plain", useOffset=False)
-    if flow_values:
-        ax_b1r.set_ylim(0.0, max(flow_values) * 1.30)
-        for xi, val in zip(xb, flow_values):
-            ax_b1r.annotate(
-                "%s" % format(int(round(val)), ","),
-                (xi, val), textcoords="offset points", xytext=(0, 6),
-                ha="center", va="bottom", fontsize=7.5,
-            )
-
-    # (b2) Rotating CMS Exp4.5A-2: SYN filtered, no rotation vs rotating.
-    no_rotation = _num_field(
-        v45,
-        ("test2_cms_rotation.run_a.stats_delta.admission_syn_filtered",
-         "test2_cms_rotation.run_a.stats_delta_subset.admission_syn_filtered"),
-        (),
-        "%s test2 run_a SYN filtered" % V45_NAME,
-    )
-    rotating = _num_field(
-        v45,
-        ("test2_cms_rotation.run_b.stats_delta.admission_syn_filtered",
-         "test2_cms_rotation.run_b.stats_delta_subset.admission_syn_filtered"),
-        (),
-        "%s test2 run_b SYN filtered" % V45_NAME,
-    )
-    cms_labels = ["No rotation\n(run_a)", "Rotating\n(run_b)"]
-    cms_values = [no_rotation, rotating]
-    xc = np.arange(len(cms_labels))
-    bars_b2 = ax_b2.bar(
-        xc, cms_values,
-        color=[OKABE_ITO["orange"], OKABE_ITO["bluish_green"]],
-        edgecolor="#000000", linewidth=0.5,
-    )
-    ax_b2.set_xticks(xc)
-    ax_b2.set_xticklabels(cms_labels)
-    ax_b2.set_ylabel("SYNs filtered by CMS admission")
-    ax_b2.set_title("(b2) Exp4.5A-2 rotating CMS", loc="left")
-    ax_b2.set_ylim(0.0, max(cms_values) * 1.18 if cms_values else 1.0)
-    _grid_y(ax_b2)
-    for patch, value in zip(bars_b2, cms_values):
-        ax_b2.annotate(
-            "%s" % format(int(round(value)), ","),
-            (patch.get_x() + patch.get_width() / 2.0, value),
-            textcoords="offset points", xytext=(0, 2),
-            ha="center", va="bottom", fontsize=7.5,
-        )
-
-    _save(fig, "fig3_pcap_compound_cms")
-    return [PCAP_NAME, RQ2_NAME, V45_NAME]
-
-
-# --------------------------------------------------------------------------
-# FIG4 -- Wave1 vs Wave2 detection + adaptation latency breakdown
-# --------------------------------------------------------------------------
-def fig4_wave_adaptation(rq3):
-    fig, axes = plt.subplots(2, 1, figsize=(10.0, 7.0))
-    ax = axes[0]
-
-    attack_specs = [
-        ("RUDY", "rudy_B", "exact_rudy"),
-        ("SlowRead", "slowread_X", "exact_slowread"),
-        ("Feedback", "feedback_tls", "exact_feedback"),
-        ("NearVariant", None, "near_variant_feedback"),
-        ("Historical", None, "historical_slowheaders"),
-    ]
-    wave1_values = []
-    wave2_values = []
-    for disp, w1_key, w2_key in attack_specs:
-        if w1_key is None:
-            wave1_values.append(float("nan"))
-        else:
-            wave1_values.append(_num_field(
-                rq3,
-                ("exp5a.wave1_enforcing.%s.detection_latched" % w1_key,),
-                (),
-                "%s Wave1 %s detection" % (RQ3_NAME, disp),
-            ))
-        wave2_values.append(_num_field(
-            rq3,
-            ("exp5a.wave2.%s.detection_latched" % w2_key,),
-            (),
-            "%s Wave2 %s detection" % (RQ3_NAME, disp),
-        ))
-    w1_probe = _get(
-        rq3,
-        "exp5a.wave1_enforcing.rudy_B.probe_success",
-        "exp5a.wave1_vs_wave2.0.wave1_probe_success",
-        default=_MISSING,
-        where="%s Wave1 RUDY probe" % RQ3_NAME,
-    )
-    w2_probe = _get(
-        rq3,
-        "exp5a.wave2.exact_rudy.probe_success",
-        "exp5a.wave1_vs_wave2.0.wave2_probe_success",
-        default=_MISSING,
-        where="%s Wave2 RUDY probe" % RQ3_NAME,
-    )
-
-    x = np.arange(len(attack_specs))
-    width = 0.38
-    bars1 = ax.bar(
-        x - width / 2.0, wave1_values, width=width, label="Wave 1",
+    bars_p = axr.bar(
+        xb + width_b / 2.0, p95s, width=width_b, label="p95",
         color=OKABE_ITO["orange"], edgecolor="#000000", linewidth=0.5,
     )
-    bars2 = ax.bar(
-        x + width / 2.0, wave2_values, width=width, label="Wave 2",
-        color=OKABE_ITO["bluish_green"], edgecolor="#000000", linewidth=0.5,
-    )
-    _bar_labels(ax, [bars1, bars2], fmt="{:.2f}")
-    for xi, (disp, w1_key, _w2) in enumerate(attack_specs):
-        if w1_key is None:
-            ax.text(xi - width / 2.0, 0.03, "Wave 2\nonly",
-                    ha="center", va="bottom", fontsize=7)
-    if w1_probe is not _MISSING and w2_probe is not _MISSING:
-        p1 = _num(w1_probe, "Wave1 RUDY probe")
-        p2 = _num(w2_probe, "Wave2 RUDY probe")
-        ax.plot(
-            [x[0] - width / 2.0, x[0] + width / 2.0], [p1, p2],
-            color=OKABE_ITO["vermilion"], marker="D", linestyle="--",
-            linewidth=1.2, markersize=5, label="RUDY probe success",
-        )
-        ax.annotate(
-            "%.2f" % p1, (x[0] - width / 2.0, p1),
-            textcoords="offset points", xytext=(-14, 6),
-            ha="center", va="bottom", fontsize=7.5,
-            color=OKABE_ITO["vermilion"],
-        )
-        ax.annotate(
-            "%.2f" % p2, (x[0] + width / 2.0, p2),
-            textcoords="offset points", xytext=(14, 6),
-            ha="center", va="bottom", fontsize=7.5,
-            color=OKABE_ITO["vermilion"],
-        )
-    ax.set_xticks(x)
-    ax.set_xticklabels([d for d, _, _ in attack_specs])
-    ax.set_ylabel("Latched detection rate")
-    ax.set_title("(a) Zero-day adaptation: Wave 1 vs Wave 2 detection", loc="left")
-    ax.set_ylim(0.0, 1.12)
-    _grid_y(ax)
-    ax.legend(frameon=False, loc="best")
-
-    # (b) Stacked horizontal adaptation-latency breakdown (ms, linear).
-    axb = axes[1]
-    adaptation = _get(
-        rq3, "exp5a.adaptation", "exp5a.adapt",
-        where="%s exp5a adaptation" % RQ3_NAME,
-    )
-    telemetry = _num_field(
-        adaptation, ("telemetry_ms_total", "telemetry_ms", "telemetry"),
-        ("telemetry",), "adaptation telemetry",
-    )
-    retrain = _num_field(
-        adaptation, ("retrain_ms",), ("retrain",), "adaptation retrain",
-    )
-    canary = _num_field(
-        adaptation, ("canary_ms",), ("canary",), "adaptation canary",
-    )
-    shadow = _num_field(
-        adaptation, ("shadow_write_ms",), ("shadow_write",),
-        "adaptation shadow write",
-    )
-    flip_us = _get(adaptation, "atomic_flip_us", "atomic_flip",
-                   default=_MISSING)
-    if flip_us is _MISSING:
-        flip_us = _get(rq3, "exp5a.swap.atomic_flip_us", default=_MISSING,
-                       where="%s exp5a swap atomic flip" % RQ3_NAME)
-    flip_ms = _num(flip_us, "adaptation atomic flip (us)") / 1000.0
-
-    segments = [
-        ("Telemetry", telemetry, OKABE_ITO["blue"]),
-        ("Retrain", retrain, OKABE_ITO["sky_blue"]),
-        ("Canary", canary, OKABE_ITO["orange"]),
-        ("Shadow write", shadow, OKABE_ITO["bluish_green"]),
-        ("Atomic flip", flip_ms, OKABE_ITO["vermilion"]),
-    ]
-    total = sum(v for _, v, _ in segments)
-    left = 0.0
-    small_index = 0
-    for label, value, colour in segments:
-        axb.barh([0], [value], left=left, height=0.45, color=colour,
-                 edgecolor="#000000", linewidth=0.5)
-        mid = left + value / 2.0
-        if total > 0 and value >= 0.08 * total:
-            axb.text(mid, 0, "%s\n%.2f ms" % (label, value),
-                     ha="center", va="center", fontsize=7.5, color="#FFFFFF")
-        else:
-            axb.annotate(
-                "%s: %.3f ms" % (label, value),
-                (mid, 0), textcoords="offset points",
-                xytext=(-4, 10 + 13 * small_index),
-                ha="right", va="bottom", fontsize=7.5,
-                arrowprops=dict(arrowstyle="-", linewidth=0.6),
-            )
-            small_index += 1
-        left += value
-    axb.set_yticks([])
-    axb.set_xlabel("Adaptation latency (ms, linear scale)")
-    axb.set_title("(b) Adaptation latency breakdown (Exp5A)", loc="left")
-    axb.set_xlim(0.0, total * 1.04 if total > 0 else 1.0)
-    axb.set_ylim(-0.7, 1.15)
-    _grid_y(axb)
-    axb.grid(False, axis="x")
-    if total > 0:
-        axb.text(
-            total, 0.42, "total components: %.2f ms" % total,
-            ha="right", va="bottom", fontsize=7.5,
-        )
-
-    _save(fig, "fig4_wave_adaptation")
-    return [RQ3_NAME]
-
-
-# --------------------------------------------------------------------------
-# FIG5 -- poison sweep + label-noise (eta) sweep
-# --------------------------------------------------------------------------
-def _table_entry(table, x_value):
-    for key, entry in table.items():
-        try:
-            if float(key) == float(x_value):
-                return entry
-        except (TypeError, ValueError):
-            continue
-    raise KeyError(
-        "sweep table has no entry for x=%r (keys: %s)"
-        % (x_value, ", ".join(sorted(str(k) for k in table.keys())))
-    )
-
-
-def _sweep_series(sweep, x_values, mode):
-    table = _get(sweep, "table", where="exp5b sweep table")
-    fprs, accepts, rollbacks = [], [], []
-    for xv in x_values:
-        entry = _table_entry(table, xv)
-        by_mode = _lookup(entry, mode)
-        if by_mode is _MISSING:
-            by_mode = entry
-        where = "exp5b %s x=%r" % (mode, xv)
-        fpr = _get(by_mode, "wave10_golden_normal_fpr", "golden_normal_fpr",
-                   default=_MISSING)
-        if fpr is _MISSING:
-            waves = _get(by_mode, "sequence.waves", "waves", default=[])
-            w10 = None
-            if isinstance(waves, list):
-                for wave in waves:
-                    if isinstance(wave, dict) and wave.get("wave") == 10:
-                        w10 = wave
-                        break
-                if w10 is None:
-                    raise KeyError(
-                        "%s: no verified wave==10 entry in %s" % (RQ3_NAME, where))
-            if isinstance(w10, dict):
-                fpr = _get(w10, "golden_normal_fpr", default=_MISSING)
-        if fpr is _MISSING:
-            raise KeyError("%s: wave10 golden_normal_fpr not found" % where)
-        acc = _get(by_mode, "accepts", "sequence.accepts")
-        rb = _get(by_mode, "rollbacks", "sequence.rollbacks")
-        fprs.append(_num(fpr, where + " fpr"))
-        accepts.append(_num(acc, where + " accepts"))
-        rollbacks.append(_num(rb, where + " rollbacks"))
-    return fprs, accepts, rollbacks
-
-
-def _threshold_from_definition(sweep, key):
-    definition = _get(sweep, key, default=None)
-    if not isinstance(definition, str):
-        return None
-    match = re.search(r"0\.\d+", definition)
-    return float(match.group(0)) if match else None
-
-
-def fig5_poison_eta(rq3):
-    exp5b = _get(rq3, "exp5b", where="%s exp5b" % RQ3_NAME)
-    poison = _get(exp5b, "poison_sweep", where="exp5b.poison_sweep")
-    eta = _get(exp5b, "eta_sweep", where="exp5b.eta_sweep")
-
-    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.4))
-    ax = axes[0]
-    p_table = _get(poison, "table", where="poison_sweep.table")
-    fractions = _get(poison, "config.fractions", default=_MISSING)
-    if fractions is _MISSING:
-        fractions = sorted(float(k) for k in p_table.keys())
-    guarded_fpr, guarded_acc, guarded_rb = _sweep_series(poison, fractions, "guarded")
-    unguarded_fpr, unguarded_acc, unguarded_rb = _sweep_series(
-        poison, fractions, "unguarded")
-
-    ax.plot(fractions, unguarded_fpr, marker="o", linewidth=1.6,
-            color=OKABE_ITO["vermilion"], label="Unguarded wave-10 FPR")
-    ax.plot(fractions, guarded_fpr, marker="s", linewidth=1.6,
-            color=OKABE_ITO["bluish_green"], label="Guarded wave-10 FPR")
-    for xv, fpr, acc, rb in zip(fractions, unguarded_fpr,
-                                unguarded_acc, unguarded_rb):
-        ax.annotate(
-            "A%d/R%d" % (int(round(acc)), int(round(rb))),
-            (xv, fpr), textcoords="offset points", xytext=(0, 8),
-            ha="center", va="bottom", fontsize=7.5,
-        )
-    for xv, fpr, acc, rb in zip(fractions, guarded_fpr,
-                                guarded_acc, guarded_rb):
-        ax.annotate(
-            "A%d/R%d" % (int(round(acc)), int(round(rb))),
-            (xv, fpr), textcoords="offset points", xytext=(0, -13),
-            ha="center", va="top", fontsize=7.5,
-        )
-    threshold = _threshold_from_definition(
-        poison, "breaking_point_unguarded_definition")
-    if threshold is not None:
-        ax.axhline(threshold, color="#000000", linestyle=":", linewidth=1.0)
-    bp_guarded = _get(poison, "breaking_point_guarded_fraction", default=None)
-    bp_unguarded = _get(poison, "breaking_point_unguarded_fraction",
-                        default=None)
-    if bp_unguarded is not None:
-        ax.axvline(float(bp_unguarded), color=OKABE_ITO["vermilion"],
-                   linestyle="--", linewidth=1.2)
-        ax.annotate(
-            "unguarded breaking point: %s" % bp_unguarded,
-            (float(bp_unguarded), ax.get_ylim()[1]),
-            textcoords="offset points", xytext=(4, -12),
-            ha="left", va="top", fontsize=7.5,
-            color=OKABE_ITO["vermilion"],
-        )
-    guarded_note = (
-        "guarded breaking point: %s" % bp_guarded
-        if bp_guarded is not None
-        else "guarded: no breaking point in tested range"
-    )
-    ax.text(
-        0.02, 0.97, guarded_note, transform=ax.transAxes,
-        ha="left", va="top", fontsize=7.5, color=OKABE_ITO["bluish_green"],
-    )
-    ax.set_xlabel("Poison fraction of pool")
-    ax.set_ylabel("Wave-10 golden-normal FPR")
-    ax.set_title("(a) Exp5B poison sweep (A=accepts, R=rollbacks)", loc="left")
-    _grid_y(ax)
-    ax.legend(frameon=False, loc="best")
-
-    axb = axes[1]
-    e_table = _get(eta, "table", where="eta_sweep.table")
-    etas = _get(eta, "config.etas", default=_MISSING)
-    if etas is _MISSING:
-        etas = sorted(float(k) for k in e_table.keys())
-    eta_guarded_fpr, eta_guarded_acc, _eta_guarded_rb = _sweep_series(
-        eta, etas, "guarded")
-    eta_unguarded_fpr, _eta_unguarded_acc, _eta_unguarded_rb = _sweep_series(
-        eta, etas, "unguarded")
-
-    line_acc, = axb.plot(etas, eta_guarded_acc, marker="s", linewidth=1.6,
-                         color=OKABE_ITO["bluish_green"],
-                         label="Guarded accepts (of 10)")
-    axb.set_xlabel("Label-flip rate eta")
-    axb.set_ylabel("Guarded accepts (of 10)")
-    axb.set_ylim(-0.5, 10.5)
-    axb.set_title("(b) Exp5B label-noise sweep", loc="left")
-    _grid_y(axb)
-    for xv, acc in zip(etas, eta_guarded_acc):
-        axb.annotate(
-            "%d" % int(round(acc)), (xv, acc),
-            textcoords="offset points", xytext=(0, 6),
-            ha="center", va="bottom", fontsize=7.5,
-        )
-    axr = axb.twinx()
-    line_fpr, = axr.plot(etas, eta_unguarded_fpr, marker="o", linewidth=1.6,
-                         color=OKABE_ITO["vermilion"],
-                         label="Unguarded wave-10 FPR")
-    axr.set_ylabel("Unguarded wave-10 golden-normal FPR")
-    e_threshold = _threshold_from_definition(
-        eta, "breaking_point_unguarded_definition")
-    if e_threshold is not None:
-        axr.axhline(e_threshold, color="#000000", linestyle=":",
-                    linewidth=1.0)
-    bp_g_eta = _get(eta, "breaking_point_guarded_eta", default=None)
-    bp_u_eta = _get(eta, "breaking_point_unguarded_eta", default=None)
-    if bp_g_eta is not None:
-        axb.axvline(float(bp_g_eta), color=OKABE_ITO["bluish_green"],
-                    linestyle="--", linewidth=1.2)
-    if bp_u_eta is not None:
-        axb.axvline(float(bp_u_eta), color=OKABE_ITO["vermilion"],
-                    linestyle="--", linewidth=1.2)
-    axb.annotate(
-        "guarded breaking eta: %s; unguarded breaking eta: %s"
-        % (bp_g_eta, bp_u_eta),
-        (0.02, -0.14), textcoords="axes fraction",
-        ha="left", va="top", fontsize=7.5,
-    )
-    handles = [line_acc, line_fpr]
-    labels = [h.get_label() for h in handles]
-    axb.legend(handles, labels, frameon=False, loc="best")
-
-    _save(fig, "fig5_poison_eta")
-    return [RQ3_NAME]
-
-
-# --------------------------------------------------------------------------
-# FIG6 -- hot-swap continuity (Exp5C) + CPU isolation (RQ4)
-# --------------------------------------------------------------------------
-def _percent(value, where):
-    rate = _num(value, where)
-    if 0.0 <= rate <= 1.0:
-        return rate * 100.0
-    if 1.0 < rate <= 100.0:
-        return rate
-    raise KeyError("%s: completion rate out of range: %r" % (where, value))
-
-
-def _affinity_str(value):
-    if isinstance(value, (list, tuple)):
-        return ",".join(str(v) for v in value) or "not reported"
-    if value is None:
-        return "not reported"
-    if isinstance(value, dict):
-        inner = _get(value, "cpus", "affinity", "taskset", default=_MISSING)
-        return _affinity_str(inner) if inner is not _MISSING else str(value)
-    return str(value)
-
-
-def fig6_hotswap_cpu(rq3, rq4):
-    fig, axes = plt.subplots(1, 2, figsize=(10.0, 4.4))
-    ax = axes[0]
-    comparison = _get(
-        rq3, "exp5c.comparison",
-        where="%s exp5c.comparison" % RQ3_NAME,
-    )
-    sides = [
-        ("baseline_no_swaps", "Baseline"),
-        ("with_swaps", "With swaps"),
-    ]
-    completion, p95_values, keepalive_texts, x_labels = [], [], [], []
-    for key, disp in sides:
-        where = "%s exp5c.comparison.%s" % (RQ3_NAME, key)
-        rate = _get(
-            comparison, "%s.completion_rate" % key,
-            "%s.completion_pct" % key,
-            "%s.completion" % key,
-            default=_MISSING, where=where,
-        )
-        if rate is _MISSING:
-            rate = _get(rq3, "exp5c.%s.completion_rate" % key, where=where)
-        completion.append(_percent(rate, where + " completion"))
-        p95_values.append(_num_field(
-            comparison, ("%s.p95_ms" % key, "%s.p95_latency_ms" % key),
-            ("p95",), where + " p95",
-        ))
-        survived = _get(
-            comparison, "%s.keepalive_survived" % key, default=_MISSING)
-        connected = _get(
-            comparison, "%s.keepalive_connected" % key, default=_MISSING)
-        if survived is _MISSING or connected is _MISSING:
-            holder = _lookup(rq3, "exp5c.%s.keepalive" % key)
-            if isinstance(holder, dict):
-                if survived is _MISSING:
-                    survived = _get(holder, "survived", default=_MISSING)
-                if connected is _MISSING:
-                    connected = _get(holder, "connected", default=_MISSING)
-        if survived is _MISSING or connected is _MISSING:
-            keepalive_texts.append("keepalive: n/r")
-        else:
-            keepalive_texts.append(
-                "keepalive %d/%d" % (int(round(_num(survived, where))),
-                                     int(round(_num(connected, where))))
-            )
-        swaps = _get(comparison, "%s.swaps" % key, default=_MISSING)
-        if swaps is _MISSING:
-            x_labels.append(disp)
-        else:
-            x_labels.append("%s\n(swaps=%d)" % (disp, int(round(_num(swaps, where)))))
-
-    x = np.arange(len(sides))
-    bars = ax.bar(
-        x, completion,
-        color=[OKABE_ITO["sky_blue"], OKABE_ITO["bluish_green"]],
-        edgecolor="#000000", linewidth=0.5,
-    )
-    ax.set_xticks(x)
-    ax.set_xticklabels(x_labels)
-    ax.set_ylabel("Completion (%)")
-    ax.set_title("(a) Exp5C hot-swap continuity", loc="left")
-    ax.set_ylim(0.0, 100.0)
-    _grid_y(ax)
-    for patch, value, note in zip(bars, completion, keepalive_texts):
-        ax.annotate(
-            "%.2f%%" % value,
-            (patch.get_x() + patch.get_width() / 2.0, value),
-            textcoords="offset points", xytext=(0, 2),
-            ha="center", va="bottom", fontsize=8,
-        )
-        ax.text(
-            patch.get_x() + patch.get_width() / 2.0, max(0.0, value - 10.0),
-            note, ha="center", va="top", fontsize=8, color="#FFFFFF",
-        )
-    axr = ax.twinx()
-    axr.plot(x, p95_values, color=OKABE_ITO["vermilion"], marker="D",
-             linewidth=1.4, markersize=5, label="p95 latency")
+    _bar_labels(axb, [bars_a], fmt="{:.1f}")
+    _bar_labels(axr, [bars_p], fmt="{:.0f} ms")
+    axb.set_xticks(xb)
+    axb.set_xticklabels([disp for _, disp in conditions])
+    axb.set_ylabel("Attempted flows/s")
     axr.set_ylabel("p95 latency (ms)")
-    if p95_values:
-        axr.set_ylim(0.0, max(p95_values) * 1.30)
-        for xi, value in zip(x, p95_values):
-            axr.annotate(
-                "%.2f ms" % value, (xi, value),
-                textcoords="offset points", xytext=(0, 7),
-                ha="center", va="bottom", fontsize=7.5,
-                color=OKABE_ITO["vermilion"],
-            )
-
-    # (b) CPU isolation from RQ4 (twin axis: p95 bars + req/s markers).
-    axb = axes[1]
-    cpu_container = _get(
-        rq4,
-        "cpu_isolation", "cpu_isolation_conditions", "cpu_conditions",
-        "isolation",
-        where="%s cpu_isolation container" % RQ4_NAME,
-    )
-    if isinstance(cpu_container, dict) and isinstance(cpu_container.get("conditions"), dict):
-        cpu_container = cpu_container["conditions"]
-    condition_specs = [
-        ("idle", ["idle", "idle_load", "no_load"], "Idle"),
-        ("pinned", ["pinned", "taskset_pinned", "pinned_cpus"], "Pinned"),
-        ("unpinned", ["unpinned", "no_affinity", "floating",
-                      "unpinned_cpus"], "Unpinned"),
-    ]
-    cond_labels, cond_p95, cond_req = [], [], []
-    for _key, aliases, disp in condition_specs:
-        entry = _MISSING
-        for alias in aliases:
-            entry = _lookup(cpu_container, alias)
-            if entry is not _MISSING:
-                break
-        if entry is _MISSING:
-            raise KeyError(
-                "%s: cpu_isolation condition %r not found (tried %s); "
-                "available keys: [%s]"
-                % (RQ4_NAME, disp, ", ".join(aliases),
-                   ", ".join(sorted(str(k) for k in cpu_container.keys()))
-                   if isinstance(cpu_container, dict)
-                   else type(cpu_container).__name__)
-            )
-        where = "%s cpu_isolation.%s" % (RQ4_NAME, disp)
-        _p95_direct = _get(entry, "live_multi.p95_ms", default=_MISSING)
-        if _p95_direct is not _MISSING:
-            cond_p95.append(_num(_p95_direct, where + " p95"))
-            _req_direct = _get(entry, "ab.parsed.requests_per_sec", default=_MISSING)
-            cond_req.append(_num(_req_direct, where + " req/s") if _req_direct is not _MISSING else _num_field(entry, ("req_per_s", "requests_per_s", "throughput_rps", "request_rate_per_s", "rps", "req_s"), ("req", "rps"), where + " req/s"))
-            affinity = _get(entry, "cp.affinity_text", "affinity", "cpuset", "cpus", "taskset", "pinned_cpus", "cpu_affinity", default="not reported")
-            cond_labels.append("%s\n%s" % (disp, _affinity_str(affinity)))
-            continue
-        cond_p95.append(_num_field(
-            entry,
-            ("p95_ms", "p95_latency_ms", "p95_latency", "latency_p95_ms",
-             "p95"),
-            ("p95",), where + " p95",
-        ))
-        cond_req.append(_num_field(
-            entry,
-            ("req_per_s", "requests_per_s", "throughput_rps",
-             "request_rate_per_s", "rps", "req_s"),
-            ("req", "rps"), where + " req/s",
-        ))
-        affinity = _get(
-            entry, "affinity", "cpuset", "cpus", "taskset", "pinned_cpus",
-            "cpu_affinity", default="not reported",
-        )
-        cond_labels.append("%s\n%s" % (disp, _affinity_str(affinity)))
-
-    xc = np.arange(len(condition_specs))
-    bars_c = axb.bar(
-        xc, cond_p95, color=OKABE_ITO["orange"],
-        edgecolor="#000000", linewidth=0.5,
-    )
-    axb.set_xticks(xc)
-    axb.set_xticklabels(cond_labels, fontsize=7.5)
-    axb.set_ylabel("p95 latency (ms)")
-    axb.set_title("(b) CPU isolation (RQ4)", loc="left")
+    axb.set_title("(b) CPU isolation under learner load", loc="left")
+    axb.set_ylim(0.0, max(attempted) * 1.22 if attempted else 1.0)
+    axr.set_ylim(0.0, max(p95s) * 1.22 if p95s else 1.0)
     _grid_y(axb)
-    _bar_labels(axb, [bars_c], fmt="{:.2f}")
-    if cond_p95:
-        axb.set_ylim(0.0, max(cond_p95) * 1.18)
-    axbr = axb.twinx()
-    axbr.plot(xc, cond_req, color=OKABE_ITO["blue"], marker="o",
-              linewidth=1.4, markersize=5, label="Requests/s")
-    axbr.set_ylabel("Requests/s")
-    if cond_req:
-        axbr.set_ylim(0.0, max(cond_req) * 1.25)
-        for xi, value in zip(xc, cond_req):
-            axbr.annotate(
-                "%s" % format(int(round(value)), ","),
-                (xi, value), textcoords="offset points", xytext=(0, 6),
-                ha="center", va="bottom", fontsize=7.5,
-                color=OKABE_ITO["blue"],
-            )
+    handles = [bars_a, bars_p]
+    axb.legend(handles, [h.get_label() for h in handles],
+               frameon=False, loc="best")
 
-    _save(fig, "fig6_hotswap_cpu")
-    return [RQ3_NAME, RQ4_NAME]
+    _save(fig, "fig7_rq4_kernel_and_isolation")
+    return [RQ4_NAME]
 
 
 # --------------------------------------------------------------------------
@@ -1350,21 +1229,50 @@ def fig6_hotswap_cpu(rq3, rq4):
 # --------------------------------------------------------------------------
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    rq4 = _load_receipt(RQ4_NAME)
-    rq3 = _load_receipt(RQ3_NAME)
     pcap = _load_receipt(PCAP_NAME)
-    rq2 = _load_receipt(RQ2_NAME)
-    v45 = _load_receipt(V45_NAME)
+    dataplane = _load_receipt(DATAPLANE_NAME)
+    live = _load_receipt(LIVE_NAME)
+    rq3 = _load_receipt(RQ3_NAME)
+    rq4 = _load_receipt(RQ4_NAME)
 
     provenance = []
-    provenance.append(("FIG1", fig1_architecture()))
-    provenance.append(("FIG2", fig2_bench_offload(rq4, rq3, pcap)))
-    provenance.append(("FIG3", fig3_pcap_compound_cms(pcap, rq2, v45)))
-    provenance.append(("FIG4", fig4_wave_adaptation(rq3)))
-    provenance.append(("FIG5", fig5_poison_eta(rq3)))
-    provenance.append(("FIG6", fig6_hotswap_cpu(rq3, rq4)))
+    provenance.append(("FIG1", "fig1_v2_architecture",
+                       fig1_architecture()))
+    provenance.append(("FIG2", "fig2_rq1_real_pcap",
+                       fig2_rq1_real_pcap(pcap)))
+    provenance.append(("FIG3", "fig3_active_teardown_and_flood",
+                       fig3_active_teardown_and_flood(dataplane, live)))
+    provenance.append(("FIG4", "fig4_whitebox_eot_and_modern_benign",
+                       fig4_whitebox_eot_and_modern_benign(live)))
+    provenance.append(("FIG5", "fig5_rq3_zero_day_and_circuit_breaker",
+                       fig5_rq3_zero_day_and_circuit_breaker(rq3)))
+    provenance.append(("FIG6", "fig6_rq3_poisoning_and_hotswap",
+                       fig6_rq3_poisoning_and_hotswap(rq3)))
+    provenance.append(("FIG7", "fig7_rq4_kernel_and_isolation",
+                       fig7_rq4_kernel_and_isolation(rq4)))
 
-    for fig_label, files in provenance:
+    manifest_lines = []
+    for fig_label, stem, files in provenance:
+        listing = ", ".join(files) if files else "(none: architecture labels only)"
+        pdf_path = OUT / ("%s.pdf" % stem)
+        png_path = OUT / ("%s.png" % stem)
+        manifest_lines.append(
+            "%s %s <- %s ; %s.pdf %d bytes, %s.png %d bytes"
+            % (
+                fig_label,
+                stem,
+                listing,
+                stem,
+                pdf_path.stat().st_size,
+                stem,
+                png_path.stat().st_size,
+            )
+        )
+    # Write bytes explicitly so the manifest is LF-terminated on any OS.
+    MANIFEST_PATH.write_bytes(
+        ("\n".join(manifest_lines) + "\n").encode("utf-8"))
+
+    for fig_label, _stem, files in provenance:
         listing = ", ".join(files) if files else "(none: architecture labels only)"
         print("%s <- %s" % (fig_label, listing), flush=True)
 
