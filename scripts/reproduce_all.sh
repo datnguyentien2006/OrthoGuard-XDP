@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
-# OrthoGuard-XDP -- reproduction driver (Phase 7E artifact, v2).
+# OrthoGuard-XDP -- reproduction driver (Phase 7F artifact, v2).
 #
 # Usage:
 #   bash scripts/reproduce_all.sh [--smoke|--full]
 #
 #   (no flag) / --smoke : fast path. Builds the data plane, runs the
 #       Phase 7C/7D-1/7D-2 unit tests, regenerates the seven v2 paper
-#       figures from the receipts under docs/receipts/, and verifies
+#       figures from the receipts under docs/receipts/, verifies
 #       all 14 figure files (fig{1..7}_*.{pdf,png}) exist and are
-#       non-empty. Prints SMOKE_PASS on success.
-#   --full : --smoke steps, then a PCAP provenance check (sha256sum
-#       over each corpus file present under datasets/real_pcaps/;
-#       absent files are recorded as SKIP, not failed), then the
-#       cross-layer audit (scripts/cross_layer_audit.py; must pass
-#       after the docs/figures are final), then a printed note on
-#       rerunning the live Phase 7E RQ4 suite manually. Prints
-#       FULL_DONE on success. Root is required for --full.
+#       non-empty, then runs the phase7f cross-layer audit
+#       (scripts/cross_layer_audit.py; must exit 0). Prints
+#       SMOKE_PASS only after the audit passes.
+#   --full : --smoke steps (including the phase7f cross-layer
+#       audit), then a root check, then a PCAP provenance check
+#       (sha256sum over each corpus file present under
+#       datasets/real_pcaps/; absent files are recorded as SKIP,
+#       not failed), then a printed note on rerunning the live
+#       Phase 7F RQ4 suite manually. Prints FULL_DONE on success.
+#       Root is required for --full.
 #
 # Failure handling: set -u only (no global -e). Every step checks its
 # return code explicitly and exits 1 with a FAIL line on failure.
@@ -47,8 +49,8 @@ case "${1:-}" in
         ;;
     -h|--help)
         echo "Usage: bash scripts/reproduce_all.sh [--smoke|--full]"
-        echo "  (no flag) or --smoke : build + unit tests + figure regeneration + figure check"
-        echo "  --full               : smoke steps + PCAP sha256 provenance + cross-layer audit + RQ4 rerun note (root required)"
+        echo "  (no flag) or --smoke : build + unit tests + figure regeneration + figure check + phase7f cross-layer audit"
+        echo "  --full               : smoke steps + root check + PCAP sha256 provenance + RQ4 rerun note (root required; audit via smoke)"
         exit 0
         ;;
     *)
@@ -135,6 +137,12 @@ run_smoke() {
     done
     [ "$_missing" -eq 0 ] || fail "figure verification failed: $_missing of $_checked files missing/empty"
     echo "[smoke] verified $_checked/14 figure files present and non-empty"
+
+    echo "== smoke: phase7f cross-layer audit =="
+    "$PYTHON_BIN" scripts/cross_layer_audit.py
+    _rc=$?
+    [ "$_rc" -eq 0 ] || fail "scripts/cross_layer_audit.py failed rc=$_rc (phase7f cross-layer audit must exit 0)"
+
     echo "SMOKE_PASS"
 }
 
@@ -172,25 +180,20 @@ if [ "$MODE" = "full" ]; then
     done
     echo "[full] PCAP provenance recorded: $_present present, $_absent absent (compare digests with ARTIFACT.md sec. 4)"
 
-    echo "== full: cross-layer audit (expected pass after docs/figures final) =="
-    "$PYTHON_BIN" scripts/cross_layer_audit.py
-    _rc=$?
-    [ "$_rc" -eq 0 ] || fail "cross_layer_audit.py failed rc=$_rc (expected pass after docs/figures final)"
-
-    echo "NOTE: --full does not rerun the live Phase 7E RQ4 suite, because a rerun overwrites the final receipts."
+    echo "NOTE: --full does not rerun the live Phase 7F RQ4 suite, because a rerun overwrites the final receipts."
     echo "NOTE: to rerun RQ4 live (root, testbed already up), run exactly:"
-    echo "  \"$PYTHON_BIN\" experiments/run_phase7e_rq4.py"
-    echo "NOTE: that writes docs/receipts/phase7e-rq4-eval.json and docs/receipts/phase7e-rq4-summary.txt;"
-    echo "NOTE: afterwards re-run 'bash scripts/reproduce_all.sh --smoke' and then '--full' so figures/docs are rechecked."
+    echo "  \"$PYTHON_BIN\" experiments/run_phase7f_rq4.py"
+    echo "NOTE: that writes docs/receipts/phase7f-rq4-eval.json and docs/receipts/phase7f-rq4-summary.txt;"
+    echo "NOTE: afterwards re-run 'bash scripts/reproduce_all.sh --smoke' and then '--full' so figures/docs are rechecked (the phase7f cross-layer audit runs in both modes via the smoke path)."
 
     echo "FULL_DONE"
     echo "[full] receipts referenced by this mode:"
     echo "  docs/receipts/phase7d1-pcap-rq1.json"
     echo "  docs/receipts/phase7d1-live-align.json"
     echo "  docs/receipts/phase7d2-rq3-eval.json"
-    echo "  docs/receipts/phase7e-rq4-eval.json"
-    echo "  docs/receipts/phase7e-figures-manifest.txt"
-    echo "  docs/receipts/phase7e-cross-layer-audit.json"
-    echo "  docs/receipts/phase7e-cross-layer-audit.txt"
+    echo "  docs/receipts/phase7f-rq4-eval.json"
+    echo "  docs/receipts/phase7f-figures-manifest.txt"
+    echo "  docs/receipts/phase7f-cross-layer-audit.json"
+    echo "  docs/receipts/phase7f-cross-layer-audit.txt"
     echo "[full] note: re-run 'bash scripts/reproduce_all.sh --smoke' (or paper/generate_figures.py) to refresh the figures from the receipts."
 fi

@@ -33,7 +33,8 @@ STOP = threading.Event()
 LEGACY_PROFILES = ("small", "medium", "large", "tls")
 NEW_PROFILES = ("http2", "sse", "chunked_upload")
 ALL_PROFILES = LEGACY_PROFILES + NEW_PROFILES
-HTTP2_PATHS = ("/api/small", "/assets/medium", "/assets/large")
+# .bin asset names must match setup_testbed.sh www assets; non-.bin paths 404 (completion ~0.33).
+HTTP2_PATHS = ("/api/small", "/assets/medium.bin", "/assets/large.bin")
 HTTP2_HOSTNAME = "www.victim.local"
 MAX_ERROR_MESSAGES = 50
 DEFAULT_SSE_EVENTS = 8
@@ -344,10 +345,10 @@ class MultiBenign:
 
     def _http2_command(self, path):
         if getattr(self.args, "ipv6", False):
-            url = "https://[fd00:10:2::2]:8443%s" % path
+            url = "https://%s:8443%s" % (HTTP2_HOSTNAME, path)
             resolve = "%s:8443:[fd00:10:2::2]" % HTTP2_HOSTNAME
         else:
-            url = "https://%s:8443%s" % (self.args.target, path)
+            url = "https://%s:8443%s" % (HTTP2_HOSTNAME, path)
             resolve = "%s:8443:%s" % (HTTP2_HOSTNAME, self.args.target)
         return ["curl", "--http2", "-k", "-s", "-o", "/dev/null",
                 "-w", "%{http_code} %{time_total}", url,

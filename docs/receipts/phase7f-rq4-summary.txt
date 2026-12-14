@@ -1,0 +1,86 @@
+OrthoGuard-XDP Phase 7F RQ4 summary
+phase = phase7f-rq4
+status = success
+exit_code = 0
+
+== Environment ==
+  uname = Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+  cpu_count = 16 affinity = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] python = /home/usertiendat/.venvs/orthoguard/bin/python
+  loader_exists = True
+  Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.
+
+== PART 0. http2 sanity ==
+  completion_rate=1.0 flows_attempted=3202 flows_completed=3202 http_errors=0 criterion_ge_095=True
+  per_profile.http2={'attempted': 3202, 'completed': 3202, 'error_count': 0, 'errors': [], 'errors_list': [], 'median_ms': 4.511, 'p95_ms': 6.348999999999999, 'total': 3202} profile_details.http2.http_200=3202
+  argv=['nsenter', '--net=/var/run/netns/og_att', '--', '/home/usertiendat/.venvs/orthoguard/bin/python', '/mnt/c/OrthoGuard-XDP/attack_engine/live_multi_benign.py', '--profile', 'http2', '--parallel', '--concurrency', '4', '--duration', '8', '--target', '10.10.2.2', '--seed', '42', '--output', '/tmp/og_testbed/phase7f_http2_sanity.json'] wait={'rc': 0, 'timeout': False}
+
+== PART 1. Kernel bench (trials=5 legacy_repeats=100000) ==
+  promoted_models = models/phase7d2_promoted
+  noop kernel_median_ns=5.0 kernel_iqr_ns=1.0 wall_median_ns=370.0 rcs=[0, 0, 0, 0, 0]
+  noop tier2_execs_median=- tier2_execs_trials=[] fast_path_cache_hits_median=- probabilistic_audits_median=- total_pkts_median=- total_pkts_trials=[]
+  vanilla kernel_median_ns=72.0 kernel_iqr_ns=15.0 wall_median_ns=233.0 rcs=[0, 0, 0, 0, 0]
+  vanilla tier2_execs_median=- tier2_execs_trials=[] fast_path_cache_hits_median=- probabilistic_audits_median=- total_pkts_median=- total_pkts_trials=[]
+  advtrain kernel_median_ns=80.0 kernel_iqr_ns=5.0 wall_median_ns=248.0 rcs=[0, 0, 0, 0, 0]
+  advtrain tier2_execs_median=- tier2_execs_trials=[] fast_path_cache_hits_median=- probabilistic_audits_median=- total_pkts_median=- total_pkts_trials=[]
+  og_fast_pure kernel_median_ns=262.0 kernel_iqr_ns=34.0 wall_median_ns=689358.0 rcs=[0, 0, 0, 0, 0] seed_row_found=True
+  og_fast_pure tier2_execs_median=0.0 tier2_execs_trials=[0, 0, 0, 0, 0] fast_path_cache_hits_median=96000.0 probabilistic_audits_median=0.0 total_pkts_median=96000.0 total_pkts_trials=[96000, 96000, 96000, 96000, 96000]
+  og_fast kernel_median_ns=314.0 kernel_iqr_ns=6.0 wall_median_ns=682736.0 rcs=[0, 0, 0, 0, 0] seed_row_found=True
+  og_fast tier2_execs_median=2159.0 tier2_execs_trials=[2180, 2306, 2159, 2139, 2151] fast_path_cache_hits_median=93841.0 probabilistic_audits_median=2159.0 total_pkts_median=96000.0 total_pkts_trials=[96000, 96000, 96000, 96000, 96000]
+  og_slow kernel_median_ns=461.0 kernel_iqr_ns=123.0 wall_median_ns=678490.0 rcs=[0, 0, 0, 0, 0] seed_row_found=True
+  og_slow tier2_execs_median=96000.0 tier2_execs_trials=[96000, 96000, 96000, 96000, 96000] fast_path_cache_hits_median=0.0 probabilistic_audits_median=0.0 total_pkts_median=96000.0 total_pkts_trials=[96000, 96000, 96000, 96000, 96000]
+  seed_selection fast_found=True slow_found=True candidates_tried=27 (fast=1 slow=26)
+  egress_tc_bench supported=True verifier=1862 attempts=2
+  L_fast_ns=314.0 L_fast_pure_ns=262.0 L_slow_ns=461.0 monotonic=True
+  L_eff[http2] r=0.4135 L_eff_ns=400.2155
+  L_eff[pcap_evaluated] r=0.2595 L_eff_ns=422.8535
+  L_eff[mixed_normal] r=0.0192 L_eff_ns=458.1776
+== PART 2. Verifier (processed_and_xlated_all5=True) ==
+  tier1 verifier_processed_insns=176683 xlated_insns=2947 xlated_prog_len=24240 nr_prog_insns=2947 source=og-attach-host (this run)
+  tier2 verifier_processed_insns=7104 xlated_insns=1693 xlated_prog_len=15808 nr_prog_insns=1693 source=og-attach-host (this run)
+  egress_tc verifier_processed_insns=1862 xlated_insns=307 xlated_prog_len=2600 nr_prog_insns=307 source=og-attach-host (this run)
+  vanilla verifier_processed_insns=18502 xlated_insns=908 xlated_prog_len=7240 nr_prog_insns=908 source=og-attach-vanilla-host (this run)
+  noop verifier_processed_insns=2 xlated_insns=2 xlated_prog_len=16 nr_prog_insns=2 source=legacy bench noop trials (this run)
+== B. Memory audit ==
+  percpu_cpus_used=16 og_total_bytes=41929172 (39.987 MB) vanilla_total_bytes=29375308 (28.014 MB) unpriced_og=[] unpriced_vanilla=[]
+  program vanilla total_bytes=29375308 total_kb=28686.82421875 maps=['flow_table', 'og_config_map', 'og_metrics_map', 'vanilla_nodes', 'egress_reply_map']
+  program og_union_deduped total_bytes=41929172 total_kb=40946.45703125 maps=['flow_table', 'suspect_flow_map', 'lan_reply_map', 'egress_reply_map', 'syn_cache_map', 'subnet_rl_map', 'admission_cms', 'tier1_nodes', 'tier2_nodes', 'tier2_scratchpad', 'prog_array', 'og_config_map', 'og_metrics_map', 'ringbuf_rl_map', 'suspect_ringbuf']
+  note: excluded: totals are entries*(key+value) payload only; kernel LRU hash bookkeeping is not counted
+== PART 3. CPU isolation (12s/condition, ab load) ==
+  ab_note = ab -k omitted: ab -k -t12 hangs at completion (apr_pollset_poll rc119, no percentile summary, run1 receipt); -t 12 HTTP/1.1 close-mode load measured clean ~11k req/s idle (manual probe)
+  dp_nginx pids=[661, 662] union=[0, 1, 2, 3, 4, 5, 6, 7] recorded=True per_pid={'661': [0, 1, 2, 3, 4, 5, 6, 7], '662': [0, 1, 2, 3, 4, 5, 6, 7]}
+  idle req/s_ab=97.72 req/s_computed=100.16666666666667 completion_pct=100.0 complete=1202 failed=0 non200=- p50_ms=3 p95_ms=1026 p99_ms=1028 max_ms=- time_per_request_ms=-
+  idle cp_iterations=0 cp_wall_ms=0.0 peak_rss_mb=- affinity=- drops_delta=0 tier2_drop_delta=0 stats_deltas={'tier2_drop': 0, 'tier1_fast_drop': 0, 'tier2_execs': 1061, 'tier1_fast_pass': 255, 'rx_pkts': 7020} cp_taskset=[] ab_path=/usr/bin/ab
+  isolated req/s_ab=94.97 req/s_computed=97.16666666666667 completion_pct=100.0 complete=1166 failed=0 non200=- p50_ms=2 p95_ms=1025 p99_ms=1027 max_ms=- time_per_request_ms=-
+  isolated cp_iterations=35 cp_wall_ms=5106.139900001381 peak_rss_mb=37.91796875 affinity=[12, 13, 14, 15] drops_delta=0 tier2_drop_delta=0 stats_deltas={'tier2_drop': 0, 'tier1_fast_drop': 0, 'tier2_execs': 905, 'tier1_fast_pass': 282, 'rx_pkts': 6722} cp_taskset=['taskset', '-c', '12-15'] ab_path=/usr/bin/ab
+  colocated req/s_ab=116.73 req/s_computed=125.33333333333333 completion_pct=100.0 complete=1504 failed=0 non200=- p50_ms=2 p95_ms=1030 p99_ms=1032 max_ms=- time_per_request_ms=-
+  colocated cp_iterations=32 cp_wall_ms=4648.777373000939 peak_rss_mb=37.9296875 affinity=[0, 1, 2, 3, 4, 5, 6, 7] drops_delta=0 tier2_drop_delta=0 stats_deltas={'tier2_drop': 0, 'tier1_fast_drop': 0, 'tier2_execs': 1091, 'tier1_fast_pass': 469, 'rx_pkts': 8610} cp_taskset=['taskset', '-c', '0-7'] ab_path=/usr/bin/ab
+  unpinned req/s_ab=102.9 req/s_computed=105.5 completion_pct=100.0 complete=1266 failed=0 non200=- p50_ms=2 p95_ms=1028 p99_ms=1029 max_ms=- time_per_request_ms=-
+  unpinned cp_iterations=29 cp_wall_ms=4145.56528699859 peak_rss_mb=37.92578125 affinity=[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] drops_delta=0 tier2_drop_delta=0 stats_deltas={'tier2_drop': 0, 'tier1_fast_drop': 0, 'tier2_execs': 1340, 'tier1_fast_pass': 254, 'rx_pkts': 7155} cp_taskset=['taskset', '-c', '0-15'] ab_path=/usr/bin/ab
+== Cleanup ==
+  pins_gone=True pin_entries=[]
+== Criteria ==
+  http2_sanity_ge_095 = True
+  bench_paths_recorded = True
+  kernel_medians_present = True
+  og_fast_seed_found = True
+  og_slow_seed_found = True
+  og_fast_pure_tier2_zero = True
+  og_fast_audit31_tier2_low = True
+  og_fast_cache_hits_positive = True
+  og_slow_tier2_full = True
+  effective_latency_monotonic = True
+  verifier_processed_and_xlated_all5 = True
+  memory_totals_recorded = True
+  cpu_conditions_recorded = True
+  cpu_dp_pinned_recorded = True
+  cpu_isolated_iterations_positive = True
+  cpu_colocated_iterations_positive = True
+  cpu_unpinned_iterations_positive = True
+  cpu_isolated_affinity_ok = True
+  cpu_colocated_affinity_ok = True
+  cpu_unpinned_affinity_ok = True
+  egress_tc_bench_attempt_recorded = True
+  cleanup_pins_gone = True
+  criteria_method = exit 0 iff all sections recorded + all required criteria fields present + cleanup pins gone + no fatal error (brief T1); status=success additionally requires every criterion True, else complete_with_recorded_failures
+  receipts = /mnt/c/OrthoGuard-XDP/docs/receipts/phase7f-rq4-eval.json ; /mnt/c/OrthoGuard-XDP/docs/receipts/phase7f-rq4-summary.txt
+  logs = /tmp/og_testbed/phase7f_*.log

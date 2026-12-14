@@ -1,9 +1,9 @@
-# Artifact Description: OrthoGuard-XDP (v2, Phase 7E)
+# Artifact Description: OrthoGuard-XDP (v2, Phase 7F)
 
 **OrthoGuard-XDP: a cascaded cost-aware mixture-of-experts eBPF/XDP defense
 at the XDP ingress point with guarded continual adaptation.**
 
-This document describes the research artifact for the Phase 7E (v2) paper
+This document describes the research artifact for the Phase 7F (v2) paper
 in ACM artifact-evaluation style. It states only what is present in this
 repository, gives the exact tested environment, and maps every paper
 figure and results table to the script that produces it and the receipt
@@ -14,8 +14,8 @@ measurements.
 How to run everything:
 
 ```sh
-bash scripts/reproduce_all.sh --smoke   # build + 3 unit tests + figures (~minutes)
-bash scripts/reproduce_all.sh --full    # smoke + PCAP sha256 provenance + cross-layer audit (root)
+bash scripts/reproduce_all.sh --smoke   # build + 3 unit tests + figures + phase7f cross-layer audit (~minutes)
+bash scripts/reproduce_all.sh --full    # smoke (incl. audit) + root check + PCAP sha256 provenance + RQ4 rerun note (root)
 ```
 
 Checkbox semantics used in §1: `[x]` means the item is present in the
@@ -37,7 +37,7 @@ suites (§7).
 - [x] Control-plane, attack-engine, testbed, and experiment code:
   `control_plane/`, `attack_engine/`, `testbed/`, `experiments/`
   (including `run_phase7c_pcap_rq1.py`, `run_phase7d1_align.py`,
-  `run_phase7d2_rq3.py`, `run_phase7e_rq4.py`, and
+  `run_phase7d2_rq3.py`, `run_phase7f_rq4.py`, and
   `run_phase7b_verify.py`, `run_phase7a_physics.py`).
 - [x] Trained-model artifacts under `models/` (Phase 7C PCAP models,
   Phase 7D-1 live-aligned models, Phase 7D-2 promoted models, and
@@ -46,8 +46,8 @@ suites (§7).
   receipts used by the v2 paper: `phase7a-physics-verify.json`,
   `phase7b-dataplane-verify.json`, `phase7d1-pcap-rq1.json`,
   `phase7d1-live-align.json`, `phase7d2-rq3-eval.json`,
-  `phase7e-rq4-eval.json` (each with a `-summary.txt` companion),
-  `phase7e-figures-manifest.txt`, and the unit/parity/teardown checks.
+  `phase7f-rq4-eval.json` (each with a `-summary.txt` companion),
+  `phase7f-figures-manifest.txt`, and the unit/parity/teardown checks.
 - [x] Paper figures under `paper/figures/`: `fig1_v2_architecture`,
   `fig2_rq1_real_pcap`, `fig3_active_teardown_and_flood`,
   `fig4_whitebox_eot_and_modern_benign`,
@@ -78,7 +78,7 @@ suites (§7).
 - [x] Figure regeneration from receipts: `paper/generate_figures.py`
   loads every plotted value dynamically from `docs/receipts/` JSON at
   runtime, writes the 14 figure files, writes
-  `docs/receipts/phase7e-figures-manifest.txt`, and prints one
+  `docs/receipts/phase7f-figures-manifest.txt`, and prints one
   `FIGx <- ...` provenance line per figure (§6).
 - [x] Cross-layer consistency audit: `scripts/cross_layer_audit.py`
   (stdlib only, read-only except its own two receipt outputs under
@@ -90,10 +90,10 @@ suites (§7).
 
 - [x] Smoke path as one exact command: `bash scripts/reproduce_all.sh --smoke` (§5).
 - [x] Full path as one exact command: `bash scripts/reproduce_all.sh --full`
-  (smoke + PCAP provenance + audit; root required, §5).
+  (smoke incl. phase7f cross-layer audit + root check + PCAP provenance + printed RQ4 rerun note; root required, §5).
 - [x] Live suites as exact commands with expected receipt paths (§7):
   Phase 7C PCAP RQ1, Phase 7D-1 live alignment, Phase 7D-2 RQ3, and
-  Phase 7E RQ4. Each live orchestrator assumes the testbed is already
+  Phase 7F RQ4. Each live orchestrator assumes the testbed is already
   up (setup/teardown are primary-agent owned; see §7 note).
 - [x] Figure-by-figure and table-by-table mapping from paper artifacts
   to scripts to receipts (§6).
@@ -110,19 +110,20 @@ without re-measurement.
 | Component | Tested value | Recorded in |
 |---|---|---|
 | OS / sandbox | WSL2, Ubuntu 24.04 (`Ubuntu-24.04`) | `docs/receipts/phase0.5-setup-check.txt`, `docs/receipts/phase7a-env-check.txt` |
-| Kernel | `6.18.58.1-microsoft-standard-WSL2` (x86_64) | `phase7a-env-check.txt`, `phase7e-rq4-summary.txt` (`uname`) |
-| CPUs | 16 logical CPUs (`nproc = 16`). Pinning conditions use cores 12-15 (`taskset -c 12-15`) | `phase7e-rq4-eval.json` (`environment`) |
+| Kernel | `6.18.58.1-microsoft-standard-WSL2` (x86_64) | `phase7a-env-check.txt`, `phase7f-rq4-summary.txt` (`uname`) |
+| CPUs | 16 logical CPUs (`nproc = 16`). CPU-isolation conditions (Phase 7F): CP isolated on cores 12-15, CP co-located on cores 0-7, CP unpinned on cores 0-15; data plane pinned to cores 0-7 in all conditions | `phase7f-rq4-eval.json` (`environment`, `cpu_isolation`) |
 | BPF toolchain | clang/LLVM 18.1.3 | `docs/receipts/phase0.5-setup-check.txt` |
 | Userspace BPF library | libbpf 1.3.0 (`pkg-config`), plus libelf and zlib | Phase 0.5 receipt, `Makefile` |
-| Python environment | project venv `/home/usertiendat/.venvs/orthoguard/bin/python`; `scripts/reproduce_all.sh` selects it only when executable and otherwise falls back to `python3` | `phase7e-rq4-summary.txt` (`python =`), §3 |
+| Python environment | project venv `/home/usertiendat/.venvs/orthoguard/bin/python`; `scripts/reproduce_all.sh` selects it only when executable and otherwise falls back to `python3` | `phase7f-rq4-summary.txt` (`python =`), §3 |
 | Live tools | `tcpdump`, `tcpreplay`, `hping3`, `nmap`, `ab` (ApacheBench), `slowhttptest`, `nginx`, `ethtool`, `taskset` | Phase 7 summaries/receipts |
 | Privileges | root (`uid 0`) for all live runs and for `--full`: network-namespace/veth creation, `tc` shaping, and XDP attach. In the recorded setup the privileged bridge was `wsl -d Ubuntu-24.04 -u root -- ...` | `testbed/setup_testbed.sh`, `README.md` |
 | PCAP corpus | six files in §4 totalling 279974353 bytes under `datasets/real_pcaps/` | `phase7d1-pcap-rq1.json` (`inventory.files`) |
 
-The unit/figure smoke test (§5) needs no root. The `--full` driver
-needs root by design (§5) even though its provenance/audit steps are
-non-mutating, and the live suites (§7) need root plus an already-running
-testbed. Downloading PCAPs (§3) needs outbound network access.
+The unit/figure/audit smoke test (§5) needs no root (the phase7f
+audit writes only its own two receipt outputs). The `--full` driver
+needs root by design (§5) even though its full-only provenance steps
+are non-mutating, and the live suites (§7) need root plus an
+already-running testbed. Downloading PCAPs (§3) needs outbound network access.
 
 ## 3. Build and dataset installation
 
@@ -172,7 +173,7 @@ counts.
 | File | Scenario | Flows | Size (bytes) | SHA-256 |
 |---|---|---:|---:|---|
 | `ctu13_scen2_neris_20110811.pcap` | `ctu43_neris` | 19481 | 36261479 | `189b38247b614ae51feee0e75b360552eecdee0b68843b88c7d9ed88d7be7631` |
-| `ctu13_scen3_rbot_20110812.pcap` | `ctu13_rbot` | 31527 | 128575191 | `41880c3a3acfa5ef794abc7b9142b4b4b41670419c74900e1e953b4a0e75fe55ee` |
+| `ctu13_scen3_rbot_20110812.pcap` | `ctu13_rbot` | 31527 | 128575191 | `41880c3a3acfa5ef794abc7b9142b4b41670419c74900e1e953b4a0e75fe55ee` |
 | `real_benign_ctu_normal.pcap` | `ctu_normal` | 1856 | 16753738 | `e09df1ac62d9753ed2360373915427432292192dc06e20572e45716a2932c8ce` |
 | `real_benign_smallflows.pcap` | `smallflows` | 632 | 9444731 | `77d06d3f33f1a95fb9f2610f20ead8ce978449077d6ba22d4945b85bd48f75d1` |
 | `real_malware_ctu_botnet.pcap` | `ctu45_rbotdos` | 156 | 30672708 | `2617578aed17045e6491fbe5ab7c02d338cabaab21e7ee9ebfb7853046b6e295` |
@@ -210,7 +211,7 @@ when the venv path is not executable, as the driver does).
 bash scripts/reproduce_all.sh --smoke
 ```
 
-Equivalent manual steps:
+Equivalent manual steps, in driver order:
 
 ```sh
 make clean
@@ -220,47 +221,52 @@ make all
 /home/usertiendat/.venvs/orthoguard/bin/python control_plane/test_phase7d2_rq3.py --mode unit
 /home/usertiendat/.venvs/orthoguard/bin/python paper/generate_figures.py
 for f in "paper/figures/fig1_v2_architecture.pdf" "paper/figures/fig1_v2_architecture.png" "paper/figures/fig2_rq1_real_pcap.pdf" "paper/figures/fig2_rq1_real_pcap.png" "paper/figures/fig3_active_teardown_and_flood.pdf" "paper/figures/fig3_active_teardown_and_flood.png" "paper/figures/fig4_whitebox_eot_and_modern_benign.pdf" "paper/figures/fig4_whitebox_eot_and_modern_benign.png" "paper/figures/fig5_rq3_zero_day_and_circuit_breaker.pdf" "paper/figures/fig5_rq3_zero_day_and_circuit_breaker.png" "paper/figures/fig6_rq3_poisoning_and_hotswap.pdf" "paper/figures/fig6_rq3_poisoning_and_hotswap.png" "paper/figures/fig7_rq4_kernel_and_isolation.pdf" "paper/figures/fig7_rq4_kernel_and_isolation.png"; do test -s "$f" || exit 1; done
+/home/usertiendat/.venvs/orthoguard/bin/python scripts/cross_layer_audit.py
 ```
 
-Expected outcome: build succeeds, all three unit tests exit 0, figure
+The last step is the phase7f cross-layer audit (labelled
+`== smoke: phase7f cross-layer audit ==` in the driver) and must exit
+0. Expected outcome: build succeeds, all three unit tests exit 0, figure
 regeneration exits 0 (refreshing the 14 figure files and
-`docs/receipts/phase7e-figures-manifest.txt`), all 14 files exist and
-are non-empty, and the driver prints `SMOKE_PASS`.
+`docs/receipts/phase7f-figures-manifest.txt`), all 14 files exist and
+are non-empty, the phase7f cross-layer audit exits 0, and only then
+does the driver print `SMOKE_PASS`.
 
 LaTeX note: smoke regenerates figures only. To build the paper PDF,
 compile `paper/orthoguard_xdp_paper.tex` with `paper/references.bib`
 and `paper/figures/` using your own LaTeX installation (e.g. Overleaf)
 if available; that step is not part of the driver.
 
-### 5.2 Full (root): provenance + audit + RQ4 rerun note
+### 5.2 Full (root): smoke + root check + provenance + RQ4 rerun note
 
 ```sh
 bash scripts/reproduce_all.sh --full
 ```
 
-After the smoke steps, the driver runs, in order: a root check
-(`id -u` must be 0), a PCAP provenance check (`sha256sum` over each
-§4 file present under `datasets/real_pcaps/`; absent files are
-recorded as `SKIP`, not failed), the cross-layer audit (must pass
-after the smoke-regenerated figures and final docs are in place), and a
-printed RQ4 rerun note. It then prints `FULL_DONE`. Equivalent manual
-steps for the full-only part:
+`--full` runs the §5.1 smoke steps first (including the phase7f
+cross-layer audit, so the audit runs in both modes via the smoke
+path), then, in order: a root check (`id -u` must be 0; otherwise the
+driver exits 1 with a `FAIL:` line), a PCAP provenance check
+(`sha256sum` over each §4 file present under
+`datasets/real_pcaps/`; absent files are recorded as `SKIP`, not
+failed), and a printed RQ4 rerun note. It then prints `FULL_DONE`.
+Equivalent manual steps for the full-only part, in driver order:
 
 ```sh
 test "$(id -u)" -eq 0
-for f in "datasets/real_pcaps/ctu13_scen2_neris_20110811.pcap" "datasets/real_pcaps/ctu13_scen3_rbot_20110812.pcap" "datasets/real_pcaps/real_benign_ctu_normal.pcap" "datasets/real_pcaps/real_benign_smallflows.pcap" "datasets/real_pcaps/real_malware_ctu_botnet.pcap" "datasets/real_pcaps/real_malware_ctu_tcp.pcap"; do if [ -f "$f" ]; then sha256sum "$f"; else echo "SKIP (absent, recorded): $f"; fi; done
-/home/usertiendat/.venvs/orthoguard/bin/python scripts/cross_layer_audit.py
+for f in "datasets/real_pcaps/ctu13_scen2_neris_20110811.pcap" "datasets/real_pcaps/ctu13_scen3_rbot_20110812.pcap" "datasets/real_pcaps/real_benign_ctu_normal.pcap" "datasets/real_pcaps/real_benign_smallflows.pcap" "datasets/real_pcaps/real_malware_ctu_botnet.pcap" "datasets/real_pcaps/real_malware_ctu_tcp.pcap"; do if [ -f "$f" ]; then sha256sum "$f"; else echo "[full] SKIP (absent, recorded not failed): $f"; fi; done
 ```
 
-Compare each printed digest against §4. The audit writes
-`docs/receipts/phase7e-cross-layer-audit.json` and
-`docs/receipts/phase7e-cross-layer-audit.txt` and exits 0 only when
+Compare each printed digest against §4. The phase7f cross-layer audit
+(already run in the smoke steps above) writes
+`docs/receipts/phase7f-cross-layer-audit.json` and
+`docs/receipts/phase7f-cross-layer-audit.txt` and exits 0 only when
 all ten checks pass.
 
 RQ4 rerun note (printed by the driver; **not** executed by it):
-rerunning the live RQ4 suite overwrites the final Phase 7E receipts, so
+rerunning the live RQ4 suite overwrites the final Phase 7F receipts, so
 it is a separate manual step (§7):
-`/home/usertiendat/.venvs/orthoguard/bin/python experiments/run_phase7e_rq4.py`
+`/home/usertiendat/.venvs/orthoguard/bin/python experiments/run_phase7f_rq4.py`
 (as root, testbed up). After any live rerun, re-run §5.1 and §5.2 so
 figures and manuscript tokens are rechecked against the fresh receipts.
 
@@ -272,28 +278,28 @@ fails loudly if a required receipt or key is missing):
 ```sh
 /home/usertiendat/.venvs/orthoguard/bin/python paper/generate_figures.py
 # writes paper/figures/fig{1..7}_*.{pdf,png} (14 files), writes
-# docs/receipts/phase7e-figures-manifest.txt, and prints one
+# docs/receipts/phase7f-figures-manifest.txt, and prints one
 # "FIGx <- <receipt files read>" provenance line per figure.
 ```
 
 | Paper artifact | Generating script(s) | Source receipt(s) |
 |---|---|---|
-| Fig. 1 (v2 architecture) | `paper/generate_figures.py` only | none — architecture labels only (`FIG1 <- (none: architecture labels only)` in `phase7e-figures-manifest.txt`) |
+| Fig. 1 (v2 architecture) | `paper/generate_figures.py` only | none — architecture labels only (`FIG1 <- (none: architecture labels only)` in `phase7f-figures-manifest.txt`) |
 | Fig. 2 (RQ1 real PCAP) | `paper/generate_figures.py` | `docs/receipts/phase7d1-pcap-rq1.json` |
 | Fig. 3 (teardown + flood) | `paper/generate_figures.py` | `phase7b-dataplane-verify.json`, `phase7d1-live-align.json` |
 | Fig. 4 (white-box EoT + modern benign) | `paper/generate_figures.py` | `phase7d1-live-align.json` |
 | Fig. 5 (RQ3 zero-day + breaker) | `paper/generate_figures.py` | `phase7d2-rq3-eval.json` |
 | Fig. 6 (RQ3 poisoning + hot-swap) | `paper/generate_figures.py` | `phase7d2-rq3-eval.json` |
-| Fig. 7 (RQ4 kernel + isolation) | `paper/generate_figures.py` | `phase7e-rq4-eval.json` |
+| Fig. 7 (RQ4 kernel + isolation) | `paper/generate_figures.py` | `phase7f-rq4-eval.json` |
 | Architecture tables (18 features; disjoint experts) | — (receipt data transcribed in tex §III) | `phase7d1-pcap-rq1.json`, `phase7d1-live-align.json` |
-| Verifier + memory tables | `experiments/run_phase7e_rq4.py` | `phase7e-rq4-eval.json` |
+| Verifier + memory tables | `experiments/run_phase7f_rq4.py` | `phase7f-rq4-eval.json` |
 | Testbed-physics table | `experiments/run_phase7a_physics.py` | `phase7a-physics-verify.json` |
 | Seed + PCAP-provenance tables | `experiments/run_phase7d1_align.py`, `experiments/run_phase7c_pcap_rq1.py` | `phase7d1-live-align.json` (`capture.disjoint.seeds`), `phase7d1-pcap-rq1.json` (`inventory.files`) |
 | RQ1 primary + secondary tables, Tier-1 Pareto (PCAP) | `experiments/run_phase7c_pcap_rq1.py` | `phase7d1-pcap-rq1.json` |
 | Phase 7B mitigation ablation; Layer-0 flood (7B part) | `experiments/run_phase7b_verify.py` | `phase7b-dataplane-verify.json` |
 | Live rescue, EoT head-to-head, mimicry, Layer-0 compound | `experiments/run_phase7d1_align.py` | `phase7d1-live-align.json` |
 | ExpA wave, ExpB0/B1/B2 sweeps, ExpC breaker, ExpD hot-swap | `experiments/run_phase7d2_rq3.py` | `phase7d2-rq3-eval.json` |
-| Kernel bench, effective latency, CPU isolation | `experiments/run_phase7e_rq4.py` | `phase7e-rq4-eval.json` |
+| Kernel bench, effective latency, CPU isolation | `experiments/run_phase7f_rq4.py` | `phase7f-rq4-eval.json` |
 
 ## 7. Full live reproduction commands
 
@@ -324,8 +330,17 @@ receipts — re-run §5 afterwards):
 # -> docs/receipts/phase7d2-rq3-eval.json + phase7d2-rq3-eval-summary.txt
 
 # RQ4 kernel bench, effective latency, verifier, memory, CPU isolation
-/home/usertiendat/.venvs/orthoguard/bin/python experiments/run_phase7e_rq4.py
-# -> docs/receipts/phase7e-rq4-eval.json + phase7e-rq4-summary.txt
+/home/usertiendat/.venvs/orthoguard/bin/python experiments/run_phase7f_rq4.py
+# -> docs/receipts/phase7f-rq4-eval.json + phase7f-rq4-summary.txt
+
+# Phase 7F bench detail (live only; run_phase7f_rq4.py invokes og-bench
+# internally with these reseed flags for the cascade paths). Example
+# for the OG-Fast audit-mask-31 path (root, testbed up):
+data_plane/og_loader og-bench data_plane/orthoguard_tier1.bpf.o data_plane/orthoguard_tier2.bpf.o --tier1-model models/phase7d2/tier1.csv --tier2-model models/phase7d2/tier2.csv --mode cascaded --reseed-every 24 --batches 4000 --audit-mask 31
+# The slow path uses the same --reseed-every 24 --batches 4000 flags
+# with a constructed seed (packet length 200, server packets 4,
+# server bytes 800 on a label-1 template; see §8 RQ4). Ledger/legacy
+# paths entries in the receipt record the exact per-path argv.
 ```
 
 Recorded runtimes in the receipts: Phase 7D-1 live alignment 1448.295 s
@@ -347,7 +362,7 @@ predict 0. On the evaluated subset (`n = 1638`): vanilla F1 0.9923,
 cascade F1 0.9185-0.9345 (og_bidir 0.9238, og_unidir 0.9185, og_nomtd
 0.9345), costaware_static F1 0.4446, advtrain F1 0.2635. Tier-1 offload
 for cascade variants: 0.0301 over all test flows, 0.2595 on the
-evaluated subset. Parity: 6000 rows (6 models x 1000), 0 mismatches.
+evaluated subset. Precisely: 21734 is the final 7D1 run's TEST-split short-malware count (of 22965 test-split malware flows; 1231 evaluated); the Phase 7C run on the same split and gate recorded 6673 short malware flows (16292 evaluated) after an extractor change, with no extractor version stamp in either receipt, so 21734 must not be read as an across-all-splits count. Parity: 6000 rows (6 models x 1000), 0 mismatches.
 
 **RQ2 — teardown, rescue, EoT, Layer-0.**
 Phase 7B ablation (`phase7b-dataplane-verify.json`): hard-drop probe
@@ -361,7 +376,7 @@ OG-Bidir FPR 0.0083 (recorded criterion value 0.008321..., <= 0.05),
 train seed 104729. White-box EoT B4 probe success: og_bidir 0.5455 vs
 vanilla 0.1250 (B2: 0.8750 vs 0.0909). Layer-0: 44872 stateless SYN
 passes with 0 flow creates under the bounded 7B flood; compound attack
-37751 unsolicited ACKs filtered, probe success 0.75. Port 8443:
+37751 unsolicited ACKs filtered, probe success 0.75. The http2 live-generator completion ~0.33 recorded in the 7D1 receipt is historical and bug-labeled (generator paths missing `.bin`, 404 on two of three paths; vanilla 0.3321 / advtrain 0.3324 in the same receipt), not a defense effect; the generator was fixed in Phase 7F, whose sanity run records http2 completion 1.0 (8 s, 4 parallel workers, criterion >= 0.95; `phase7f-rq4-eval.json`, `http2_sanity`). Port 8443:
 dump-attributed RST 0, soft throttle positive (23 in the 7D1 check).
 
 **RQ3 — guarded adaptation** (`phase7d2-rq3-eval.json`). ExpA:
@@ -379,47 +394,93 @@ with breaker trip at 1009.1 ms, rollback flip 7643 us verified, final
 probe 1.0000. ExpD hot-swap: keepalive survival 1/10 with 5 swaps vs
 0/10 baseline (swap-attributable -1).
 
-**RQ4 — kernel cost** (`phase7e-rq4-eval.json`; 5 trials x 100000
-repeats). Kernel bench medians (ns): noop 11, vanilla 369, advtrain
-271, og_fast 475, og_slow 361; egress TC 72 ns kernel / 73 ns wall at
-1000 repeats. Recorded caveats: og_fast seed row found but
-tier2_execs median 99906 (seed escalates); og_slow seed row not found
-(`seed_row_found = False`), tier2_execs 99998. Effective latency
-L_eff = r*475 + (1-r)*361 ns: 408.139 ns at r = 0.4135 (http2; rounded
-408.1), 390.583 ns at r = 0.2595 (pcap_evaluated; 390.6), 363.189 ns at
-r = 0.0192 (mixed_normal; 363.2). Verifier processed instructions:
-Tier-1 176683 (compiled 2947), Tier-2 7104 (1693), egress TC 1862
-(307), vanilla 18502 (908), noop 2 (2). Memory (payload only):
-OrthoGuard union 40946.457 KB vs vanilla 28686.824 KB. CPU isolation
-(12 s/condition): attempted/completed 79.58/78.08 req/s idle,
-28.75/27.25 pinned [12,13,14,15], 42.83/41.42 unpinned; every recorded
-CP iteration detail decides REJECT_ROLLBACK.
+**RQ4 — kernel cost** (`phase7f-rq4-eval.json`; 5 trials per
+path). Stateful-reseed bench method: cascade paths use
+`og-bench --reseed-every 24 --batches 4000` (loader restores a
+captured flow/egress/suspect snapshot every 24 repeats outside the
+`bpf_prog_test_run` timer; snapshot rollback includes a
+`suspect_flow_map` delete); noop/vanilla/advtrain use the legacy
+bench at 100000 repeats. Kernel bench medians (IQR) ns/pkt:
+noop 5 (1), vanilla 72 (15), advtrain 80 (5), og_fast pure Tier-1
+(audit mask 0) 262 (34) with Tier-2 executions 0/96000 and 96000
+cache hits, og_fast audit31 314 (6) with Tier-2 median 2159/96000
+(2.2%) and median 93841 cache hits / 2159 audits, og_slow 461 (123)
+with Tier-2 executions 96000/96000 (constructed slow seed: packet
+length 200, server packets 4, server bytes 800 on a label-1 template
+at replay index 2700, probe-verified at Tier-2 executions 480/480;
+the fast seed is `replay_pool` row 0, label 0, probe-verified);
+egress TC 53 ns kernel from a single legacy-bench attempt (1000
+repeats, no IQR recorded). Effective latency
+L_eff = r*314 + (1-r)*461 ns: 400.2 ns at r = 0.4135 (http2;
+400.216 ns at 3 d.p.), 422.9 ns at r = 0.2595 (pcap_evaluated;
+422.854 ns), 458.2 ns at r = 0.0192 (mixed_normal; 458.178 ns) —
+below the OG-Slow bound (461 ns) at every measured offload,
+decreasing monotonically with r. Verifier counts (processed /
+translated, with xlated length): Tier-1 176683 / 2947 (24240 B),
+Tier-2 7104 / 1693 (15808 B), egress TC 1862 / 307 (2600 B),
+vanilla 18502 / 908 (7240 B), noop 2 / 2 (16 B). Memory (payload
+only): OrthoGuard union 40946.457 KB vs vanilla 28686.824 KB.
+CPU isolation (single 12 s `ab -t12 -c50` HTTP/1.1 run per
+condition — `ab -k` omitted because `-k` with `-t` hangs at
+completion with `apr_pollset_poll` rc 119, so the load is
+close-mode HTTP/1.1; data plane pinned to cores 0-7 in all
+conditions): idle 97.72 req/s, completion 100.0%, p50 3 ms,
+p95 1026 ms, drops 0, CP iters 0; isolated (CP affinity
+[12,13,14,15]) 94.97 req/s, 100.0%, p50 2 ms, p95 1025 ms, drops 0,
+35 CP iters, CP wall sum 5106.1 ms, peak RSS 37.92 MB; co-located
+(CP affinity [0..7]) 116.73 req/s, 100.0%, p50 2 ms, p95 1030 ms,
+drops 0, 32 CP iters, CP wall sum 4648.8 ms, peak RSS 37.93 MB;
+unpinned (CP affinity [0..15]) 102.90 req/s, 100.0%, p50 2 ms,
+p95 1028 ms, drops 0, 29 CP iters, CP wall sum 4145.6 ms, peak RSS
+37.93 MB. Single run per condition: the rate spread is within run
+variance and no ordering claim is made; p95 1025-1030 ms in every
+condition is a recorded bimodal tail no condition removes; every
+recorded CP iteration detail in the loaded conditions decides
+REJECT_ROLLBACK.
 
 ## 9. Honesty, limitations, and license note
 
 Recorded residuals (see paper §VII for the full discussion):
 
 - The RQ1 primary collapse is a metric-definition result: 21734 of
-  22965 malware test flows are short (below `min_pkts = 6`) and predict
-  0 for every model. On the evaluated subset vanilla (F1 0.9923) beats
-  the cascade variants (0.9185-0.9345); no RQ1 "win" is claimed.
-- The http2 live generator completes only ~0.33 of flows under vanilla,
-  advtrain, and OG-Bidir alike (0.3321 / 0.3324 / 0.3328): a
-  generator-side property, not a defense effect.
-- Bench semantics: og_fast (seed found) escalates essentially every
-  repeat (tier2_execs median 99906), and og_slow's seed row was not
-  found (tier2_execs 99998). L_fast = 475 ns is therefore a seed-intent
-  label, and the L_fast > L_slow inversion is reported as measured.
+  22965 malware TEST-split flows are short (below `min_pkts = 6`) and
+  predict 0 for every model (final 7D1 run; the Phase 7C run on the
+  same split/gate recorded 6673 short malware flows after an
+  extractor change, with no extractor version stamp in either
+  receipt — 21734 must not be read as an across-all-splits count).
+  On the evaluated subset vanilla (F1 0.9923) beats the cascade
+  variants (0.9185-0.9345); no RQ1 "win" is claimed.
+- The http2 live generator's ~0.33 completion in the Phase 7D1
+  receipts was a generator bug (paths missing `.bin`, 404 on two of
+  three paths; vanilla 0.3321 / advtrain 0.3324 / OG-Bidir 0.3328),
+  fixed in Phase 7F with a sanity completion of 1.0 (8 s, 4 parallel
+  workers, criterion >= 0.95). The 7D1 http2 numbers are retained
+  only as historical-recorded values under that bug label; no http2
+  completion difference is attributed to any defense.
+- Bench semantics (Phase 7F): cascade paths use the stateful-reseed
+  bench (`og-bench --reseed-every 24 --batches 4000`, snapshot
+  restored outside the timer every 24 repeats); the superseded
+  Phase 7E single-call numbers were loop artifacts and are replaced,
+  not averaged. The OG-Slow seed is constructed (packet length 200,
+  server packets 4, server bytes 800 on a label-1 template),
+  disclosed and probe-verified at 480/480 Tier-2 executions; the
+  egress TC bench rests on a single legacy-bench attempt with no IQR
+  recorded. L_fast = 314 ns (audit-mask-31 fast path) and
+  L_slow = 461 ns give L_eff 400.2 / 422.9 / 458.2 ns by regime.
 - Guarded sweeps accept 0 of 10 waves at every recorded noise/poison
   level (canary safe but vacuous in the harness), zero-day recall is
   None in all sweep cells, and ExpA's Wave-2 gain has 0 new attack
   rows in the pool — attribution to SlowRead supervision is not claimed.
 - ExpD keepalive survival (1/10 vs 0/10) is model-dominated; hot-swap
   continuity is supported, keepalive preservation by the model is not.
-- CPU pinning is verified as an affinity fact ([12,13,14,15] recorded),
-  not as a performance win: pinned attempted rate (28.75 req/s) is the
-  lowest of the three conditions, and all 41 recorded CP iteration
-  details decide REJECT_ROLLBACK.
+- CPU isolation (Phase 7F, four conditions, single 12 s run each):
+  affinity is verified as a fact (CP isolated [12,13,14,15],
+  co-located [0..7], unpinned [0..15]; data plane pinned to cores
+  0-7 throughout), not as a performance win — request rates
+  97.72 / 94.97 / 116.73 / 102.90 req/s are within run variance with
+  no ordering claim, p95 1025-1030 ms in every condition is a
+  bimodal tail no condition removes, and every recorded CP iteration
+  detail in the loaded conditions decides REJECT_ROLLBACK.
 - Scope: WSL2, veth pairs, network namespaces, SKB/generic XDP plus TC,
   16 processors. Nothing here licenses a native-XDP, bare-metal, or
   line-rate extrapolation.

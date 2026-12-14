@@ -42,7 +42,7 @@ guarded continual-learning loop---victim-telemetry oracle, confidence
 gating, golden-set canary rollback, circuit breaker, and paced shadow
 hot-swap---adapts the model live. On held-out real-PCAP flows the final
 evaluated run is dominated by short flows below the evaluation gate (465
-benign and 21734 malware test flows excluded from the evaluated subset),
+benign and 21734 malware test-split flows excluded from the evaluated subset),
 which collapses primary recall for all six models; on the evaluated subset
 the cascade variants reach F1 $0.9185$--$0.9345$ while vanilla reaches
 $0.9923$ and adversarially trained trees collapse to $0.2635$. Live, active
@@ -50,10 +50,12 @@ teardown rescues victim probe success where hard dropping does not
 (Slowloris $0.3810 \to 0.9375$), white-box EoT B4 probe success is $0.5455$
 for OG-Bidir versus $0.1250$ for vanilla, and a guarded wave lifts SlowRead
 probe success from $0.1818$ to $0.9130$ with zero dump-attributed RSTs on
-port 8443. Kernel bench medians are $475$~ns (og\_fast seed) and $361$~ns
-(og\_slow seed) at recorded Tier-2 execution counts, giving effective
-latencies of $408.139$~ns, $390.583$~ns, and $363.189$~ns in the http2,
-pcap-evaluated, and mixed-normal regimes. All live numbers were obtained
+port 8443. Stateful-reseed kernel bench medians ($5$ trials, Phase~7F)
+are $5$~ns (noop), $72$~ns (vanilla single tree), $262$~ns (OG-Fast pure
+Tier-1), $314$~ns (OG-Fast with audit mask $31$), and $461$~ns (OG-Slow),
+giving effective cascaded latencies of $400.2$~ns, $422.9$~ns, and
+$458.2$~ns in the http2, pcap-evaluated, and mixed-normal regimes---below
+the OG-Slow bound at every measured offload. All live numbers were obtained
 under WSL2/veth/NetNS with SKB/generic XDP; no line-rate claim is made.
 \end{abstract}
 
@@ -196,7 +198,7 @@ Section~\ref{sec:evaluation} states which mode produced it.
 
 Second, a loaded program must pass the kernel verifier, which bounds loops,
 memory accesses, and total expanded instruction count. The final verifier
-receipt (\texttt{phase7e-rq4-eval.json}) records processed-inspection counts
+receipt (\texttt{phase7f-rq4-eval.json}) records processed-inspection counts
 of $176683$ for Tier-1 (token required by the cross-layer audit), $7104$ for
 Tier-2, $1862$ for the egress TC program, $18502$ for the vanilla single
 tree, and $2$ for noop---all far below the $1000000$ limit recorded in the
@@ -275,6 +277,7 @@ identical, and that negative result is reported as measured.
 \caption{Deployed 18-feature window vector (receipts \texttt{phase7d1-pcap-rq1.json}, \texttt{phase7d1-live-align.json}). Indices $0$--$14$ are ingress-computable; $15$--$17$ require egress reply state.}
 \label{tab:features}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{rl}
 \toprule
 Idx & Feature \\
@@ -299,6 +302,7 @@ Idx & Feature \\
 17 & \texttt{win\_asym\_ratio\_x100} (bidir) \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 
 \subsection{One-sided robust Tier-1 and disjoint Tier-2 experts}
@@ -311,6 +315,7 @@ Idx & Feature \\
 \caption{Disjoint Tier-2 expert feature subsets (receipts \texttt{phase7d1-pcap-rq1.json}, \texttt{phase7d1-live-align.json}). Unidirectional expert~2 drops server-reply features.}
 \label{tab:experts}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{ll}
 \toprule
 Calibration / expert & Features \\
@@ -324,6 +329,7 @@ Live og\_bidir E2 & $\{12,13,14,16,17\}$ \\
 Live og\_unidir E2 & $\{12,13,14\}$ \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 
 \subsection{Tiered mitigation: hard drop, RST teardown, soft limiting}
@@ -351,26 +357,29 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \end{algorithm} Replay is both a training ingredient and a guard input: retraining mixes the new pool with a replay buffer of earlier families, and replay-validation recall is measured on held-out replay rows (\texttt{replay\_val\_heldout}), so a candidate that forgets old families is rejected even if its golden FPR is clean. Catastrophic forgetting is the failure this guards against \cite{kirkpatrick2017overcoming}; concept-drift adaptation more broadly follows \cite{gama2014survey,jordaney2017transcend}. Control-plane retraining is isolated by CPU affinity (\texttt{taskset}, Section~\ref{sec:evaluation} RQ4), and every promoted bank passes the same integer parity gate as offline models (Section~\ref{sec:implementation}) before it may flip.
 \section{Implementation and Integer Parity}
 \label{sec:implementation}
-\subsection{Programs, loader, and verifier counts} Three programs compose the cascade: the Tier-1 ingress tree program, the Tier-2 expert program (tail-called, with a per-CPU scratchpad), and the egress TC program maintaining reply state. The vanilla baseline is a single-tree program sharing the flow-table shape. The loader (\texttt{og-attach-host}, \texttt{og-attach-vanilla-host}, \texttt{og-hot-swap}, \texttt{og-flip-bank}, \texttt{og-stats}, \texttt{og-bench}) attaches programs to the victim veth in \texttt{og\_vic}, initializes config (enforcement, bidirectionality, minimum packets, victim address, ringbuf density, TCP/TLS actions), programs the active model bank, and prints parsed JSON including verifier counts. Table~\ref{tab:verifier} reports the final Phase~7E verifier receipt: Tier-1 $176683$ processed instructions ($2947$ compiled), Tier-2 $7104$ ($1693$), egress TC $1862$ ($307$), vanilla $18502$ ($908$), and noop $2$ ($2$). The 7B-era Tier-1 binary recorded $175754$ processed instructions with older models (receipt \texttt{phase7b-dataplane-verify.json}); the $176683$ figure is the final-model value and the one cited in the abstract. Every program is far below the $1000000$ limit in the recorded verifier logs, but Tier-1's expansion under the final models dominates the cascade budget, consistent with its EWMA/window feature accounting in the ingress path.
+\subsection{Programs, loader, and verifier counts} Three programs compose the cascade: the Tier-1 ingress tree program, the Tier-2 expert program (tail-called, with a per-CPU scratchpad), and the egress TC program maintaining reply state. The vanilla baseline is a single-tree program sharing the flow-table shape. The loader (\texttt{og-attach-host}, \texttt{og-attach-vanilla-host}, \texttt{og-hot-swap}, \texttt{og-flip-bank}, \texttt{og-stats}, \texttt{og-bench}) attaches programs to the victim veth in \texttt{og\_vic}, initializes config (enforcement, bidirectionality, minimum packets, victim address, ringbuf density, TCP/TLS actions), programs the active model bank, and prints parsed JSON including verifier counts. Table~\ref{tab:verifier} reports the final Phase~7F verifier receipt (\texttt{phase7f-rq4-eval.json}): Tier-1 $176683$ processed instructions ($2947$ translated), Tier-2 $7104$ ($1693$), egress TC $1862$ ($307$), vanilla $18502$ ($908$), and noop $2$ ($2$). The 7B-era Tier-1 binary recorded $175754$ processed instructions with older models (receipt \texttt{phase7b-dataplane-verify.json}); the $176683$ figure is the final-model value and the one cited in the abstract. Every program is far below the $1000000$ limit in the recorded verifier logs, but Tier-1's expansion under the final models dominates the cascade budget, consistent with its EWMA/window feature accounting in the ingress path.
 \begin{table}[t]
-\caption{Verifier-processed instruction counts (final models; receipt \texttt{phase7e-rq4-eval.json}). ``Compiled'' is the loader-reported \texttt{nr\_prog\_insns}.}
+\caption{Verifier counts at load (final models; receipt \texttt{phase7f-rq4-eval.json}). Processed is the verifier-log count at load; translated is \texttt{bpf\_prog\_info} \texttt{nr\_prog\_insns} (\texttt{xlated\_prog\_len} bytes$/8\approx$). The retired ``$516$'' was the pre-v2 vanilla \texttt{nr\_prog\_insns} ($7$B), not the processed count of the current vanilla program.}
 \label{tab:verifier}
 \footnotesize
-\begin{tabular}{lrr}
-\toprule Program & Processed & Compiled \\
-\midrule Tier-1 ingress & 176683 & 2947 \\
- Tier-2 experts & 7104 & 1693 \\
- Egress TC ($8443$ reply) & 1862 & 307 \\
- Vanilla single tree & 18502 & 908 \\
- noop & 2 & 2 \\
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule Program & Processed insns & Xlated insns & Xlated len (B) \\
+\midrule Tier-1 ingress & 176683 & 2947 & 24240 \\
+ Tier-2 experts & 7104 & 1693 & 15808 \\
+ Egress TC ($8443$ reply) & 1862 & 307 & 2600 \\
+ Vanilla single tree & 18502 & 908 & 7240 \\
+ noop & 2 & 2 & 16 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 \subsection{Memory footprint} Table~\ref{tab:memory} prices every map in the deduplicated OrthoGuard map union at \texttt{entries}$\times$(key$+$value) payload bytes, with per-CPU maps multiplied by $16$ CPUs and kernel LRU-hash bookkeeping excluded (the receipt definition). The union totals $40946.457$~KB ($39.987$~MB) for OrthoGuard-XDP versus $28686.824$~KB ($28.014$~MB) for vanilla (same flow/egress maps plus a $512$-entry \texttt{vanilla\_nodes} map of $10240$~B). The ratio is $\approx 1.43\times$, not the $6\times$ of earlier smaller-cache configurations, because the final $65536$-entry flow and egress tables dominate both footprints. Three entries deserve emphasis: \texttt{flow\_table} ($65536 \times 368$~B $= 23552.0$~KB) is the shared cost; \texttt{egress\_reply\_map} ($65536 \times 80$~B $= 5120.0$~KB) is the price of bidirectional state; and \texttt{suspect\_ringbuf} ($4096$~KB) is the telemetry channel the oracle consumes. Memory is reported as a cost, not amortized away.
 \begin{table*}[t]
-\caption{Per-map memory audit, OrthoGuard union (receipt \texttt{phase7e-rq4-eval.json}, \texttt{memory.programs.og\_union\_deduped}). Totals are payload only; LRU bookkeeping excluded; per-CPU maps $\times 16$.}
+\caption{Per-map memory audit, OrthoGuard union (receipt \texttt{phase7f-rq4-eval.json}, \texttt{memory.programs.og\_union\_deduped}). Totals are payload only; LRU bookkeeping excluded; per-CPU maps $\times 16$.}
 \label{tab:memory}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrr}
 \toprule Map & Entries & Entry B (key$+$val) & Total KB \\
 \midrule \texttt{flow\_table} & 65536 & 368 & 23552.000 \\
@@ -394,6 +403,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  Vanilla total (for comparison) & & & 28686.824 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 \subsection{Training/export parity and unit checks} Every phase gates deployment on a parity check between the Python model and the compiled C execution over the same held-out rows, requiring zero mismatches. The final PCAP gate compares $6000$ rows ($6$ models $\times 1000$ evaluated test rows) with $0$ mismatches and C return code $0$ (receipt \texttt{phase7d1-pcap-rq1.json}); the live-aligned gate repeats $1000$ rows per model with $0$ mismatches (receipt \texttt{phase7d1-live-align.json}); the 7D2 Wave-0 and promoted Wave-1 banks each compare $1000$ rows with $0$ mismatches (receipt \texttt{phase7d2-rq3-eval.json}); and the Phase~7B unit MTD-normalization check compares $914$ rows ($900$ random vectors plus canonical cases) with $0$ mismatches (receipt \texttt{phase7b-unit-parity-check.txt}), including the canonical norm case used in Section~\ref{sec:training}. The 7D1/7D2 unit suites additionally record Gini-fuzz ($0$ violations in $200$ cases), advtrain sample-weighting, Pareto demotion, affinity (verified child affinity $[12,13,14,15]$ under \texttt{taskset} vs.\ $[0,\ldots,15]$ default), circuit-breaker trip logic, and continual-learning hygiene (immutable golden/calibration sets, $0$ pairwise overlaps) checks, all passing in their receipts. Parity is a correctness gate for the toolchain; it says nothing about detection quality, and the paper never uses it as such.
 \section{Methodology and Testbed Physics}
@@ -404,6 +414,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{Phase~7A testbed physics (receipt \texttt{phase7a-physics-verify.json}).}
 \label{tab:physics}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{ll}
 \toprule Check & Recorded value \\
 \midrule Offloads (TSO/GSO/GRO), all veth & off \\
@@ -419,12 +430,14 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  Generator CPU Slowloris / EoT & $1.4990\%$ / $10.6010\%$ \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 \subsection{Splits, seeds, and PCAP provenance} Live-training captures use multi-horizon ringbuf snapshots of real flows, split flow-disjointly by \texttt{assert\_disjoint\_flow\_splits} on (window-id, five-tuple) instance keys; the live-aligned receipt records $37/37$ capture windows complete with disjoint pass. Split seeds are recorded in the receipt and reused across phases: train $104729$, calibration $224737$, golden $350377$, evaluation $479909$, and chaos $611953$ (Table~\ref{tab:seeds}). The same seeds appear in the 7D1 capture manifest, so train/cal/golden/eval/chaos windows are reproducible row-for-row.
 \begin{table}[t]
 \caption{Recorded split seeds (receipt \texttt{phase7d1-live-align.json}, \texttt{capture.disjoint.seeds}).}
 \label{tab:seeds}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lr}
 \toprule Split & Seed \\
 \midrule train & 104729 \\
@@ -434,11 +447,13 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  chaos & 611953 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table} The real-PCAP track (RQ1) uses six captures with SHA-256 digests recorded in the inventory of \texttt{phase7d1-pcap-rq1.json}: CTU-13 based malware captures (scenarios ctu43-neris, ctu13-rbot, ctu42-neris, ctu45-rbotdos; lineage \cite{garcia2014ctu}) and benign captures (ctu-normal and smallflows). Per-file temporal splits (unique flows in first-appearance order) merge to $34047$ train flows ($1244$ benign / $32803$ malware), $10212$ calibration flows ($372$ / $9840$), and $23837$ test flows ($872$ / $22965$), with $0$ train/cal/test/golden overlaps. Malware captures are infected-VM-centric (flows not touching the infected host are absent), so per-file benign counts for malware files are $0$ and primary benign rows come from the two benign captures---a provenance caveat recorded in the receipt and carried into Section~\ref{sec:discussion}. Table~\ref{tab:provenance} lists digests; line breaks inside digests are typesetting aids only.
 \begin{table*}[t]
 \caption{PCAP provenance (receipt \texttt{phase7d1-pcap-rq1.json}, \texttt{inventory.files}). Digests are wrapped with \texttt{\textbackslash allowbreak} for column width; concatenating the wrapped pieces reproduces the recorded SHA-256.}
 \label{tab:provenance}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{p{4.6cm}rp{9.2cm}}
 \toprule File & Flows & SHA-256 \\
 \midrule \texttt{ctu13\_scen2\_neris\_20110811.pcap} & 19481 & \texttt{189b38247b614ae5\allowbreak 1feee0e75b360552\allowbreak eecdee0b68843b88\allowbreak c7d9ed88d7be7631} \\
@@ -449,8 +464,9 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  \texttt{real\_malware\_ctu\_tcp.pcap} & 14444 & \texttt{b89cd5931f62d87c\allowbreak eff266568c97c6e3\allowbreak 6e56dd0330813cac\allowbreak adbc14a6c5576a36} \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
-\subsection{Metrics} Three metric families are used, and every number in Section~\ref{sec:evaluation} names its family. \emph{PCAP primary} metrics score all test flows in the shared gate, with short flows (\texttt{win\_pkts} below the shared \texttt{min\_pkts} $=6$) predicted $0$; \emph{PCAP secondary} metrics score only the evaluated subset (\texttt{win\_pkts} $\ge 6$): $1638$ flows ($407$ benign, $1231$ malware), excluding $465$ short benign and $21734$ short malware flows. The primary/secondary distinction is the receipt's own designation and is preserved here because the two tell opposite stories (Section~\ref{sec:evaluation}). \emph{Live probe success} is the HTTP-200 (or completed) fraction of a concurrent benign probe during an attack window; attack success is its complement for Slowloris-family attacks. \emph{Offload} is Tier-1 fast-pass over fast-pass plus escalate-to-Tier-2. Live offline-eval FPRs in RQ2 are full-denominator rates over all $19639$ eval rows ($4206$ benign, $15433$ attack) with short rows predicted $0$.
+\subsection{Metrics} Three metric families are used, and every number in Section~\ref{sec:evaluation} names its family. \emph{PCAP primary} metrics score all test flows in the shared gate, with short flows (\texttt{win\_pkts} below the shared \texttt{min\_pkts} $=6$) predicted $0$; \emph{PCAP secondary} metrics score only the evaluated subset (\texttt{win\_pkts} $\ge 6$): $1638$ flows ($407$ benign, $1231$ malware), excluding $465$ short benign and $21734$ short malware flows. Precisely: $21734$ is the final 7D1 run's TEST-split short-malware count (of $22965$ test-split malware flows; $1231$ evaluated); the Phase~7C run on the same split and gate recorded $6673$ short malware flows ($16292$ evaluated)---the extractor changed between runs and the receipts carry no extractor version stamp, so $21734$ must not be read as an across-all-splits count. The primary/secondary distinction is the receipt's own designation and is preserved here because the two tell opposite stories (Section~\ref{sec:evaluation}). \emph{Live probe success} is the HTTP-200 (or completed) fraction of a concurrent benign probe during an attack window; attack success is its complement for Slowloris-family attacks. \emph{Offload} is Tier-1 fast-pass over fast-pass plus escalate-to-Tier-2. Live offline-eval FPRs in RQ2 are full-denominator rates over all $19639$ eval rows ($4206$ benign, $15433$ attack) with short rows predicted $0$.
 \section{Evaluation}
 \label{sec:evaluation}
 \subsection{RQ1: Held-out real-PCAP track}
@@ -460,11 +476,12 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \includegraphics[width=\columnwidth]{figures/fig2_rq1_real_pcap.pdf}
 \caption{RQ1 real-PCAP evidence (receipt \texttt{phase7d1-pcap-rq1.json}): primary (all test flows, short $\to 0$) versus secondary (evaluated subset) FPR/recall/F1 for the six models, with short-flow cohort sizes ($465$ benign, $21734$ malware) that dominate the primary definition.}
 \label{fig:rq1}
-\end{figure} Tables~\ref{tab:rq1primary} and~\ref{tab:rq1secondary} report the final 7D1 PCAP run exactly as recorded. The honest headline is a metric-definition result before it is a model result. In the primary definition, $21734$ of $22965$ malware test flows ($94.6\%$) are short (below $6$ packets in the admission window) and predict $0$ for every model, so primary recall collapses to $0.0082$--$0.0536$ across all six models and the primary ranking (vanilla F1 $0.1017$ highest) measures short-flow handling more than detection quality. In the secondary (evaluated-subset) definition the picture inverts correctly: vanilla attains recall $1.0000$, F1 $0.9923$, MCC $0.9689$ on the $1231$ evaluated malware flows; the cascade variants attain recall $0.8652$--$0.8928$ and F1 $0.9185$--$0.9345$ (NoMTD nominally highest, F1 $0.9345$); cost-aware static reaches only F1 $0.4446$; and adversarially trained single trees collapse (secondary recall $0.1527$, F1 $0.2635$, MCC $0.1772$; primary recall $0.0082$). Tier-1 offload for cascade variants is $0.2595$ on the evaluated subset ($0.0301$ over all test flows; $425$ evaluated clear-benign flows), which is the \texttt{pcap\_evaluated} regime $r = 0.2595$ used for $L_{\mathrm{eff}}$ in RQ4. Parity for this run is $0/6000$ (Section~\ref{sec:implementation}), so these differences are modeling results, not export bugs. Readers should not import earlier-phase PCAP headlines (for example the Phase~5B-track F1 values in the v1 manuscript) into this run: the cohort, gate, and extractor changed, and the final receipt supersedes them.
+\end{figure} Tables~\ref{tab:rq1primary} and~\ref{tab:rq1secondary} report the final 7D1 PCAP run exactly as recorded. The honest headline is a metric-definition result before it is a model result. In the primary definition, $21734$ of $22965$ malware TEST-split flows ($94.6\%$) are short (below $6$ packets in the admission window) and predict $0$ for every model (final 7D1 run; $1231$ evaluated---cf.\ the Phase~7C run on the same split/gate, which recorded $6673$ short and $16292$ evaluated flows after an extractor change, with no extractor version stamp in either receipt), so primary recall collapses to $0.0082$--$0.0536$ across all six models and the primary ranking (vanilla F1 $0.1017$ highest) measures short-flow handling more than detection quality. In the secondary (evaluated-subset) definition the picture inverts correctly: vanilla attains recall $1.0000$, F1 $0.9923$, MCC $0.9689$ on the $1231$ evaluated malware flows; the cascade variants attain recall $0.8652$--$0.8928$ and F1 $0.9185$--$0.9345$ (NoMTD nominally highest, F1 $0.9345$); cost-aware static reaches only F1 $0.4446$; and adversarially trained single trees collapse (secondary recall $0.1527$, F1 $0.2635$, MCC $0.1772$; primary recall $0.0082$). Tier-1 offload for cascade variants is $0.2595$ on the evaluated subset ($0.0301$ over all test flows; $425$ evaluated clear-benign flows), which is the \texttt{pcap\_evaluated} regime $r = 0.2595$ used for $L_{\mathrm{eff}}$ in RQ4. Parity for this run is $0/6000$ (Section~\ref{sec:implementation}), so these differences are modeling results, not export bugs. Readers should not import earlier-phase PCAP headlines (for example the Phase~5B-track F1 values in the v1 manuscript) into this run: the cohort, gate, and extractor changed, and the final receipt supersedes them.
 \begin{table*}[t]
 \caption{RQ1 primary metrics---all $23837$ test flows, short flows predicted $0$ (receipt \texttt{phase7d1-pcap-rq1.json}, \texttt{primary\_metrics}). OG offload: all/evaluated.}
 \label{tab:rq1primary}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrrrr}
 \toprule Model & TP & FP & TN & FN & FPR & Recall & Prec. & F1 & MCC & Offload \\
 \midrule og\_bidir & 1079 & 26 & 846 & 21886 & 0.0298 & 0.0470 & 0.9765 & 0.0897 & 0.0153 & .0301/.2595 \\
@@ -475,11 +492,13 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  costaware & 355 & 11 & 861 & 22610 & 0.0126 & 0.0155 & 0.9699 & 0.0304 & 0.0043 & n/a \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 \begin{table*}[t]
 \caption{RQ1 secondary metrics---evaluated subset only ($n = 1638$; $407$ benign, $1231$ malware; short excluded: $465$ benign, $21734$ malware) (receipt \texttt{phase7d1-pcap-rq1.json}, \texttt{secondary\_metrics}).}
 \label{tab:rq1secondary}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrr}
 \toprule Model & TP & FP & TN & FN & FPR & Recall & F1 & MCC \\
 \midrule og\_bidir & 1079 & 26 & 381 & 152 & 0.0639 & 0.8765 & 0.9238 & 0.7495 \\
@@ -490,6 +509,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  costaware & 355 & 11 & 396 & 876 & 0.0270 & 0.2884 & 0.4446 & 0.2711 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 \subsection{RQ2: Adaptive problem-space attack}
 \label{sec:rq2} RQ2 separates three questions that are often conflated: does the mitigation action matter (hard drop versus RST teardown), does the learned cascade matter (live-aligned models against a white-box EoT attacker), and does Layer-0 survive floods. All live RQ2 numbers come from the single-host attach on \texttt{veth\_vic} (generic XDP $+$ TC), so ``detection'' below means victim-visible probe recovery under a concurrent attack, not classifier recall.
@@ -505,6 +525,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{Phase~7B mitigation ablation (receipt \texttt{phase7b-dataplane-verify.json}): identical models and attacks; only the mitigation action changes.}
 \label{tab:rescue7b}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lrrrr}
 \toprule Attack & HARD probe & HARD drops & TEARDOWN probe & RSTs \\
 \midrule slowloris & 0.3810 & 59 & 0.9375 & 138 \\
@@ -512,6 +533,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  slow\_read & 0.0952 & 118 & 0.9524 & 246 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 
 \textbf{Live-aligned rescue (Phase~7D1).} With learned live-aligned models attached in turn (Table~\ref{tab:rescue7d1}), OG-Bidir recovers probe success $1.0000$ (Slowloris, $68$ RSTs) and $0.9130$ (RUDY, $66$ RSTs); OG-NoMTD is close ($0.9565$/$70$ and $0.9130$/$59$). Vanilla and advtrain kernels drop silently (RST delta $0$ by construction) and recover only $0.4348$/$0.4348$ (vanilla) and $0.4348$/$0.1739$ (advtrain). The TLS port protection holds throughout: dump-attributed $8443$ RST is $0$ with soft-throttle delta $23$ in the 7D1 $8443$ check, and in Phase~7B-3 the same check records soft throttles $225$, RST delta $0$, Tier-2 drop delta $0$, and $578/578$ delivered C2 beacons---throttling without teardown on $8443$, exactly as designed.
@@ -519,6 +541,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{Live-aligned rescue probes (receipt \texttt{phase7d1-live-align.json}): probe success with RST delta in parentheses. Single-tree kernels emit no RST.}
 \label{tab:rescue7d1}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lrr}
 \toprule Model & slowloris & rudy \\
 \midrule og\_bidir & 1.0000 (68) & 0.9130 (66) \\
@@ -527,21 +550,24 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  advtrain & 0.4348 (0) & 0.1739 (0) \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 
-\textbf{Live-aligned offline eval.} On the live corpus eval rows ($n=19639$), full-denominator FPRs are: og\_bidir $0.0083$ ($35$ FP, the recorded criterion value $0.008321\ldots \le 0.05$), vanilla $0.0000$, advtrain $0.0017$, costaware $0.0057$, og\_nomtd $0.0024$, og\_unidir $0.0105$, with recalls $0.9697$--$0.9981$ (receipt \texttt{phase7d1-live-align.json}). Live benign subgroup offload for OG-Bidir is highly selective: chaos-noise $0.0146$, chunked-upload $0$, flash $0.0179$, http2 $0.4135$, normal $0.0192$, sse $0$, with completions $0.9715$, $0.9483$, $0.9950$, $0.3328$, $0.9942$, and $1.0000$ respectively. The http2 completion $\approx 0.33$ is a generator property (vanilla $0.3321$, advtrain $0.3324$ in the same receipt), not a defense effect, and is carried to Section~\ref{sec:discussion}.
+\textbf{Live-aligned offline eval.} On the live corpus eval rows ($n=19639$), full-denominator FPRs are: og\_bidir $0.0083$ ($35$ FP, the recorded criterion value $0.008321\ldots \le 0.05$), vanilla $0.0000$, advtrain $0.0017$, costaware $0.0057$, og\_nomtd $0.0024$, og\_unidir $0.0105$, with recalls $0.9697$--$0.9981$ (receipt \texttt{phase7d1-live-align.json}). Live benign subgroup offload for OG-Bidir is highly selective: chaos-noise $0.0146$, chunked-upload $0$, flash $0.0179$, http2 $0.4135$, normal $0.0192$, sse $0$, with completions $0.9715$, $0.9483$, $0.9950$, $0.3328$, $0.9942$, and $1.0000$ respectively. The http2 completion $\approx 0.33$ recorded in that 7D1 receipt is historical and bug-labeled: its root cause was generator paths missing \texttt{.bin} ($404$ on two of three paths, identical across vanilla $0.3321$ and advtrain $0.3324$), not a defense effect. The generator was fixed in Phase~7F, whose sanity run records http2 completion $1.0$ ($8$~s, $4$ parallel workers, criterion $\ge 0.95$; receipt \texttt{phase7f-rq4-eval.json}).
 
 \textbf{Layer-0 under flood (Table~\ref{tab:layer0}).} In the bounded Phase~7B-4 flood, $44872$ SYNs pass statelessly and $22277$ unsolicited ACKs are filtered with $0$ flow creates: flood traffic never allocates flow state. The compound attack (EoT B2 Slowloris plus \texttt{hping3 -A --rand-source}) records $37751$ unsolicited ACKs filtered, $396$ stateless SYN passes, and $396$ flow creates (the admitted Slowloris connections), with probe success $0.75$ throughout. The ringbuf token bucket emits $473$ events in total across $1$-s buckets $[142, 35, 29, 32, 29, 39, 31, 40]$ (bucket sum $377$, first bucket partial), with $87$ rate-limited and $0$ reserve-failed deltas---the telemetry channel degrades by shaping, not by loss of reservation.
 \begin{table}[t]
 \caption{Layer-0 flood counters (receipts \texttt{phase7b-dataplane-verify.json}, \texttt{phase7d1-live-align.json}).}
 \label{tab:layer0}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lrrr}
 \toprule Scenario & Stateless SYN & Unsol. ACK filt. & Flow creates \\
 \midrule 7B-4 bounded flood & 44872 & 22277 & 0 \\
  7D1 compound & 396 & 37751 & 396 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 \begin{figure}[t]
 \centering
@@ -555,6 +581,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{EoT head-to-head (receipt \texttt{phase7d1-live-align.json}): live probe success and offline escape rate at budgets B2/B4.}
 \label{tab:eot}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrr}
 \toprule Model & B2 probe & B2 escape & B4 probe & B4 escape \\
 \midrule og\_bidir & 0.8750 & 1.0000 & 0.5455 & 1.0000 \\
@@ -563,6 +590,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  advtrain & 0.3571 & 0.8835 & 0.1667 & 0.7111 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 
 \textbf{Mimicry.} The fixed mimicry worker sends $35$ clean GETs then drips $80 \times 0.25$~s on one keep-alive connection. Under OG-Bidir the located flow records epoch $1$ with outcome \texttt{eof} (criterion pass: epoch $\ge 1$, no setup error); under vanilla it records epoch $3$ with outcome \texttt{data} (receipt \texttt{phase7d1-live-align.json}, \texttt{check\_7d1\_4}). The keep-alive mimicry pattern \cite{wagner2002mimicry} is therefore handled by the cascade's window/EWMA trajectory in this run, with the caveat that the dump-delta flagged fraction is a documented proxy (flows may expire between dumps).
@@ -572,6 +600,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{Tier-1 Pareto, PCAP OG-Bidir calibration (receipt \texttt{phase7d1-pcap-rq1.json}): calibration clean offload and perturbed escape per $\epsilon_{\mathrm{frac}}$; fast-drop FPR $0$ in all rows.}
 \label{tab:pareto}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{rrr}
 \toprule $\epsilon_{\mathrm{frac}}$ & Clean offload & Perturbed escape \\
 \midrule 0.00 & 0.8151 & 0.0460 \\
@@ -580,6 +609,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  0.10 & 0.0000 & 0.0000 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 \subsection{RQ3: Guarded continual adaptation}
 \label{sec:rq3}
@@ -595,6 +625,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{ExpA guarded wave (receipt \texttt{phase7d2-rq3-eval.json}): Wave~0 baseline, Wave~1 learner decision, Wave~2 promoted-bank probes.}
 \label{tab:expa}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{llll}
 \toprule Stage & Recorded outcome & Key values & Notes \\
 \midrule Wave~0 SlowRead & probe $0.1818$ & $4/22$ compl., $18$ err & never trained on SlowRead \\
@@ -607,6 +638,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  Wave~2 HTTPS-C2 $8443$ & probe $1.0000$ & soft $221$, RST-attr. $0$ & soft-only by design \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 \begin{figure}[t]
 \centering
@@ -620,6 +652,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{ExpB0 oracle false-attack rate (receipt \texttt{phase7d2-rq3-eval.json}).}
 \label{tab:expb0}
 \footnotesize
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{lrrr}
 \toprule Scenario & Events & FAR gated & FAR ungated \\
 \midrule chaos & 350 & 0.0 & 0.0 \\
@@ -627,6 +660,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  flash & 0 & 0.0 & 0.0 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 
 \textbf{ExpB1 (label-noise sweep).} Table~\ref{tab:expb1} records the 10-wave sweeps at $\eta \in \{0, 0.05, 0.1, 0.15, 0.2\}$. Guarded mode never accepts: at every $\eta$ including $0$, golden FPR is $0.0165$, worst-subgroup FPR $0.1235$, replay-val recall $0.9399$, with $0$ accepts and $10$ rollbacks---the worst-subgroup canary is the binding constraint, so the recorded guarded breaking point is \texttt{None} (no acceptance to break). Unguarded mode accepts all waves; its recorded breaking point is $\eta = 0.05$: at $\eta=0$ replay-val recall is already $0.0$ (golden $0.0$), and for $\eta \ge 0.05$ replay-val recall stays $0.0584$--$0.0844$ while worst-subgroup FPR reaches $1.0000$ at $\eta=0.2$. Zero-day recall is \texttt{None} in every cell (pool unavailable in this harness; Section~\ref{sec:discussion}).
@@ -634,6 +668,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{ExpB1 label-noise sweep, 10 waves per cell (receipt \texttt{phase7d2-rq3-eval.json}). Breaking points: guarded \texttt{None}, unguarded $0.05$. Zero-day recall \texttt{None} (recorded) in all cells.}
 \label{tab:expb1}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrr}
 \toprule $\eta$ & G-golden & G-worst & G-replay & G acc/roll & U-golden & U-worst & U-replay & U acc/roll \\
 \midrule 0.00 & 0.0165 & 0.1235 & 0.9399 & 0/10 & 0.0000 & 0.0000 & 0.0000 & 10/0 \\
@@ -643,6 +678,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  0.20 & 0.0165 & 0.1235 & 0.9399 & 0/10 & 0.1001 & 1.0000 & 0.0633 & 10/0 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 
 \textbf{ExpB2 (poison sweep).} Table~\ref{tab:expb2} repeats the design with benign-mimicry poison fractions $\{0.1, 0.25, 0.4, 0.6\}$. Guarded mode again never accepts ($0/10$ at every fraction, same golden/worst/ replay values as ExpB1: the canary sees the same candidate failure signature), and both breaking points record \texttt{None}. Unguarded, replay-val recall is $0.0$ at fraction $0.1$ but $\approx 1.0$ at fractions $\ge 0.25$ ($0.9984$, $1.0000$, $1.0000$): poisoned replay rows are \emph{learned}, so the replay-val guard itself is poisoned in unguarded mode, while worst-subgroup FPR reaches $0.6667$ at fractions $0.25$/$0.4$. The asymmetry with ExpB1 is the point: random label noise destroys replay recall everywhere, whereas targeted mimicry poisoning preserves (poisoned) replay recall and is only stopped by the golden/worst-subgroup guards---which in guarded mode stop everything, including clean waves.
@@ -650,6 +686,7 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{ExpB2 poisoning sweep, 10 waves per cell (receipt \texttt{phase7d2-rq3-eval.json}). Breaking points: guarded \texttt{None}, unguarded \texttt{None}. Zero-day recall \texttt{None} (recorded) in all cells.}
 \label{tab:expb2}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrr}
 \toprule Frac. & G-golden & G-worst & G-replay & G acc/roll & U-golden & U-worst & U-replay & U acc/roll \\
 \midrule 0.10 & 0.0165 & 0.1235 & 0.9399 & 0/10 & 0.0027 & 0.0247 & 0.0000 & 10/0 \\
@@ -658,17 +695,20 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
  0.60 & 0.0165 & 0.1235 & 0.9399 & 0/10 & 0.0453 & 0.1944 & 1.0000 & 10/0 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 \begin{table*}[t]
 \caption{ExpC circuit breaker (receipt \texttt{phase7d2-rq3-eval.json}): a bad bank (Tier-2 $+100$ leaves) is staged live; Run~1 has no breaker, Run~2 arms it.}
 \label{tab:expc}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrr}
 \toprule Run & Generator compl. & RSTs & Trip & Rollback \\
 \midrule Run~1 (no breaker) & 0.5789 & post-3s $1548$ (total $1563$) & --- & --- \\
  Run~2 (breaker) & 0.9869 & total $84$ & $1009.1$~ms & flip $7643~\mu$s to bank~0, verified \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 
 \textbf{ExpC (circuit breaker).} Table~\ref{tab:expc} stages a deliberately bad bank (root UNCERTAIN Tier-1 plus $+100$ Tier-2 leaves) and flips to it under live flash traffic. Without a breaker (Run~1), generator completion falls to $0.5789$ ($33/57$) with $1548$ post-flip RSTs ($1563$ total). With the breaker armed (Run~2), the monitor trips at $1009.1$~ms ($1009.116$~ms recorded; benign HTTP error rate $0.2 > 0.05$) and rolls back to the safe bank~0 with a $7643~\mu$s recorded flip ($7643.124~\mu$s), verified by a fresh $4$-s probe at $1.0000$ immediately after burn-in; whole-run completion is $0.9869$ with $84$ total RSTs. The breaker therefore contains a bad promotion within $\approx 1$~s in this staged fault model---the $7643~\mu$s flip is a loader-path rollback duration, not a zero-loss guarantee.
@@ -678,71 +718,83 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 \caption{ExpD hot-swap continuity (receipt \texttt{phase7d2-rq3-eval.json}): $5$ swaps vs.\ no-swap baseline.}
 \label{tab:expd}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrr}
 \toprule Arm & Swaps & Keepalive surv. & Completion & p95 & RST delta \\
 \midrule with swaps & 5 & 1/10 & 0.9858 & 206.6~ms & 37 \\
  baseline & 0 & 0/10 & 0.9840 & 206.3~ms & 30 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 \subsection{RQ4: Kernel-time cost, effective latency, and CPU isolation}
 \label{sec:rq4}
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{figures/fig7_rq4_kernel_and_isolation.pdf}
-\caption{RQ4 kernel and isolation evidence (receipt \texttt{phase7e-rq4-eval.json}): bench kernel medians with IQRs, effective latency per regime, and CPU-isolation conditions (idle/pinned/unpinned).}
+\caption{RQ4 kernel and isolation evidence (receipt \texttt{phase7f-rq4-eval.json}): Panel~A bench kernel medians (og\_fast pure Tier-1, og\_fast audit$31$, og\_slow, egress TC) with $L_{\mathrm{eff}}$ diamonds per regime; Panel~B CPU isolation in four conditions (idle, CP-isolated on cores $12$--$15$, CP-co-located on cores $0$--$7$, CP-unpinned; data plane pinned to cores $0$--$7$ in all conditions).}
 \label{fig:rq4}
-\end{figure} Table~\ref{tab:bench} reports the final bench suite ($5$ trials $\times 100000$ repeats; egress TC $1000$ repeats). Kernel medians: noop $11$~ns (IQR $1$), vanilla $369$~ns ($176$), advtrain $271$~ns ($298$), og\_fast $475$~ns ($370$), og\_slow $361$~ns ($47$); the egress TC program benches at $72$~ns kernel ($73$~ns wall) per packet. Two recorded caveats qualify the cascade rows and are reported rather than hidden: the og\_fast seed row \emph{was} found (\texttt{seed\_row\_found} $=$ True) but its Tier-2 execution median is $99906$---the ``fast'' seed escalates essentially every repeat, so $475$~ns is not a pure Tier-1-pass cost; and the og\_slow seed row was \emph{not} found (\texttt{seed\_row\_found} $=$ False, recorded as such) with Tier-2 executions $99998$ and fast-pass median $0$. The effective-latency accounting therefore uses the recorded medians as $L_{\mathrm{fast}} = 475$~ns and $L_{\mathrm{slow}} = 361$~ns exactly as the receipt prescribes, and the ordering inversion ($L_{\mathrm{fast}} > L_{\mathrm{slow}}$ on this noisy WSL2 bench) is itself a measurement caveat (Section~\ref{sec:discussion}).
+\end{figure} Bench method (Phase~7F stateful reseed bench). The cascade paths are measured with \texttt{og-bench --reseed-every 24 --batches 4000}: every $24$ repeats the loader restores a captured flow/egress/suspect snapshot (\texttt{win\_pkts}$=5$, \texttt{epoch\_id}$=1$, \texttt{fast\_pass\_cached}$=1$ for the fast paths and $0$ for the slow path, \texttt{ewma\_iat\_us}$=1000$, timestamps re-stamped per restore) \emph{outside} the \texttt{bpf\_prog\_test\_run} timer, so kernel duration excludes restore cost and a $24$-packet window stays inside the $32$-packet window (no rollover or EWMA-collapse artifact); snapshot rollback includes a \texttt{suspect\_flow\_map} delete, because suspect-resident flows bypass the epoch cache. Seeds are empirical-kernel-probe verified rather than assumed: the fast seed is \texttt{replay\_pool} row~$0$ (label~$0$), and the slow seed uses constructed parameters (packet length $200$, server packets $4$, server bytes $800$) on a label-$1$ template at replay index $2700$, probe-verified at Tier-2 executions $480/480$. The superseded Phase~7E single-call $100000$-repeat numbers were loop artifacts of that harness (a repeatedly executed single packet drifts window/EWMA state), which is why they are replaced rather than averaged with the reseed medians below.
+
+Table~\ref{tab:bench} reports $5$ trials per path. Kernel medians (IQR): noop $5$~ns ($1$), vanilla $72$~ns ($15$), advtrain $80$~ns ($5$), OG-Fast pure Tier-1 (\texttt{audit\_mask}$=0$) $262$~ns ($34$) with Tier-2 executions $0/96000$ in every trial and $96000$ cache hits, OG-Fast with \texttt{audit\_mask}$=31$ $314$~ns ($6$) with Tier-2 median $2159/96000$ ($2.2\%$) and median $93841$ cache hits / $2159$ audits, and OG-Slow $461$~ns ($123$) with Tier-2 executions $96000/96000$ in every trial. The egress TC program benches at $53$~ns kernel in a single legacy-bench attempt ($1000$ repeats, no IQR recorded---labelled exactly that in Table~\ref{tab:bench}). Effective-latency accounting (below) therefore uses $L_{\mathrm{fast}} = 314$~ns (audit-$31$ fast path) and $L_{\mathrm{slow}} = 461$~ns.
 \begin{table*}[t]
-\caption{Kernel bench medians (IQR), ns (receipt \texttt{phase7e-rq4-eval.json}). $100000$ repeats $\times 5$ trials; egress TC $1000$ repeats, single supported attempt.}
+\caption{Kernel bench medians (IQR), ns/pkt, $5$ trials (receipt \texttt{phase7f-rq4-eval.json}). Cascade paths use the stateful reseed bench ($24$-repeat windows, $4000$ batches); noop/vanilla/advtrain use the legacy bench ($100000$ repeats). Egress TC: $53$~ns from a single legacy-bench attempt ($1000$ repeats, no IQR recorded).}
 \label{tab:bench}
 \footnotesize
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrl}
-\toprule Path & Kernel median (IQR) & Wall median (IQR) & Tier2 execs med. & Seed found & Note \\
-\midrule noop & 11 (1) & 727 (64) & --- & --- & 2 insns \\
- vanilla & 369 (176) & 2595 (432) & --- & --- & single tree \\
- advtrain & 271 (298) & 2338 (852) & --- & --- & same program \\
- og\_fast & 475 (370) & 847 (976) & 99906 & True & seed escalates \\
- og\_slow & 361 (47) & 640 (22) & 99998 & False & recorded fallback \\
- egress\_tc & 72 & 73 & --- & --- & 1000 repeats \\
+\toprule Path & Kernel med. (IQR) & Tier2 execs med. & Cache hits med. & Audits med. & Note \\
+\midrule noop & 5 (1) & --- & --- & --- & legacy bench \\
+ vanilla & 72 (15) & --- & --- & --- & single tree \\
+ advtrain & 80 (5) & --- & --- & --- & single tree \\
+ og\_fast pure & 262 (34) & 0 & 96000 & 0 & audit mask $0$ \\
+ og\_fast audit31 & 314 (6) & 2159 & 93841 & 2159 & audit mask $31$ \\
+ og\_slow & 461 (123) & 96000 & 0 & 0 & constructed seed \\
+ egress\_tc & 53 & --- & --- & --- & single attempt, no IQR \\
 \bottomrule
 \end{tabular}
-\end{table*} Effective cascaded latency uses $L_{\mathrm{eff}} = r L_{\mathrm{fast}} + (1-r) L_{\mathrm{slow}}$ with regime offload $r$ (Table~\ref{tab:leff}): $L_{\mathrm{eff}} = 408.139$~ns at $r = 0.4135$ (http2 regime, the OG-Bidir live http2 offload), $390.583$~ns at $r = 0.2595$ (PCAP evaluated subset), and $363.189$~ns at $r = 0.0192$ (mixed-normal regime, the live normal offload $0.0192$). Rounded as recorded for citation: $408.1$, $390.6$, and $363.2$~ns. Against vanilla ($369$~ns) the cascade's expected kernel time is therefore within $\approx 39.1$~ns in the worst (http2) regime and \emph{below} vanilla in the mixed-normal regime---a consequence of the $L_{\mathrm{fast}} > L_{\mathrm{slow}}$ bench inversion above, reported as measured. Verifier counts (Table~\ref{tab:verifier}: Tier-1 $176683$, Tier-2 $7104$, egress $1862$, vanilla $18502$, noop $2$) and the per-map memory audit (Table~\ref{tab:memory}: OG $40946.457$~KB vs.\ vanilla $28686.824$~KB) complete the cost accounting in Section~\ref{sec:implementation}.
-\begin{equation} L_{\mathrm{eff}} = r \cdot 475 + (1-r) \cdot 361 \ \mathrm{ns}, \qquad r \in \{0.4135,\ 0.2595,\ 0.0192\}.
+}%
+\end{table*} Effective cascaded latency uses $L_{\mathrm{eff}} = r L_{\mathrm{fast}} + (1-r) L_{\mathrm{slow}}$ with $L_{\mathrm{fast}} = 314$~ns (audit-$31$ fast path), $L_{\mathrm{slow}} = 461$~ns, and regime offload $r$ (Table~\ref{tab:leff}): $L_{\mathrm{eff}} = 400.2$~ns at $r = 0.4135$ (http2 regime, the OG-Bidir live http2 offload; $400.216$~ns at $3$~d.p.), $422.9$~ns at $r = 0.2595$ (PCAP evaluated subset; $422.854$~ns), and $458.2$~ns at $r = 0.0192$ (mixed-normal regime, the live normal offload $0.0192$; $458.178$~ns). Expected latency therefore decreases monotonically with offload and stays below the OG-Slow bound ($461$~ns) at every regime; no near-vanilla claim is made, because the vanilla bench median ($72$~ns) is a single-tree gate cost, not a cascade-path cost. Verifier counts (Table~\ref{tab:verifier}: Tier-1 $176683$, Tier-2 $7104$, egress $1862$, vanilla $18502$, noop $2$) and the per-map memory audit (Table~\ref{tab:memory}: OG $40946.457$~KB vs.\ vanilla $28686.824$~KB) complete the cost accounting in Section~\ref{sec:implementation}.
+\begin{equation} L_{\mathrm{eff}} = r \cdot 314 + (1-r) \cdot 461 \ \mathrm{ns}, \qquad r \in \{0.4135,\ 0.2595,\ 0.0192\}.
 \label{eq:leff}
 \end{equation}
 \begin{table}[t]
-\caption{Effective cascaded latency per regime (receipt \texttt{phase7e-rq4-eval.json}, \texttt{effective\_latency}): $L_{\mathrm{eff}}$ at offload $r$ with $L_{\mathrm{fast}}=475$~ns, $L_{\mathrm{slow}}=361$~ns.}
+\caption{Effective cascaded latency per regime (receipt \texttt{phase7f-rq4-eval.json}, \texttt{effective\_latency}): $L_{\mathrm{eff}}$ at offload $r$ with $L_{\mathrm{fast}}=314$~ns, $L_{\mathrm{slow}}=461$~ns; $L_{\mathrm{eff}}$ decreases monotonically with $r$, below the OG-Slow bound throughout.}
 \label{tab:leff}
 \footnotesize
-\begin{tabular}{lrr}
-\toprule Regime & $r$ & $L_{\mathrm{eff}}$ (ns) \\
-\midrule http2 & 0.4135 & 408.1 \\
- pcap\_evaluated & 0.2595 & 390.6 \\
- mixed\_normal & 0.0192 & 363.2 \\
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrrr}
+\toprule Regime & $r$ & $L_{\mathrm{eff}}$ (ns) & $L_{\mathrm{eff}}$ (ns, 3 d.p.) \\
+\midrule http2 & 0.4135 & 400.2 & 400.216 \\
+ pcap\_evaluated & 0.2595 & 422.9 & 422.854 \\
+ mixed\_normal & 0.0192 & 458.2 & 458.178 \\
 \bottomrule
 \end{tabular}
+}%
 \end{table}
 
-\textbf{CPU isolation (Table~\ref{tab:cpu}).} Each condition runs $12$~s of load-generator traffic with the continual-learning loop either absent (idle), pinned to cores $12$--$15$, or unpinned. Attempted rates are $79.58$~req/s (idle), $28.75$ (pinned), and $42.83$ (unpinned), with completed rates $78.08$, $27.25$, and $41.42$~req/s and completions $98.12\%$, $94.78\%$, and $96.69\%$; p95 latencies are $207.4$~ms, $238.6$~ms, and $215.6$~ms. Pinned CP iterations ($14$ recorded; $22$ detail records) consume $4793.1$~ms wall at peak RSS $37.97$~MB under affinity $[12,13,14,15]$; unpinned iterations ($16$ recorded; $19$ detail records) consume $4552.9$~ms at $37.90$~MB under affinity $[0,\ldots,15]$. Every recorded CP iteration detail in both loaded conditions decides \texttt{REJECT\_ROLLBACK} (\texttt{promoted} $=$ False): the isolation experiment measures retraining interference, not successful adaptation under load, and pinning does not rescue throughput here (pinned attempted rate is the lowest of the three conditions). Drop deltas are $0$ in all conditions.
+\textbf{CPU isolation (Table~\ref{tab:cpu}).} Each condition is a single $12$~s run of \texttt{ab -t12 -c50} HTTP/1.1 load (\texttt{ab -k} omitted: $-k$ with $-t$ hangs at completion with \texttt{apr\_pollset\_poll} rc $119$, so the load is close-mode HTTP/1.1), with the data plane pinned to cores $0$--$7$ (nginx workers and the \texttt{ab} client recorded on $0$--$7$ throughout) and control-plane (CP) retraining either absent (idle), pinned in-child to cores $12$--$15$, co-located on cores $0$--$7$, or unpinned on cores $0$--$15$. Completion is $100.0\%$ with $0$ drops in all four conditions. Request rates are $97.72$~req/s (idle), $94.97$ (isolated), $116.73$ (co-located, nominally highest), and $102.90$ (unpinned); with a single run per condition this spread is within run variance and no ordering claim is made. Median latency is $2$--$3$~ms in every condition, but p95 is $1025$--$1030$~ms throughout---a recorded bimodal tail (roughly half of requests complete in milliseconds, the tail sits near $1.03$~s) that no condition removes. CP iterations ($0$ idle; $35$ isolated, $32$ co-located, $29$ unpinned) record wall sums of $5106.1$~ms, $4648.8$~ms, and $4145.6$~ms at peak RSS $37.92$/$37.93$/$37.93$~MB (per-condition sums/peaks from the receipt); every recorded CP iteration detail in the loaded conditions decides \texttt{REJECT\_ROLLBACK} (\texttt{promoted} $=$ False), so the experiment measures retraining interference on the pinned data plane, not successful adaptation under load.
 \begin{table*}[t]
-\caption{CPU isolation, $12$~s/condition (receipt \texttt{phase7e-rq4-eval.json}): attempted vs.\ completed rates, CP loop cost, and recorded child affinity.}
+\caption{CPU isolation, single $12$~s run per condition, \texttt{ab -t12 -c50} HTTP/1.1 (receipt \texttt{phase7f-rq4-eval.json}): data plane pinned to cores $0$--$7$; CP wall is the per-condition iteration sum and RSS the peak.}
 \label{tab:cpu}
 \footnotesize
-\begin{tabular}{lrrrrrrl}
-\toprule Cond. & Attemp. req/s & Compl. req/s & Compl. \% & p95 ms & CP iters & CP wall ms & RSS MB / affinity \\
-\midrule idle & 79.58 & 78.08 & 98.12 & 207.4 & 0 & 0.0 & --- \\
- pinned & 28.75 & 27.25 & 94.78 & 238.6 & 14 & 4793.1 & 37.97 / $[12,13,14,15]$ \\
- unpinned & 42.83 & 41.42 & 96.69 & 215.6 & 16 & 4552.9 & 37.90 / $[0..15]$ \\
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrl}
+\toprule Cond. & req/s & Compl. \% & p50 ms & p95 ms & Drops & CP iters & CP wall ms & RSS MB & Affinity \\
+\midrule idle & 97.72 & 100.0 & 3 & 1026 & 0 & 0 & --- & --- & n/a \\
+ isolated & 94.97 & 100.0 & 2 & 1025 & 0 & 35 & 5106.1 & 37.92 & $[12,13,14,15]$ \\
+ colocated & 116.73 & 100.0 & 2 & 1030 & 0 & 32 & 4648.8 & 37.93 & $[0..7]$ \\
+ unpinned & 102.90 & 100.0 & 2 & 1028 & 0 & 29 & 4145.6 & 37.93 & $[0..15]$ \\
 \bottomrule
 \end{tabular}
+}%
 \end{table*}
 \section{Discussion and Honest Limitations}
 \label{sec:discussion}
 
-\textbf{The evaluation gate is the RQ1 story.} Primary PCAP recall collapses for every model because $21734$ of $22965$ malware test flows ($94.6\%$) never reach the shared \texttt{min\_pkts} $=6$ gate and predict $0$ by definition. On the evaluated subset, vanilla is perfect (recall $1.0000$, F1 $0.9923$) and the cascade variants ($0.9185$--$0.9345$) do \emph{not} beat it; adversarially trained trees collapse on both definitions. Any claim that the cascade ``wins'' RQ1 on PCAP would be false under the final receipt. What the cascade buys on this track is Tier-1 offload structure ($0.2595$ evaluated) and live problem-space behavior (RQ2), at a recall cost on evaluated real-PCAP flows relative to a single vanilla tree. Short-flow handling (earlier evaluation, sub-threshold heuristics) is open future work, not a result.
+\textbf{The evaluation gate is the RQ1 story.} Primary PCAP recall collapses for every model because $21734$ of $22965$ malware TEST-split flows ($94.6\%$, final 7D1 run; the Phase~7C run on the same split/gate recorded $6673$ after an extractor change) never reach the shared \texttt{min\_pkts} $=6$ gate and predict $0$ by definition. On the evaluated subset, vanilla is perfect (recall $1.0000$, F1 $0.9923$) and the cascade variants ($0.9185$--$0.9345$) do \emph{not} beat it; adversarially trained trees collapse on both definitions. Any claim that the cascade ``wins'' RQ1 on PCAP would be false under the final receipt. What the cascade buys on this track is Tier-1 offload structure ($0.2595$ evaluated) and live problem-space behavior (RQ2), at a recall cost on evaluated real-PCAP flows relative to a single vanilla tree. Short-flow handling (earlier evaluation, sub-threshold heuristics) is open future work, not a result.
 
-\textbf{Offload selectivity is regime-dependent.} $\epsilon > 0$ demotion empties the clear-benign leaf set in PCAP calibration (offload $0.8151 \to 0$), and live OG-Bidir offload is $0.4135$ on http2 but $\le 0.0192$ on normal, flash, and chaos-noise subgroups ($0$ on chunked-upload and sse). $L_{\mathrm{eff}}$ therefore spans $408.1$~ns (http2) to $363.2$~ns (mixed-normal): the cascade's expected kernel cost is a workload property, and quoting a single cascaded latency without its regime $r$ would be misleading.
+\textbf{Offload selectivity is regime-dependent.} $\epsilon > 0$ demotion empties the clear-benign leaf set in PCAP calibration (offload $0.8151 \to 0$), and live OG-Bidir offload is $0.4135$ on http2 but $\le 0.0192$ on normal, flash, and chaos-noise subgroups ($0$ on chunked-upload and sse). $L_{\mathrm{eff}}$ therefore spans $400.2$~ns (http2) to $458.2$~ns (mixed-normal), decreasing monotonically with offload and below the OG-Slow bound ($461$~ns) at every measured regime: the cascade's expected kernel cost is a workload property, and quoting a single cascaded latency without its regime $r$ would be misleading.
 
 \textbf{Label noise and poisoning break different guards.} At $\eta \ge 0.05$ unguarded replay-val recall collapses to $0.0584$--$0.0844$ (from $0.0$ already at $\eta=0$ in this harness) with worst-subgroup FPR up to $1.0000$; the recorded unguarded breaking point is $\eta = 0.05$. Guarded mode never accepts any wave in either sweep ($0/10$ everywhere, worst $0.1235$, golden $0.0165$, replay-val $0.9399$): the canary is safe but vacuous as an adaptation mechanism in the sweep harness, because the binding worst-subgroup failure fires even at $\eta = 0$ and poison fraction $0.1$. Under poisoning, unguarded replay-val recall is learned back to $\approx 1.0$ at fractions $\ge 0.25$---the guard input itself is poisoned. Replay dilution under label noise ($\eta \ge 0.05$) is therefore not contained by rollback alone; it requires either a second labeling channel or a guard whose replay estimate cannot be trained on by the pool it guards.
 
@@ -750,9 +802,9 @@ Live og\_unidir E2 & $\{12,13,14\}$ \\
 
 \textbf{Keep-alive survival is model-dominated.} ExpD survival is $1/10$ with swaps and $0/10$ without (recorded attributable $-1$): swaps do not explain the loss, but absolute survival is poor in both arms because the promoted/live models throttle established keep-alive flows under mixed load. Hot-swap continuity ($\approx 33$--$52$~ms shadow writes, $1$--$2~\mu$s flips, $0$ drop delta) is supported; keep-alive preservation by the \emph{model} is not.
 
-\textbf{Generator and bench caveats.} The http2 live generator completes $\approx 0.33$ of flows under vanilla ($0.3321$), advtrain ($0.3324$), and OG-Bidir ($0.3328$) alike, so http2 completion differences cannot be attributed to any defense. The og\_fast bench seed escalates ($99906$ Tier-2 executions at $100000$ repeats) and og\_slow's seed row was not found (recorded \texttt{seed\_row\_found} $=$ False, $99998$ executions): $L_{\mathrm{fast}} = 475$~ns is a seed-intent label, not a measured pure Tier-1-pass cost, and the resulting $L_{\mathrm{fast}} > L_{\mathrm{slow}}$ inversion makes $L_{\mathrm{eff}}$ regime values ($408.1$/$390.6$/$363.2$~ns) conservative relative to a pure-path measurement that this bench did not achieve. CPU isolation likewise shows all $41$ recorded CP iteration details deciding \texttt{REJECT\_ROLLBACK} with pinned throughput ($28.75$~req/s attempted) below unpinned ($42.83$~req/s): pinning to $[12,13,14,15]$ is verified as an affinity fact, not as a performance win on this host.
+\textbf{Generator and bench caveats.} The http2 live generator's $\approx 0.33$ completion in the Phase~7D1 receipts was a generator bug (paths missing \texttt{.bin}, $404$ on two of three paths), fixed in Phase~7F with a sanity completion of $1.0$; the Phase~7D1 http2 numbers are retained above only as historical-recorded values under that bug label, and no http2 completion difference is attributed to any defense. For RQ4: the egress TC bench rests on a single legacy-bench attempt with no IQR recorded; the CPU-isolation table rests on a single $12$~s run per condition (rate spread within run variance, with a $\approx 1.03$~s p95 bimodal tail in all conditions); the OG-Slow bench seed is constructed (packet length $200$, server packets $4$, server bytes $800$ on a label-$1$ template), disclosed here and probe-verified at $480/480$ Tier-2 executions; and bench kernel durations are per-repeat averages from \texttt{bpf\_prog\_test\_run} on this WSL2 host, so medians remain machine-state sensitive despite the reseed design.
 
-\textbf{Scope of the environment.} All live evidence comes from WSL2, veth pairs, network namespaces, and SKB/generic XDP plus TC, on a $16$-processor host (kernel \texttt{6.18.58.1-microsoft-standard-WSL2}). Bench numbers are \texttt{bpf\_prog\_test\_run} kernel durations under that environment (egress TC at only $1000$ repeats); latency and completion numbers are wall-clock outcomes on the same testbed. Nothing here licenses a native-XDP, bare-metal, or line-rate extrapolation, and the microsecond flip figures are loader-path durations for bank-index flips, not measurements of zero packet loss. The defensive wins that survive these caveats are the paired comparisons inside one receipt: hard drop vs.\ teardown, guarded vs.\ unguarded sweeps, breaker on/off, and EoT-transfer across models.
+\textbf{Scope of the environment.} All live evidence comes from WSL2, veth pairs, network namespaces, and SKB/generic XDP plus TC, on a $16$-processor host (kernel \texttt{6.18.58.1-microsoft-standard-WSL2}). Bench numbers are \texttt{bpf\_prog\_test\_run} kernel durations under that environment (egress TC from a single legacy-bench attempt at $1000$ repeats); latency and completion numbers are wall-clock outcomes on the same testbed. Nothing here licenses a native-XDP, bare-metal, or line-rate extrapolation, and the microsecond flip figures are loader-path durations for bank-index flips, not measurements of zero packet loss. The defensive wins that survive these caveats are the paired comparisons inside one receipt: hard drop vs.\ teardown, guarded vs.\ unguarded sweeps, breaker on/off, and EoT-transfer across models.
 Receipt map for reproduction. Every number in this paper can be traced to a
 single receipt file under \texttt{docs/receipts/}: testbed physics to
 \texttt{phase7a-physics-verify.json}; teardown, Layer-0 flood, token-bucket,
@@ -762,8 +814,8 @@ PCAP provenance to \texttt{phase7d1-pcap-rq1.json}; live rescue, EoT,
 compound, mimicry, offline-eval FPRs, and live benign offload to
 \texttt{phase7d1-live-align.json}; ExpA--ExpD continual-learning results to
 \texttt{phase7d2-rq3-eval.json}; kernel bench, effective latency, verifier
-counts, memory audit, and CPU isolation to \texttt{phase7e-rq4-eval.json};
-and figure sources to \texttt{phase7e-figures-manifest.txt}. Companion
+counts, memory audit, and CPU isolation to \texttt{phase7f-rq4-eval.json};
+and figure sources to \texttt{phase7f-figures-manifest.txt}. Companion
 human-readable summaries (\texttt{*-summary.txt}) sit beside each JSON
 receipt. A reader who re-runs only the referenced receipt scripts should
 obtain the recorded values up to the documented WSL2 timing noise; a reader
@@ -783,7 +835,7 @@ precisely the discipline the receipts were created to enforce.
 
 \textbf{Drift and continual learning.} Concept-drift surveys \cite{gama2014survey} and malware drift detection \cite{jordaney2017transcend} frame the oracle-plus-canary loop; catastrophic forgetting \cite{kirkpatrick2017overcoming} motivates replay-buffer training with held-out replay-val guards. OrthoGuard-XDP's negative sweep results (guarded $0/10$ acceptance, zero-day \texttt{None}) are reported as the current boundary of that loop under kernel constraints.
 \section{Conclusion}
-\label{sec:conclusion} OrthoGuard-XDP shows that a cascaded, cost-aware mixture-of-experts can run inside realistic final-model verifier budgets (Tier-1 $176683$, Tier-2 $7104$, egress TC $1862$, vanilla $18502$, noop $2$ processed instructions), price its full map union at $40946.457$~KB, and---at measured offloads---cost $408.1$~ns, $390.6$~ns, or $363.2$~ns effective kernel latency depending on regime. Live, its defensible wins are mechanism-level and paired: Layer-0 admits $0$ flood flows ($44872$ stateless SYNs), RST teardown rescues Slowloris/RUDY/ SlowRead probe success where hard dropping cannot ($0.3810 \to 0.9375$ and beyond, $138/138$ checksum-valid), white-box EoT B4 probe success ($0.5455$) exceeds single-tree baselines ($0.1250$--$0.1667$) while soft-only handling keeps $8443$ RST at $0$, and a circuit breaker contains a staged bad bank in $1009.1$~ms. The same receipts bound the claims tightly: the PCAP gate collapses primary recall for all models and vanilla leads on the evaluated subset, label noise $\eta \ge 0.05$ collapses unguarded replay recall while the guarded sweep accepts nothing, zero-day recall is \texttt{None} in the sweeps, og\_fast bench semantics are caveated by $99906$ Tier-2 executions, and every live number comes from WSL2/veth SKB/generic XDP with no line-rate implication. We regard the negative results as part of the contribution: they localize which parts of a self-defending, self-updating kernel filter are load-bearing today (admission, teardown, breaker, parity) and which are not (short-flow evaluation, noise-robust guarded adaptation, pure fast-path bench isolation). Closing the short-flow and label-noise gaps on native-XDP hardware is the natural next receipt.
+\label{sec:conclusion} OrthoGuard-XDP shows that a cascaded, cost-aware mixture-of-experts can run inside realistic final-model verifier budgets (Tier-1 $176683$, Tier-2 $7104$, egress TC $1862$, vanilla $18502$, noop $2$ processed instructions), price its full map union at $40946.457$~KB, and---at measured offloads---cost $400.2$~ns, $422.9$~ns, or $458.2$~ns effective kernel latency depending on regime, below the OG-Slow bound throughout. Live, its defensible wins are mechanism-level and paired: Layer-0 admits $0$ flood flows ($44872$ stateless SYNs), RST teardown rescues Slowloris/RUDY/ SlowRead probe success where hard dropping cannot ($0.3810 \to 0.9375$ and beyond, $138/138$ checksum-valid), white-box EoT B4 probe success ($0.5455$) exceeds single-tree baselines ($0.1250$--$0.1667$) while soft-only handling keeps $8443$ RST at $0$, and a circuit breaker contains a staged bad bank in $1009.1$~ms. The same receipts bound the claims tightly: the PCAP gate collapses primary recall for all models and vanilla leads on the evaluated subset, label noise $\eta \ge 0.05$ collapses unguarded replay recall while the guarded sweep accepts nothing, zero-day recall is \texttt{None} in the sweeps, the egress TC bench rests on a single attempt with no IQR recorded, and every live number comes from WSL2/veth SKB/generic XDP with no line-rate implication. We regard the negative results as part of the contribution: they localize which parts of a self-defending, self-updating kernel filter are load-bearing today (admission, teardown, breaker, parity) and which are not (short-flow evaluation, noise-robust guarded adaptation). Closing the short-flow and label-noise gaps on native-XDP hardware is the natural next receipt.
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 \end{document}

@@ -86,6 +86,9 @@
  *             [--tier2-model csv] [--repeats N] [--mode name]
  *             [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N]
  *             [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]
+ *             [--reseed-every K] [--batches B] [--audit-mask M]
+ *             [--seed-win-pkts W] [--seed-epoch E]
+ *             [--seed-cached-epoch C] [--seed-ewma-iat-us U]
  *   og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>]
  *             [--out-csv <csv>]
  *
@@ -389,7 +392,7 @@ static void og_usage(const char *prog)
 		"  %s og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv] [--pace-us N]\n"
 		"  %s og-hot-swap <pin_dir> --shadow-bank 0|1 --tier1 <csv> --tier2 <csv> [--tier2-thr <int>] [--sticky-weight <u32>] [--sticky-weight-x10 <int>] [--other-weight <u32>] [--new-salt <u32>] [--pace-us N]\n"
 		"  %s og-flip-bank <pin_dir> --bank 0|1 [--sticky-weight <u32>] [--other-weight <u32>] [--tier2-thr <int>]\n"
-		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N] [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]\n"
+		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N] [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L] [--reseed-every K] [--batches B] [--audit-mask M] [--seed-win-pkts W] [--seed-epoch E] [--seed-cached-epoch C] [--seed-ewma-iat-us U]\n"
 		"  %s og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>] [--out-csv <csv>]\n",
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog,
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog);
@@ -6531,8 +6534,19 @@ static int og_cmd_og_bench(int argc, char **argv)
 	long long seed_srv_pkts = 0;
 	long long seed_srv_bytes = 0;
 	long long seed_pkt_len = 0;
+	long long reseed_every = 0;
+	long long batches = 1;
+	long long audit_mask = -1;
+	long long seed_win_pkts = -1;
+	long long seed_epoch = -1;
+	long long seed_cached_epoch = -1;
+	long long seed_ewma_iat_us = -1;
 	int seed_srv_pkts_set = 0;
 	int seed_srv_bytes_set = 0;
+	int seed_win_pkts_set = 0;
+	int seed_epoch_set = 0;
+	int seed_cached_epoch_set = 0;
+	int seed_ewma_iat_us_set = 0;
 	int npos = 0;
 	int i;
 	struct og_dt_node tier1_nodes[OG_TIER1_MAX_NODES];
@@ -6549,6 +6563,22 @@ static int og_cmd_og_bench(int argc, char **argv)
 	struct og_metrics before;
 	struct og_metrics after;
 	struct og_rt_config cfg;
+	struct og_flow_key bench_key;
+	struct og_flow_state seed_st;
+	struct og_flow_state snap_st;
+	struct og_lan_reply_state seed_lan;
+	struct og_egress_reply seed_eg;
+	int egress_valid = 0;
+	int have_snapshot = 0;
+	int flow_fd = -1;
+	int lan_fd = -1;
+	int eg_fd = -1;
+	int suspect_fd = -1;
+	long long batch_total_pkts = 0;
+	__u64 acc_wall_ns = 0;
+	__u64 acc_kernel_ns = 0;
+	__u64 kernel_ns_per_pkt = 0;
+	unsigned int last_retval = 0;
 	unsigned char pkt[1500];
 	unsigned char pkt_out[1500];
 	struct bpf_test_run_opts opts;
@@ -6567,6 +6597,11 @@ static int og_cmd_og_bench(int argc, char **argv)
 	memset(&before, 0, sizeof(before));
 	og_bench_profile_default(&bench_profile);
 	memset(&after, 0, sizeof(after));
+	memset(&bench_key, 0, sizeof(bench_key));
+	memset(&seed_st, 0, sizeof(seed_st));
+	memset(&snap_st, 0, sizeof(snap_st));
+	memset(&seed_lan, 0, sizeof(seed_lan));
+	memset(&seed_eg, 0, sizeof(seed_eg));
 	for (i = 0; i < OG_NUM_EXPERTS; i++)
 		tier2_counts[i] = 0;
 
@@ -6618,6 +6653,59 @@ static int og_cmd_og_bench(int argc, char **argv)
 				og_usage(argv[0]);
 				return 2;
 			}
+		} else if (strcmp(argv[i], "--reseed-every") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &reseed_every) != 0 ||
+			    reseed_every < 0 || reseed_every > 24) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--batches") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &batches) != 0 ||
+			    batches < 1 || batches > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--audit-mask") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &audit_mask) != 0 ||
+			    audit_mask < 0 || audit_mask > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+		} else if (strcmp(argv[i], "--seed-win-pkts") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_win_pkts) != 0 ||
+			    seed_win_pkts < 0 || seed_win_pkts > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			seed_win_pkts_set = 1;
+		} else if (strcmp(argv[i], "--seed-epoch") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_epoch) != 0 ||
+			    seed_epoch < 0 || seed_epoch > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			seed_epoch_set = 1;
+		} else if (strcmp(argv[i], "--seed-cached-epoch") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_cached_epoch) != 0 ||
+			    seed_cached_epoch < 0 || seed_cached_epoch > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			seed_cached_epoch_set = 1;
+		} else if (strcmp(argv[i], "--seed-ewma-iat-us") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &seed_ewma_iat_us) != 0 ||
+			    seed_ewma_iat_us < 0 || seed_ewma_iat_us > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			seed_ewma_iat_us_set = 1;
 		} else if (strcmp(argv[i], "--input-flows") == 0) {
 			if (i + 1 >= argc) {
 				og_usage(argv[0]);
@@ -6714,6 +6802,20 @@ static int og_cmd_og_bench(int argc, char **argv)
 		og_usage(argv[0]);
 		return 2;
 	}
+	if (!seed_win_pkts_set)
+		seed_win_pkts = reseed_every > 0 ? 5 : 0;
+	if (!seed_epoch_set)
+		seed_epoch = reseed_every > 0 ? 1 : 0;
+	if (!seed_cached_epoch_set)
+		seed_cached_epoch = reseed_every > 0 ? seed_epoch : 0;
+	if (!seed_ewma_iat_us_set)
+		seed_ewma_iat_us = reseed_every > 0 ? 1000 : 0;
+	if (reseed_every > 0 &&
+	    (seed_pkt_count == 0 || seed_win_pkts + reseed_every > 32 ||
+	     batches > INT_MAX / reseed_every)) {
+		og_usage(argv[0]);
+		return 2;
+	}
 
 	/* Parse --input-flows before loading any BPF object. */
 	if (input_flows_path != NULL &&
@@ -6798,6 +6900,8 @@ static int og_cmd_og_bench(int argc, char **argv)
 		goto out;
 	}
 	og_default_rt_config(&cfg);
+	if (audit_mask >= 0)
+		cfg.fast_path_audit_mask = (__u32)audit_mask;
 	cfg.enforce_mode = 0;
 	cfg.bidirectional_mode = seed_pkt_count > 0 ? 1 : 0;
 	/* Admission threshold 1: the bench packet repeats one flow,
@@ -6820,9 +6924,6 @@ static int og_cmd_og_bench(int argc, char **argv)
 	 * bpf_ktime_get_ns()) so the first bench packet IAT is ~0
 	 * rather than huge against a zero timestamp. */
 	if (seed_pkt_count > 0) {
-		struct og_flow_key bench_key;
-		struct og_flow_state seed_st;
-		struct og_lan_reply_state seed_lan;
 		__u64 seed_len;
 		__u64 seed_now_ns;
 		__u32 seed_src_ip_be = 0;
@@ -6871,6 +6972,45 @@ static int og_cmd_og_bench(int argc, char **argv)
 		seed_st.model_gen_id = 0;
 		seed_st.tier_state = OG_TIER_STATE_FLOW;
 		seed_st.ever_evaluated = seed_pkt_count >= 4 ? 1 : 0;
+		if (reseed_every > 0) {
+			__u64 iat_ns = (__u64)seed_ewma_iat_us * 1000ULL;
+			__u64 last_ns = (seed_ewma_iat_us > 0 &&
+					 seed_now_ns > iat_ns) ?
+				seed_now_ns - iat_ns : seed_now_ns;
+
+			seed_st.win_pkts = (__u64)seed_win_pkts;
+			seed_st.win_bytes = (__u64)seed_win_pkts * seed_len;
+			if (seed_win_pkts > 0) {
+				seed_st.win_min_pkt_len = seed_len;
+				seed_st.win_max_pkt_len = seed_len;
+				seed_st.win_small_pkt_cnt =
+					seed_len <= 100 ?
+					(__u64)seed_win_pkts : 0;
+			}
+			seed_st.ewma_pkt_len = seed_len;
+			seed_st.ewma_iat_us = (__u64)seed_ewma_iat_us;
+			seed_st.epoch_id = (__u32)seed_epoch;
+			seed_st.fast_pass_cached_epoch =
+				(__u32)seed_cached_epoch;
+			seed_st.last_ts_ns = last_ns;
+			seed_st.last_pkt_ns = last_ns;
+			if (seed_win_pkts > 0) {
+				__u64 win_span_ns =
+					(__u64)(seed_win_pkts - 1) * iat_ns;
+
+				seed_st.win_start_ns =
+					last_ns >= win_span_ns ?
+					last_ns - win_span_ns : last_ns;
+			} else {
+				seed_st.win_start_ns = seed_now_ns;
+			}
+			if (seed_win_pkts > 1) {
+				seed_st.win_min_iat_us =
+					(__u64)seed_ewma_iat_us;
+				seed_st.win_max_iat_us =
+					(__u64)seed_ewma_iat_us;
+			}
+		}
 
 		map = bpf_object__find_map_by_name(ld1.obj, "flow_table");
 		seed_fd = map ? bpf_map__fd(map) : -1;
@@ -6882,6 +7022,7 @@ static int og_cmd_og_bench(int argc, char **argv)
 			retcode = 1;
 			goto out;
 		}
+		flow_fd = seed_fd;
 
 		memset(&seed_lan, 0, sizeof(seed_lan));
 		seed_lan.srv_pkts = (__u64)seed_srv_pkts;
@@ -6899,6 +7040,7 @@ static int og_cmd_og_bench(int argc, char **argv)
 			retcode = 1;
 			goto out;
 		}
+		lan_fd = seed_fd;
 
 		/* v2: seed the egress reply entry too (skipped when
 		 * the loaded tier1 object predates egress_reply_map);
@@ -6907,8 +7049,6 @@ static int og_cmd_og_bench(int argc, char **argv)
 		map = bpf_object__find_map_by_name(ld1.obj,
 					       "egress_reply_map");
 		if (map) {
-			struct og_egress_reply seed_eg;
-
 			memset(&seed_eg, 0, sizeof(seed_eg));
 			seed_eg.srv_pkts = (__u64)seed_srv_pkts;
 			seed_eg.srv_bytes = (__u64)seed_srv_bytes;
@@ -6927,7 +7067,14 @@ static int og_cmd_og_bench(int argc, char **argv)
 				retcode = 1;
 				goto out;
 			}
+			eg_fd = seed_fd;
+			egress_valid = 1;
 		}
+		map = bpf_object__find_map_by_name(ld1.obj,
+					       "suspect_flow_map");
+		suspect_fd = map ? bpf_map__fd(map) : -1;
+		snap_st = seed_st;
+		have_snapshot = 1;
 	}
 
 	og_build_bench_packet_sized(pkt,
@@ -6955,32 +7102,137 @@ static int og_cmd_og_bench(int argc, char **argv)
 		goto out;
 	}
 
-	memset(&opts, 0, sizeof(opts));
-	opts.sz = sizeof(opts);
-	opts.data_in = pkt;
-	opts.data_size_in = (__u32)bench_profile.pkt_len;
-	opts.data_out = pkt_out;
-	opts.data_size_out = (__u32)bench_profile.pkt_len;
-	opts.repeat = (int)repeats;
+	if (reseed_every > 0) {
+		long long b;
 
-	if (clock_gettime(CLOCK_MONOTONIC, &t0) != 0) {
-		fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
-			strerror(errno));
-		retcode = 1;
-		goto out;
-	}
-	ret = bpf_prog_test_run_opts(ld1.prog_fd, &opts);
-	if (clock_gettime(CLOCK_MONOTONIC, &t1) != 0) {
-		fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
-			strerror(errno));
-		retcode = 1;
-		goto out;
-	}
-	if (ret != 0) {
-		fprintf(stderr, "og_loader: bench test run failed: %s (%d)\n",
-			ret < 0 ? strerror(-ret) : "unknown error", ret);
-		retcode = 1;
-		goto out;
+		batch_total_pkts = reseed_every * batches;
+		for (b = 0; b < batches; b++) {
+			__u64 rnow;
+			__u64 base;
+			__u64 win_span_ns;
+			__int128 span;
+			long long delta_ns;
+
+			/* Re-stamp times at restore so first IAT ~U, not elapsed wall time. */
+			rnow = og_now_monotonic_ns();
+			base = (seed_ewma_iat_us > 0 &&
+				rnow > (__u64)seed_ewma_iat_us * 1000ULL) ?
+				rnow - (__u64)seed_ewma_iat_us * 1000ULL : rnow;
+			snap_st.last_ts_ns = base;
+			snap_st.last_pkt_ns = base;
+			span = (__int128)seed_pkt_count *
+				(__int128)seed_ewma_iat_us * 1000;
+			snap_st.first_ts_ns = (span < (__int128)rnow) ?
+				(__u64)(rnow - (unsigned long long)span) :
+				rnow;
+			win_span_ns = seed_win_pkts > 0 ?
+				(__u64)(seed_win_pkts - 1) *
+				(__u64)seed_ewma_iat_us * 1000ULL : 0;
+			snap_st.win_start_ns = seed_win_pkts > 0 ?
+				(base >= win_span_ns ?
+				 base - win_span_ns : base) : rnow;
+			/* Snapshot is pre-audit state; suspect-resident flows bypass
+			 * the epoch cache (tier1 suspect-first), so roll back promotion. */
+			if (suspect_fd >= 0 &&
+			    bpf_map_delete_elem(suspect_fd, &bench_key) != 0 &&
+			    errno != ENOENT) {
+				fprintf(stderr,
+					"og_loader: cannot delete bench suspect_flow_map entry: %s\n",
+					strerror(errno));
+				retcode = 1;
+				goto out;
+			}
+			if (!have_snapshot || flow_fd < 0 ||
+			    bpf_map_update_elem(flow_fd, &bench_key,
+						&snap_st, 0) != 0) {
+				fprintf(stderr,
+					"og_loader: cannot restore bench flow_table: %s\n",
+					strerror(errno));
+				retcode = 1;
+				goto out;
+			}
+			if (lan_fd < 0 ||
+			    bpf_map_update_elem(lan_fd, &bench_key,
+						&seed_lan, 0) != 0) {
+				fprintf(stderr,
+					"og_loader: cannot restore bench lan_reply_map: %s\n",
+					strerror(errno));
+				retcode = 1;
+				goto out;
+			}
+			if (egress_valid && eg_fd >= 0 &&
+			    bpf_map_update_elem(eg_fd, &bench_key,
+						&seed_eg, 0) != 0) {
+				fprintf(stderr,
+					"og_loader: cannot restore bench egress_reply_map: %s\n",
+					strerror(errno));
+				retcode = 1;
+				goto out;
+			}
+			memset(&opts, 0, sizeof(opts));
+			opts.sz = sizeof(opts);
+			opts.data_in = pkt;
+			opts.data_size_in = (__u32)bench_profile.pkt_len;
+			opts.data_out = pkt_out;
+			opts.data_size_out = (__u32)bench_profile.pkt_len;
+			opts.repeat = (int)reseed_every;
+			if (clock_gettime(CLOCK_MONOTONIC, &t0) != 0) {
+				fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
+					strerror(errno));
+				retcode = 1;
+				goto out;
+			}
+			ret = bpf_prog_test_run_opts(ld1.prog_fd, &opts);
+			if (clock_gettime(CLOCK_MONOTONIC, &t1) != 0) {
+				fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
+					strerror(errno));
+				retcode = 1;
+				goto out;
+			}
+			if (ret != 0) {
+				fprintf(stderr, "og_loader: bench test run failed: %s (%d)\n",
+					ret < 0 ? strerror(-ret) : "unknown error", ret);
+				retcode = 1;
+				goto out;
+			}
+			delta_ns = (long long)(t1.tv_sec - t0.tv_sec) *
+				1000000000LL +
+				(long long)(t1.tv_nsec - t0.tv_nsec);
+			if (delta_ns < 0)
+				delta_ns = 0;
+			acc_wall_ns += (__u64)delta_ns;
+			acc_kernel_ns += (__u64)opts.duration *
+				(__u64)reseed_every;
+			last_retval = opts.retval;
+		}
+	} else {
+		memset(&opts, 0, sizeof(opts));
+		opts.sz = sizeof(opts);
+		opts.data_in = pkt;
+		opts.data_size_in = (__u32)bench_profile.pkt_len;
+		opts.data_out = pkt_out;
+		opts.data_size_out = (__u32)bench_profile.pkt_len;
+		opts.repeat = (int)repeats;
+
+		if (clock_gettime(CLOCK_MONOTONIC, &t0) != 0) {
+			fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
+				strerror(errno));
+			retcode = 1;
+			goto out;
+		}
+		ret = bpf_prog_test_run_opts(ld1.prog_fd, &opts);
+		if (clock_gettime(CLOCK_MONOTONIC, &t1) != 0) {
+			fprintf(stderr, "og_loader: clock_gettime failed: %s\n",
+				strerror(errno));
+			retcode = 1;
+			goto out;
+		}
+		if (ret != 0) {
+			fprintf(stderr, "og_loader: bench test run failed: %s (%d)\n",
+				ret < 0 ? strerror(-ret) : "unknown error", ret);
+			retcode = 1;
+			goto out;
+		}
 	}
 
 	if (og_read_og_metrics_sum(metrics_fd, &after) != 0) {
@@ -6988,19 +7240,35 @@ static int og_cmd_og_bench(int argc, char **argv)
 		goto out;
 	}
 
-	ret_val = opts.retval;
-	kernel_duration = opts.duration;
-	total_wall_ns = (long long)(t1.tv_sec - t0.tv_sec) * 1000000000LL +
+	if (reseed_every > 0) {
+		ret_val = last_retval;
+		total_wall_ns = (long long)acc_wall_ns;
+		kernel_ns_per_pkt = batch_total_pkts > 0 ?
+			acc_kernel_ns / (__u64)batch_total_pkts : 0;
+		wall_ns_per_pkt = batch_total_pkts > 0 ?
+			(long long)((acc_wall_ns +
+				(__u64)(batch_total_pkts / 2)) /
+				(__u64)batch_total_pkts) : 0;
+	} else {
+		ret_val = opts.retval;
+		kernel_duration = opts.duration;
+		kernel_ns_per_pkt = kernel_duration;
+		batch_total_pkts = repeats;
+		total_wall_ns = (long long)(t1.tv_sec - t0.tv_sec) * 1000000000LL +
 			(long long)(t1.tv_nsec - t0.tv_nsec);
-	if (total_wall_ns < 0)
-		total_wall_ns = 0;
-	wall_ns_per_pkt = (total_wall_ns + repeats / 2) / repeats;
+		if (total_wall_ns < 0)
+			total_wall_ns = 0;
+		wall_ns_per_pkt = (total_wall_ns + repeats / 2) / repeats;
+	}
 
 	printf("{\"mode\":");
 	og_print_json_string(stdout, mode);
 	printf(",\"repeats\":%lld,\"duration_ns_per_pkt\":%lld,\"wall_ns_per_pkt\":%lld,\"kernel_duration_ns_per_pkt\":",
-	       repeats, wall_ns_per_pkt, wall_ns_per_pkt);
-	if (kernel_duration > 0)
+	       reseed_every > 0 ? batch_total_pkts : repeats,
+	       wall_ns_per_pkt, wall_ns_per_pkt);
+	if (reseed_every > 0)
+		printf("%llu", (unsigned long long)kernel_ns_per_pkt);
+	else if (kernel_duration > 0)
 		printf("%u", kernel_duration);
 	else
 		printf("null");
@@ -7024,9 +7292,18 @@ static int og_cmd_og_bench(int argc, char **argv)
 		og_print_json_string(stdout, input_flows_path);
 	else
 		printf("null");
-	printf(",\"bench_pkt_len\":%d,\"seeded_flow\":%s}\n",
+	printf(",\"bench_pkt_len\":%d,\"seeded_flow\":%s",
 	       bench_profile.pkt_len,
 	       seed_pkt_count > 0 ? "true" : "false");
+	printf(",\"total_pkts\":%lld,\"reseed_every\":%lld,\"batches\":%lld,\"kernel_ns_per_pkt\":%llu,\"fast_path_cache_hits\":%llu,\"probabilistic_audits\":%llu,\"seed_win_pkts\":%lld,\"seed_epoch_id\":%lld,\"seed_cached_epoch\":%lld,\"seed_ewma_iat_us\":%lld,\"audit_mask\":%lld}\n",
+	       batch_total_pkts, reseed_every, batches,
+	       (unsigned long long)kernel_ns_per_pkt,
+	       (unsigned long long)(after.fast_path_cache_hits -
+				    before.fast_path_cache_hits),
+	       (unsigned long long)(after.probabilistic_audits -
+				    before.probabilistic_audits),
+	       seed_win_pkts, seed_epoch, seed_cached_epoch,
+	       seed_ewma_iat_us, (long long)cfg.fast_path_audit_mask);
 
 out:
 	og_unload_object(&ld2);

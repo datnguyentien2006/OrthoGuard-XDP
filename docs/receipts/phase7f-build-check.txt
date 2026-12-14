@@ -1,0 +1,27 @@
+Phase 7F build check (primary, WSL2 Ubuntu-24.04 root)
+cmd: timeout 90s make clean && make all (logs /tmp/og_testbed/phase7f-build2.log)
+rc=0 (-Wall -Wextra -Werror clean; clang bpf + gcc userspace)
+bpf.c modified files:
+(none above = zero .bpf.c changes)
+og_loader.c diffstat:
+ data_plane/og_loader.c | 357 +++++++++++++++++++++++++++++++++++++++++++------
+ 1 file changed, 317 insertions(+), 40 deletions(-)
+--- build log tail ---
+rm -f data_plane/vanilla_xdp.bpf.o data_plane/xdp_pass_noop.bpf.o data_plane/orthoguard_tier1.bpf.o data_plane/orthoguard_tier2.bpf.o data_plane/orthoguard_egress_tc.bpf.o data_plane/og_loader data_plane/c_tree_eval data_plane/c_og_eval
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/vanilla_xdp.bpf.c -o data_plane/vanilla_xdp.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/xdp_pass_noop.bpf.c -o data_plane/xdp_pass_noop.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_tier1.bpf.c -o data_plane/orthoguard_tier1.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_tier2.bpf.c -o data_plane/orthoguard_tier2.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_egress_tc.bpf.c -o data_plane/orthoguard_egress_tc.bpf.o
+gcc -O2 -Wall -Wextra -Werror  data_plane/og_loader.c -o data_plane/og_loader -lbpf  -lelf -lz
+gcc -O2 -Wall -Wextra -Werror data_plane/c_tree_eval.c -o data_plane/c_tree_eval
+gcc -O2 -Wall -Wextra -Werror data_plane/c_og_eval.c -o data_plane/c_og_eval
+--- reseed probes (24x20=480pkts, phase7d2 models, seed pkt5 srv4/7763 len84) ---
+pure audit0:
+{"mode":"cascaded","repeats":480,"duration_ns_per_pkt":701255,"wall_ns_per_pkt":701255,"kernel_duration_ns_per_pkt":290,"total_wall_ns":336602478,"ret_val":2,"tier1":{"verifier_processed_insns":176683,"jited_prog_len":15080,"xlated_prog_len":24240,"nr_prog_insns":2947},"tier2":{"verifier_processed_insns":7104,"jited_prog_len":9414,"xlated_prog_len":15808,"nr_prog_insns":1693},"lan_rx":null,"tier1_fast_pass":480,"tier2_execs":0,"tier1_escalate_t2":0,"tail_call_failures":0,"model_loaded":true,"input_flows":null,"bench_pkt_len":54,"seeded_flow":true,"total_pkts":480,"reseed_every":24,"batches":20,"kernel_ns_per_pkt":290,"fast_path_cache_hits":480,"probabilistic_audits":0,"seed_win_pkts":5,"seed_epoch_id":1,"seed_cached_epoch":1,"seed_ewma_iat_us":1000,"audit_mask":0}
+audit31:
+{"mode":"cascaded","repeats":480,"duration_ns_per_pkt":706189,"wall_ns_per_pkt":706189,"kernel_duration_ns_per_pkt":459,"total_wall_ns":338970508,"ret_val":2,"tier1":{"verifier_processed_insns":176683,"jited_prog_len":15080,"xlated_prog_len":24240,"nr_prog_insns":2947},"tier2":{"verifier_processed_insns":7104,"jited_prog_len":9414,"xlated_prog_len":15808,"nr_prog_insns":1693},"lan_rx":null,"tier1_fast_pass":474,"tier2_execs":6,"tier1_escalate_t2":6,"tail_call_failures":0,"model_loaded":true,"input_flows":null,"bench_pkt_len":54,"seeded_flow":true,"total_pkts":480,"reseed_every":24,"batches":20,"kernel_ns_per_pkt":459,"fast_path_cache_hits":474,"probabilistic_audits":6,"seed_win_pkts":5,"seed_epoch_id":1,"seed_cached_epoch":1,"seed_ewma_iat_us":1000,"audit_mask":31}
+--- QA fix rebuild (first_ts __int128 guard) ---
+cmd: timeout 90s make data_plane/og_loader rc=0 -Wall -Wextra -Werror clean
+reprobe audit31 24x20:
+{"mode":"cascaded","repeats":480,"duration_ns_per_pkt":1014274,"wall_ns_per_pkt":1014274,"kernel_duration_ns_per_pkt":334,"total_wall_ns":486851383,"ret_val":2,"tier1":{"verifier_processed_insns":176683,"jited_prog_len":15080,"xlated_prog_len":24240,"nr_prog_insns":2947},"tier2":{"verifier_processed_insns":7104,"jited_prog_len":9414,"xlated_prog_len":15808,"nr_prog_insns":1693},"lan_rx":null,"tier1_fast_pass":473,"tier2_execs":7,"tier1_escalate_t2":7,"tail_call_failures":0,"model_loaded":true,"input_flows":null,"bench_pkt_len":54,"seeded_flow":true,"total_pkts":480,"reseed_every":24,"batches":20,"kernel_ns_per_pkt":334,"fast_path_cache_hits":473,"probabilistic_audits":7,"seed_win_pkts":5,"seed_epoch_id":1,"seed_cached_epoch":1,"seed_ewma_iat_us":1000,"audit_mask":31}

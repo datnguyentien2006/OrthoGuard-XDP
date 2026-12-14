@@ -17,7 +17,7 @@ dpi=300, in ``paper/figures/``::
     fig7_rq4_kernel_and_isolation
 
 No other figure files are written.  In addition this script writes
-``docs/receipts/phase7e-figures-manifest.txt`` (one LF-terminated line
+``docs/receipts/phase7f-figures-manifest.txt`` (one LF-terminated line
 per figure: provenance sources plus the on-disk byte sizes of the PDF
 and PNG just written) and prints one provenance line per figure to
 stdout in the existing style (``FIGn <- receipt.json,...``).
@@ -70,10 +70,18 @@ is read through its single explicit path):
         exp7d2_c.run{1_no_breaker,2_breaker}.probe_success
         exp7d2_d.with_swaps.swaps[].{shadow_write_ms,atomic_flip_us}
 
-    phase7e-rq4-eval.json
-        bench.<model>.{kernel_median_ns,kernel_iqr_ns}
+    phase7f-rq4-eval.json
+        bench.<model>.{kernel_median_ns,kernel_iqr_ns} for <model> in
+            {noop, vanilla, advtrain, og_fast_pure, og_fast, og_slow}
+        bench.egress_tc_bench.attempts.0.json.kernel_duration_ns_per_pkt
+            (median only; egress IQR not recorded in receipt; bar shown without error bar (recorded absence, not imputed))
         effective_latency.regimes.<regime>.L_eff_ns
-        cpu_isolation.conditions.<condition>.{attempted_per_sec,p95_ms}
+        cpu_isolation.conditions.<condition>.{ab_requests_per_sec,p95_ms}
+            (ab_requests_per_sec is the primary req/s field used: the
+            eval script sets both top-level requests_per_sec and
+            ab_requests_per_sec to the same parsed ApacheBench
+            "Requests per second" value, and its summary prints
+            ab_requests_per_sec as req/s_ab)
 
 Figures
 -------
@@ -116,7 +124,7 @@ plt.rcParams.update(
 REPO = Path(__file__).resolve().parents[1]
 RECEIPTS = REPO / "docs" / "receipts"
 OUT = REPO / "paper" / "figures"
-MANIFEST_PATH = RECEIPTS / "phase7e-figures-manifest.txt"
+MANIFEST_PATH = RECEIPTS / "phase7f-figures-manifest.txt"
 
 # Okabe-Ito colourblind-safe palette (Tol/Wong 2011).
 OKABE_ITO = {
@@ -137,7 +145,7 @@ PCAP_NAME = "phase7d1-pcap-rq1.json"
 DATAPLANE_NAME = "phase7b-dataplane-verify.json"
 LIVE_NAME = "phase7d1-live-align.json"
 RQ3_NAME = "phase7d2-rq3-eval.json"
-RQ4_NAME = "phase7e-rq4-eval.json"
+RQ4_NAME = "phase7f-rq4-eval.json"
 
 
 # --------------------------------------------------------------------------
@@ -1105,17 +1113,34 @@ def fig7_rq4_kernel_and_isolation(rq4):
         ("noop", "noop", OKABE_ITO["black"]),
         ("vanilla", "vanilla", OKABE_ITO["sky_blue"]),
         ("advtrain", "advtrain", OKABE_ITO["vermilion"]),
-        ("og_fast", "og_fast", OKABE_ITO["bluish_green"]),
+        ("og_fast_pure", "OG-Fast\npure=0", OKABE_ITO["blue"]),
+        ("og_fast", "OG-Fast\naudit=31", OKABE_ITO["bluish_green"]),
         ("og_slow", "og_slow", OKABE_ITO["reddish_purple"]),
+        ("egress_tc", "egress\nTC", OKABE_ITO["orange"]),
     ]
     medians, iqrs, colours = [], [], []
     for key, _disp, colour in bench_models:
-        where = "%s bench.%s" % (RQ4_NAME, key)
-        entry = _get(rq4, "bench.%s" % key, where=where)
-        medians.append(_num_field(
-            entry, ("kernel_median_ns",), (), where + " kernel_median_ns"))
-        iqrs.append(_num_field(
-            entry, ("kernel_iqr_ns",), (), where + " kernel_iqr_ns"))
+        if key == "egress_tc":
+            # Legacy single-object bench median only; egress IQR not
+            # recorded in receipt; bar shown without error bar
+            # (recorded absence, not imputed) -- see header docstring.
+            where = ("%s bench.egress_tc_bench.attempts.0.json."
+                     "kernel_duration_ns_per_pkt" % RQ4_NAME)
+            medians.append(_num(
+                _get(rq4,
+                     "bench.egress_tc_bench.attempts.0.json."
+                     "kernel_duration_ns_per_pkt",
+                     where=where),
+                where,
+            ))
+            iqrs.append(0.0)
+        else:
+            where = "%s bench.%s" % (RQ4_NAME, key)
+            entry = _get(rq4, "bench.%s" % key, where=where)
+            medians.append(_num_field(
+                entry, ("kernel_median_ns",), (), where + " kernel_median_ns"))
+            iqrs.append(_num_field(
+                entry, ("kernel_iqr_ns",), (), where + " kernel_iqr_ns"))
         colours.append(colour)
 
     bench_x = list(range(len(bench_models)))
@@ -1165,7 +1190,7 @@ def fig7_rq4_kernel_and_isolation(rq4):
     tick_labels = [disp for _, disp, _ in bench_models] + [
         "L_eff\n%s" % disp for _, disp, _ in regime_specs
     ]
-    ax.set_xticklabels(tick_labels, rotation=20, ha="right", fontsize=7.5)
+    ax.set_xticklabels(tick_labels, rotation=30, ha="right", fontsize=7)
     ax.set_ylabel("Kernel latency (ns)")
     ax.set_title("(a) Kernel median (IQR) + L_eff regimes", loc="left")
     top_candidates = [m + q / 2.0 for m, q in zip(medians, iqrs)] + regime_vals
@@ -1177,19 +1202,23 @@ def fig7_rq4_kernel_and_isolation(rq4):
         transform=ax.transAxes, ha="right", va="top", fontsize=7,
     )
 
-    # (b) CPU isolation: attempted/s bars + p95 bars on a twin axis.
+    # (b) CPU isolation: req/s bars + p95 bars on a twin axis.
     axb = axes[1]
     axr = axb.twinx()
-    conditions = [("idle", "idle"), ("pinned", "pinned"),
-                  ("unpinned", "unpinned")]
-    attempted, p95s = [], []
+    conditions = [
+        ("idle", "idle"),
+        ("isolated", "isolated\nCP 12-15"),
+        ("colocated", "co-located\nCP 0-7"),
+        ("unpinned", "unpinned\nCP 0-15"),
+    ]
+    throughputs, p95s = [], []
     for key, _disp in conditions:
         prefix = "cpu_isolation.conditions.%s" % key
         where = "%s %s" % (RQ4_NAME, prefix)
-        attempted.append(_num(
-            _get(rq4, prefix + ".attempted_per_sec",
-                 where=where + " attempted_per_sec"),
-            where + " attempted_per_sec",
+        throughputs.append(_num(
+            _get(rq4, prefix + ".ab_requests_per_sec",
+                 where=where + " ab_requests_per_sec"),
+            where + " ab_requests_per_sec",
         ))
         p95s.append(_num(
             _get(rq4, prefix + ".p95_ms", where=where + " p95_ms"),
@@ -1198,23 +1227,23 @@ def fig7_rq4_kernel_and_isolation(rq4):
     xb = np.arange(len(conditions))
     width_b = 0.38
     bars_a = axb.bar(
-        xb - width_b / 2.0, attempted, width=width_b,
-        label="Attempted/s", color=OKABE_ITO["blue"],
+        xb - width_b / 2.0, throughputs, width=width_b,
+        label="Requests/s", color=OKABE_ITO["blue"],
         edgecolor="#000000", linewidth=0.5,
     )
     bars_p = axr.bar(
         xb + width_b / 2.0, p95s, width=width_b, label="p95",
         color=OKABE_ITO["orange"], edgecolor="#000000", linewidth=0.5,
     )
-    _bar_labels(axb, [bars_a], fmt="{:.1f}")
-    _bar_labels(axr, [bars_p], fmt="{:.0f} ms")
+    _bar_labels(axb, [bars_a], fmt="{:.0f}")
+    _bar_labels(axr, [bars_p], fmt="{:.0f}")
     axb.set_xticks(xb)
     axb.set_xticklabels([disp for _, disp in conditions])
-    axb.set_ylabel("Attempted flows/s")
+    axb.set_ylabel("Requests per second")
     axr.set_ylabel("p95 latency (ms)")
-    axb.set_title("(b) CPU isolation under learner load", loc="left")
-    axb.set_ylim(0.0, max(attempted) * 1.22 if attempted else 1.0)
-    axr.set_ylim(0.0, max(p95s) * 1.22 if p95s else 1.0)
+    axb.set_title("(b) CPU isolation: DP pinned 0-7", loc="left")
+    axb.set_ylim(0.0, max(throughputs) * 1.35 if throughputs else 1.0)
+    axr.set_ylim(0.0, max(p95s) * 1.35 if p95s else 1.0)
     _grid_y(axb)
     handles = [bars_a, bars_p]
     axb.legend(handles, [h.get_label() for h in handles],

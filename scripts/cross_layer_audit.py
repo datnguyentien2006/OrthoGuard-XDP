@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 7E cross-layer audit for OrthoGuard-XDP.
+"""Phase 7F cross-layer audit for OrthoGuard-XDP.
 
 Reads receipt JSON/text files already present under docs/receipts/,
 control-plane sources, the manuscript/README/ARTIFACT texts, paper
@@ -20,6 +20,7 @@ script can be run from any working directory, e.g.:
 from __future__ import annotations
 
 import ast
+import fnmatch
 import json
 import math
 import re
@@ -29,8 +30,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RECEIPTS_DIR = REPO_ROOT / "docs" / "receipts"
-OUT_JSON_PATH = RECEIPTS_DIR / "phase7e-cross-layer-audit.json"
-OUT_TXT_PATH = RECEIPTS_DIR / "phase7e-cross-layer-audit.txt"
+OUT_JSON_PATH = RECEIPTS_DIR / "phase7f-cross-layer-audit.json"
+OUT_TXT_PATH = RECEIPTS_DIR / "phase7f-cross-layer-audit.txt"
 
 EXPECTED_SEEDS = {
     "TRAIN_SEED": 104729,
@@ -41,7 +42,7 @@ EXPECTED_SEEDS = {
 }
 EXPECTED_SEED_VALUES = sorted(EXPECTED_SEEDS.values())
 
-STALE_TOKENS = ["61.2401", "58.2452", "0.3745", "31951", "37404"]
+STALE_TOKENS = ["61.2401", "58.2452", "0.3745", "31951", "37404", "408.139", "390.583", "363.189"]
 
 EXPECTED_FIGURES = [
     "fig1_v2_architecture",
@@ -54,9 +55,9 @@ EXPECTED_FIGURES = [
 ]
 
 MANIFEST_CANDIDATES = [
-    "docs/receipts/phase7e-figures-manifest.txt",
-    "paper/figures/phase7e-figures-manifest.txt",
-    "phase7e-figures-manifest.txt",
+    "docs/receipts/phase7f-figures-manifest.txt",
+    "paper/figures/phase7f-figures-manifest.txt",
+    "phase7f-figures-manifest.txt",
 ]
 
 TEXT_EXTENSIONS = {".py", ".c", ".h", ".md", ".tex", ".sh", ".txt", ".json"}
@@ -440,11 +441,18 @@ def check_pcap_full_denominator():
     data, err = _load_json(rel_pcap)
     evidence = {"source_phase7d1_pcap": rel_pcap, "load_error": err}
     gate = {}
+    secondary_gate = None
     primary_n_candidates = {}
+    benign_total = None
+    malware_total = None
+    totals_derivation = "unavailable (phase7d1 receipt unreadable or class totals missing)"
     if isinstance(data, dict):
         primary = data.get("primary_metrics") if isinstance(data.get("primary_metrics"), dict) else {}
         if isinstance(primary.get("gate"), dict):
             gate = primary.get("gate")
+        secondary = data.get("secondary_metrics") if isinstance(data.get("secondary_metrics"), dict) else {}
+        if isinstance(secondary.get("gate"), dict):
+            secondary_gate = secondary.get("gate")
         splits = data.get("splits") if isinstance(data.get("splits"), dict) else {}
         merged = splits.get("primary_merged") if isinstance(splits.get("primary_merged"), dict) else {}
         if merged.get("n_test") is not None:
@@ -456,8 +464,28 @@ def check_pcap_full_denominator():
             primary_n_candidates["primary_metrics.models.og_bidir.metrics.n"] = og_metrics.get("n")
         if gate.get("test_evaluated") is not None:
             primary_n_candidates["primary_metrics.gate.test_evaluated"] = gate.get("test_evaluated")
-        if gate.get("test_short") is not None:
-            primary_n_candidates["primary_metrics.gate.test_short"] = gate.get("test_short")
+        # test_short is deliberately NOT an acceptable n candidate (7F).
+        tcc = merged.get("test_class_counts") if isinstance(merged.get("test_class_counts"), dict) else {}
+        if _is_number(tcc.get("benign")) and _is_number(tcc.get("malware")):
+            benign_total = tcc.get("benign")
+            malware_total = tcc.get("malware")
+            totals_derivation = (
+                "splits.primary_merged.test_class_counts: benign=%s malware=%s"
+                % (benign_total, malware_total)
+            )
+        else:
+            for mname in sorted(models.keys(), key=str):
+                mrec = models.get(mname) if isinstance(models.get(mname), dict) else {}
+                mmet = mrec.get("metrics") if isinstance(mrec.get("metrics"), dict) else {}
+                if _is_number(mmet.get("fpr_denominator")) and _is_number(mmet.get("n")):
+                    benign_total = mmet.get("fpr_denominator")
+                    malware_total = mmet.get("n") - benign_total
+                    totals_derivation = (
+                        "primary_metrics.models.%s.metrics: benign total = "
+                        "fpr_denominator=%s; malware total = n=%s - benign=%s = %s"
+                        % (mname, benign_total, mmet.get("n"), benign_total, malware_total)
+                    )
+                    break
     script_rel = "experiments/run_phase7c_pcap_rq1.py"
     script_path = REPO_ROOT / script_rel
     if not script_path.is_file():
@@ -479,13 +507,69 @@ def check_pcap_full_denominator():
                 pps2000_lines.append({"line": idx, "text": line.strip()[:200]})
     short_malware = gate.get("short_malware")
     short_benign = gate.get("short_benign")
+    evaluated_benign = gate.get("evaluated_benign")
+    evaluated_malware = gate.get("evaluated_malware")
     test_short = gate.get("test_short")
+    rel_7c = "docs/receipts/phase7c-pcap-rq1.json"
+    data7c, err7c = _load_json(rel_7c)
+    gate7c = {}
+    if isinstance(data7c, dict):
+        prim7c = data7c.get("primary_metrics") if isinstance(data7c.get("primary_metrics"), dict) else {}
+        if isinstance(prim7c.get("gate"), dict):
+            gate7c = prim7c.get("gate")
+    benign_sum = (
+        evaluated_benign + short_benign
+        if _is_number(evaluated_benign) and _is_number(short_benign) else None
+    )
+    malware_sum = (
+        evaluated_malware + short_malware
+        if _is_number(evaluated_malware) and _is_number(short_malware) else None
+    )
+    benign_arith_ok = benign_sum is not None and benign_total is not None and benign_sum == benign_total
+    malware_arith_ok = malware_sum is not None and malware_total is not None and malware_sum == malware_total
+    secondary_gate_eq_primary = bool(gate) and secondary_gate is not None and secondary_gate == gate
+    short_malware_distinction = {
+        "test_split_short_malware_final_7d1": short_malware,
+        "test_split_short_malware_run_7c": gate7c.get("short_malware"),
+        "evaluated_malware_run_7c": gate7c.get("evaluated_malware"),
+        "evaluated_malware_final_7d1": evaluated_malware,
+        "note": "same split/gate-code; extractor changed between runs (receipts carry no extractor version stamp)",
+    }
     evidence.update({
         "primary_gate": gate,
+        "secondary_gate": secondary_gate,
+        "secondary_gate_eq_primary": secondary_gate_eq_primary,
         "short_malware": short_malware,
         "short_benign": short_benign,
+        "evaluated_benign": evaluated_benign,
+        "evaluated_malware": evaluated_malware,
         "test_short": test_short,
         "primary_n_candidates": primary_n_candidates,
+        "class_totals": {
+            "benign_total": benign_total,
+            "malware_total": malware_total,
+            "derivation": totals_derivation,
+        },
+        "gate_arithmetic": {
+            "benign": {
+                "evaluated_benign": evaluated_benign,
+                "short_benign": short_benign,
+                "sum": benign_sum,
+                "benign_total": benign_total,
+                "ok": benign_arith_ok,
+            },
+            "malware": {
+                "evaluated_malware": evaluated_malware,
+                "short_malware": short_malware,
+                "sum": malware_sum,
+                "malware_total": malware_total,
+                "ok": malware_arith_ok,
+            },
+        },
+        "short_malware_7d1_vs_7c": short_malware_distinction,
+        "source_phase7c_pcap": rel_7c,
+        "load_error_phase7c_pcap": err7c,
+        "primary_gate_phase7c": gate7c,
         "replay_script": script_rel,
         "replay_script_load_error": script_err,
         "multiplier_1_0_lines": multiplier_lines,
@@ -496,6 +580,12 @@ def check_pcap_full_denominator():
     passed = (
         _is_number(short_malware) and short_malware > 0
         and _is_number(short_benign) and short_benign > 0
+        and benign_arith_ok
+        and malware_arith_ok
+        and secondary_gate_eq_primary
+        and err7c is None
+        and _is_number(gate7c.get("short_malware"))
+        and _is_number(gate7c.get("evaluated_malware"))
         and bool(primary_n_values)
         and bool(multiplier_lines)
         and not pps_lines
@@ -568,11 +658,11 @@ def check_no_hardcoded_port_oracle():
                 if re.search(r"active\s*>=", line):
                     hits_active_ge.append({"line": lineno, "text": line.strip()[:200]})
     rel_d2 = "docs/receipts/phase7d2-rq3-eval.json"
-    rel_e7 = "docs/receipts/phase7e-rq4-eval.json"
+    rel_f7 = "docs/receipts/phase7f-rq4-eval.json"
     data_d2, err_d2 = _load_json(rel_d2)
-    data_e7, err_e7 = _load_json(rel_e7)
+    data_f7, err_f7 = _load_json(rel_f7)
     affinity_d2 = _affinity_paths(data_d2)
-    affinity_e7 = _affinity_paths(data_e7)
+    affinity_f7 = _affinity_paths(data_f7)
     evidence.update({
         "oracle_segment_method": segment_method,
         "oracle_segment_start_line": seg_start,
@@ -585,17 +675,17 @@ def check_no_hardcoded_port_oracle():
         "child_cpu_affinity_12_13_14_15_phase7d2_count": len(affinity_d2),
         "source_phase7d2": rel_d2,
         "load_error_phase7d2": err_d2,
-        "child_cpu_affinity_12_13_14_15_phase7e_paths": affinity_e7[:20],
-        "child_cpu_affinity_12_13_14_15_phase7e_count": len(affinity_e7),
-        "source_phase7e": rel_e7,
-        "load_error_phase7e": err_e7,
+        "child_cpu_affinity_12_13_14_15_phase7f_paths": affinity_f7[:20],
+        "child_cpu_affinity_12_13_14_15_phase7f_count": len(affinity_f7),
+        "source_phase7f": rel_f7,
+        "load_error_phase7f": err_f7,
     })
     passed = (
         err_vt is None
         and segment_method is not None
         and not hits_9443
         and not hits_active_ge
-        and (bool(affinity_d2) or bool(affinity_e7))
+        and (bool(affinity_d2) or bool(affinity_f7))
     )
     return _check("no_hardcoded_port_oracle", "No hardcoded port oracle", passed, evidence)
 
@@ -651,6 +741,19 @@ def check_circuit_breaker_live():
     return _check("circuit_breaker_live", "Circuit breaker live", passed, evidence)
 
 
+def _seed_row_found(rec):
+    # 7F receipt shape: seed_row_found at bench.<model> top level (copied
+    # from the 7E pattern); also accept a meta-nested copy if present.
+    if not isinstance(rec, dict):
+        return None, None
+    if "seed_row_found" in rec:
+        return rec.get("seed_row_found"), "seed_row_found"
+    meta = rec.get("meta") if isinstance(rec.get("meta"), dict) else {}
+    if "seed_row_found" in meta:
+        return meta.get("seed_row_found"), "meta.seed_row_found"
+    return None, None
+
+
 def _required_tokens():
     sources = {
         "0.0083": "phase7d1-live-align criteria.offline_og_bidir_fpr value 0.008321... rounded 4dp",
@@ -659,52 +762,54 @@ def _required_tokens():
         "104729": "control_plane/seed_hygiene.py TRAIN_SEED",
     }
     tokens = ["0.0083"]
-    data, err = _load_json("docs/receipts/phase7e-rq4-eval.json")
-    tier1_token = "176683"
-    tier1_source = "fallback literal: 7E receipt unreadable (%s)" % err
+    derivation_failures = []
+    data, err = _load_json("docs/receipts/phase7f-rq4-eval.json")
+    tier1_value = None
     if isinstance(data, dict):
         verifier = data.get("verifier") if isinstance(data.get("verifier"), dict) else {}
         counts = verifier.get("counts") if isinstance(verifier.get("counts"), dict) else {}
         tier1 = counts.get("tier1") if isinstance(counts.get("tier1"), dict) else {}
-        value = tier1.get("verifier_processed_insns")
-        if _is_number(value):
-            tier1_token = str(int(value))
-            tier1_source = (
-                "phase7e-rq4-eval verifier.counts.tier1.verifier_processed_insns=%s" % value
-            )
-    sources[tier1_token] = tier1_source
-    tokens.append(tier1_token)
+        tier1_value = tier1.get("verifier_processed_insns")
+    if _is_number(tier1_value):
+        tier1_token = str(int(tier1_value))
+        sources[tier1_token] = (
+            "phase7f-rq4-eval verifier.counts.tier1.verifier_processed_insns=%s" % tier1_value
+        )
+        tokens.append(tier1_token)
+    else:
+        # No fabricated fallback token: record the failure; check fails.
+        derivation_failures.append(
+            "tier1 verifier_processed_insns unreadable from phase7f-rq4-eval.json (load_error=%s)" % err
+        )
     tokens.extend(["44872", "0.9130", "104729"])
-    latency_fallbacks = {
-        "http2": "408.1",
-        "pcap_evaluated": "390.6",
-        "mixed_normal": "363.2",
-    }
     for regime in ("http2", "pcap_evaluated", "mixed_normal"):
-        token = latency_fallbacks[regime]
-        source = "fallback literal (7E receipt unreadable)"
+        value = None
         if isinstance(data, dict):
             eff = data.get("effective_latency") if isinstance(data.get("effective_latency"), dict) else {}
             regimes = eff.get("regimes") if isinstance(eff.get("regimes"), dict) else {}
             rec = regimes.get(regime) if isinstance(regimes.get(regime), dict) else {}
             value = rec.get("L_eff_ns")
-            if _is_number(value):
-                token = "%.1f" % float(value)
-                source = (
-                    "phase7e-rq4-eval effective_latency.regimes.%s.L_eff_ns=%s rounded 1dp"
-                    % (regime, value)
-                )
-        sources[token] = source
-        tokens.append(token)
+        if _is_number(value):
+            token = "%.1f" % float(value)
+            sources[token] = (
+                "phase7f-rq4-eval effective_latency.regimes.%s.L_eff_ns=%s rounded 1dp"
+                % (regime, value)
+            )
+            tokens.append(token)
+        else:
+            derivation_failures.append(
+                "effective_latency.regimes.%s.L_eff_ns unreadable from phase7f-rq4-eval.json (load_error=%s)"
+                % (regime, err)
+            )
     deduped = []
     for token in tokens:
         if token not in deduped:
             deduped.append(token)
-    return deduped, sources
+    return deduped, sources, derivation_failures
 
 
 def check_manuscript_receipt_consistency():
-    required, required_sources = _required_tokens()
+    required, required_sources, derivation_failures = _required_tokens()
     files = {
         "tex": "paper/orthoguard_xdp_paper.tex",
         "md": "paper/orthoguard_xdp_paper.md",
@@ -740,9 +845,84 @@ def check_manuscript_receipt_consistency():
         per_file[label]["exists"] and all(c == 0 for c in per_file[label]["stale_hits"].values())
         for label in ("tex", "md", "artifact")
     )
+    rq4_rel = "docs/receipts/phase7f-rq4-eval.json"
+    rq4_data, rq4_err = _load_json(rq4_rel)
+    bench = rq4_data.get("bench") if isinstance(rq4_data, dict) and isinstance(rq4_data.get("bench"), dict) else {}
+    og_fast = bench.get("og_fast") if isinstance(bench.get("og_fast"), dict) else {}
+    og_slow = bench.get("og_slow") if isinstance(bench.get("og_slow"), dict) else {}
+    og_fast_pure = bench.get("og_fast_pure") if isinstance(bench.get("og_fast_pure"), dict) else {}
+    kernel_fast = og_fast.get("kernel_median_ns")
+    kernel_slow = og_slow.get("kernel_median_ns")
+    kernel_fast_lt_slow = (
+        _is_number(kernel_fast) and _is_number(kernel_slow) and kernel_fast < kernel_slow
+    )
+    tier2_median = og_fast_pure.get("tier2_execs_median")
+    tier2_trials = og_fast_pure.get("tier2_execs_trials")
+    tier2_pure_all_zero = (
+        _is_number(tier2_median) and tier2_median == 0
+        and isinstance(tier2_trials, list) and len(tier2_trials) > 0
+        and all(v == 0 for v in tier2_trials)
+    )
+    seed_slow_value, seed_slow_path = _seed_row_found(og_slow)
+    seed_fast_value, seed_fast_path = _seed_row_found(og_fast)
+    seed_slow_found = seed_slow_value is True
+    seed_fast_found = seed_fast_value is True
+    regimes = {}
+    if isinstance(rq4_data, dict):
+        eff = rq4_data.get("effective_latency") if isinstance(rq4_data.get("effective_latency"), dict) else {}
+        regimes = eff.get("regimes") if isinstance(eff.get("regimes"), dict) else {}
+    def _eff(regime):
+        rec = regimes.get(regime) if isinstance(regimes.get(regime), dict) else {}
+        return rec.get("L_eff_ns")
+    eff_http2 = _eff("http2")
+    eff_pcap = _eff("pcap_evaluated")
+    eff_mixed = _eff("mixed_normal")
+    latency_monotonic = (
+        _is_number(eff_http2) and _is_number(eff_pcap) and _is_number(eff_mixed)
+        and eff_http2 < eff_pcap < eff_mixed
+    )
+    isolated_affinity = None
+    if isinstance(rq4_data, dict):
+        cpu = rq4_data.get("cpu_isolation") if isinstance(rq4_data.get("cpu_isolation"), dict) else {}
+        conds = cpu.get("conditions") if isinstance(cpu.get("conditions"), dict) else {}
+        iso = conds.get("isolated") if isinstance(conds.get("isolated"), dict) else {}
+        isolated_affinity = iso.get("child_cpu_affinity")
+    isolated_affinity_ok = isolated_affinity == [12, 13, 14, 15]
+    rq4_methodology = {
+        "source": rq4_rel,
+        "load_error": rq4_err,
+        "bench_og_fast_kernel_median_ns": kernel_fast,
+        "bench_og_slow_kernel_median_ns": kernel_slow,
+        "kernel_fast_lt_slow": kernel_fast_lt_slow,
+        "bench_og_fast_pure_tier2_execs_median": tier2_median,
+        "bench_og_fast_pure_tier2_execs_trials": tier2_trials,
+        "tier2_pure_median_zero_and_all_trials_zero": tier2_pure_all_zero,
+        "bench_og_slow_seed_row_found": seed_slow_value,
+        "bench_og_slow_seed_row_found_path": ("bench.og_slow." + seed_slow_path) if seed_slow_path else None,
+        "seed_slow_found": seed_slow_found,
+        "bench_og_fast_seed_row_found": seed_fast_value,
+        "bench_og_fast_seed_row_found_path": ("bench.og_fast." + seed_fast_path) if seed_fast_path else None,
+        "seed_fast_found": seed_fast_found,
+        "effective_latency_http2_L_eff_ns": eff_http2,
+        "effective_latency_pcap_evaluated_L_eff_ns": eff_pcap,
+        "effective_latency_mixed_normal_L_eff_ns": eff_mixed,
+        "effective_latency_monotonic_http2_lt_pcap_lt_mixed": latency_monotonic,
+        "cpu_isolation_isolated_child_cpu_affinity": isolated_affinity,
+        "cpu_isolation_isolated_affinity_eq_12_13_14_15": isolated_affinity_ok,
+    }
+    rq4_all_ok = (
+        rq4_err is None
+        and kernel_fast_lt_slow
+        and tier2_pure_all_zero
+        and seed_slow_found
+        and seed_fast_found
+        and latency_monotonic
+        and isolated_affinity_ok
+    )
     evidence = {
         "required_tokens": required,
         "required_token_sources": required_sources,
+        "required_token_derivation_failures": derivation_failures,
         "stale_tokens_forbidden": STALE_TOKENS,
         "files": per_file,
         "required_all_in_tex": tex_all,
@@ -752,13 +932,20 @@ def check_manuscript_receipt_consistency():
             per_file["artifact"]["missing_required"],
         "readme_stale_hits_recorded_only": per_file["readme"]["stale_hits"],
         "stale_zero_in_tex_md_artifact": stale_zero,
+        "rq4_methodology": rq4_methodology,
+        "rq4_methodology_all_ok": rq4_all_ok,
         "pass_rule": (
-            "required tokens present in tex, md and README, and zero stale "
+            "required tokens present in tex, md and README, zero stale "
             "tokens in tex/md/ARTIFACT (README stale hits and ARTIFACT "
-            "required-token misses are recorded only)"
+            "required-token misses are recorded only), no token-derivation "
+            "failures, and every RQ4 methodology assertion from "
+            "phase7f-rq4-eval.json holds (missing fields fail)"
         ),
     }
-    passed = tex_all and md_all and readme_all and stale_zero
+    passed = (
+        tex_all and md_all and readme_all and stale_zero
+        and rq4_all_ok and not derivation_failures
+    )
     return _check(
         "manuscript_receipt_consistency",
         "Manuscript receipt consistency",
@@ -864,6 +1051,39 @@ def check_workspace_cleanliness():
     except (OSError, subprocess.SubprocessError) as exc:
         git_error = "%s: %s" % (type(exc).__name__, exc)
     evidence["git_error"] = git_error
+    untracked = None
+    untracked_error = None
+    try:
+        proc_u = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if proc_u.returncode != 0:
+            untracked_error = "git ls-files --others rc=%s stderr=%s" % (
+                proc_u.returncode, (proc_u.stderr or "").strip()[:500])
+        else:
+            untracked = [ln for ln in proc_u.stdout.splitlines() if ln.strip()]
+    except (OSError, subprocess.SubprocessError) as exc:
+        untracked_error = "%s: %s" % (type(exc).__name__, exc)
+    untracked_suspicious = []
+    if untracked is not None:
+        for relpath in untracked:
+            base = Path(relpath).name
+            if (
+                fnmatch.fnmatch(base, "*_tmp.sh")
+                or base.startswith("_p7f")
+                or base.startswith("slow_")
+            ):
+                untracked_suspicious.append(relpath)
+        untracked_suspicious.sort()
+    evidence["untracked_git_command"] = "git ls-files --others --exclude-standard"
+    evidence["untracked_git_error"] = untracked_error
+    evidence["untracked_count"] = len(untracked) if untracked is not None else None
+    evidence["untracked_suspicious"] = untracked_suspicious
     if tracked is None:
         evidence.update({
             "tracked_count": None,
@@ -919,6 +1139,8 @@ def check_workspace_cleanliness():
     })
     passed = (
         git_error is None
+        and untracked_error is None
+        and not untracked_suspicious
         and not pcap_files
         and not slow_root
         and not violations
@@ -970,7 +1192,7 @@ def main():
     overall = all(c["pass"] for c in checks) and len(checks) == 10
     passed_count = sum(1 for c in checks if c["pass"])
     payload = {
-        "audit": "phase7e-cross-layer-audit",
+        "audit": "phase7f-cross-layer-audit",
         "check_count": len(checks),
         "checks": checks,
         "overall_pass": overall,

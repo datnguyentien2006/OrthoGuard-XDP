@@ -1,0 +1,6 @@
+Phase 7F teardown check (primary)
+netns og_*: 0
+pins /sys/fs/bpf/og_host exists: NO
+og_loader procs: 0
+victim nginx (og_vic) procs remaining: 17
+note: host system nginx may exist; og_vic netns removal kills victim namespace processes

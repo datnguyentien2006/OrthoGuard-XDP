@@ -7,7 +7,7 @@ continual-learning poisoning. Target: a top Networking/Security venue
 (e.g. IEEE INFOCOM / EuroS&P / RAID) plus a reproducible GitHub artifact —
 an aspiration, not a result claimed here.
 
-> **Phase 7E (v2 final paper/artifact packaging) executed; Phases 0–6 + 7A–7D-2 as before.** Phase 7E (below) reran RQ4 (kernel bench, effective latency, verifier, memory, CPU isolation; receipt `phase7e-rq4-eval.json`), regenerated the seven v2 figures (`phase7e-figures-manifest.txt`), rewrote the v2 manuscript + Markdown mirror, `ARTIFACT.md` and `scripts/reproduce_all.sh`, and added the cross-layer audit gate (`scripts/cross_layer_audit.py`) — **10/10 checks PASS** (`phase7e-cross-layer-audit.txt`/`.json`, `--smoke` SMOKE_PASS in `phase7e-smoke-check.txt`). Phase 7D-2 (below) is per-flow forensic telemetry + bug-free continual learning + live circuit breaker; Wave 5 (7E, above) is the final packaging pass (all waves 1-5 complete). Phase 7D-1 fixed the :8443 RST policy, aligned kernel vanilla to 18 features, and repaired calibration/offload. Phase 7C was the v2 classifier + clean PCAP RQ1 + unified live RQ2. Phase 7B was the single-host XDP+tc kernel redesign. Phase 7A fixed testbed physics/seeds/traffic with zero `*.bpf.c` changes. Previously: **Phase 6 (final) executed and committed.** Phases 0–5B as before, plus
+> **Phase 7F (final scientific bulletproofing & RQ4 methodology fix) executed; Phases 0–6 + 7A–7E as before.** Phase 7F (below) fixed the stateful `og-bench` loop artifact (per-batch snapshot reseeding in `og_loader.c` only, zero `.bpf.c` changes), the `http2` generator `.bin`-path bug (live sanity completion 1.0), disjoint-core CPU isolation (data plane pinned 0-7), and consistent `processed_insns`+`xlated_insns` verifier metrics; full RQ4 rerun 22/22 criteria (`phase7f-rq4-eval.json`). Phase 7E (below) was the v2 final packaging pass. Phase 7E (below) reran RQ4 (kernel bench, effective latency, verifier, memory, CPU isolation; receipt `phase7e-rq4-eval.json`), regenerated the seven v2 figures (`phase7e-figures-manifest.txt`), rewrote the v2 manuscript + Markdown mirror, `ARTIFACT.md` and `scripts/reproduce_all.sh`, and added the cross-layer audit gate (`scripts/cross_layer_audit.py`) — **10/10 checks PASS** (`phase7e-cross-layer-audit.txt`/`.json`, `--smoke` SMOKE_PASS in `phase7e-smoke-check.txt`). Phase 7D-2 (below) is per-flow forensic telemetry + bug-free continual learning + live circuit breaker; Wave 5 (7E, above) is the final packaging pass (all waves 1-5 complete). Phase 7D-1 fixed the :8443 RST policy, aligned kernel vanilla to 18 features, and repaired calibration/offload. Phase 7C was the v2 classifier + clean PCAP RQ1 + unified live RQ2. Phase 7B was the single-host XDP+tc kernel redesign. Phase 7A fixed testbed physics/seeds/traffic with zero `*.bpf.c` changes. Previously: **Phase 6 (final) executed and committed.** Phases 0–5B as before, plus
 > Phase 6 (RQ4 systems/CPU-isolation benchmarks, receipt-driven publication
 > figures, reproducible artifact package, complete IEEE manuscript).
 > Phase 5B (below in history) re-verified Phase 5 with root-cause fixes:
@@ -72,6 +72,7 @@ reproduction entry point is `scripts/reproduce_all.sh`
 | 7D-1 | v2 alignment (8443 policy, kernel vanilla 18f, Pareto) | OG-Bidir offline FPR 0.0083; 8443 rst=0/soft23; rescue probes >=0.9130 (`phase7d1-live-align-summary.txt`) |
 | 7D-2 | Production orchestration + RQ3 v2 | Learner ACCEPT/promoted (golden FPR 0.0014); breaker trip 1009.1ms rollback verified; eta guarded breaking=None (`phase7d2-rq3-eval-summary.txt`) |
 | 7E | v2 final RQ4 + figures + manuscript + audit gate | Bench medians noop 11 / vanilla 369 / advtrain 271 / og_fast 475 / og_slow 361 ns; L_eff 408.1 / 390.6 / 363.2 ns; verifier 176683/7104/1862/18502/2; OG memory 40946.457 KB vs Vanilla 28686.824 KB; 14 v2 figure files; audit gate 10/10 PASS (`phase7e-rq4-eval.json`, `phase7e-rq4-summary.txt`, `phase7e-figures-manifest.txt`) |
+| 7F | Final bulletproofing: reseed og-bench, http2 fix, disjoint-core CPU, consistent verifier | Bench medians noop 5 / vanilla 72 / advtrain 80 / OG-Fast pure(audit=0) 262 tier2=0 / OG-Fast(audit=31) 314 tier2 2.2% / OG-Slow 461 tier2 100% / egress TC 53 ns; L_eff 400.2 / 422.9 / 458.2 ns (monotonic); verifier processed 176683/7104/1862/18502/2 + xlated 2947/1693/307/908/2; CPU DP-pinned 0-7: idle 97.72 / isolated CP12-15 94.97 / colocated CP0-7 116.73 / unpinned CP0-15 102.90 req/s, completion 100% all; http2 sanity 1.0; RQ4 22/22 (`phase7f-rq4-eval.json`) |
 
 ### Quick start
 
@@ -81,7 +82,7 @@ bash scripts/reproduce_all.sh --smoke   # build + 7C/7D-1/7D-2 units + 14 v2 fig
 bash scripts/reproduce_all.sh --full    # smoke + PCAP sha256 provenance + cross-layer audit (root)
 ```
 
-Paper build (Overleaf or local LaTeX): compile `paper/orthoguard_xdp_paper.tex` with `paper/references.bib` and `paper/figures/`; see the Phase 7E section below.
+Paper build (Overleaf or local LaTeX): compile `paper/orthoguard_xdp_paper.tex` with `paper/references.bib` and `paper/figures/`; see the Phase 7F section below. All 23 tables are resizebox-wrapped for two-column IEEEtran (Overleaf-ready).
 
 ## Repository structure
 
@@ -954,6 +955,56 @@ model-dominated, recorded).
 Multiple bring-up reruns preceded final receipts (probe/model
 variance; final run accepted Wave-1).
 WSL2/veth SKB only, no line-rate claim.
+
+## Phase 7F (final scientific bulletproofing & RQ4 methodology fix)
+
+Phase 7F repaired four Phase-7E RQ4 flaws before submission, with **zero
+`.bpf.c` changes** (only `data_plane/og_loader.c` userspace bench code).
+(1) *Stateful bench artifact*: `og-bench` now supports
+`--reseed-every 24 --batches 4000` (96,000 timed pkts/trial): before each
+batch it restores the captured flow/egress snapshot (and rolls back
+`suspect_flow_map` promotion) outside the kernel timer, timestamps
+re-stamped per restore, repeat=24 staying inside the 32-packet window — no
+EWMA-collapse/epoch-reset loop artifact. Kernel medians (5 trials):
+noop 5 ns, Vanilla 72 ns, AdvTrain 80 ns, OG-Fast pure Tier-1
+(`audit_mask=0`, tier2_execs 0/96000, cache hits 96000) 262 ns,
+OG-Fast production (`audit_mask=31`, tier2 median 2159/96000 = 2.2%)
+314 ns, OG-Slow (tier2 96000/96000, kernel-probe-verified escalating seed:
+constructed pkt_len200/srv4/800B on label-1 replay template idx2700)
+461 ns, egress TC 53 ns (single legacy-bench attempt, no IQR recorded).
+Effective cascaded latency is now monotonic: 400.2 ns (http2 r=0.4135),
+422.9 ns (PCAP r=0.2595), 458.2 ns (mixed r=0.0192), with
+L_fast=314 ns < L_slow=461 ns.
+(2) *http2 generator*: paths lacked `.bin` (404 on 2/3 paths -> ~0.33
+completion in 7D1, generator-side, all models equally); fixed paths +
+hostname `--resolve`; in-suite live sanity completion **1.0**
+(8s, 4 parallel workers, criterion >=0.95).
+(3) *CPU isolation*: victim nginx workers + `ab` client pinned to
+data-plane cores 0-7 (recorded affinities); 12s `ab -t 12 -c 50`
+HTTP/1.1 conditions — idle 97.72 req/s, isolated CP(12-15) 94.97,
+co-located CP(0-7) 116.73, unpinned CP(0-15) 102.90; completion 100%
+and drops 0 in all four; CP iterations 0/35/32/29 with in-child
+affinities [12,13,14,15]/[0..7]/[0..15]. Single run per condition:
+spread is within run-to-run variance (co-located nominally highest) —
+no ordering claim is made; p95 tail ~1.03s vs median 2-3ms recorded as
+measured. (`ab -k` omitted: it hangs at completion with `-t`
+(apr_pollset_poll rc119, no summary) on this stack.)
+(4) *Verifier consistency*: processed_insns (verifier log) + xlated_insns
+(`nr_prog_insns`) for all five programs — tier1 176683/2947,
+tier2 7104/1693, egress_tc 1862/307, vanilla 18502/908, noop 2/2
+(xlated_prog_len bytes in receipt). The retired vanilla "516" was the
+pre-v2 program's nr_prog_insns (7B), not a processed count.
+PCAP short-flow labels, precisely: 21734 = final 7D1 run *test-split*
+short malware (of 22965; evaluated 1231); the Phase-7C run on the same
+split/gate recorded 6673 (evaluated 16292) — the feature extractor
+changed between runs (receipts carry no extractor version stamp).
+Memory totals unchanged (OG 40946.457 KB vs Vanilla 28686.824 KB).
+Fig7 regenerated from `phase7f-rq4-eval.json`
+(`phase7f-figures-manifest.txt`); manuscript tables resizebox-wrapped
+for IEEEtran two-column. Receipts `phase7f-{build-check,rq4-eval,
+rq4-summary,figures-manifest,teardown-check}` (+ audit/smoke verdicts
+cross-layer audit **10/10 PASS** (`phase7f-cross-layer-audit.txt`/`.json`), `--smoke` SMOKE_PASS (`phase7f-smoke-check.txt`)). Phase-7E receipts retained as the audit trail;
+7E numbers above remain the historical record of that run.
 
 ## Phase 7E (v2 final) RQ4 rerun + figures + manuscript + audit gate
 

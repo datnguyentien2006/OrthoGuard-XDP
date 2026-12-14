@@ -1,0 +1,7 @@
+FIG1 fig1_v2_architecture <- (none: architecture labels only) ; fig1_v2_architecture.pdf 32760 bytes, fig1_v2_architecture.png 146849 bytes
+FIG2 fig2_rq1_real_pcap <- phase7d1-pcap-rq1.json ; fig2_rq1_real_pcap.pdf 24493 bytes, fig2_rq1_real_pcap.png 244138 bytes
+FIG3 fig3_active_teardown_and_flood <- phase7b-dataplane-verify.json, phase7d1-live-align.json ; fig3_active_teardown_and_flood.pdf 23038 bytes, fig3_active_teardown_and_flood.png 177588 bytes
+FIG4 fig4_whitebox_eot_and_modern_benign <- phase7d1-live-align.json ; fig4_whitebox_eot_and_modern_benign.pdf 23537 bytes, fig4_whitebox_eot_and_modern_benign.png 176771 bytes
+FIG5 fig5_rq3_zero_day_and_circuit_breaker <- phase7d2-rq3-eval.json ; fig5_rq3_zero_day_and_circuit_breaker.pdf 22001 bytes, fig5_rq3_zero_day_and_circuit_breaker.png 229268 bytes
+FIG6 fig6_rq3_poisoning_and_hotswap <- phase7d2-rq3-eval.json ; fig6_rq3_poisoning_and_hotswap.pdf 24542 bytes, fig6_rq3_poisoning_and_hotswap.png 330033 bytes
+FIG7 fig7_rq4_kernel_and_isolation <- phase7f-rq4-eval.json ; fig7_rq4_kernel_and_isolation.pdf 25639 bytes, fig7_rq4_kernel_and_isolation.png 233717 bytes
