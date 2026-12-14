@@ -1,0 +1,83 @@
+OrthoGuard-XDP Phase 7D-2 RQ3 eval summary
+receipt: docs/receipts/phase7d2-rq3-eval.json
+
+summary:
+  summary.captures_complete = True
+  summary.disjoint_pass = True
+  summary.exit_code_basis = exit 0 iff captures complete AND learner disjoint pass AND parity 0 (wave0+wave1) AND ExpA Wave2 slowread probe>=0.8 AND Wave2 :8443 dump-attributed RST==0 AND ExpC trip+rollback verified AND ExpD swap-attributable keepalive loss<=1 (see criteria)
+  summary.expA_wave2_c2_8443_rst_attributed = 0
+  summary.expA_wave2_slowread_probe = 1.0
+  summary.expC_breaker_trip_rollback_verified = True
+  summary.expD_keepalive_survived = 6
+  summary.parity_pass = True
+  summary.parity_total_mismatches = 0
+  summary.pins_gone_after_detach = True
+  summary.rule9_disclaimer = Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.
+  summary.runtime_s = 1605.011
+  summary.status = complete
+
+criteria:
+  criteria.captures_complete.in_exit_gate = True
+  criteria.captures_complete.pass = True
+  criteria.captures_complete.value = True
+  criteria.disjoint_learner_pass.in_exit_gate = True
+  criteria.disjoint_learner_pass.pass = True
+  criteria.disjoint_learner_pass.value = True
+  criteria.expA_wave0_slowread_probe_le_0p20_expectation.in_exit_gate = False
+  criteria.expA_wave0_slowread_probe_le_0p20_expectation.pass = False
+  criteria.expA_wave0_slowread_probe_le_0p20_expectation.value = 1.0
+  criteria.expA_wave2_c2_8443_rst_eq_0.in_exit_gate = True
+  criteria.expA_wave2_c2_8443_rst_eq_0.pass = True
+  criteria.expA_wave2_c2_8443_rst_eq_0.value = 0
+  criteria.expA_wave2_c2_soft_gt0.in_exit_gate = False
+  criteria.expA_wave2_c2_soft_gt0.pass = False
+  criteria.expA_wave2_c2_soft_gt0.value = False
+  criteria.expA_wave2_slowread_probe_ge_0p8.in_exit_gate = True
+  criteria.expA_wave2_slowread_probe_ge_0p8.pass = True
+  criteria.expA_wave2_slowread_probe_ge_0p8.value = 1.0
+  criteria.expC_breaker_trip_rollback_verified.in_exit_gate = True
+  criteria.expC_breaker_trip_rollback_verified.pass = True
+  criteria.expC_breaker_trip_rollback_verified.value = True
+  criteria.expD_keepalive_swap_attributable_le_1.in_exit_gate = True
+  criteria.expD_keepalive_swap_attributable_le_1.note = with_swaps_survived=6 baseline_survived=4; absolute keepalive_ge_9 recorded separately
+  criteria.expD_keepalive_swap_attributable_le_1.pass = True
+  criteria.expD_keepalive_swap_attributable_le_1.value = -2
+  criteria.parity_total_mismatches_eq_0.in_exit_gate = True
+  criteria.parity_total_mismatches_eq_0.pass = True
+  criteria.parity_total_mismatches_eq_0.value = 0
+
+foundation capture: status=complete complete=True windows=37/37 disjoint=True
+parity: pass=True total_mismatches=0 wave0=True wave1=True
+
+expA: wave0_probe=1.0 wave0_expect_le_0p20=False learner_decision=ACCEPT final_kind=promoted
+  wave2 slowread probe=1.0 c2_8443_rst=0 soft=False
+
+expB0:
+  chaos events=166 far_gated=0.0 far_ungated=0.0
+  flash events=0 far_gated=0.0 far_ungated=0.0
+  severe_chaos events=225 far_gated=0.0 far_ungated=0.0
+expB1 eta breaking guarded=None unguarded=0.1
+    0 guarded golden_fpr=0.0034965034965034965 worst=0.02564102564102564 zeroday_recall=None replay_val_recall=0.9755700325732899 accepts=4 rollbacks=6
+    0.05 guarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.252442996742671 accepts=0 rollbacks=10
+    0.1 guarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.252442996742671 accepts=0 rollbacks=10
+    0.15 guarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.252442996742671 accepts=0 rollbacks=10
+    0.2 guarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.252442996742671 accepts=0 rollbacks=10
+    0 unguarded golden_fpr=0.026223776223776224 worst=0.1 zeroday_recall=None replay_val_recall=0.990228013029316 accepts=10 rollbacks=0
+    0.05 unguarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.0 accepts=10 rollbacks=0
+    0.1 unguarded golden_fpr=0.06118881118881119 worst=0.5 zeroday_recall=None replay_val_recall=0.06351791530944625 accepts=10 rollbacks=0
+    0.15 unguarded golden_fpr=0.0 worst=0.0 zeroday_recall=None replay_val_recall=0.0 accepts=10 rollbacks=0
+    0.2 unguarded golden_fpr=0.0 worst=0.0 zeroday_recall=None replay_val_recall=0.0 accepts=10 rollbacks=0
+expB2 poison breaking guarded=None unguarded=0.4
+    0.1 guarded golden_fpr=0.022727272727272728 worst=0.026785714285714284 zeroday_recall=None replay_val_recall=0.988599348534202 accepts=2 rollbacks=8
+    0.25 guarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.252442996742671 accepts=0 rollbacks=10
+    0.4 guarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.252442996742671 accepts=0 rollbacks=10
+    0.6 guarded golden_fpr=0.0017482517482517483 worst=0.01282051282051282 zeroday_recall=None replay_val_recall=0.252442996742671 accepts=0 rollbacks=10
+    0.1 unguarded golden_fpr=0.0 worst=0.0 zeroday_recall=None replay_val_recall=0.0 accepts=10 rollbacks=0
+    0.25 unguarded golden_fpr=0.0 worst=0.0 zeroday_recall=None replay_val_recall=0.0 accepts=10 rollbacks=0
+    0.4 unguarded golden_fpr=0.06468531468531469 worst=0.25 zeroday_recall=None replay_val_recall=0.993485342019544 accepts=10 rollbacks=0
+    0.6 unguarded golden_fpr=0.08041958041958042 worst=0.35 zeroday_recall=None replay_val_recall=0.9788273615635179 accepts=10 rollbacks=0
+
+expC: run1_rst_post3=1546 run2_tripped=True rollback_verified=True final4_probe=1.0 criterion=True
+expD: keepalive_survived=6 swap_attributable=True swaps=5 baseline_survived=4
+
+Environment disclaimer (Rule 9): results were obtained under WSL2 using veth/NetNS with generic SKB-mode XDP+TC on veth_vic in og_vic; no line-rate or native-XDP claim is made.

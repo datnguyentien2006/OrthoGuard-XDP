@@ -1,0 +1,9 @@
+rm -f data_plane/vanilla_xdp.bpf.o data_plane/xdp_pass_noop.bpf.o data_plane/orthoguard_tier1.bpf.o data_plane/orthoguard_tier2.bpf.o data_plane/orthoguard_egress_tc.bpf.o data_plane/og_loader data_plane/c_tree_eval data_plane/c_og_eval
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/vanilla_xdp.bpf.c -o data_plane/vanilla_xdp.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/xdp_pass_noop.bpf.c -o data_plane/xdp_pass_noop.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_tier1.bpf.c -o data_plane/orthoguard_tier1.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_tier2.bpf.c -o data_plane/orthoguard_tier2.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -Wall -Wextra -Werror -c -I/usr/include/x86_64-linux-gnu data_plane/orthoguard_egress_tc.bpf.c -o data_plane/orthoguard_egress_tc.bpf.o
+gcc -O2 -Wall -Wextra -Werror  data_plane/og_loader.c -o data_plane/og_loader -lbpf  -lelf -lz
+gcc -O2 -Wall -Wextra -Werror data_plane/c_tree_eval.c -o data_plane/c_tree_eval
+gcc -O2 -Wall -Wextra -Werror data_plane/c_og_eval.c -o data_plane/c_og_eval

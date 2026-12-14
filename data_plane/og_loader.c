@@ -65,8 +65,15 @@
  *   og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv]
  *             [--pace-us N]
  *   og-hot-swap <pin_dir> --shadow-bank 0|1 --tier1 <csv> --tier2 <csv>
- *             [--tier2-thr <int>] [--sticky-weight <int>]
+ *             [--tier2-thr <int>] [--sticky-weight <u32>]
+ *             [--sticky-weight-x10 <int>] [--other-weight <u32>]
  *             [--new-salt <u32>] [--pace-us N]
+ *             --sticky-weight writes the v2 cfg.sticky_weight;
+ *             --sticky-weight-x10 writes legacy cfg.sticky_weight_x10.
+ *   og-flip-bank <pin_dir> --bank 0|1 [--sticky-weight <u32>]
+ *             [--other-weight <u32>] [--tier2-thr <int>]
+ *             Read-modify-write of og_config_map active bank;
+ *             idempotent (same bank succeeds with flipped:false).
  *   og-clear-state <pin_dir>
  *     Explicit full reset with JSON deleted/zeroed summary;
  *     legacy clear-flows is unchanged (its existing OG-map
@@ -380,11 +387,12 @@ static void og_usage(const char *prog)
 		"  %s og-set-config <pin_dir> [--enforce 0|1] [--bidir 0|1] [--bank 0|1] [--salt N] [--ringbuf 0|1] [--rate N] [--burst N] [--cooldown-ms N] [--force-t2 0|1] [--admission N] [--sticky-weight-x10 N] [--tier2-threshold N] [--capture-horizons 0|1] [--min-pkts N] [--victim-ip A.B.C.D] [--frag-policy 0|1|2] [--lan-drop-pct 0..100]\n"
 		"  %s og-rotate-cms <pin_dir>\n"
 		"  %s og-load-models <pin_dir> --bank 0|1 [--tier1 csv] [--tier2 csv] [--pace-us N]\n"
-		"  %s og-hot-swap <pin_dir> --shadow-bank 0|1 --tier1 <csv> --tier2 <csv> [--tier2-thr <int>] [--sticky-weight <int>] [--new-salt <u32>] [--pace-us N]\n"
+		"  %s og-hot-swap <pin_dir> --shadow-bank 0|1 --tier1 <csv> --tier2 <csv> [--tier2-thr <int>] [--sticky-weight <u32>] [--sticky-weight-x10 <int>] [--other-weight <u32>] [--new-salt <u32>] [--pace-us N]\n"
+		"  %s og-flip-bank <pin_dir> --bank 0|1 [--sticky-weight <u32>] [--other-weight <u32>] [--tier2-thr <int>]\n"
 		"  %s og-bench <tier1_obj> <tier2_obj> [--tier1-model csv] [--tier2-model csv] [--repeats N] [--mode name] [--force-t2 0|1] [--input-flows csv] [--seed-pkt-count N] [--seed-srv-pkts M] [--seed-srv-bytes B] [--seed-pkt-len L]\n"
 		"  %s og-read-ringbuf <pin_dir> --duration <seconds> [--out <jsonl>] [--out-csv <csv>]\n",
 		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog,
-		prog, prog, prog, prog, prog, prog, prog, prog, prog);
+		prog, prog, prog, prog, prog, prog, prog, prog, prog, prog);
 }
 
 static int og_join_path(char *out, size_t out_sz, const char *dir,
@@ -1284,6 +1292,32 @@ static int og_write_rt_config_fd(int fd, const struct og_rt_config *cfg)
 	if (bpf_map_update_elem(fd, &k, cfg, 0) != 0) {
 		fprintf(stderr, "og_loader: cannot write og_config_map: %s\n",
 			strerror(errno));
+		return -1;
+	}
+	return 0;
+}
+
+/* Verify a pinned og_config_map value_size matches struct
+ * og_rt_config before any lookup/write (precedent: bpf_map_get_info_by_fd
+ * in og_dump_legacy). A mismatch means a stale/foreign map layout;
+ * callers must fail before staging or flipping anything. */
+static int og_rt_config_check_size(int fd)
+{
+	struct bpf_map_info info;
+	__u32 info_len = sizeof(info);
+
+	memset(&info, 0, sizeof(info));
+	if (bpf_map_get_info_by_fd(fd, &info, &info_len) != 0) {
+		fprintf(stderr,
+			"og_loader: cannot get info for pinned og_config_map: %s\n",
+			strerror(errno));
+		return -1;
+	}
+	if (info.value_size != sizeof(struct og_rt_config)) {
+		fprintf(stderr,
+			"og_loader: pinned og_config_map value_size %u != expected %zu (sizeof struct og_rt_config); refusing to read/write config\n",
+			(unsigned int)info.value_size,
+			sizeof(struct og_rt_config));
 		return -1;
 	}
 	return 0;
@@ -6112,6 +6146,8 @@ static int og_cmd_og_hot_swap(int argc, char **argv)
 	long long shadow_bank_ll = -1;
 	long long tier2_thr = 0;
 	long long sticky_weight = 0;
+	long long sticky_weight_x10 = 0;
+	long long other_weight = 0;
 	long long new_salt = 0;
 	long long pace_us_ll = 0;
 	unsigned int pace_us = 0;
@@ -6122,6 +6158,8 @@ static int og_cmd_og_hot_swap(int argc, char **argv)
 	int shadow_bank_set = 0;
 	int tier2_thr_set = 0;
 	int sticky_set = 0;
+	int sticky_weight_x10_set = 0;
+	int other_weight_set = 0;
 	int new_salt_set = 0;
 	int i;
 	int e;
@@ -6176,11 +6214,28 @@ static int og_cmd_og_hot_swap(int argc, char **argv)
 		} else if (strcmp(argv[i], "--sticky-weight") == 0) {
 			if (i + 1 >= argc ||
 			    og_parse_ll(argv[++i], &sticky_weight) != 0 ||
-			    sticky_weight < INT_MIN || sticky_weight > INT_MAX) {
+			    sticky_weight < 0 || sticky_weight > 4294967295LL) {
 				og_usage(argv[0]);
 				return 2;
 			}
 			sticky_set = 1;
+		} else if (strcmp(argv[i], "--sticky-weight-x10") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &sticky_weight_x10) != 0 ||
+			    sticky_weight_x10 < INT_MIN ||
+			    sticky_weight_x10 > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			sticky_weight_x10_set = 1;
+		} else if (strcmp(argv[i], "--other-weight") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &other_weight) != 0 ||
+			    other_weight < 0 || other_weight > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			other_weight_set = 1;
 		} else if (strcmp(argv[i], "--new-salt") == 0) {
 			if (i + 1 >= argc ||
 			    og_parse_ll(argv[++i], &new_salt) != 0 ||
@@ -6213,10 +6268,17 @@ static int og_cmd_og_hot_swap(int argc, char **argv)
 
 	/* Refuse to overwrite the active bank before opening the tier
 	 * maps or writing anything: the only map touched so far is a
-	 * read of og_config_map[0]. */
+	 * read of og_config_map[0]. Size-guard first: a value_size
+	 * mismatch fails before any shadow staging, leaving the
+	 * active bank untouched. */
 	cfg_fd = og_open_pinned(pin_dir, "og_config_map");
 	if (cfg_fd < 0)
 		return 1;
+	if (og_rt_config_check_size(cfg_fd) != 0) {
+		close(cfg_fd);
+		return 1;
+	}
+	memset(&cfg, 0, sizeof(cfg));
 	{
 		__u32 k = 0;
 
@@ -6297,7 +6359,11 @@ static int og_cmd_og_hot_swap(int argc, char **argv)
 	if (tier2_thr_set)
 		cfg.tier2_vote_threshold = (__u32)tier2_thr;
 	if (sticky_set)
-		cfg.sticky_weight_x10 = (__u32)(__s32)sticky_weight;
+		cfg.sticky_weight = (__u32)sticky_weight;
+	if (sticky_weight_x10_set)
+		cfg.sticky_weight_x10 = (__u32)(__s32)sticky_weight_x10;
+	if (other_weight_set)
+		cfg.other_weight = (__u32)other_weight;
 	if (new_salt_set)
 		cfg.epoch_salt = (__u32)new_salt;
 	/* t2 is taken immediately after the single config write, before
@@ -6326,6 +6392,107 @@ static int og_cmd_og_hot_swap(int argc, char **argv)
 	printf("{\"old_bank\": %u, \"new_bank\": %u, \"tier1_nodes_written\": %u, \"tier2_nodes_written\": %u, \"pace_us\": %u, \"shadow_write_ms\": %.3f, \"atomic_flip_us\": %lld}\n",
 	       old_bank, new_bank, tier1_nodes_written, tier2_nodes_written,
 	       pace_us, shadow_write_ms, atomic_flip_us);
+	return 0;
+}
+
+/* og-flip-bank: read-modify-write the pinned og_config_map in a
+ * single update. Idempotent: flipping to the already-active bank
+ * succeeds with flipped:false (optional fields still applied). */
+static int og_cmd_og_flip_bank(int argc, char **argv)
+{
+	const char *pin_dir = NULL;
+	long long bank_ll = -1;
+	long long sticky_weight = 0;
+	long long other_weight = 0;
+	long long tier2_thr = 0;
+	int bank_set = 0;
+	int sticky_set = 0;
+	int other_weight_set = 0;
+	int tier2_thr_set = 0;
+	int fd;
+	int i;
+	struct og_rt_config cfg;
+	__u32 k = 0;
+	unsigned int old_bank;
+	unsigned int new_bank;
+
+	for (i = 2; i < argc; i++) {
+		if (strcmp(argv[i], "--bank") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &bank_ll) != 0 ||
+			    bank_ll < 0 || bank_ll > 1) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			bank_set = 1;
+		} else if (strcmp(argv[i], "--sticky-weight") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &sticky_weight) != 0 ||
+			    sticky_weight < 0 || sticky_weight > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			sticky_set = 1;
+		} else if (strcmp(argv[i], "--other-weight") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &other_weight) != 0 ||
+			    other_weight < 0 || other_weight > 4294967295LL) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			other_weight_set = 1;
+		} else if (strcmp(argv[i], "--tier2-thr") == 0) {
+			if (i + 1 >= argc ||
+			    og_parse_ll(argv[++i], &tier2_thr) != 0 ||
+			    tier2_thr < INT_MIN || tier2_thr > INT_MAX) {
+				og_usage(argv[0]);
+				return 2;
+			}
+			tier2_thr_set = 1;
+		} else if (strncmp(argv[i], "--", 2) == 0 || pin_dir != NULL) {
+			og_usage(argv[0]);
+			return 2;
+		} else {
+			pin_dir = argv[i];
+		}
+	}
+	if (pin_dir == NULL || !bank_set) {
+		og_usage(argv[0]);
+		return 2;
+	}
+	fd = og_open_pinned(pin_dir, "og_config_map");
+	if (fd < 0)
+		return 1;
+	if (og_rt_config_check_size(fd) != 0) {
+		close(fd);
+		return 1;
+	}
+	memset(&cfg, 0, sizeof(cfg));
+	if (bpf_map_lookup_elem(fd, &k, &cfg) != 0) {
+		fprintf(stderr, "og_loader: cannot read og_config_map: %s\n",
+			strerror(errno));
+		close(fd);
+		return 1;
+	}
+	old_bank = cfg.active_bank_idx & 1U;
+	new_bank = (unsigned int)bank_ll & 1U;
+	cfg.active_bank_idx = (__u32)new_bank;
+	if (sticky_set)
+		cfg.sticky_weight = (__u32)sticky_weight;
+	if (other_weight_set)
+		cfg.other_weight = (__u32)other_weight;
+	if (tier2_thr_set)
+		cfg.tier2_vote_threshold = (__u32)tier2_thr;
+	if (og_write_rt_config_fd(fd, &cfg) != 0) {
+		close(fd);
+		return 1;
+	}
+	close(fd);
+	printf("{\"pin_dir\":");
+	og_print_json_string(stdout, pin_dir);
+	printf(",\"old_bank\":%u,\"new_bank\":%u,\"active_bank_idx\":%u,\"flipped\":%s}\n",
+	       old_bank, new_bank, new_bank,
+	       old_bank != new_bank ? "true" : "false");
 	return 0;
 }
 
@@ -6867,6 +7034,7 @@ struct og_ringbuf_ctx {
 	FILE *out;
 	FILE *out_csv;
 	unsigned long long events;
+	unsigned long long undersized_dropped;
 };
 
 static int og_ringbuf_cb(void *ctx, void *data, size_t size)
@@ -6878,8 +7046,15 @@ static int og_ringbuf_cb(void *ctx, void *data, size_t size)
 	char dst_ip[64];
 	int i;
 
-	if (!rctx || (!rctx->out && !rctx->out_csv) || !ev ||
-	    size < sizeof(*ev))
+	if (!rctx)
+		return 0;
+	/* Count undersized records instead of silently dropping them;
+	 * well-formed records are handled identically to before. */
+	if (size < sizeof(*ev)) {
+		rctx->undersized_dropped++;
+		return 0;
+	}
+	if ((!rctx->out && !rctx->out_csv) || !ev)
 		return 0;
 
 	og_format_flow_ip(ev->key.src_ip, ev->key.family, src_ip,
@@ -7064,6 +7239,7 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 	rctx.out = out;
 	rctx.out_csv = out_csv;
 	rctx.events = 0;
+	rctx.undersized_dropped = 0;
 
 	memset(&ropts, 0, sizeof(ropts));
 	ropts.sz = sizeof(ropts);
@@ -7166,7 +7342,7 @@ static int og_cmd_og_read_ringbuf(int argc, char **argv)
 		og_print_json_string(stdout, out_csv_path);
 	else
 		printf("null");
-	printf("}\n");
+	printf(",\"undersized_dropped\":%llu}\n", rctx.undersized_dropped);
 	return 0;
 }
 
@@ -7204,6 +7380,8 @@ int main(int argc, char **argv)
 		return og_cmd_og_load_models(argc, argv);
 	if (strcmp(argv[1], "og-hot-swap") == 0)
 		return og_cmd_og_hot_swap(argc, argv);
+	if (strcmp(argv[1], "og-flip-bank") == 0)
+		return og_cmd_og_flip_bank(argc, argv);
 	if (strcmp(argv[1], "og-set-config") == 0)
 		return og_cmd_og_set_config(argc, argv);
 	if (strcmp(argv[1], "og-rotate-cms") == 0)

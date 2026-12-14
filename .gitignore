@@ -28,6 +28,10 @@ datasets/*
 *.log
 logs/
 
+# slowhttptest report artifacts (written to cwd by default)
+slow_*.csv
+slow_*.html
+
 # LaTeX auxiliary files
 *.aux
 *.bbl
