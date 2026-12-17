@@ -446,22 +446,22 @@
             "missing_required": [],
             "path": "README.md",
             "required_hits": {
-              "0.0083": 5,
-              "0.9130": 8,
-              "104729": 3,
-              "176683": 5,
+              "0.0083": 1,
+              "0.9130": 6,
+              "104729": 1,
+              "176683": 2,
               "400.2": 2,
-              "422.9": 2,
-              "44872": 4,
+              "422.9": 1,
+              "44872": 1,
               "458.2": 2
             },
             "stale_hits": {
-              "0.3745": 2,
+              "0.3745": 0,
               "31951": 0,
-              "363.189": 2,
+              "363.189": 0,
               "37404": 0,
-              "390.583": 2,
-              "408.139": 2,
+              "390.583": 0,
+              "408.139": 0,
               "58.2452": 0,
               "61.2401": 0
             }
@@ -495,12 +495,12 @@
         },
         "pass_rule": "required tokens present in tex, md and README, zero stale tokens in tex/md/ARTIFACT (README stale hits and ARTIFACT required-token misses are recorded only), no token-derivation failures, and every RQ4 methodology assertion from phase7f-rq4-eval.json holds (missing fields fail)",
         "readme_stale_hits_recorded_only": {
-          "0.3745": 2,
+          "0.3745": 0,
           "31951": 0,
-          "363.189": 2,
+          "363.189": 0,
           "37404": 0,
-          "390.583": 2,
-          "408.139": 2,
+          "390.583": 0,
+          "408.139": 0,
           "58.2452": 0,
           "61.2401": 0
         },
@@ -770,7 +770,7 @@
         "git_command": "git ls-files",
         "git_error": null,
         "missing_tracked_text_files": [],
-        "scanned_text_files": 175,
+        "scanned_text_files": 184,
         "size_limit_bytes_exclusive": 1000000,
         "skipped_ge_1mb": [
           {
@@ -789,9 +789,9 @@
           ".tex",
           ".txt"
         ],
-        "tracked_count": 308,
+        "tracked_count": 317,
         "tracked_pcap_files": [],
-        "untracked_count": 6,
+        "untracked_count": 5,
         "untracked_git_command": "git ls-files --others --exclude-standard",
         "untracked_git_error": null,
         "untracked_suspicious": []
