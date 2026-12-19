@@ -57,3 +57,7 @@ slow_*.html
 /tools/og_extract_v2/og-extract-v2
 /tools/og_extract_v2/og-extract-v2-asan
 /tests/v2/verifier_parity_harness
+
+# v2 dataset factory outputs (regenerable; never commit shards)
+datasets/v2_shards/
+*.parquet

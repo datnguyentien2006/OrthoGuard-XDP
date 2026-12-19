@@ -754,7 +754,8 @@ def case_bulk(extractor, tmp):
         ts += 1000000
     p = os.path.join(tmp, "bulk.pcap")
     write_pcap(p, LINKTYPE_ETH, recs)
-    crows = run_c(extractor, p)
+    # Uncapped: this case pins the original (pre-cap) periodic contract.
+    crows = run_c(extractor, p, ["--max-snaps-per-flow", "0"])
     first = [r for r in crows if r["eval_stage"] == 3][0]
     per = [r for r in crows if r["eval_stage"] == 4][0]
     assert first["pkt_idx"] == 6, first["pkt_idx"]
@@ -762,7 +763,8 @@ def case_bulk(extractor, tmp):
     # After two rollovers, the window is small but lifetime bytes grow.
     assert per["features"][0] <= 32 * 1400
     assert per["features"][28] == 38 * 1400, per["features"][28]
-    crows1 = run_c(extractor, p, ["--emit-periodic", "1"])
+    crows1 = run_c(extractor, p, ["--emit-periodic", "1",
+                                 "--max-snaps-per-flow", "0"])
     last = [r for r in crows1 if r["eval_stage"] == 4][-1]
     # Periodic snapshots fire on client packets only, so the last one is
     # the 45th client packet (the 10 server replies follow).
@@ -770,6 +772,30 @@ def case_bulk(extractor, tmp):
     assert last["features"][28] == 63000, last["features"][28]
     # Upload:download ratio clamps at 1e6 (no server bytes yet at pkt 45).
     assert last["features"][29] == 1000000, last["features"][29]
+
+
+def case_snap_cap(extractor, tmp):
+    """--max-snaps-per-flow caps periodic rows but never early stages."""
+    recs = []
+    ts = 1000000000
+    payload = b"y" * 200
+    for i in range(400):
+        f = frame4("10.1.0.1", "10.1.0.2", 6, tcp(41000, 80, payload, 0x18),
+                   41000, 80, flags=0x18, payload=payload)
+        recs.append((ts, f))
+        ts += 1000000
+    p = os.path.join(tmp, "cap.pcap")
+    write_pcap(p, LINKTYPE_ETH, recs)
+    capped = run_c(extractor, p, ["--max-snaps-per-flow", "8"])
+    assert len(capped) == 8, len(capped)
+    stages = [r["eval_stage"] for r in capped]
+    assert stages[0] == 2 and stages[1] == 3, stages[:2]
+    assert all(s in (2, 3, 4) for s in stages), stages
+    assert sum(1 for s in stages if s == 4) == 6, stages
+    uncapped = run_c(extractor, p, ["--max-snaps-per-flow", "0"])
+    assert len(uncapped) > 8, len(uncapped)
+    # default is the cap (8)
+    assert len(run_c(extractor, p)) == 8
 
 
 def case_formats(extractor, tmp):
@@ -888,6 +914,7 @@ CASES = {
     "tls_no_sni": case_tls_no_sni,
     "port_scan": case_port_scan,
     "bulk": case_bulk,
+    "snap_cap": case_snap_cap,
     "formats": case_formats,
     "fuzz": case_fuzz,
 }

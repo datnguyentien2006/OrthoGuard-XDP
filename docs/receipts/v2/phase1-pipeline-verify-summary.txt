@@ -1,0 +1,42 @@
+OrthoGuard-XDP v2 Phase 1 - streaming PCAP->Parquet dataset factory + C-I-A taxonomy
+receipt: docs/receipts/v2/phase1-pipeline-verify.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+schema      = 12 metadata + 3 labels + f0..f29 int32, ZSTD, 250k-row row groups,
+              metadata columns programmatically barred from ML inputs
+
+adapter tests: 9/9 PASS (tests/v2/test_phase1_pipeline.py)
+  tagged_pcap (incl. .pcap.gz streaming, feature-identical), ctu13 (per-file + infected-host),
+  cic (tz offset, reversed 5-tuple), unsw_nb15 (interval join), ton_iot, hygiene
+  (0 overlap, LODO, shortcut flag, single-class warning, signed manifest), abi_tamper,
+  writer_memory (peak < 64 MB), notebook (JSON + AST)
+
+colab notebook: notebooks/phase1_dataset_factory_colab.ipynb
+  4 code cells, all AST-valid; resumable completed_shards.jsonl; 40 GB disk guard
+  (validated locally only - not executed on Colab)
+
+local dry-run (6 real CTU-13/benign PCAPs, 279974353 B raw):
+  packets    = 1112717
+  flows      = 74466
+  snapshots  = 114539   (short 61.245%)
+  parquet    = 4071379 B (4.07 MB) -> compression ratio 68.766x
+  speed      = 76691..558698 pkts/s per capture, peak RSS <= 84744 KB
+
+v1 vs v2 short-flow blind spot:
+  v1 (phase7d1): 21734 / 22965 test malware flows short = 94.64% never evaluated
+                 (min_pkts=6 predicted 0); 1638 flows evaluated in total
+  v2           : 74466 / 74466 flows receive >= 1 causal snapshot = 0.0% blind spot
+
+manifest (6 datasets): LODO folds 6, all split flow overlaps 0,
+  source-balance warnings on all 6 CTU-13 files (single-class captures),
+  host-pair overlap transparently reported (up to 1.0 on infected-VM captures),
+  no >0.985 shortcut; top single-feature AUC f25=0.9048, f5=0.8971
+
+non-regression: ABI hash PASS, abi_v2.py PASS, cross_layer_audit 10/10 PASS,
+  Phase 0B rechecks after adding --max-snaps-per-flow (default 8, 0=unlimited):
+  parity O3 9/9, ASAN 9/9, kernel gate 2424 insns, 3-way parity 0/90,
+  300k bench 4610455 pkts/s file / 3410325 pkts/s stdin, RSS 85708 KB
+
+Honesty list: Colab notebook not executed on Colab; external datasets not downloaded
+locally (adapters tested on documented-layout synthetic GT); full multi-dataset run is
+the operator's next Colab step.

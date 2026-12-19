@@ -1,0 +1,142 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next",
+    "name": "phase1-pipeline-verify",
+    "scope": "Multi-dataset streaming PCAP factory, unified C-I-A taxonomy, anti-leakage hygiene and Google Colab free-tier pipeline",
+    "status": "success"
+  },
+  "adapters_tests": {
+    "suite": "tests/v2/test_phase1_pipeline.py",
+    "case_names": [
+      "tagged_pcap", "ctu13", "cic", "unsw_nb15", "ton_iot",
+      "hygiene", "abi_tamper", "writer_memory", "notebook"
+    ],
+    "cases": 9,
+    "passed": 9,
+    "failed": 0,
+    "adapter_notes": {
+      "ctu13": "per-file v1 provenance rules (6 local captures) + infected-host binetflow mode; background flows in mixed captures labeled BENIGN",
+      "cic": "reversed 5-tuple joined, ADT->UTC tz offset applied (+3600 in test), 120 s window, unjoined rows dropped with coverage logged",
+      "unsw_nb15": "GT interval join within 5 s tolerance; unmatched flows BENIGN per official GT spec",
+      "ton_iot": "5-tuple + ts window join; 50% coverage asserted with one unjoined flow dropped",
+      "tagged_pcap": ".pcap.gz streaming yields feature-identical rows to the plain capture; metadata guard rejects dataset_id as ML input",
+      "hygiene": "0 flow overlap across all 6 split pairs; 2 LODO folds; f0 shortcut flagged, f1 not; ds_b single-class warning; manifest self-signature verified and detects tampering",
+      "abi_tamper": "shard with abi_sha256=0*64 rejected with SchemaError",
+      "writer_memory": "30000 rows through a 5000-row chunked ZSTD writer; tracemalloc peak < 64 MB"
+    }
+  },
+  "colab_notebook": {
+    "path": "notebooks/phase1_dataset_factory_colab.ipynb",
+    "valid_ipynb": true,
+    "nbformat": 4,
+    "cells": 5,
+    "code_cells": 4,
+    "code_cells_ast_ok": true,
+    "detail": "Cell 1 env/Drive/repo/build/ABI assert; Cell 2 streaming source registry + credentials + feature-CSV guardrail; Cell 3 resumable shard processor with 40 GB disk guard and completed_shards.jsonl checkpoint; Cell 4 v2_build_dataset.py + dashboard."
+  },
+  "environment": {
+    "clang": "Ubuntu clang version 18.1.3 (1ubuntu1)",
+    "gcc": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+    "python": "3.12.3",
+    "pyarrow": "26.0.1",
+    "numpy": "2.5.5",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "scope_note": "Local verification ran in WSL2. The Colab notebook was validated structurally (JSON + AST), not executed on Colab."
+  },
+  "local_dryrun": {
+    "captures": [
+      {"capture": "ctu13_scen2_neris_20110811.pcap", "scenario": "ctu43_neris", "packets": 176064, "flows": 21775, "snapshots": 22729, "extract_pkts_per_sec": 458323, "peak_rss_kb": 84744, "parquet_bytes": 940815},
+      {"capture": "ctu13_scen3_rbot_20110812.pcap", "scenario": "ctu13_rbot", "packets": 495056, "flows": 30069, "snapshots": 55024, "extract_pkts_per_sec": 403727, "peak_rss_kb": 84828, "parquet_bytes": 1807560},
+      {"capture": "real_benign_ctu_normal.pcap", "scenario": "ctu_normal", "packets": 75356, "flows": 3432, "snapshots": 4337, "extract_pkts_per_sec": 414595, "peak_rss_kb": 84436, "parquet_bytes": 174708},
+      {"capture": "real_benign_smallflows.pcap", "scenario": "smallflows", "packets": 14261, "flows": 641, "snapshots": 848, "extract_pkts_per_sec": 76691, "peak_rss_kb": 83760, "parquet_bytes": 50172},
+      {"capture": "real_malware_ctu_botnet.pcap", "scenario": "ctu45_rbotdos", "packets": 28826, "flows": 172, "snapshots": 183, "extract_pkts_per_sec": 94958, "peak_rss_kb": 83136, "parquet_bytes": 16965},
+      {"capture": "real_malware_ctu_tcp.pcap", "scenario": "ctu42_neris", "packets": 323154, "flows": 18377, "snapshots": 31418, "extract_pkts_per_sec": 558698, "peak_rss_kb": 84716, "parquet_bytes": 1081159}
+    ],
+    "totals": {
+      "packets": 1112717,
+      "flows": 74466,
+      "snapshots": 114539,
+      "raw_pcap_bytes": 279974353,
+      "parquet_bytes": 4071379,
+      "parquet_mb": 4.07,
+      "compression_ratio": 68.766
+    },
+    "v1_vs_v2_short_flow": {
+      "v1_merged_flows": 68096,
+      "v1_test_flows": 23837,
+      "v1_test_malware": 22965,
+      "v1_short_malware": 21734,
+      "v1_short_benign": 465,
+      "v1_evaluated_flows": 1638,
+      "v1_malware_blind_spot_pct": 94.64,
+      "v2_flows": 74466,
+      "v2_flows_with_snapshot": 74466,
+      "v2_blind_spot_pct": 0.0,
+      "v1_source": "docs/receipts/phase7d1-pcap-rq1.json",
+      "note": "v1 predicted 0 for every flow below min_pkts=6; v2 emits causal EARLY_PKT1/EARLY_PKT3 (short) or WINDOW_FIRST/WINDOW_PERIODIC (long) snapshots for 100% of flows"
+    },
+    "manifest": {
+      "num_datasets": 6,
+      "num_flows": 74466,
+      "num_snapshots": 114539,
+      "lodo_folds": 6,
+      "short_snapshot_pct": 61.245,
+      "signature_sha256": "c99aa2cf6f048fa1b5f9568ca680c0a086aa397ada96b9273c33251d774b0de4",
+      "all_split_flow_overlaps_zero": true,
+      "source_balance_warnings": ["ctu13_rbot", "ctu42_neris", "ctu43_neris", "ctu45_rbotdos", "ctu_normal", "smallflows"],
+      "source_balance_note": "every single CTU-13 file is one-class (infected-VM-centric malware captures or pure benign), so Phase 2 must pair diverse cohorts and never evaluate one standalone",
+      "host_pair_overlap_train_test": {
+        "ctu13_rbot": 0.008479, "ctu42_neris": 0.79467, "ctu43_neris": 0.807851,
+        "ctu45_rbotdos": 1.0, "ctu_normal": 0.761832, "smallflows": 0.585366
+      },
+      "shortcut_warnings": [],
+      "shortcut_top_single_feature_auc": [
+        {"feature": "f25", "auc": 0.904769},
+        {"feature": "f5", "auc": 0.897082},
+        {"feature": "f11", "auc": 0.787782},
+        {"feature": "f7", "auc": 0.75377},
+        {"feature": "f10", "auc": 0.747189},
+        {"feature": "f6", "auc": 0.722059}
+      ],
+      "shortcut_note": "no feature crosses the 0.985 shortcut threshold on CTU-13 alone, but f25 (src_flow_rate_1s) and f5 (win_small_pkt_cnt) are already near 0.9 - empirically why the multi-dataset Colab run is required"
+    }
+  },
+  "extractor_change": {
+    "flag": "--max-snaps-per-flow",
+    "default": 8,
+    "zero_means": "unlimited",
+    "semantics": "caps total snapshots per flow; once reached, only the periodic stage is skipped (early stages and the short-flow flush always emit)",
+    "abi_impact": "none - no change to common/og_abi_v2.h or common/og_features_v2.h"
+  },
+  "non_regression": {
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)",
+    "phase0b_recheck_after_extractor_edit": {
+      "parity_o3": "9/9 cases passed",
+      "parity_asan_ubsan": "9/9 cases passed",
+      "kernel_gate_processed_insns": 2424,
+      "kernel_3way_parity": "0 mismatches / 90 comparisons",
+      "bench_300k_file_pkts_per_sec": 4610455,
+      "bench_300k_stdin_pkts_per_sec": 3410325,
+      "bench_300k_peak_rss_kb": 85708
+    }
+  },
+  "honesty_list": {
+    "verified": [
+      "9/9 Phase 1 test cases on this machine (real extractor, real synthetic PCAPs, pyarrow 26.0.1)",
+      "real local dry-run over all 6 CTU-13/benign PCAPs (1,112,717 packets)",
+      "Phase 0B rechecks after the extractor edit (parity O3+ASAN, kernel gate, 3-way parity, 300k bench)",
+      "ABI hash + abi_v2.py + cross_layer_audit non-regression"
+    ],
+    "unverified_or_mock": [
+      "The Colab notebook was NOT executed on Colab (no Colab runtime here); only JSON structure and every code cell's AST were validated.",
+      "The external datasets (UNSW-NB15, CIC-IDS2017/2018, CIC-DDoS2019, ToN-IoT, DoHBrw-2020, MAWI) were not downloaded in this environment; adapters were tested against synthetic PCAPs and ground-truth CSVs that follow the documented column layouts.",
+      "Source URLs in the notebook registry are templates that must be confirmed by the operator at run time."
+    ],
+    "not_done_or_blocked": [
+      "The full multi-million-flow Colab run is the operator's next step; its numbers will be recorded in a separate receipt."
+    ]
+  }
+}

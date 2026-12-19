@@ -28,6 +28,7 @@
 #define DEFAULT_MAX_SRCS 65536u
 #define DEFAULT_IDLE_TIMEOUT_SEC 60u
 #define DEFAULT_EMIT_PERIODIC 32u
+#define DEFAULT_MAX_SNAPS 8u /* per flow; 0 = unlimited */
 #define MAX_PCAPNG_IFACES 32u
 #define MAX_BLOCK_BYTES (64u * 1024u * 1024u)
 #define SRC_TOMBSTONE ((og_u32)0xFFFFFFFFu)
@@ -116,6 +117,7 @@ struct options {
 	long long label;
 	const char *source_tag;
 	og_u32 emit_periodic;
+	og_u32 max_snaps_per_flow;
 	const char *stats_json;
 	og_u32 max_flows;
 	og_u32 max_srcs;
@@ -151,6 +153,7 @@ struct flow_entry {
 	int used;
 	int prev;
 	int next;
+	og_u32 snaps; /* snapshots emitted for this flow (cap enforcement) */
 };
 
 struct flow_table {
@@ -524,6 +527,7 @@ static void emit_row(struct extractor *ex, struct flow_entry *fe,
 	csv_escape(ex->opt.source_tag, tag, sizeof(tag));
 	if (stage >= 1 && stage <= 4)
 		ex->stats.snapshots[stage]++;
+	fe->snaps++;
 	{
 		/* Row worst case ~750 B (tag 127 + 2 IPs + 30 int32
 		 * features); 1024 is safe. One fwrite per snapshot. */
@@ -827,6 +831,7 @@ static void process_packet(struct extractor *ex, const og_u8 *frame,
 			return;
 		fe = &ex->flows.e[idx];
 		memset(&fe->st, 0, sizeof(fe->st));
+		fe->snaps = 0;
 		fe->st.flow_id = ex->next_flow_id++;
 		fe->st.first_ts_ns = ts_ns;
 		fe->st.proto = pk.proto;
@@ -921,7 +926,9 @@ static void process_packet(struct extractor *ex, const og_u8 *frame,
 		if (fe->st.total_pkts > OG_V2_MIN_PKTS_EVAL &&
 		    ex->opt.emit_periodic > 0 &&
 		    ((fe->st.total_pkts - OG_V2_MIN_PKTS_EVAL) %
-		     ex->opt.emit_periodic) == 0) {
+		     ex->opt.emit_periodic) == 0 &&
+		    (ex->opt.max_snaps_per_flow == 0 ||
+		     fe->snaps < ex->opt.max_snaps_per_flow)) {
 			/* Periodic stage repeats every <period> packets. */
 			fe->st.stage_emitted |= OG_V2_STAGE_BIT_WINDOW_PERIODIC;
 			emit_row(ex, fe, OG_STAGE_WINDOW_PERIODIC);
@@ -1004,6 +1011,7 @@ int main(int argc, char **argv)
 	ex.opt.output = "-";
 	ex.opt.label = -1;
 	ex.opt.emit_periodic = DEFAULT_EMIT_PERIODIC;
+	ex.opt.max_snaps_per_flow = DEFAULT_MAX_SNAPS;
 	ex.opt.max_flows = DEFAULT_MAX_FLOWS;
 	ex.opt.max_srcs = DEFAULT_MAX_SRCS;
 	ex.opt.idle_timeout_sec = DEFAULT_IDLE_TIMEOUT_SEC;
@@ -1022,6 +1030,9 @@ int main(int argc, char **argv)
 			ex.opt.source_tag = argv[++i];
 		} else if (strcmp(a, "--emit-periodic") == 0 && i + 1 < argc) {
 			ex.opt.emit_periodic = (og_u32)strtoul(argv[++i], NULL, 10);
+		} else if (strcmp(a, "--max-snaps-per-flow") == 0 && i + 1 < argc) {
+			ex.opt.max_snaps_per_flow =
+				(og_u32)strtoul(argv[++i], NULL, 10);
 		} else if (strcmp(a, "--stats-json") == 0 && i + 1 < argc) {
 			ex.opt.stats_json = argv[++i];
 		} else if (strcmp(a, "--max-flows") == 0 && i + 1 < argc) {
@@ -1035,6 +1046,7 @@ int main(int argc, char **argv)
 			fprintf(stderr,
 				"usage: %s [-i in|-] [-o out|-] [--label N] "
 				"[--source-tag S] [--emit-periodic N] "
+				"[--max-snaps-per-flow N] "
 				"[--stats-json P] [--max-flows N] "
 				"[--max-srcs N] [--idle-timeout-sec N] "
 				"[--version-json]\n", argv[0]);
