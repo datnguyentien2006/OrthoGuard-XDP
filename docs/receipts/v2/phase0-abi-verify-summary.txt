@@ -1,0 +1,21 @@
+OrthoGuard-XDP v2 Phase 0 - ABI v2 freeze + shared extractor contract
+receipt: docs/receipts/v2/phase0-abi-verify.json
+
+abi_version = 2   num_features = 30   feature_pad = 32
+OG_ABI_V2_SHA256 = c38848a7139ba6252ebd40209ad37abf363708ebbab5d8c08ce015bb34664054
+tier0.5 indices = [18, 19, 20, 21, 22, 23, 24, 25, 26, 27]
+sizeof(struct og_v2_flow_state) = (see --version-json)
+
+build gates:
+  gcc C11 zero-deps (extractor) = PASS
+  gcc ASAN+UBSAN (8/8 parity cases, 0 errors) = PASS
+  clang -target bpf dual compile = PASS (261 objdump insns)
+  kernel verifier load (full gate) = REJECTED at 1,000,001 insns (limit 1M)
+  kernel verifier load (TLS+window+features subset) = PASS
+      processed_insns = 24391  nr_prog_insns = 114
+
+parity: 8/8 cases passed; fuzz rows=507 features_compared=15210 mismatches=0
+memory: peak RSS 82376 KB (< 128 MB) ; throughput 5934 pkts/s
+v1 non-regression: OVERALL: PASS (10/10 checks passed)
+
+Environment disclaimer (Rule 9): live execution target is WSL2/veth SKB mode with generic XDP+tc; no native-XDP or line-rate claim is made. Offline training target is Google Colab / Kaggle free tier.

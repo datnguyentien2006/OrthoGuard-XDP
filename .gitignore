@@ -52,3 +52,7 @@ slow_*.html
 # generic pattern above can silently drop a receipt.
 !docs/receipts/
 !docs/receipts/**
+
+# v2 extractor build outputs (regenerable)
+/tools/og_extract_v2/og-extract-v2
+/tools/og_extract_v2/og-extract-v2-asan
