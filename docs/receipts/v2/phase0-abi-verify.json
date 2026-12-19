@@ -1,6 +1,6 @@
 {
   "abi": {
-    "abi_sha256": "c38848a7139ba6252ebd40209ad37abf363708ebbab5d8c08ce015bb34664054",
+    "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
     "abi_version": 2,
     "feature_names": [
       "win_bytes",
@@ -53,7 +53,7 @@
   "build_gates": {
     "clang_bpf_target": {
       "cmd": "clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -D__BPF__ -Wall -Wextra -Werror -I/usr/include/x86_64-linux-gnu -c",
-      "objdump_insns": 261,
+      "nr_prog_insns": 501,
       "object": "tests/v2/bpf_abi_compile_check.bpf.c",
       "pass": true
     },
@@ -73,19 +73,17 @@
       "pass": true
     },
     "kernel_verifier_load": {
-      "gate_program": "REJECTED_COMPLEXITY_LIMIT",
+      "cmd": "./data_plane/og_loader bench tests/v2/bpf_abi_compile_check.bpf.o --repeats 10",
+      "gate_program": "LOADED",
+      "jited_prog_len": 2805,
+      "kernel_ns_per_pkt": 87,
       "limit": 1000000,
-      "mitigation": "documented limit: reduce the DNS inspection window, compute entropy in the control plane, or split the parser into BPF subprograms before v2 kernel integration",
-      "processed_insns": 1000001,
-      "reason": "full 64-byte DNS label walk + 40-bucket entropy histogram inlined into one program exceeds the verifier 1M-instruction complexity budget (state explosion from variable stack indices); compilation itself passes",
-      "subset_verified": {
-        "includes": "TLS ClientHello parser, sliding-window update, server update, 30-feature extraction, SWAR popcount",
-        "jited_prog_len": 587,
-        "kernel_ns_per_pkt": 59,
-        "nr_prog_insns": 114,
-        "processed_insns": 24391,
-        "xlated_prog_len": 912
-      }
+      "nr_prog_insns": 501,
+      "pass": true,
+      "processed_insns": 2424,
+      "target_threshold": 40000,
+      "hard_gate_threshold": 80000,
+      "xlated_prog_len": 4512
     }
   },
   "environment": {
@@ -98,17 +96,42 @@
     "uname": "Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux"
   },
   "memory_and_speed": {
-    "peak_rss_kb": 82376,
+    "peak_rss_kb": 85712,
+    "peak_rss_kb_stdin": 84752,
     "rss_requirement_kb": 131072,
     "rss_requirement_pass": true,
     "tables": "defaults max_flows=262144 max_srcs=65536",
-    "throughput_pkts_per_sec": 5934,
-    "workload": "synthetic fuzz capture: 7637 pkts, 200 flows"
+    "throughput_pkts_per_sec": 3893509,
+    "throughput_pkts_per_sec_stdin": 3429785,
+    "throughput_requirement_pkts_per_sec": 250000,
+    "throughput_requirement_pass": true,
+    "workload": "synthetic mixed capture: 300000 pkts / 15000 generated flow identities (DNS queries, TLS ClientHellos, port scans, long bidirectional TCP) -> 21000 distinct 4-tuples, 134603685 bytes",
+    "csv_file_vs_stdin": "byte-identical",
+    "earlier_slow_number_root_cause": "the 9459 pkts/s figure came from a tiny fuzz capture where the fixed startup cost dominates (262144-slot flow table allocated and initialized up front, ~82 MB RSS regardless of input size) plus default stdio buffering and per-field fprintf on emission; measured 1000-packet prefix = 50327 pkts/s at 82472 KB RSS, while the 300k capture amortizes the same cost to multi-Mpps"
   },
   "parity_results": {
     "asan_ubsan_suite": "8/8 cases, 0 sanitizer errors",
     "cases_failed": 0,
     "cases_passed": 8,
+    "entropy_examples_x100": {
+      "aaaa": 0,
+      "abcd": 200,
+      "aabbccdd": 200
+    },
+    "kernel_parity": {
+      "cmd": "python3 -B tests/v2/test_kernel_parity.py",
+      "driver": "tests/v2/test_kernel_parity.py",
+      "features_compared": 90,
+      "harness": "tests/v2/verifier_parity_harness.c (bpf_prog_test_run_opts)",
+      "kernel_ns_per_pkt": {
+        "dns_exfil": 900,
+        "tls_clienthello_sni": 107,
+        "tcp_data": 55
+      },
+      "mismatches": 0,
+      "packets": 3,
+      "verdict": "Kernel == C11 == Python for all 30 features on all 3 packets"
+    },
     "edge_cases_passed": [
       "dns_exfil (single-packet DNS exfil query: qname_len, exact integer entropy, stage EARLY_PKT1 + flush EARLY_PKT3, is_short_flow=1)",
       "dns_benign (aaaa.com < www.google.com entropy)",
@@ -128,9 +151,35 @@
   },
   "phase": {
     "branch": "v2-next",
-    "name": "phase0-abi-verify",
-    "scope": "ABI v2 freeze + shared C11/eBPF feature contract + zero-dependency streaming extractor",
+    "name": "phase0b-abi-verify-closure",
+    "scope": "ABI v2 freeze + shared C11/eBPF feature contract + zero-dependency streaming extractor; closure pass making the FULL 30-feature gate verifier-clean and the extractor sustained-throughput clean",
     "status": "success"
+  },
+  "phase0b": {
+    "goal": "close the two Phase 0 blockers before freezing the ABI: full 30-feature verifier load and sustained extractor throughput",
+    "verifier_fixes": [
+      "256-byte OG_DNS_CHAR_CLASS LUT replaces all character-range branches in the QNAME bucket mapping",
+      "DNS QNAME walk and entropy histogram moved onto shared step functions driven by bpf_loop (callbacks processed once by the verifier; userspace runs the same steps as plain bounded loops)",
+      "TLS extension walk on the same bpf_loop pattern via og_v2_tls_ext_step (packet pointers carried in the stack context)",
+      "64-bit index locals so the verifier keeps the <=63 read bound on the qbuf index; bound check ordered after the qlen comparison",
+      "DNS ctx stack-scoped so its slots are reused before the flow-state phase (stack well under 512 bytes)"
+    ],
+    "parity_fixes": [
+      "gate DNS phase now mirrors the extractor: skips the 12-byte DNS header, requires QR=0 and qdcount>=1, copies via bpf_xdp_load_bytes from l4off+12",
+      "parsed DNS/TLS metadata mirrored into the flow state before feature extraction; update_server exercised after extraction so it cannot perturb the compared vector"
+    ],
+    "extractor_optimizations": [
+      "1 MB setvbuf on input and output streams",
+      "snapshot CSV rows formatted into a 1024-byte stack buffer with raw integer appenders and a single fwrite (was 30+ fprintf calls per row)",
+      "EOF flush already walks the LRU list (O(1) per live flow), never the 262144-slot array"
+    ],
+    "gate_metrics_final": {
+      "jited_prog_len": 2805,
+      "kernel_ns_per_pkt": 87,
+      "nr_prog_insns": 501,
+      "processed_insns": 2424,
+      "xlated_prog_len": 4512
+    }
   },
   "receipts": {
     "json": "docs/receipts/v2/phase0-abi-verify.json",

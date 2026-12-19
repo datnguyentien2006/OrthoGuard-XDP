@@ -56,3 +56,4 @@ slow_*.html
 # v2 extractor build outputs (regenerable)
 /tools/og_extract_v2/og-extract-v2
 /tools/og_extract_v2/og-extract-v2-asan
+/tests/v2/verifier_parity_harness

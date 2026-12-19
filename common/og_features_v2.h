@@ -71,70 +71,281 @@ OG_V2_INLINE og_u32 og_v2_swar_popcount64(og_u64 x)
 	return (og_u32)((x * 0x0101010101010101ULL) >> 56);
 }
 
-/* Map a QNAME byte into the 40-bucket canonical alphabet. */
+/* 256-byte canonical DNS alphabet LUT: no character-range branches. */
+__attribute__((unused))
+static const og_u8 OG_DNS_CHAR_CLASS[256] = {
+#define OG_CC(c) (og_u8)(c)
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(36), OG_CC(37), OG_CC(39),
+	OG_CC(26), OG_CC(27), OG_CC(28), OG_CC(29), OG_CC(30), OG_CC(31), OG_CC(32), OG_CC(33),
+	OG_CC(34), OG_CC(35), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(0), OG_CC(1), OG_CC(2), OG_CC(3), OG_CC(4), OG_CC(5), OG_CC(6),
+	OG_CC(7), OG_CC(8), OG_CC(9), OG_CC(10), OG_CC(11), OG_CC(12), OG_CC(13), OG_CC(14),
+	OG_CC(15), OG_CC(16), OG_CC(17), OG_CC(18), OG_CC(19), OG_CC(20), OG_CC(21), OG_CC(22),
+	OG_CC(23), OG_CC(24), OG_CC(25), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(38),
+	OG_CC(39), OG_CC(0), OG_CC(1), OG_CC(2), OG_CC(3), OG_CC(4), OG_CC(5), OG_CC(6),
+	OG_CC(7), OG_CC(8), OG_CC(9), OG_CC(10), OG_CC(11), OG_CC(12), OG_CC(13), OG_CC(14),
+	OG_CC(15), OG_CC(16), OG_CC(17), OG_CC(18), OG_CC(19), OG_CC(20), OG_CC(21), OG_CC(22),
+	OG_CC(23), OG_CC(24), OG_CC(25), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+	OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39), OG_CC(39),
+#undef OG_CC
+};
+
+/* Map a QNAME byte into the 40-bucket canonical alphabet (LUT, no branches). */
 OG_V2_INLINE og_u32 og_v2_dns_bucket(og_u8 c)
 {
-	if (c >= (og_u8)'a' && c <= (og_u8)'z')
-		return (og_u32)(c - (og_u8)'a');
-	if (c >= (og_u8)'A' && c <= (og_u8)'Z')
-		return (og_u32)(c - (og_u8)'A');
-	if (c >= (og_u8)'0' && c <= (og_u8)'9')
-		return 26u + (og_u32)(c - (og_u8)'0');
-	if (c == (og_u8)'-')
-		return 36;
-	if (c == (og_u8)'.')
-		return 37;
-	if (c == (og_u8)'_')
-		return 38;
-	return 39;
+	return (og_u32)OG_DNS_CHAR_CLASS[c];
 }
 
-/* Integer Shannon entropy x100 from a 40-bucket histogram (n <= 64). */
-OG_V2_INLINE og_s32 og_v2_entropy_hist(const og_u8 cnt[OG_V2_DNS_ALPHABET],
-				      og_u32 n)
+/*
+ * Bounded DNS QNAME scan context (~128 bytes): 64-byte wire window,
+ * 40-bucket histogram, and the scalar walk state. Step functions are
+ * shared verbatim by the userspace loops and the kernel bpf_loop
+ * callbacks, so both compilers execute the same single-step math.
+ */
+struct og_v2_dns_ctx {
+	og_u8 qbuf[OG_V2_DNS_MAX_INSPECT];
+	og_u8 cnt[OG_V2_DNS_ALPHABET];
+	og_u32 qlen;
+	og_u32 label_rem;
+	og_u32 total_len;
+	og_u32 scanned;
+	og_u32 sum;
+	og_u8 done;
+	og_u8 pad[3];
+};
+
+OG_V2_INLINE void og_v2_dns_ctx_init(struct og_v2_dns_ctx *c)
 {
-	og_u32 sum = 0;
+	og_u32 i;
+
+	for (i = 0; i < OG_V2_DNS_MAX_INSPECT; i++)
+		c->qbuf[i] = 0;
+	for (i = 0; i < OG_V2_DNS_ALPHABET; i++)
+		c->cnt[i] = 0;
+	c->qlen = 0;
+	c->label_rem = 0;
+	c->total_len = 0;
+	c->scanned = 0;
+	c->sum = 0;
+	c->done = 0;
+}
+
+/* One wire byte of the QNAME walk. Returns 1 when the walk is finished. */
+OG_V2_INLINE int og_v2_dns_scan_step(og_u32 i, struct og_v2_dns_ctx *c)
+{
+	og_u64 idx = (og_u64)i;
+	og_u8 b;
+	og_u64 cls;
+
+	if (c->done || idx >= c->qlen)
+		return 1;
+	/* Bound applied after the qlen comparison: the verifier
+	 * re-derives the index range from the compared operand and
+	 * would otherwise forget the <= 63 bound before the qbuf read.
+	 * 64-bit index locals keep the bound attached to the exact
+	 * value used for addressing (32-bit zext shifts drop it). */
+	if (idx >= OG_V2_DNS_MAX_INSPECT)
+		return 1;
+	b = c->qbuf[idx];
+	if (c->label_rem == 0) {
+		if (b == 0 || (b & 0xC0u) != 0 || b > 63u) {
+			c->done = 1;
+			return 1;
+		}
+		if (c->total_len > 0) { /* '.' separator between labels */
+			c->cnt[37]++;
+			c->total_len++;
+			c->scanned++;
+		}
+		c->label_rem = (og_u32)b;
+		return 0;
+	}
+	cls = (og_u64)OG_DNS_CHAR_CLASS[b];
+	OG_V2_OPAQUE(cls);
+	if (cls >= OG_V2_DNS_ALPHABET)
+		cls = OG_V2_DNS_ALPHABET - 1; /* verifier bound */
+	c->cnt[cls]++;
+	c->total_len++;
+	c->scanned++;
+	c->label_rem--;
+	return 0;
+}
+
+/* One histogram bucket of the integer Shannon entropy. Returns 1 at end. */
+OG_V2_INLINE int og_v2_dns_ent_step(og_u32 i, struct og_v2_dns_ctx *c)
+{
+	og_u64 idx = (og_u64)i;
+	og_u32 k;
+
+	if (idx >= OG_V2_DNS_ALPHABET)
+		return 1;
+	k = (og_u32)c->cnt[idx];
+	if (k > 64)
+		k = 64; /* verifier bound: cnt sums to scanned <= 64 */
+	c->sum += k * (og_u32)OG_LOG2_X256[k];
+	return 0;
+}
+
+#ifdef __BPF__
+/* bpf_loop helper (BPF_FUNC_loop = 181, same id as bpf_helper_defs.h). */
+static long (*og_v2_bpf_loop)(og_u32, void *, void *, og_u64)
+	__attribute__((unused)) = (void *)181;
+
+static long og_v2_dns_scan_cb(og_u32 i, void *ctx)
+{
+	return (long)og_v2_dns_scan_step(i, (struct og_v2_dns_ctx *)ctx);
+}
+
+static long og_v2_dns_ent_cb(og_u32 i, void *ctx)
+{
+	return (long)og_v2_dns_ent_step(i, (struct og_v2_dns_ctx *)ctx);
+}
+#endif
+
+/* Exact integer entropy finalization shared by both compilers. */
+OG_V2_INLINE void og_v2_dns_finalize(struct og_v2_dns_ctx *c,
+				    og_s32 *out_len, og_s32 *out_ent_x100)
+{
+	og_u32 l = c->scanned;
 	og_u32 q;
 	og_u32 h;
-	og_u32 i;
 
-	if (n == 0)
-		return 0;
-	if (n > 64)
-		n = 64;
-	for (i = 0; i < OG_V2_DNS_ALPHABET; i++) {
-		og_u32 c = (og_u32)cnt[i];
-
-		if (c > 64)
-			c = 64; /* verifier bound: cnt sums to n <= 64 */
-		if (c)
-			sum += c * (og_u32)OG_LOG2_X256[c];
+	if (l > 64)
+		l = 64;
+	if (l == 0) {
+		*out_len = 0;
+		*out_ent_x100 = 0;
+		return;
 	}
-	q = sum / n;
-	if (q >= (og_u32)OG_LOG2_X256[n])
-		return 0;
-	h = (og_u32)OG_LOG2_X256[n] - q;
-	return (og_s32)((h * 100u) >> 8);
+	q = c->sum / l;
+	if (q >= (og_u32)OG_LOG2_X256[l]) {
+		*out_ent_x100 = 0;
+	} else {
+		h = (og_u32)OG_LOG2_X256[l] - q;
+		*out_ent_x100 = (og_s32)((h * 100u) >> 8);
+	}
+	*out_len = (og_s32)(c->total_len > 255u ? 255u : c->total_len);
 }
 
-/* Entropy over a raw QNAME byte string (labels joined by '.'). */
-OG_V2_INLINE og_s32 og_v2_dns_entropy_x100(const og_u8 *qname, og_u32 len)
+/*
+ * Driver: 64 scan steps then 40 entropy steps. In the kernel these run
+ * through bpf_loop (verifier processes each callback once); in
+ * userspace they run as plain bounded loops. Same step functions.
+ */
+OG_V2_INLINE void og_v2_dns_parse_and_entropy(struct og_v2_dns_ctx *c,
+					     og_s32 *out_len,
+					     og_s32 *out_ent_x100)
 {
-	og_u8 cnt[OG_V2_DNS_ALPHABET];
+#ifdef __BPF__
+	og_v2_bpf_loop(OG_V2_DNS_MAX_INSPECT, (void *)og_v2_dns_scan_cb, c, 0);
+	og_v2_bpf_loop(OG_V2_DNS_ALPHABET, (void *)og_v2_dns_ent_cb, c, 0);
+#else
 	og_u32 i;
-	og_u32 n = len > OG_V2_DNS_MAX_INSPECT ? OG_V2_DNS_MAX_INSPECT : len;
 
-	for (i = 0; i < OG_V2_DNS_ALPHABET; i++)
-		cnt[i] = 0;
-	for (i = 0; i < n; i++) {
-		og_u32 b = og_v2_dns_bucket(qname[i]);
-
-		OG_V2_OPAQUE(b);
-		if (b >= OG_V2_DNS_ALPHABET)
-			b = OG_V2_DNS_ALPHABET - 1; /* verifier bound */
-		cnt[b] = (og_u8)((og_u32)cnt[b] + 1u);
+	for (i = 0; i < OG_V2_DNS_MAX_INSPECT; i++) {
+		if (og_v2_dns_scan_step(i, c))
+			break;
 	}
-	return og_v2_entropy_hist(cnt, n);
+	for (i = 0; i < OG_V2_DNS_ALPHABET; i++)
+		(void)og_v2_dns_ent_step(i, c);
+#endif
+	og_v2_dns_finalize(c, out_len, out_ent_x100);
+}
+
+
+/*
+ * TLS extension walk context (~48 bytes). The walk runs via bpf_loop in
+ * the kernel (O(1) verifier cost) and as a plain bounded loop in
+ * userspace, over the SAME step function.
+ */
+struct og_v2_tls_ext_ctx {
+	const og_u8 *p;
+	const og_u8 *end;
+	og_u32 off;
+	og_u32 sni_len;
+	og_u32 done;
+	og_u32 pad;
+};
+
+/* One extension of the ClientHello. Returns 1 when the walk is finished. */
+OG_V2_INLINE int og_v2_tls_ext_step(og_u32 i, struct og_v2_tls_ext_ctx *c)
+{
+	const og_u8 *cur;
+	og_u32 etype;
+	og_u32 elen;
+	og_u32 list_len;
+	og_u32 name_len;
+
+	if (c->done || i >= 16u)
+		return 1;
+	if (c->off >= OG_V2_MAX_PKT_INSPECT)
+		return 1;
+	cur = c->p + c->off;
+	if (cur + 4 > c->end)
+		return 1;
+	etype = ((og_u32)cur[0] << 8) | (og_u32)cur[1];
+	elen = ((og_u32)cur[2] << 8) | (og_u32)cur[3];
+	if (elen > OG_V2_MAX_PKT_INSPECT)
+		return 1;
+	cur += 4;
+	if (cur + elen > c->end)
+		return 1;
+	if (etype == 0x0000u && elen >= 5u) {
+		if (cur + 5 > c->end)
+			return 1;
+		list_len = ((og_u32)cur[0] << 8) | (og_u32)cur[1];
+		if (list_len + 2u > elen)
+			return 1;
+		if (cur[2] != 0x00)
+			return 1;
+		name_len = ((og_u32)cur[3] << 8) | (og_u32)cur[4];
+		c->sni_len = name_len > 255u ? 255u : name_len;
+		c->done = 1;
+		return 1;
+	}
+	c->off += 4u + elen;
+	return 0;
+}
+
+#ifdef __BPF__
+static long og_v2_tls_ext_cb(og_u32 i, void *ctx)
+{
+	return (long)og_v2_tls_ext_step(i, (struct og_v2_tls_ext_ctx *)ctx);
+}
+#endif
+
+OG_V2_INLINE void og_v2_tls_ext_walk(struct og_v2_tls_ext_ctx *c)
+{
+#ifdef __BPF__
+	og_v2_bpf_loop(16, (void *)og_v2_tls_ext_cb, c, 0);
+#else
+	og_u32 i;
+
+	for (i = 0; i < 16; i++) {
+		if (og_v2_tls_ext_step(i, c))
+			break;
+	}
+#endif
 }
 
 /*
@@ -142,16 +353,17 @@ OG_V2_INLINE og_s32 og_v2_dns_entropy_x100(const og_u8 *qname, og_u32 len)
  * p = first byte of the TCP payload, end = packet end.
  * Returns 1 when a ClientHello was parsed (SNI optional), 0 otherwise.
  * Every read is preceded by an explicit p+off+CONST <= end check and
- * the offset is capped; at most 16 extensions are walked.
+ * the offset is capped; the extension walk is delegated to the
+ * bpf_loop step above.
  */
 OG_V2_INLINE int og_v2_parse_tls_ch(const og_u8 *p, const og_u8 *end,
 				   struct og_v2_tls_meta *m)
 {
+	struct og_v2_tls_ext_ctx ec;
 	og_u32 off;
 	og_u32 cs_len;
 	og_u32 comp_len;
 	og_u32 sid_len;
-	og_u32 i;
 
 	m->sni_len = 0;
 	m->cipher_cnt = 0;
@@ -186,63 +398,27 @@ OG_V2_INLINE int og_v2_parse_tls_ch(const og_u8 *p, const og_u8 *end,
 		return 0;
 	if (p + off + 2 > end)
 		return 0;
-	off += 2; /* extensions total length; walk bounded by end */
-	for (i = 0; i < 16; i++) {
-		og_u32 etype;
-		og_u32 elen;
-
-		if (off > OG_V2_MAX_PKT_INSPECT)
-			break;
-		if (p + off + 4 > end)
-			break;
-		etype = ((og_u32)p[off] << 8) | (og_u32)p[off + 1];
-		elen = ((og_u32)p[off + 2] << 8) | (og_u32)p[off + 3];
-		off += 4;
-		if (elen > OG_V2_MAX_PKT_INSPECT)
-			break;
-		if (p + off + elen > end)
-			break;
-		if (etype == 0x0000u && elen >= 5u) {
-			const og_u8 *sp = p + off;
-			og_u32 name_len;
-			og_u32 list_len;
-
-			if (sp + 5 > end)
-				break;
-			list_len = ((og_u32)sp[0] << 8) | (og_u32)sp[1];
-			if (list_len + 2u > elen)
-				break;
-			if (sp[2] != 0x00)
-				break;
-			name_len = ((og_u32)sp[3] << 8) | (og_u32)sp[4];
-			m->sni_len = (og_u16)(name_len > 255u ? 255u :
-					      name_len);
-			break;
-		}
-		off += elen;
-	}
+	off += 2; /* extensions total length; walk is bounded */
+	ec.p = p;
+	ec.end = end;
+	ec.off = off;
+	ec.sni_len = 0;
+	ec.done = 0;
+	ec.pad = 0;
+	og_v2_tls_ext_walk(&ec);
+	m->sni_len = (og_u16)ec.sni_len;
 	return 1;
 }
 
-/*
- * Verifier-safe DNS QNAME parser (UDP or TCP payload, dport 53).
- * Counts printable QNAME length (labels joined by '.', <=255) over a
- * strictly bounded 64-byte inspection window and fills the entropy.
- * Returns 1 when a valid query QNAME was seen.
- */
 OG_V2_INLINE int og_v2_parse_dns_qname(const og_u8 *p, const og_u8 *end,
 				      og_u16 dport, og_u8 proto,
 				      struct og_v2_dns_meta *m)
 {
 	const og_u8 *q;
 	const og_u8 *cur;
-	og_u8 cnt[OG_V2_DNS_ALPHABET];
-	og_u8 buf[OG_V2_DNS_MAX_INSPECT];
-	og_u32 n = 0;
-	og_u32 inspected = 0;
-	og_u32 qlen = 0;
-	og_u32 li = 0;
-	og_u32 rem = 0;
+	struct og_v2_dns_ctx c;
+	og_s32 out_len;
+	og_s32 out_ent;
 	og_u32 i;
 
 	m->qname_len = 0;
@@ -264,59 +440,18 @@ OG_V2_INLINE int og_v2_parse_dns_qname(const og_u8 *p, const og_u8 *end,
 		return 0;
 	if (q[4] == 0 && q[5] == 0) /* qdcount >= 1 */
 		return 0;
-	/*
-	 * Copy at most 64 bytes of the QNAME region into a fixed stack
-	 * buffer with one simple bounded loop; the protocol walk below
-	 * then runs entirely on the stack buffer, which keeps the eBPF
-	 * verifier state space linear.
-	 */
+	og_v2_dns_ctx_init(&c);
 	cur = q + 12;
 	for (i = 0; i < OG_V2_DNS_MAX_INSPECT; i++) {
 		if (cur + 1 > end)
 			break;
-		buf[i] = *cur;
+		c.qbuf[i] = *cur;
 		cur++;
-		n++;
+		c.qlen++;
 	}
-	for (i = 0; i < OG_V2_DNS_ALPHABET; i++)
-		cnt[i] = 0;
-	for (i = 0; i < OG_V2_DNS_MAX_INSPECT; i++) {
-		og_u32 b;
-		og_u8 c;
-
-		if (i >= n)
-			break;
-		if (rem == 0) {
-			og_u32 l = (og_u32)buf[i];
-
-			if (l == 0 || l >= 0xC0u || l > 63u)
-				break;
-			if (li > 0) {
-				/* '.' separator between labels */
-				cnt[37]++;
-				inspected++;
-				if (qlen < 255)
-					qlen++;
-			}
-			if (inspected >= OG_V2_DNS_MAX_INSPECT)
-				break;
-			li++;
-			rem = l;
-			continue;
-		}
-		c = buf[i];
-		rem--;
-		b = og_v2_dns_bucket(c);
-		OG_V2_OPAQUE(b);
-		if (b >= OG_V2_DNS_ALPHABET)
-			b = OG_V2_DNS_ALPHABET - 1; /* verifier bound */
-		cnt[b]++;
-		inspected++;
-		if (qlen < 255)
-			qlen++;
-	}
-	m->qname_len = (og_u16)qlen;
-	m->entropy_x100 = (og_u16)og_v2_entropy_hist(cnt, inspected);
+	og_v2_dns_parse_and_entropy(&c, &out_len, &out_ent);
+	m->qname_len = (og_u16)out_len;
+	m->entropy_x100 = (og_u16)out_ent;
 	return 1;
 }
 

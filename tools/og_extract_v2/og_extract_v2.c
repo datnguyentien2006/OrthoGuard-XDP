@@ -461,6 +461,37 @@ static void ip_text(og_u8 af, const og_u32 ip[4], char *buf, size_t cap)
 	}
 }
 
+/* Raw integer appenders for the CSV row buffer (no printf overhead). */
+static char *put_u64(char *p, unsigned long long v)
+{
+	char tmp[20];
+	int n = 0;
+
+	do {
+		tmp[n++] = (char)('0' + v % 10u);
+		v /= 10u;
+	} while (v);
+	while (n)
+		*p++ = tmp[--n];
+	return p;
+}
+
+static char *put_i64(char *p, long long v)
+{
+	if (v < 0) {
+		*p++ = '-';
+		return put_u64(p, (unsigned long long)(-(v + 1)) + 1ull);
+	}
+	return put_u64(p, (unsigned long long)v);
+}
+
+static char *put_str(char *p, const char *s)
+{
+	while (*s)
+		*p++ = *s++;
+	return p;
+}
+
 static void emit_row(struct extractor *ex, struct flow_entry *fe,
 		     og_u32 stage)
 {
@@ -493,19 +524,44 @@ static void emit_row(struct extractor *ex, struct flow_entry *fe,
 	csv_escape(ex->opt.source_tag, tag, sizeof(tag));
 	if (stage >= 1 && stage <= 4)
 		ex->stats.snapshots[stage]++;
-	fprintf(ex->out,
-		"%s,%lld,%llu,%s,%s,%u,%u,%u,%llu,%llu,%llu,%u,%d",
-		tag, ex->opt.label, (unsigned long long)st->flow_id,
-		src_ip, dst_ip,
-		(unsigned)cp->port, (unsigned)sp->port,
-		(unsigned)k->proto,
-		(unsigned long long)(st->first_ts_ns / 1000ULL),
-		(unsigned long long)(st->last_seen_ns / 1000ULL),
-		(unsigned long long)st->total_pkts, (unsigned)stage,
-		st->total_pkts < OG_V2_MIN_PKTS_EVAL ? 1 : 0);
-	for (i = 0; i < OG_V2_NUM_FEATURES; i++)
-		fprintf(ex->out, ",%d", (int)fv.f[i]);
-	fputc('\n', ex->out);
+	{
+		/* Row worst case ~750 B (tag 127 + 2 IPs + 30 int32
+		 * features); 1024 is safe. One fwrite per snapshot. */
+		char row[1024];
+		char *p = row;
+
+		p = put_str(p, tag);
+		*p++ = ',';
+		p = put_i64(p, ex->opt.label);
+		*p++ = ',';
+		p = put_u64(p, st->flow_id);
+		*p++ = ',';
+		p = put_str(p, src_ip);
+		*p++ = ',';
+		p = put_str(p, dst_ip);
+		*p++ = ',';
+		p = put_u64(p, cp->port);
+		*p++ = ',';
+		p = put_u64(p, sp->port);
+		*p++ = ',';
+		p = put_u64(p, k->proto);
+		*p++ = ',';
+		p = put_u64(p, st->first_ts_ns / 1000ULL);
+		*p++ = ',';
+		p = put_u64(p, st->last_seen_ns / 1000ULL);
+		*p++ = ',';
+		p = put_u64(p, st->total_pkts);
+		*p++ = ',';
+		p = put_u64(p, stage);
+		*p++ = ',';
+		*p++ = st->total_pkts < OG_V2_MIN_PKTS_EVAL ? '1' : '0';
+		for (i = 0; i < OG_V2_NUM_FEATURES; i++) {
+			*p++ = ',';
+			p = put_i64(p, (long long)fv.f[i]);
+		}
+		*p++ = '\n';
+		fwrite(row, 1, (size_t)(p - row), ex->out);
+	}
 }
 
 static void set_stage_bit(struct og_v2_flow_state *st, og_u32 bit)
@@ -1025,6 +1081,13 @@ int main(int argc, char **argv)
 			ex.opt.output, strerror(errno));
 		return 1;
 	}
+	{
+		/* 1 MB stdio buffer: large captures are dominated by
+		 * per-record write syscalls otherwise. */
+		static char out_io_buf[1u << 20];
+
+		setvbuf(ex.out, out_io_buf, _IOFBF, sizeof(out_io_buf));
+	}
 	fprintf(ex.out, "source_tag,label,flow_id,src_ip,dst_ip,src_port,"
 		"dst_port,proto,first_ts_us,snap_ts_us,pkt_idx,eval_stage,"
 		"is_short_flow");
@@ -1039,6 +1102,12 @@ int main(int argc, char **argv)
 		if (ex.out != stdout)
 			fclose(ex.out);
 		return 1;
+	}
+	{
+		/* 1 MB stdio buffer on the input stream as well. */
+		static char in_io_buf[1u << 20];
+
+		setvbuf(cc.f, in_io_buf, _IOFBF, sizeof(in_io_buf));
 	}
 	ex.start_ns = now_ns_monotonic();
 	flow_table_init(&ex.flows, ex.opt.max_flows);

@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 ABI_VERSION = 2
 NUM_FEATURES = 30
-ABI_SHA256 = "c38848a7139ba6252ebd40209ad37abf363708ebbab5d8c08ce015bb34664054"
+ABI_SHA256 = "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c"
 
 FEATURE_NAMES = [
     "win_bytes", "ewma_pkt_len", "win_min_pkt_len", "win_max_pkt_len",
