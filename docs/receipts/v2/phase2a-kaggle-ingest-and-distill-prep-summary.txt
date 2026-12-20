@@ -1,0 +1,36 @@
+OrthoGuard-XDP v2 Phase 2A - zero-GPU Kaggle corpus launch + verified Phase 2B pipeline
+receipt: docs/receipts/v2/phase2a-kaggle-ingest-and-distill-prep.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+Kaggle
+  username: mytham
+  attached raw-PCAP datasets: 9 public + 2 private (modern-cia 728 KB, code 5.8 MB)
+  total attached: 68.02 GB (< 90 GB guard; nothing had to be dropped)
+  CPU ingest kernel: mytham/orthoguard-v2-phase-1-ingest v1 -> RUNNING
+    enable_gpu = false (0 GPU minutes). poll: kaggle kernels status mytham/orthoguard-v2-phase-1-ingest
+  GPU distill kernel: notebooks/kaggle_phase2_distill ready but NOT pushed
+    launch (after reviewing the ingest manifest): kaggle kernels push -p notebooks/kaggle_phase2_distill
+
+TLS f21/f22 median 0 (factual)
+  The ClientHello follows the TCP handshake (pkt >= 4), so the pkt-3 EARLY_PKT3
+  snapshot can never contain it; stage-2 rows dominate, so the median is 0 while
+  p95/max are non-zero (e.g. bulk_exfil stage4: 11/11 rows positive).
+
+Local Phase 2B dry-run (123143 rows; 78272 train / 13971 cal / 30444 test; 23 s)
+  teacher: lightgbm + sklearn_histgb (xgboost absent locally)
+  10 models trained, quantized and exported (tier0.5, tier1 eps0/eps05, 3 experts,
+  int8 MLP, vanilla, advtrain, static GBDT)
+  integer parity Python vs C (og_eval_v2, gcc -O3): 10 models x 10000 rows
+    = 100000 comparisons, 0 mismatches
+  og_model_v2_abi.h: gcc PASS + clang -target bpf PASS
+  balanced diagnostic AUC: tier0.5 0.9819, tier1 0.9926, GBDT-MTD 0.9941,
+    NoMTD 0.9933, TinyMLP-int8 0.9579, vanilla 0.9858, advtrain 0.9864
+  Tier-1 offload 0.971 benign / 0.0825 attack escape (eps 0 and 0.05)
+  EoT [base -> perturbed]: B4 GBDT-MTD 0.9941 -> 0.9888, NoMTD -> 0.9881,
+    vanilla 0.9858 -> 0.8758 (collapse), advtrain stable
+  Limitations: temporal test splits are single-class locally, so LODO/holdout
+  AUCs are undefined; they come from the multi-dataset Colab corpus.
+
+Non-regression: Phase 1 19/19, Phase 2B 8/8, Phase 0 parity 9/9,
+ABI hash PASS, abi_v2.py PASS, cross_layer_audit 10/10 PASS.

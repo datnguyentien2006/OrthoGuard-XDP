@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Phase 2B distillation tests: teacher, 6 students, int parity, kernel.
+
+Run: python3 -B tests/v2/test_phase2_distill.py
+Requires pyarrow/numpy/sklearn/lightgbm (see tools/og_extract_v2 notes).
+"""
+import ast
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+for _p in (str(REPO), str(HERE)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+from control_plane.v2 import schema_v2  # noqa: E402
+from control_plane.v2.distill import evaluator as EV  # noqa: E402
+from control_plane.v2.distill import export as E  # noqa: E402
+from control_plane.v2.distill import students as S  # noqa: E402
+from control_plane.v2.distill import teacher as TT  # noqa: E402
+
+OG_EVAL = REPO / "tools" / "og_eval_v2" / "og_eval_v2"
+
+
+def _data(n=600, seed=0):
+    rng = np.random.RandomState(seed)
+    X = rng.randint(0, 5000, size=(n, 30)).astype(np.int64)
+    z = (X[:, 0] / 5000.0) * 3 - 1.5 + (X[:, 23] / 5000.0) * 2
+    p = 1 / (1 + np.exp(-z))
+    y = (z > 0).astype(np.int64)
+    flip = rng.rand(n) < 0.12
+    y[flip] = 1 - y[flip]
+    return X, y, p
+
+
+def case_teacher(tmp):
+    X, y, _ = _data()
+    t = TT.Teacher().fit(X[:400], y[:400], np.ones(400))
+    assert t.models, "no teacher backend"
+    t.calibrate(X[400:], y[400:])
+    pr = t.predict_proba(X[400:])
+    assert pr.shape == (200,) and pr.min() >= 0 and pr.max() <= 1
+    imp = t.importance_audit()
+    assert imp["top"] and len(imp["top"]) <= 10
+    t2 = TT.Teacher().fit(X[:400], y[:400], np.ones(400))
+    t2.calibrate(X[400:], np.ones(200, dtype=np.int64))  # single-class guard
+    assert t2.cal_a == 1.0 and t2.cal_b == 0.0
+
+
+def case_tier05(tmp):
+    X, y, p = _data()
+    m = S.tier05_model(X[:400], p[:400], X[400:], y[400:])
+    assert len(m.trees) == 4
+    assert all(len(t) <= 15 for t in m.trees)
+    ben_cal = S.predict_many(m, X[400:][y[400:] == 0])
+    # contract: at most floor(n * 0.5%) calibration benign rows above it
+    ben_sorted = np.sort(ben_cal)
+    k = int(len(ben_sorted) * 0.005)
+    assert m.threshold == int(ben_sorted[max(0, len(ben_sorted) - 1 - k)]), \
+        m.threshold
+    assert float(np.mean(ben_cal > m.threshold)) <= 0.005
+    s = S.predict_many(m, X[400:])
+    assert np.isfinite(s).all()
+
+
+def case_tier1_multileaf(tmp):
+    X, y, p = _data(1200)
+    m = S.tier1_model(X, p, y, eps_frac=0.05)
+    v = m.views
+    assert v["n_clear_benign_leaves"] >= 4, v
+    assert 0.0 <= v["offload_benign"] <= 1.0
+    assert 0.0 <= v["attack_escape"] <= 1.0
+    assert v["tau_benign"] <= 0.25
+    m0 = S.tier1_model(X, p, y, eps_frac=0.0)
+    assert set(m0.views["leaf_class"].values()) <= {
+        "CLEAR_BENIGN", "CLEAR_ATTACK", "ESCALATE"}
+
+
+def case_candidate_a(tmp):
+    X, y, p = _data()
+    experts, w = S.candidate_a(X[:400], p[:400])
+    assert len(experts) == 3 and w == [30, 10, 10]
+    assert all(len(e.trees) == 4 for e in experts)
+    assert all(len(t) <= 31 for e in experts for t in e.trees)
+    flat = sorted(sum((S.VIEWS[k] for k in S.VIEWS), []))
+    assert flat == list(range(30)), "views must partition f0..f29 disjointly"
+    sc = S.combine_experts(experts, w, X[400:])
+    sc_eq = S.combine_experts(experts, [1, 1, 1], X[400:])
+    assert not np.array_equal(sc, sc_eq)
+
+
+def case_mlp_int8(tmp):
+    X, y, p = _data()
+    mlp = S.TinyMLP().fit(X[:400], S.logit(p[:400]))
+    q = mlp.quantize()
+    s = q.predict_int_many(X[400:])
+    assert s.shape == (200,)
+    for ly in q.layers:
+        assert all(-127 <= w <= 127 for row in ly["weights"] for w in row)
+
+
+def case_parity_c(tmp):
+    if not OG_EVAL.exists():
+        raise RuntimeError("build tools/og_eval_v2 first (make -C tools/og_eval_v2)")
+    X, y, p = _data(300)
+    m = S.vanilla_model(X[:200], p[:200])
+    d = {"X": X, "stage": np.ones(300, dtype=np.int64)}
+    csv = Path(tmp) / "rows.csv"
+    EV.write_eval_csv(str(csv), d, 300)
+    bp = Path(tmp) / "vanilla.bin"
+    E.write_bin(bp, m)
+    with open(csv, "rb") as fh:
+        res = subprocess.run([str(OG_EVAL), str(bp)], stdin=fh,
+                             capture_output=True, text=True, timeout=120)
+    c_scores = [int(ln.split(",")[2]) for ln in res.stdout.splitlines()]
+    py_scores = [int(m.predict_int(X[i])) for i in range(300)]
+    assert c_scores == py_scores, "C/Python integer mismatch"
+
+
+def case_eot(tmp):
+    X, y, _ = _data()
+    Xp = EV.eot_perturb(X, y, 4, seed=1)
+    assert Xp.shape == X.shape and (Xp >= 0).all()
+    assert np.array_equal(Xp[y == 0], X[y == 0])
+    assert not np.array_equal(Xp[y == 1], X[y == 1])
+
+
+def case_kernel_metadata(tmp):
+    d = REPO / "notebooks" / "kaggle_phase2_distill"
+    meta = json.loads((d / "kernel-metadata.json").read_text(encoding="utf-8"))
+    assert meta["is_private"] is True
+    assert meta["enable_gpu"] is True
+    assert meta["enable_internet"] is False
+    assert meta["kernel_sources"] == ["mytham/orthoguard-v2-phase-1-ingest"]
+    assert meta["dataset_sources"] == ["mytham/orthoguard-v2-code"]
+    ast.parse((d / meta["code_file"]).read_text(encoding="utf-8"))
+
+
+CASES = {
+    "teacher": case_teacher,
+    "tier05": case_tier05,
+    "tier1_multileaf": case_tier1_multileaf,
+    "candidate_a": case_candidate_a,
+    "mlp_int8": case_mlp_int8,
+    "parity_c": case_parity_c,
+    "eot": case_eot,
+    "kernel_metadata": case_kernel_metadata,
+}
+
+
+def main():
+    passed, failed = [], []
+    for name, fn in CASES.items():
+        with tempfile.TemporaryDirectory(prefix="og_p2_%s_" % name) as tmp:
+            try:
+                fn(tmp)
+                print("CASE %-16s PASS" % name)
+                passed.append(name)
+            except Exception as exc:  # noqa: BLE001 - report and continue
+                print("CASE %-16s FAIL  %s: %s"
+                      % (name, type(exc).__name__, exc))
+                failed.append(name)
+    print("SUMMARY: %d passed, %d failed" % (len(passed), len(failed)))
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

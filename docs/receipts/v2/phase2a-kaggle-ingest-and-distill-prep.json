@@ -1,0 +1,192 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next",
+    "base_commit": "919b99b",
+    "name": "phase2a-kaggle-ingest-and-distill-prep",
+    "scope": "Zero-GPU private Kaggle corpus ingest launch + fully locally-verified Phase 2B Teacher-Student distillation and C-parity pipeline",
+    "status": "success_ingest_running"
+  },
+  "kaggle": {
+    "username": "mytham",
+    "input_mount_budget_gb": 107,
+    "attached_dataset_sizes_gb": {
+      "berty2/ctu-13-dataset": 2.53,
+      "exitium505/dos-goldeneye-and-hulk-pcaps": 0.13,
+      "daumel/dns-tunneling-dataset": 15.92,
+      "olaidegabriel/attack-scenario-dataset-in-pcap-format": 0.08,
+      "sonalimishra3/bot-iot-pcap": 5.2,
+      "ymirsky/network-attack-dataset-kitsune": 19.43,
+      "yashwanthkumbam/apaddos-dataset": 0.14,
+      "daniaherzalla/tii-ssrc-23": 3.33,
+      "sonalimishra3/iot-2023-dataset-full": 21.25,
+      "mytham/orthoguard-v2-modern-cia": 0.001,
+      "mytham/orthoguard-v2-code": 0.006
+    },
+    "attached_total_gb": 68.02,
+    "under_90gb_guard": true,
+    "selection": "all 9 verified public raw-PCAP datasets fit under 90 GB, so none had to be dropped",
+    "private_modern_cia_dataset": {
+      "slug": "mytham/orthoguard-v2-modern-cia",
+      "private": true,
+      "files": 42,
+      "size_kb": 728,
+      "flows": 5770,
+      "shards": 40,
+      "split_role_encoding": "capture_file contains train_pool or heldout_eval; stress rows are quarantined from training",
+      "teardown": {"clean": true, "leftover_namespaces": [], "leftover_processes": []}
+    },
+    "code_bundle_dataset": {
+      "slug": "mytham/orthoguard-v2-code",
+      "private": true,
+      "size_mb": 5.77
+    },
+    "cpu_ingest_kernel": {
+      "slug": "mytham/orthoguard-v2-phase-1-ingest",
+      "url": "https://www.kaggle.com/code/mytham/orthoguard-v2-phase-1-ingest",
+      "version_pushed": 1,
+      "enable_gpu": false,
+      "gpu_minutes_spent": 0,
+      "status_at_receipt": "RUNNING",
+      "poll_command": "kaggle kernels status mytham/orthoguard-v2-phase-1-ingest",
+      "local_dry_run": {"captures": 4, "datasets": 3, "flows": 2564,
+                        "lodo_folds": 2, "runtime_min": 0.04,
+                        "manifest_built": true}
+    },
+    "gpu_distill_kernel": {
+      "dir": "notebooks/kaggle_phase2_distill",
+      "slug": "mytham/orthoguard-v2-phase2-distill-gpu",
+      "is_private": true,
+      "enable_gpu": true,
+      "enable_internet": false,
+      "pushed": false,
+      "launch_command": "kaggle kernels push -p notebooks/kaggle_phase2_distill",
+      "note": "intentionally NOT pushed: launch only after reviewing the finished Phase 2A ingest manifest"
+    }
+  },
+  "tls_f21_f22_median_zero_explanation": {
+    "fact": "f21/f22 latch a parsed TLS ClientHello per flow; the ClientHello arrives after the TCP 3-way handshake (packet >= 4), so the pkt-3 EARLY_PKT3 snapshot can never contain it",
+    "evidence": "per-stage rows of TLS scenarios: bulk_tls_exfil stage2 38 rows -> 0 positive, stage4 11 rows -> 11 positive; rapid_reset stage2 18 -> 0, stage4 30 -> 30; chunked_upload stage3 46 -> 0, stage4 3 -> 3",
+    "median_effect": "stage-2 rows dominate every scenario, so the median across all snapshots is 0 while p95/max (TLS flows at stages 3/4) are non-zero",
+    "abi_unchanged": true
+  },
+  "adapters": {
+    "kitsune_adapter": "per-attack folder map + per-packet labels CSV with causal onset (snap_ts_us >= onset -> attack, benign prefix kept benign)",
+    "path_pattern_adapter": "declarative regex rules from catalog adapter_config; unmatched paths raise loudly",
+    "automated_catalog_entries": 22,
+    "unmapped_adapters": 0,
+    "downgraded_unlabeled": [],
+    "kaggle_layouts": {
+      "daniaherzalla/tii-ssrc-23": "pcap/benign/<app> vs pcap/malicious/<attack> (folder)",
+      "ymirsky/network-attack-dataset-kitsune": "<Attack>/<Attack>_pcap.pcapng + <Attack>_labels.csv",
+      "sonalimishra3/bot-iot-pcap": "BOT-IOT-PCAP-FINAL/<category>/<sub>/*.pcap (folder)",
+      "daumel/dns-tunneling-dataset": "01_original_pcap_files/{benign,malicious}/** (folder)",
+      "olaidegabriel/attack-scenario-dataset-in-pcap-format": "flat <scenario>.pcap (filename)",
+      "yashwanthkumbam/apaddos-dataset": "final-pcap/{ACK,PUSH-ACK}.pcap (filename)",
+      "berty2/ctu-13-dataset": "CTU-13-Dataset/<n>/*.pcap + *.binetflow",
+      "exitium505/dos-goldeneye-and-hulk-pcaps": "DoS-{GoldenEye,Hulk}_{attack,benign}.pcap",
+      "sonalimishra3/iot-2023-dataset-full": "CTU-*/**.pcap + bro/conn.log.labeled"
+    }
+  },
+  "zeek_adapter_1d_optimization": {
+    "build_s_median": {"old": 1.128, "new": 0.576},
+    "speedup": 1.96,
+    "peak_mb": {"old": 20.3, "new": 8.2},
+    "ram_reduction": 2.46,
+    "lookup_us": {"old": 0.17, "new": 0.27},
+    "note": "numbers from the Phase 1D receipt; adapter unchanged since"
+  },
+  "local_dryrun_phase2b": {
+    "command": "python3 control_plane/v2/distill/evaluator.py --shards <ctu13_local> --shards <og_modern_cia> --row-cap 150000 --parity-rows 10000",
+    "rows_total": 123143,
+    "train_rows": 78272,
+    "cal_rows": 13971,
+    "test_rows": 30444,
+    "wall_s": 23,
+    "teacher": {"backends": ["lightgbm", "sklearn_histgb"],
+                "xgboost": "not installed locally (CPU fallback used)",
+                "platt": [1.0, 0.0],
+                "importance_warnings_over_45pct": [],
+                "top3": [["f26", 0.179], ["f24", 0.14], ["f9", 0.081]]},
+    "models_trained_exported": ["tier0_5", "tier1_eps0", "tier1_eps05",
+                                 "expert_0", "expert_1", "expert_2",
+                                 "tiny_mlp_int8", "vanilla", "advtrain",
+                                 "static_gbdt"],
+    "integer_parity_python_vs_c": {
+      "tool": "tools/og_eval_v2/og_eval_v2 (gcc -O3, zero deps)",
+      "models": 10,
+      "rows_per_model": 10000,
+      "total_comparisons": 100000,
+      "mismatches": 0
+    },
+    "model_abi_header": {
+      "path": "common/og_model_v2_abi.h",
+      "gcc_compile": "PASS (og_eval_v2.c -O3 -std=c11 -Werror)",
+      "clang_bpf_dual_compile": "PASS (tests/v2/model_abi_compile_check.bpf.c)"
+    },
+    "balanced_diagnostic_cal_golden_benign_vs_test_attack": {
+      "note": "temporal test splits of the local captures are single-class (all attack), so the diagnostic pairs cal/golden benign against test attack",
+      "tier0_5": {"roc_auc": 0.98188, "pr_auc": 0.999069},
+      "tier1_eps05": {"roc_auc": 0.992556, "pr_auc": 0.999878},
+      "og_v2_gbdt_mtd": {"roc_auc": 0.994111, "pr_auc": 0.999906},
+      "og_v2_nomtd": {"roc_auc": 0.993317},
+      "tiny_mlp_int8": {"roc_auc": 0.957884},
+      "vanilla": {"roc_auc": 0.985755},
+      "advtrain": {"roc_auc": 0.986449},
+      "static_gbdt": {"roc_auc": 0.994153}
+    },
+    "tier1_offload_escape": {
+      "eps_0.0": {"offload_benign": 0.971, "attack_escape": 0.0825, "clear_benign_leaves": 4},
+      "eps_0.05": {"offload_benign": 0.971, "attack_escape": 0.0825, "clear_benign_leaves": 4}
+    },
+    "eot_problem_space_stress": {
+      "B2": {"og_v2_gbdt_mtd": [0.994111, 0.982375],
+             "og_v2_nomtd": [0.993317, 0.984271],
+             "vanilla": [0.985755, 0.985755],
+             "advtrain": [0.986449, 0.986459],
+             "tiny_mlp_int8": [0.957884, 0.957882]},
+      "B4": {"og_v2_gbdt_mtd": [0.994111, 0.988771],
+             "og_v2_nomtd": [0.993317, 0.988064],
+             "vanilla": [0.985755, 0.875761],
+             "advtrain": [0.986449, 0.986712],
+             "tiny_mlp_int8": [0.957884, 0.957889]},
+      "format": "[roc_auc_base, roc_auc_perturbed]",
+      "honest_reading": "at B4 the MTD candidate keeps the highest perturbed AUC while vanilla collapses (-0.11); at B2 NoMTD is marginally more robust than MTD"
+    },
+    "estimated_ebpf_ops": {"expert_gbdt_mtd": 128, "tier0_5_gbdt": 128,
+                            "tiny_mlp_int8": 616},
+    "pillars_2_5_6_limitations": [
+      "public LODO has no fold locally: after the grouping fix there is one public dataset (ctu13_local)",
+      "modern holdout slices are in single-class temporal splits, so AUC is undefined; alert rates are recorded",
+      "keepalive survival is None locally (no keepalive rows in the test split)",
+      "these pillars are populated by the multi-dataset Colab corpus"
+    ]
+  },
+  "non_regression": {
+    "phase1_tests": "19/19 cases passed",
+    "phase2_distill_tests": "8/8 cases passed",
+    "phase0_parity": "9/9 cases passed",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "og_modern_cia dataset uploaded privately (42 files)",
+      "code bundle dataset uploaded privately",
+      "CPU ingest kernel pushed (v1) and RUNNING with 0 GPU minutes",
+      "local dry run: 10 models exported, 100000 Python-vs-C integer comparisons with 0 mismatches",
+      "og_model_v2_abi.h compiles with gcc and clang -target bpf",
+      "19/19 + 8/8 + 9/9 test suites and 10/10 audit"
+    ],
+    "unverified_or_mock": [
+      "the CPU ingest kernel has not finished yet (RUNNING at receipt time)",
+      "the GPU distill kernel has not been pushed or run",
+      "xgboost was not installed locally (LightGBM + sklearn fallback used)",
+      "LODO/holdout/short-long/EoT pillars are only partially populated locally (single-class temporal splits)"
+    ],
+    "not_done_or_blocked": [
+      "Phase 2B GPU T4 run: waiting for the operator to review the finished ingest manifest"
+    ]
+  }
+}

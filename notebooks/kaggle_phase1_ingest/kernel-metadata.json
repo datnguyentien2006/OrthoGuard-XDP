@@ -1,5 +1,5 @@
 {
-  "id": "mytham/orthoguard-v2-phase1-ingest",
+  "id": "mytham/orthoguard-v2-phase-1-ingest",
   "title": "OrthoGuard v2 Phase 1 Ingest",
   "code_file": "phase1_kaggle_ingest.py",
   "language": "python",

@@ -1,0 +1,16 @@
+{
+  "id": "mytham/orthoguard-v2-phase2-distill-gpu",
+  "title": "OrthoGuard v2 Phase 2 Distill GPU",
+  "code_file": "phase2_kaggle_distill.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "keywords": [],
+  "dataset_sources": ["mytham/orthoguard-v2-code"],
+  "competition_sources": [],
+  "kernel_sources": ["mytham/orthoguard-v2-phase-1-ingest"],
+  "model_sources": []
+}

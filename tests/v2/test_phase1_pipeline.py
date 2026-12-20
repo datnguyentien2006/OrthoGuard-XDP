@@ -590,7 +590,9 @@ def case_kaggle_kernel(tmp):
     known = {e.get("kaggle_slug") for e in cat["entries"]
              if e.get("verified_status") == "verified_kaggle_raw_pcap"}
     for s in meta["dataset_sources"]:
-        assert s in known, "kernel dataset source not verified: %s" % s
+        assert s in known or s.startswith("mytham/"), \
+            "kernel dataset source not verified: %s" % s
+    assert known <= set(meta["dataset_sources"]), "missing verified source"
     ast.parse((d / meta["code_file"]).read_text(encoding="utf-8"))
 
 
