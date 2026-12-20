@@ -419,6 +419,8 @@ def case_catalog(tmp):
     for e in cat["entries"]:
         assert e["verified_status"] in allowed, e
         assert e["dataset_id"] and e["adapter"], e
+        if e["verified_status"].startswith("verified"):
+            assert e.get("adapter_config"), "unmapped adapter: %s" % e["name"]
         if e["verified_status"] == "verified_direct":
             assert e.get("url") or e.get("kaggle_slug"), e
         if e.get("kaggle_slug"):
@@ -495,6 +497,103 @@ def case_capture_factory(tmp):
     assert {"modern_" + s for s in ids} == set(A.MODERN_SCENARIOS)
 
 
+def case_kitsune(tmp):
+    need_extractor()
+    from control_plane.v2.adapters import kitsune_adapter
+
+    base = 1700000000
+    pkts = [(base * 10**9 + i * 10**9,
+             tcp_frame("10.4.0.1", "10.4.0.2", 3333, 80))
+            for i in range(6)]
+    d = Path(tmp) / "Mirai Botnet"
+    d.mkdir()
+    p = d / "Mirai_pcap.pcap"
+    T.write_pcap(str(p), T.LINKTYPE_ETH, pkts)
+    labels = d / "Mirai_labels.csv"
+    labels.write_text("ts,label\n%d,0\n%d,0\n%d,1\n"
+                      % (base + 1, base + 2, base + 3), encoding="utf-8")
+    st = kitsune_adapter.build(str(p), "kitsune_ds", str(Path(tmp) / "s"),
+                               labels_csv=str(labels), extractor=EXTRACTOR)
+    rows = read_shard_rows(Path(tmp) / "s")
+    check_common(rows)
+    assert st["attack_onset_us"] == (base + 3) * 10**6, st["attack_onset_us"]
+    assert st["packet_labels"]["attack_rows"] == 1
+    pre = [r for r in rows if r["snap_ts_us"] < st["attack_onset_us"]]
+    post = [r for r in rows if r["snap_ts_us"] >= st["attack_onset_us"]]
+    assert pre and post, (len(pre), len(post))
+    assert {r["y_family"] for r in pre} == {schema_v2.BENIGN}
+    assert {r["y_family"] for r in post} == {schema_v2.CONFIDENTIALITY_EXFIL_C2}
+    try:
+        kitsune_adapter.map_kitsune("Not A Real Attack")
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("unknown Kitsune folder accepted")
+
+
+def case_path_pattern(tmp):
+    need_extractor()
+    from control_plane.v2.adapters import path_pattern_adapter
+
+    rules = [{"pattern": "benign", "y_bin": 0, "y_family": 0,
+              "y_subtype": "unit_benign"},
+             {"pattern": "\\.pcap$", "y_bin": 1, "y_family": 2,
+              "y_subtype": "unit_tunnel"}]
+    assert path_pattern_adapter.label_for("x/benign/a.pcap", rules) == (
+        0, 0, "unit_benign")
+    assert path_pattern_adapter.label_for("x/malicious/a.pcap", rules) == (
+        1, 2, "unit_tunnel")
+    try:
+        path_pattern_adapter.label_for("x/readme.txt", rules)
+    except KeyError:
+        pass
+    else:
+        raise AssertionError("unmatched path was labeled silently")
+    root = Path(tmp) / "tree"
+    (root / "benign").mkdir(parents=True)
+    p = root / "benign" / "b.pcap"
+    T.write_pcap(str(p), T.LINKTYPE_ETH,
+                 [(1000000, tcp_frame("10.5.0.1", "10.5.0.2", 1234, 80))])
+    res = path_pattern_adapter.build_tree(str(root), "pp_ds",
+                                          str(Path(tmp) / "s"), rules,
+                                          extractor=EXTRACTOR)
+    assert len(res) == 1 and res[0]["flows"] == 1, res
+    assert res[0]["path_label"]["y_subtype"] == "unit_benign"
+
+
+def case_scenario_matrix(tmp):
+    from control_plane.v2 import scenario_matrix_380 as M
+
+    rows = M.build_matrix(M.load_catalog())
+    v = M.validate(rows)
+    assert v["ok"], v
+    assert v["total_scenarios"] >= 360, v["total_scenarios"]
+    assert v["id_collisions"] == 0
+    assert v["train_seed_overlap_with_holdout"] == 0
+    assert v["stress_holdout"] >= 315, v["stress_holdout"]
+    assert v["families_covered"] == [0, 1, 2, 3]
+    parts = {r["partition"] for r in rows}
+    assert parts == {"modern_train_pool",
+                     "stress_holdout_offline_and_live"}, parts
+
+
+def case_kaggle_kernel(tmp):
+    d = REPO / "notebooks" / "kaggle_phase1_ingest"
+    meta = json.loads((d / "kernel-metadata.json").read_text(encoding="utf-8"))
+    assert meta["is_private"] is True
+    assert meta["enable_gpu"] is False
+    assert meta["enable_internet"] is True
+    assert meta["kernel_type"] == "script"
+    assert (d / meta["code_file"]).is_file()
+    cat = json.loads((REPO / "control_plane/v2/catalog_v2.json").read_text(
+        encoding="utf-8"))
+    known = {e.get("kaggle_slug") for e in cat["entries"]
+             if e.get("verified_status") == "verified_kaggle_raw_pcap"}
+    for s in meta["dataset_sources"]:
+        assert s in known, "kernel dataset source not verified: %s" % s
+    ast.parse((d / meta["code_file"]).read_text(encoding="utf-8"))
+
+
 def case_notebook(tmp):
     p = REPO / "notebooks" / "phase1_dataset_factory_colab.ipynb"
     nb = json.loads(p.read_text(encoding="utf-8"))
@@ -526,6 +625,10 @@ CASES = {
     "catalog": case_catalog,
     "cohort_quarantine": case_cohort_quarantine,
     "capture_factory": case_capture_factory,
+    "kitsune": case_kitsune,
+    "path_pattern": case_path_pattern,
+    "scenario_matrix": case_scenario_matrix,
+    "kaggle_kernel": case_kaggle_kernel,
     "abi_tamper": case_abi_tamper,
     "writer_memory": case_writer_memory,
     "notebook": case_notebook,

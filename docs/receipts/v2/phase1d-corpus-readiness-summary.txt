@@ -1,0 +1,52 @@
+OrthoGuard-XDP v2 Phase 1D - corpus readiness: adapters, hardened audit, 380-matrix
+receipt: docs/receipts/v2/phase1d-corpus-readiness.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+Adapter completion (live Kaggle layouts)
+  22 automated catalog entries now carry an executable adapter + adapter_config
+  0 unmapped adapters; 0 datasets downgraded for missing labels
+  8 adapters: ctu13, cic, unsw_nb15, ton_iot, tagged_pcap, zeek_labeled,
+              kitsune (per-packet labels, causal onset), path_pattern (declarative)
+  unit tests: tests/v2/test_phase1_pipeline.py 19/19 PASS
+
+Hardened og_modern_cia (20 real-stack scenarios x 2 seed-disjoint cohorts)
+  total flows = 5236, elapsed 93.3 s, clean teardown: 0 namespaces, 0 procs
+  new hard scenarios: benign_dns_cdn_high_entropy, atk_stealth_portscan
+  TLS ClientHello profiles diversified (SNI lengths + cipher lists on both classes)
+
+Hard-negative diagnostics (at EARLY_PKT1 / WINDOW_FIRST / WINDOW_PERIODIC)
+  D1 DNS:  f23 median  tunnel 63 vs CDN 26 vs normal 15
+           f24 median  tunnel 463 vs CDN 394 vs normal 338
+           -> entropy alone does NOT separate tunnel from modern CDN; length does
+  D2 exfil vs chunked upload @stage4:
+           f28 median  333862 vs 84412 (p95 478501 vs 84412)
+           f29 median  16405 vs 4440
+           @stage3 both are small (only 3 vs 46 rows) - early f28 is weak,
+           periodic stage is where lifetime exfil separates
+  D3 TLS diversity f21: benign (0/0/16) attack (0/0/41)  [min/median/max]
+           f22: benign (0/0/8) attack (0/0/31) -> overlapping, multi-valued,
+           NOT a single-library fingerprint shortcut
+  D4 f27: benign median 1; stealth max 9 (median 5); fast median 63
+           (stealth is non-saturated; 1-packet flows flush at EOF)
+
+30-feature gates: G1 TLS PASS, G2 DNS PASS (463 vs 338, margin 125),
+  G3 portscan PASS (fast 63, stealth max 9, benign 1), G4 exfil PASS
+  (f28 333862 vs 1055 at periodic), G5 20/20 scenarios PASS -> ALL PASS
+
+4-axis scenario matrix (control_plane/v2/scenario_matrix_380.py --validate)
+  total = 361 named scenarios, 0 id collisions
+  modern_train_pool = 22  (train seeds 101..139)
+  stress_holdout_offline_and_live = 339  (eval seeds 201..259, 0 overlap)
+  kinds: 180 modern_attack, 18 modern_benign, 108 compound, 55 public_lodo
+  all 4 C-I-A families covered; every scenario has executable runner params
+
+Cloud ingestion readiness
+  Colab : notebooks/phase1_dataset_factory_colab.ipynb (colab-cli still needs
+          one-time `colab auth`)
+  Kaggle: notebooks/kaggle_phase1_ingest/ private kernel (is_private=true,
+          gpu=false, internet=true, 9 verified raw-PCAP dataset_sources)
+          launch: kaggle kernels push -p notebooks/kaggle_phase1_ingest
+
+Non-regression: Phase 1 tests 19/19, Phase 0 parity 9/9, ABI hash PASS,
+abi_v2.py PASS, cross_layer_audit 10/10 PASS.

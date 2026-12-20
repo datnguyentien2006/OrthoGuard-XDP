@@ -324,15 +324,30 @@ def dns_query(qname):
 
 
 def random_sni():
-    return r.choice(["a.example.test", "b.example.test", "cdn.example.test",
-                     "api.example.test"])
+    return r.choice(["a.test", "api.example.test", "cdn.example.test",
+                     "very-long-subdomain-name.api.example.test",
+                     "x1.example.test", "images.static.example.test"])
+
+
+CIPHER_PROFILES = [
+    None,  # library default
+    "ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384",
+    "ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:"
+    "ECDHE-RSA-CHACHA20-POLY1305:AES128-GCM-SHA256",
+    "AES256-GCM-SHA384:AES128-GCM-SHA256",
+]
+
+
+def random_ciphers():
+    return r.choice(CIPHER_PROFILES)
 
 
 # --- Group 1: hard-negative modern benign -------------------------------
 
 def sc_benign_http2_tls():
     for _ in range(30):
-        s = tls(sni=random_sni(), alpn=("h2", "http/1.1"))
+        s = tls(sni=random_sni(), ciphers=random_ciphers(),
+                alpn=("h2", "http/1.1"))
         if H2 and s.selected_alpn_protocol() == "h2":
             c = h2_conn(s)
             for k in range(r.randint(1, 4)):
@@ -354,8 +369,11 @@ def sc_benign_keepalive_burst():
 
 
 def sc_benign_chunked_upload():
-    for _ in range(40):
+    for i in range(40):
         s = socket.create_connection((IP, PORT), timeout=10)
+        if i % 2 == 0:  # half over TLS with varied ClientHello profiles
+            s.close()
+            s = tls(sni=random_sni(), ciphers=random_ciphers())
         size = r.randint(10000, 200000)
         chunk = bytes(r.randrange(256) for _ in range(4096))
         s.sendall(b"POST /upload HTTP/1.1\r\nHost: example.test\r\n"
@@ -375,6 +393,15 @@ def sc_benign_chunked_upload():
 def sc_benign_dns_normal():
     names = ["www.github.com", "cdn.cloudflare.net", "api.stripe.com",
              "mail.google.com", "docs.python.org"]
+    for _ in range(800):
+        dns_query(r.choice(names))
+
+
+def sc_benign_dns_cdn_high_entropy():
+    """Hard negative: real cloud/CDN names are long AND high entropy."""
+    names = ["d3k8f9a2b7c1e4.cloudfront.net", "e29481.dscx.akamaiedge.net",
+             "prod-us-east-1-a9f2.s3.amazonaws.com", "a1b2-c3d4.edgekey.net",
+             "x7f2k9q1.cdn.cloudflare.net", "shop16.prod.akamai.net"]
     for _ in range(800):
         dns_query(r.choice(names))
 
@@ -444,7 +471,7 @@ def sc_atk_http2_rapid_reset():
     for _ in range(10):
         if not H2:
             return
-        s = tls(sni=random_sni(), alpn=("h2",))
+        s = tls(sni=random_sni(), ciphers=random_ciphers(), alpn=("h2",))
         c = h2_conn(s)
         sid = 1
         for _ in range(r.randint(40, 120)):
@@ -486,7 +513,7 @@ CLIENT_PY += r'''
 def sc_atk_bulk_tls_exfil():
     for _ in range(30):
         sni = random_sni() if r.random() < 0.5 else "example.test"
-        s = tls(sni=sni)
+        s = tls(sni=sni, ciphers=random_ciphers())
         size = r.randint(50000, 500000)
         unit = bytes(r.randrange(256) for _ in range(8192))
         body = (unit * (size // 8192 + 1))[:size]
@@ -502,8 +529,7 @@ def sc_atk_dns_tunnel_exfil():
 
 def sc_atk_https_c2_beacon():
     for _ in range(20):
-        s = tls(sni=random_sni(),
-                ciphers="ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384")
+        s = tls(sni=random_sni(), ciphers=random_ciphers())
         http(s, method="POST", path="/c2",
              body=b"checkin:%d" % r.randrange(10000))
         s.close()
@@ -538,6 +564,18 @@ def sc_atk_fast_portscan():
             s.connect_ex((IP, r.randrange(1, 65000)))
         finally:
             s.close()
+
+
+def sc_atk_stealth_portscan():
+    """Low-rate scan: ~10-20 distinct ports per second (unscaled pacing)."""
+    for _ in range(9):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(0.1)
+        try:
+            s.connect_ex((IP, r.randrange(1, 65000)))
+        finally:
+            s.close()
+        time.sleep(r.uniform(0.03, 0.05))
 
 
 def sc_atk_cred_stuffing_api():
@@ -578,6 +616,7 @@ SCEN = {
     "benign_keepalive_burst": sc_benign_keepalive_burst,
     "benign_chunked_upload": sc_benign_chunked_upload,
     "benign_dns_normal": sc_benign_dns_normal,
+    "benign_dns_cdn_high_entropy": sc_benign_dns_cdn_high_entropy,
     "benign_lossy_mobile": sc_benign_lossy_mobile,
     "atk_slowloris": sc_atk_slowloris,
     "atk_rudy": sc_atk_rudy,
@@ -589,6 +628,7 @@ SCEN = {
     "atk_https_c2_beacon": sc_atk_https_c2_beacon,
     "atk_reverse_shell_dump": sc_atk_reverse_shell_dump,
     "atk_fast_portscan": sc_atk_fast_portscan,
+    "atk_stealth_portscan": sc_atk_stealth_portscan,
     "atk_cred_stuffing_api": sc_atk_cred_stuffing_api,
     "atk_http_sqli_abuse": sc_atk_http_sqli_abuse,
     "atk_keepalive_mimicry": sc_atk_keepalive_mimicry,
@@ -600,8 +640,9 @@ SCEN[SC]()
 SCENARIOS = [
     ("benign_http2_tls", 0, 0, "h2_or_tls", 443),
     ("benign_keepalive_burst", 0, 0, "http", 8080),
-    ("benign_chunked_upload", 0, 0, "http", 8080),
+    ("benign_chunked_upload", 0, 0, "tls_http", 443),
     ("benign_dns_normal", 0, 0, "dns", 53),
+    ("benign_dns_cdn_high_entropy", 0, 0, "dns", 53),
     ("benign_lossy_mobile", 0, 0, "http", 8080),
     ("atk_slowloris", 1, 1, "http", 8080),
     ("atk_rudy", 1, 1, "http", 8080),
@@ -613,6 +654,7 @@ SCENARIOS = [
     ("atk_https_c2_beacon", 1, 2, "tls_http", 443),
     ("atk_reverse_shell_dump", 1, 2, "tcp", 9000),
     ("atk_fast_portscan", 1, 3, "http", 8080),
+    ("atk_stealth_portscan", 1, 3, "http", 8080),
     ("atk_cred_stuffing_api", 1, 3, "http", 8080),
     ("atk_http_sqli_abuse", 1, 3, "http", 8080),
     ("atk_keepalive_mimicry", 1, 3, "http", 8080),

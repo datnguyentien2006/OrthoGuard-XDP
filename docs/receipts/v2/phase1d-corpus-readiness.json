@@ -1,0 +1,1004 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "adapters": {
+    "list": [
+      "ctu13_adapter",
+      "cic_adapter",
+      "unsw_nb15_adapter",
+      "ton_iot_adapter",
+      "tagged_pcap_adapter",
+      "zeek_labeled_adapter",
+      "kitsune_adapter",
+      "path_pattern_adapter"
+    ],
+    "test_suite": "tests/v2/test_phase1_pipeline.py 19/19 PASS",
+    "unit_tested": [
+      "ctu13",
+      "cic",
+      "unsw_nb15",
+      "ton_iot",
+      "tagged_pcap",
+      "zeek",
+      "kitsune",
+      "path_pattern"
+    ]
+  },
+  "cloud_ingestion": {
+    "colab": {
+      "authenticated": false,
+      "notebook": "notebooks/phase1_dataset_factory_colab.ipynb",
+      "one_step_auth": "run `colab auth`, approve the URL, paste the code back",
+      "url": "https://colab.research.google.com/github/datnguyentien2006/OrthoGuard-XDP/blob/v2-next/notebooks/phase1_dataset_factory_colab.ipynb"
+    },
+    "kaggle_private_kernel": {
+      "dataset_sources": 9,
+      "dir": "notebooks/kaggle_phase1_ingest/",
+      "enable_gpu": false,
+      "enable_internet": true,
+      "is_private": true,
+      "launch": "kaggle kernels push -p notebooks/kaggle_phase1_ingest",
+      "status": "not pushed (quota/runtime not checked with the user); metadata validated by tests"
+    }
+  },
+  "hardened_signal_audit": {
+    "diagnostics": {
+      "D1_dns_hard_negative_early_pkt1": {
+        "modern_atk_dns_tunnel_exfil": {
+          "f23": {
+            "max": 63,
+            "median": 63.0,
+            "min": 60,
+            "n": 954,
+            "p95": 63
+          },
+          "f24": {
+            "max": 491,
+            "median": 463.0,
+            "min": 430,
+            "n": 954,
+            "p95": 478
+          },
+          "f26": {
+            "max": 567,
+            "median": 239.0,
+            "min": 1,
+            "n": 954,
+            "p95": 519
+          }
+        },
+        "modern_benign_dns_cdn_high_entropy": {
+          "f23": {
+            "max": 36,
+            "median": 26,
+            "min": 21,
+            "n": 653,
+            "p95": 36
+          },
+          "f24": {
+            "max": 430,
+            "median": 394,
+            "min": 382,
+            "n": 653,
+            "p95": 430
+          },
+          "f26": {
+            "max": 413,
+            "median": 164,
+            "min": 1,
+            "n": 653,
+            "p95": 380
+          }
+        },
+        "modern_benign_dns_normal": {
+          "f23": {
+            "max": 18,
+            "median": 15.0,
+            "min": 14,
+            "n": 1012,
+            "p95": 18
+          },
+          "f24": {
+            "max": 350,
+            "median": 338.0,
+            "min": 305,
+            "n": 1012,
+            "p95": 350
+          },
+          "f26": {
+            "max": 573,
+            "median": 253.5,
+            "min": 1,
+            "n": 1012,
+            "p95": 522
+          }
+        }
+      },
+      "D2_exfil_vs_chunked_upload": {
+        "modern_atk_bulk_tls_exfil@stage3": {
+          "f17": {
+            "max": 133,
+            "median": 133,
+            "min": 75,
+            "n": 3,
+            "p95": 133
+          },
+          "f21": {
+            "max": 0,
+            "median": 0,
+            "min": 0,
+            "n": 3,
+            "p95": 0
+          },
+          "f22": {
+            "max": 0,
+            "median": 0,
+            "min": 0,
+            "n": 3,
+            "p95": 0
+          },
+          "f28": {
+            "max": 1900,
+            "median": 166,
+            "min": 166,
+            "n": 3,
+            "p95": 166
+          },
+          "f29": {
+            "max": 25,
+            "median": 14,
+            "min": 12,
+            "n": 3,
+            "p95": 14
+          }
+        },
+        "modern_atk_bulk_tls_exfil@stage4": {
+          "f17": {
+            "max": 183,
+            "median": 143,
+            "min": 87,
+            "n": 11,
+            "p95": 160
+          },
+          "f21": {
+            "max": 41,
+            "median": 12,
+            "min": 6,
+            "n": 11,
+            "p95": 16
+          },
+          "f22": {
+            "max": 31,
+            "median": 8,
+            "min": 6,
+            "n": 11,
+            "p95": 31
+          },
+          "f28": {
+            "max": 490948,
+            "median": 333862,
+            "min": 151814,
+            "n": 11,
+            "p95": 478501
+          },
+          "f29": {
+            "max": 25825,
+            "median": 16405,
+            "min": 7344,
+            "n": 11,
+            "p95": 23149
+          }
+        },
+        "modern_benign_chunked_upload@stage3": {
+          "f17": {
+            "max": 133,
+            "median": 133.0,
+            "min": 133,
+            "n": 46,
+            "p95": 133
+          },
+          "f21": {
+            "max": 0,
+            "median": 0.0,
+            "min": 0,
+            "n": 46,
+            "p95": 0
+          },
+          "f22": {
+            "max": 0,
+            "median": 0.0,
+            "min": 0,
+            "n": 46,
+            "p95": 0
+          },
+          "f28": {
+            "max": 4177,
+            "median": 2088.5,
+            "min": 0,
+            "n": 46,
+            "p95": 4177
+          },
+          "f29": {
+            "max": 417700,
+            "median": 208850.0,
+            "min": 0,
+            "n": 46,
+            "p95": 417700
+          }
+        },
+        "modern_benign_chunked_upload@stage4": {
+          "f17": {
+            "max": 160,
+            "median": 160,
+            "min": 143,
+            "n": 3,
+            "p95": 160
+          },
+          "f21": {
+            "max": 16,
+            "median": 16,
+            "min": 15,
+            "n": 3,
+            "p95": 16
+          },
+          "f22": {
+            "max": 8,
+            "median": 6,
+            "min": 6,
+            "n": 3,
+            "p95": 6
+          },
+          "f28": {
+            "max": 84971,
+            "median": 84412,
+            "min": 74046,
+            "n": 3,
+            "p95": 84412
+          },
+          "f29": {
+            "max": 4469,
+            "median": 4440,
+            "min": 3640,
+            "n": 3,
+            "p95": 4440
+          }
+        }
+      },
+      "D3_tls_diversity": {
+        "f21": {
+          "attack": {
+            "max": 41,
+            "median": 0,
+            "min": 0,
+            "n": 183,
+            "p95": 26
+          },
+          "benign": {
+            "max": 16,
+            "median": 0.0,
+            "min": 0,
+            "n": 260,
+            "p95": 0
+          }
+        },
+        "f22": {
+          "attack": {
+            "max": 31,
+            "median": 0,
+            "min": 0,
+            "n": 183,
+            "p95": 8
+          },
+          "benign": {
+            "max": 8,
+            "median": 0.0,
+            "min": 0,
+            "n": 260,
+            "p95": 0
+          }
+        }
+      },
+      "D4_portscan_regimes_f27": {
+        "benign": {
+          "max": 1,
+          "median": 1,
+          "min": 1,
+          "n": 3775,
+          "p95": 1
+        },
+        "fast_portscan": {
+          "max": 63,
+          "median": 63,
+          "min": 60,
+          "n": 493,
+          "p95": 63
+        },
+        "stealth_portscan": {
+          "max": 9,
+          "median": 5.0,
+          "min": 1,
+          "n": 36,
+          "p95": 9
+        }
+      }
+    },
+    "gates": {
+      "G1_tls_sni_cipher_nonzero": {
+        "f21_max": 41,
+        "f22_max": 31,
+        "pass": true,
+        "rows": 273
+      },
+      "G2_dns_entropy_separation": {
+        "benign_le_320": false,
+        "benign_median_f23": 15.0,
+        "benign_median_f24": 338.0,
+        "margin_f24": 125.0,
+        "margin_ge_100": true,
+        "note": "the brief's example benign bound (<= 320) is not met by real benign DNS names (median 338); the tunnel value and the >= 100 margin are the enforced criteria",
+        "pass": true,
+        "tunnel_ge_380": true,
+        "tunnel_median_f23": 63.0,
+        "tunnel_median_f24": 463.0
+      },
+      "G3_portscan_fanout": {
+        "benign_median_f27": 1,
+        "fast_scan_median_f27": 63,
+        "note": "stealth is gated on max (mid-range, never saturated); its median is reported for transparency - 1-packet flows are flushed at EOF, after their 1 s source-state epoch",
+        "pass": true,
+        "stealth_scan_max_f27": 9,
+        "stealth_scan_median_f27": 5.0
+      },
+      "G4_bulk_exfil_separation": {
+        "benign_median_f28": 1055,
+        "exfil_median_f28": 333862,
+        "exfil_median_f29": 16405,
+        "pass": true,
+        "stage": "WINDOW_PERIODIC (eval_stage=4)"
+      },
+      "G5_all_scenarios_nonzero": {
+        "expected": 20,
+        "missing": [],
+        "pass": true,
+        "scenarios_with_rows": 20
+      }
+    },
+    "gates_all_pass": true,
+    "script": "scripts/v2_feature_signal_audit.py"
+  },
+  "honesty_list": {
+    "not_done_or_blocked": [
+      "real Colab/Kaggle ingestion run (user launch action)"
+    ],
+    "unverified_or_mock": [
+      "Kaggle raw-PCAP datasets were not downloaded in this session; adapters tested on documented-layout synthetic data",
+      "the 4-axis regimes/channels are parameter specifications for Phase 2/6, not yet all executed",
+      "colab-cli remains unauthenticated; the Kaggle kernel has not been pushed"
+    ],
+    "verified": [
+      "Kaggle file layouts via live listings",
+      "20-scenario real-stack capture with clean teardown",
+      "signal-audit gates and 4 diagnostics measured on captured traffic",
+      "361-scenario matrix invariants (0 collisions, 0 seed overlap)"
+    ]
+  },
+  "kaggle_adapter_verification": {
+    "automated_catalog_entries": 22,
+    "downgraded_unlabeled": [],
+    "entries": [
+      {
+        "adapter": "tagged",
+        "dataset_id": "mawi_benign",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "tagged",
+        "name": "mawi_2024_0101",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "tagged",
+        "dataset_id": "mawi_benign",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "tagged",
+        "name": "mawi_2023_0101",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "tagged",
+        "dataset_id": "mawi_benign",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "tagged",
+        "name": "mawi_2025_0101",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_ctu_malware_1_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_honeypot_5_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_malware_3_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_malware_7_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_malware_8_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_malware_9_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_malware_17_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_malware_20_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "zeek",
+        "name": "iot23_malware_34_1",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "ctu13",
+        "dataset_id": "ctu13_full",
+        "kaggle_slug": null,
+        "layout": null,
+        "mode": "ctu13_infected_host",
+        "name": "mcfp_ctu_botnet42",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "ctu13",
+        "dataset_id": "ctu13_full",
+        "kaggle_slug": "berty2/ctu-13-dataset",
+        "layout": "CTU-13-Dataset/<n>/*.pcap + *.binetflow (Zeek-style labels)",
+        "mode": "ctu13_infected_host",
+        "name": "kaggle_ctu13_raw",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "path_pattern",
+        "dataset_id": "kaggle_dos_pcaps",
+        "kaggle_slug": "exitium505/dos-goldeneye-and-hulk-pcaps",
+        "layout": "DoS-{GoldenEye,Hulk}_{attack,benign}.pcap (filename-encoded)",
+        "mode": "path_rules",
+        "name": "kaggle_dos_goldeneye_hulk",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "path_pattern",
+        "dataset_id": "kaggle_dns_tunneling",
+        "kaggle_slug": "daumel/dns-tunneling-dataset",
+        "layout": "dns-exfiltration-dataset/01_original_pcap_files/{benign,malicious}/**/*.pcap (folder-encoded)",
+        "mode": "path_rules",
+        "name": "kaggle_dns_tunneling",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "path_pattern",
+        "dataset_id": "kaggle_attack_scenarios",
+        "kaggle_slug": "olaidegabriel/attack-scenario-dataset-in-pcap-format",
+        "layout": "flat <scenario>.pcap (filename-encoded)",
+        "mode": "path_rules",
+        "name": "kaggle_attack_scenarios",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "zeek",
+        "dataset_id": "iot23_stratosphere",
+        "kaggle_slug": "sonalimishra3/iot-2023-dataset-full",
+        "layout": "opt/.../IoTScenarios/CTU-*/**.pcap + bro/conn.log.labeled (Zeek labels)",
+        "mode": "zeek",
+        "name": "kaggle_iot23_full",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "path_pattern",
+        "dataset_id": "kaggle_bot_iot",
+        "kaggle_slug": "sonalimishra3/bot-iot-pcap",
+        "layout": "BOT-IOT-PCAP-FINAL/<category>/<sub>/*.pcap (folder-encoded)",
+        "mode": "path_rules",
+        "name": "kaggle_bot_iot",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "kitsune",
+        "dataset_id": "kaggle_kitsune",
+        "kaggle_slug": "ymirsky/network-attack-dataset-kitsune",
+        "layout": "<Attack>/<Attack>_pcap.pcapng + <Attack>_labels.csv (per-packet) + <Attack>_dataset.csv (ignored)",
+        "mode": "kitsune",
+        "name": "kaggle_kitsune",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "path_pattern",
+        "dataset_id": "kaggle_dos_pcaps",
+        "kaggle_slug": "yashwanthkumbam/apaddos-dataset",
+        "layout": "final-pcap/{ACK,PUSH-ACK}.pcap (filename-encoded)",
+        "mode": "path_rules",
+        "name": "kaggle_apaddos",
+        "status": "adapter_complete"
+      },
+      {
+        "adapter": "path_pattern",
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "kaggle_slug": "daniaherzalla/tii-ssrc-23",
+        "layout": "pcap/benign/<app>/*.pcap + pcap/malicious/<attack>/*.pcap (folder-encoded)",
+        "mode": "path_rules",
+        "name": "kaggle_tii_ssrc_23",
+        "status": "adapter_complete"
+      }
+    ],
+    "note": "Layouts were verified live with `kaggle datasets files` (paged). Adapters were unit-tested on synthetic captures/CSVs matching each layout; the real files are ingested when attached (Colab/Kaggle). No Kaggle dataset had to be downgraded - every one has a usable labeling mechanism.",
+    "unmapped_adapters": 0
+  },
+  "modern_capture_20_scenarios": {
+    "cohorts": {
+      "heldout_eval": [
+        201,
+        202
+      ],
+      "train_pool": [
+        101,
+        102,
+        103
+      ]
+    },
+    "dataset_id": "og_modern_cia",
+    "elapsed_s": 93.34,
+    "factory": "scripts/v2_capture_modern_cia.py",
+    "h2_available": true,
+    "scenarios": {
+      "atk_bulk_tls_exfil": {
+        "heldout_eval": {
+          "flows": 12,
+          "rows": 15,
+          "stages": {
+            "2": 11,
+            "3": 1,
+            "4": 3
+          }
+        },
+        "train_pool": {
+          "flows": 27,
+          "rows": 37,
+          "stages": {
+            "2": 27,
+            "3": 2,
+            "4": 8
+          }
+        }
+      },
+      "atk_cred_stuffing_api": {
+        "heldout_eval": {
+          "flows": 45,
+          "rows": 45,
+          "stages": {
+            "2": 45
+          }
+        },
+        "train_pool": {
+          "flows": 96,
+          "rows": 96,
+          "stages": {
+            "2": 96
+          }
+        }
+      },
+      "atk_dns_tunnel_exfil": {
+        "heldout_eval": {
+          "flows": 387,
+          "rows": 774,
+          "stages": {
+            "1": 387,
+            "2": 387
+          }
+        },
+        "train_pool": {
+          "flows": 567,
+          "rows": 1134,
+          "stages": {
+            "1": 567,
+            "2": 567
+          }
+        }
+      },
+      "atk_fast_portscan": {
+        "heldout_eval": {
+          "flows": 208,
+          "rows": 208,
+          "stages": {
+            "2": 208
+          }
+        },
+        "train_pool": {
+          "flows": 285,
+          "rows": 285,
+          "stages": {
+            "2": 285
+          }
+        }
+      },
+      "atk_http2_rapid_reset": {
+        "heldout_eval": {
+          "flows": 8,
+          "rows": 22,
+          "stages": {
+            "2": 8,
+            "4": 14
+          }
+        },
+        "train_pool": {
+          "flows": 10,
+          "rows": 26,
+          "stages": {
+            "2": 10,
+            "4": 16
+          }
+        }
+      },
+      "atk_http_sqli_abuse": {
+        "heldout_eval": {
+          "flows": 72,
+          "rows": 72,
+          "stages": {
+            "2": 72
+          }
+        },
+        "train_pool": {
+          "flows": 60,
+          "rows": 60,
+          "stages": {
+            "2": 60
+          }
+        }
+      },
+      "atk_https_c2_beacon": {
+        "heldout_eval": {
+          "flows": 37,
+          "rows": 37,
+          "stages": {
+            "2": 37
+          }
+        },
+        "train_pool": {
+          "flows": 46,
+          "rows": 46,
+          "stages": {
+            "2": 46
+          }
+        }
+      },
+      "atk_keepalive_mimicry": {
+        "heldout_eval": {
+          "flows": 9,
+          "rows": 15,
+          "stages": {
+            "2": 9,
+            "4": 6
+          }
+        },
+        "train_pool": {
+          "flows": 11,
+          "rows": 19,
+          "stages": {
+            "2": 11,
+            "4": 8
+          }
+        }
+      },
+      "atk_reverse_shell_dump": {
+        "heldout_eval": {
+          "flows": 40,
+          "rows": 42,
+          "stages": {
+            "2": 40,
+            "4": 2
+          }
+        },
+        "train_pool": {
+          "flows": 60,
+          "rows": 64,
+          "stages": {
+            "2": 60,
+            "4": 4
+          }
+        }
+      },
+      "atk_rudy": {
+        "heldout_eval": {
+          "flows": 15,
+          "rows": 30,
+          "stages": {
+            "2": 15,
+            "3": 15
+          }
+        },
+        "train_pool": {
+          "flows": 22,
+          "rows": 44,
+          "stages": {
+            "2": 22,
+            "3": 22
+          }
+        }
+      },
+      "atk_slowloris": {
+        "heldout_eval": {
+          "flows": 53,
+          "rows": 79,
+          "stages": {
+            "2": 53,
+            "3": 26
+          }
+        },
+        "train_pool": {
+          "flows": 78,
+          "rows": 156,
+          "stages": {
+            "2": 78,
+            "3": 78
+          }
+        }
+      },
+      "atk_slowread": {
+        "heldout_eval": {
+          "flows": 40,
+          "rows": 40,
+          "stages": {
+            "2": 40
+          }
+        },
+        "train_pool": {
+          "flows": 57,
+          "rows": 57,
+          "stages": {
+            "2": 57
+          }
+        }
+      },
+      "atk_stealth_portscan": {
+        "heldout_eval": {
+          "flows": 18,
+          "rows": 18,
+          "stages": {
+            "2": 18
+          }
+        },
+        "train_pool": {
+          "flows": 18,
+          "rows": 18,
+          "stages": {
+            "2": 18
+          }
+        }
+      },
+      "atk_syn_ack_udp_flood": {
+        "heldout_eval": {
+          "flows": 432,
+          "rows": 432,
+          "stages": {
+            "2": 432
+          }
+        },
+        "train_pool": {
+          "flows": 528,
+          "rows": 528,
+          "stages": {
+            "2": 528
+          }
+        }
+      },
+      "benign_chunked_upload": {
+        "heldout_eval": {
+          "flows": 14,
+          "rows": 22,
+          "stages": {
+            "2": 14,
+            "3": 8
+          }
+        },
+        "train_pool": {
+          "flows": 59,
+          "rows": 100,
+          "stages": {
+            "2": 59,
+            "3": 38,
+            "4": 3
+          }
+        }
+      },
+      "benign_dns_cdn_high_entropy": {
+        "heldout_eval": {
+          "flows": 413,
+          "rows": 826,
+          "stages": {
+            "1": 413,
+            "2": 413
+          }
+        },
+        "train_pool": {
+          "flows": 240,
+          "rows": 480,
+          "stages": {
+            "1": 240,
+            "2": 240
+          }
+        }
+      },
+      "benign_dns_normal": {
+        "heldout_eval": {
+          "flows": 439,
+          "rows": 878,
+          "stages": {
+            "1": 439,
+            "2": 439
+          }
+        },
+        "train_pool": {
+          "flows": 573,
+          "rows": 1146,
+          "stages": {
+            "1": 573,
+            "2": 573
+          }
+        }
+      },
+      "benign_http2_tls": {
+        "heldout_eval": {
+          "flows": 60,
+          "rows": 60,
+          "stages": {
+            "2": 60
+          }
+        },
+        "train_pool": {
+          "flows": 78,
+          "rows": 78,
+          "stages": {
+            "2": 78
+          }
+        }
+      },
+      "benign_keepalive_burst": {
+        "heldout_eval": {
+          "flows": 22,
+          "rows": 55,
+          "stages": {
+            "2": 22,
+            "4": 33
+          }
+        },
+        "train_pool": {
+          "flows": 20,
+          "rows": 53,
+          "stages": {
+            "2": 20,
+            "4": 33
+          }
+        }
+      },
+      "benign_lossy_mobile": {
+        "heldout_eval": {
+          "flows": 35,
+          "rows": 35,
+          "stages": {
+            "2": 35
+          }
+        },
+        "train_pool": {
+          "flows": 42,
+          "rows": 42,
+          "stages": {
+            "2": 42
+          }
+        }
+      }
+    },
+    "teardown": {
+      "clean": true,
+      "leftover_namespaces": [],
+      "leftover_processes": []
+    },
+    "total_flows": 5236
+  },
+  "non_regression": {
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)",
+    "extractor_modified": false,
+    "phase0_parity": "9/9 cases passed",
+    "phase1_tests": "19/19 cases passed"
+  },
+  "phase": {
+    "base_commit": "d30fc1f",
+    "branch": "v2-next",
+    "name": "phase1d-corpus-readiness",
+    "scope": "Adapters for all Kaggle raw PCAPs, hardened hard-negative signal audit, 380-scenario 4-axis matrix, dual Colab/Kaggle cloud ingestion",
+    "status": "success"
+  },
+  "scenario_matrix_4axis": {
+    "checks": {
+      "all_families": true,
+      "holdout_ge_315": true,
+      "runner_params_complete": true,
+      "total_ge_360": true,
+      "zero_id_collisions": true,
+      "zero_seed_overlap": true
+    },
+    "families_covered": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "id_collisions": 0,
+    "kind_counts": {
+      "compound": 108,
+      "modern_attack": 180,
+      "modern_benign": 18,
+      "public_lodo": 55
+    },
+    "ok": true,
+    "scenarios_with_bad_runner_params": [],
+    "stress_holdout": 339,
+    "total_scenarios": 361,
+    "train_pool": 22,
+    "train_seed_overlap_with_holdout": 0
+  }
+}

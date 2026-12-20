@@ -242,13 +242,21 @@ def disk_guard(path, min_free_gb):
 def label_fn_for_entry(entry, labels_path):
     """Adapter dispatch - labels only, features always from the extractor."""
     from control_plane.v2.adapters import (
-        cic_adapter, ctu13_adapter, ton_iot_adapter, unsw_nb15_adapter,
-        zeek_labeled_adapter)
+        cic_adapter, ctu13_adapter, kitsune_adapter, path_pattern_adapter,
+        ton_iot_adapter, unsw_nb15_adapter, zeek_labeled_adapter)
 
     ad = entry["adapter"]
     if ad == "tagged":
         lab = entry["label"]
         return lambda r: (lab["y_bin"], lab["y_family"], lab["y_subtype"])
+    if ad == "kitsune":
+        folder = Path(entry.get("local_path") or entry["url"]).parent.name
+        return kitsune_adapter.make_label_fn(folder,
+                                             entry.get("onset_ts_us"))
+    if ad == "path_pattern":
+        rel = Path(entry.get("local_path") or entry["url"]).name
+        rules = (entry.get("adapter_config") or {}).get("rules", [])
+        return lambda r: path_pattern_adapter.label_for(rel, rules)
     if ad == "zeek":
         return zeek_labeled_adapter.ZeekLabeler(
             labels_path, tol_sec=entry.get("ts_tolerance_sec", 5.0))

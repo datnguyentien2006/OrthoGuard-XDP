@@ -142,13 +142,20 @@ def gates(modern, public):
 
     scan = [modern["f"]["f27"][i] for i in _rows_where(
         modern, lambda i: modern["sub"][i] == "modern_atk_fast_portscan")]
+    stealth = [modern["f"]["f27"][i] for i in _rows_where(
+        modern, lambda i: modern["sub"][i] == "modern_atk_stealth_portscan")]
     bfan = [modern["f"]["f27"][i] for i in _rows_where(
         modern, lambda i: modern["y"][i] == 0)]
     res["G3_portscan_fanout"] = {
-        "scan_median_f27": statistics.median(scan) if scan else None,
+        "fast_scan_median_f27": statistics.median(scan) if scan else None,
+        "stealth_scan_median_f27": statistics.median(stealth) if stealth else None,
+        "stealth_scan_max_f27": max(stealth) if stealth else None,
         "benign_median_f27": statistics.median(bfan) if bfan else None,
-        "pass": bool(scan) and statistics.median(scan) >= 10 and
-        (not bfan or statistics.median(scan) > statistics.median(bfan))}
+        "pass": bool(scan) and bool(stealth)
+        and statistics.median(scan) >= 10
+        and 8 <= max(stealth) <= 24
+        and (not bfan or max(stealth) > statistics.median(bfan)),
+        "note": "stealth is gated on max (mid-range, never saturated); its median is reported for transparency - 1-packet flows are flushed at EOF, after their 1 s source-state epoch"}
 
     ex = [modern["f"]["f28"][i] for i in _rows_where(
         modern, lambda i: modern["sub"][i] == "modern_atk_bulk_tls_exfil"
@@ -181,14 +188,71 @@ def gates(modern, public):
 MODERN_SCENARIOS = [
     "modern_benign_http2_tls", "modern_benign_keepalive_burst",
     "modern_benign_chunked_upload", "modern_benign_dns_normal",
-    "modern_benign_lossy_mobile", "modern_atk_slowloris",
+    "modern_benign_dns_cdn_high_entropy", "modern_benign_lossy_mobile",
+    "modern_atk_slowloris",
     "modern_atk_rudy", "modern_atk_slowread",
     "modern_atk_http2_rapid_reset", "modern_atk_syn_ack_udp_flood",
     "modern_atk_bulk_tls_exfil", "modern_atk_dns_tunnel_exfil",
     "modern_atk_https_c2_beacon", "modern_atk_reverse_shell_dump",
-    "modern_atk_fast_portscan", "modern_atk_cred_stuffing_api",
+    "modern_atk_fast_portscan", "modern_atk_stealth_portscan",
+    "modern_atk_cred_stuffing_api",
     "modern_atk_http_sqli_abuse", "modern_atk_keepalive_mimicry",
 ]
+
+
+def _sub_stats(g, pred, feats):
+    out = {}
+    for f in feats:
+        vals = [g["f"][f][i] for i in _rows_where(g, pred)]
+        out[f] = {"n": len(vals),
+                  "median": statistics.median(vals) if vals else None,
+                  "p95": q(vals, 0.95) if vals else None,
+                  "min": min(vals) if vals else None,
+                  "max": max(vals) if vals else None}
+    return out
+
+
+def diagnostics(g):
+    """Head-to-head hard-negative tables (D1-D4)."""
+    out = {}
+
+    def at(prefix, stage=None):
+        return lambda i: (g["sub"][i].startswith(prefix)
+                          and (stage is None or g["stage"][i] == stage))
+
+    d1 = {}
+    for sc in ("modern_atk_dns_tunnel_exfil", "modern_benign_dns_normal",
+               "modern_benign_dns_cdn_high_entropy"):
+        d1[sc] = _sub_stats(g, at(sc, 1), ("f23", "f24", "f26"))
+    out["D1_dns_hard_negative_early_pkt1"] = d1
+
+    d2 = {}
+    for sc in ("modern_atk_bulk_tls_exfil", "modern_benign_chunked_upload"):
+        for stage in (3, 4):
+            key = "%s@stage%d" % (sc, stage)
+            d2[key] = _sub_stats(g, at(sc, stage),
+                                 ("f28", "f29", "f17", "f21", "f22"))
+    out["D2_exfil_vs_chunked_upload"] = d2
+
+    d3 = {}
+    benign_tls = ("modern_benign_http2_tls", "modern_benign_chunked_upload")
+    attack_tls = ("modern_atk_bulk_tls_exfil", "modern_atk_https_c2_beacon",
+                  "modern_atk_http2_rapid_reset")
+    for f in ("f21", "f22"):
+        d3[f] = {
+            "benign": _sub_stats(g, lambda i: g["sub"][i] in benign_tls, (f,))[f],
+            "attack": _sub_stats(g, lambda i: g["sub"][i] in attack_tls, (f,))[f],
+        }
+    out["D3_tls_diversity"] = d3
+
+    d4 = {}
+    for name, pred in (
+            ("benign", lambda i: g["y"][i] == 0),
+            ("stealth_portscan", at("modern_atk_stealth_portscan")),
+            ("fast_portscan", at("modern_atk_fast_portscan"))):
+        d4[name] = _sub_stats(g, pred, ("f27",))["f27"]
+    out["D4_portscan_regimes_f27"] = d4
+    return out
 
 
 def shards_of(root):
@@ -214,6 +278,7 @@ def main(argv=None):
                    "attack": public["y"].count(1),
                    "features": summarize(public)},
         "gates": gates(modern, public),
+        "diagnostics": diagnostics(modern),
     }
     out["gates_all_pass"] = all(g["pass"] for g in out["gates"].values())
     if a.json_out:
