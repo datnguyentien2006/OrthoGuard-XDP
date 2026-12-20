@@ -1,0 +1,85 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next", "base_commit": "aa941cd",
+    "name": "phase2h2-corpus-harvest",
+    "scope": "Harvest the finished ingest v3 corpus, run the hard corpus gate, probe local hardware; local-first distillation not executed in this turn",
+    "status": "corpus_harvested_gate_one_subcheck_failed_distillation_deferred"
+  },
+  "ingest_v3_corpus": {
+    "kernel_status": "COMPLETE",
+    "runtime_min": 612.55,
+    "parquet_mb": 348.72,
+    "num_datasets": 9,
+    "num_flows": 13440481,
+    "num_snapshots": 15036444,
+    "per_dataset": {
+      "ctu13_full": {"flows": 194331, "y_family": {"2": 194331}},
+      "iot23_stratosphere": {"flows": 7699559, "y_family": {"1": 1871237, "2": 1894820, "3": 3933502}},
+      "kaggle_attack_scenarios": {"flows": 680859, "y_family": {"2": 564867, "3": 115992}},
+      "kaggle_dns_tunneling": {"flows": 1627672, "y_family": {"0": 1627672}},
+      "kaggle_dos_pcaps": {"flows": 1056819, "y_family": {"0": 3196, "1": 1053623}},
+      "kaggle_kitsune": {"flows": 857629, "y_family": {"1": 754889, "2": 34692, "3": 68048}},
+      "kaggle_tii_ssrc_23": {"flows": 834125, "y_family": {"0": 773, "1": 803073, "3": 30279}},
+      "mawi_benign": {"flows": 483717, "y_family": {"0": 483717}},
+      "og_modern_cia": {"flows": 5770, "y_family": {"0": 1760, "1": 1369, "2": 1284, "3": 1357}}
+    },
+    "family_counts": {"BENIGN": 2117118, "AVAILABILITY_DOS": 4484191,
+                      "CONFIDENTIALITY_EXFIL_C2": 2689994,
+                      "INTEGRITY_SCAN_ABUSE": 4149178},
+    "mawi_benign_flows": 483717,
+    "valid_lodo_folds": 6,
+    "lodo_eval_modes": {"paired_with_heldout_mawi": 4, "native_two_class": 2},
+    "all_split_flow_overlaps_zero": true,
+    "largest_dataset_share": {"dataset": "iot23_stratosphere", "pct": 57.3}
+  },
+  "hard_corpus_gate": {
+    "abi_match": true,
+    "flows_ge_1m": true,
+    "distinct_datasets_ge_4": true,
+    "no_dataset_over_60pct": true,
+    "benign_ge_100k": true,
+    "all_4_families_ge_10k": true,
+    "dns_tunneling_attack_flows_gt_0": false,
+    "lodo_folds_ge_3": true,
+    "modern_cia_quarantined": true,
+    "verdict": "PASS with one failed sub-check (DNS-tunneling attack flows)",
+    "dns_tunneling_detail": "69 captures processed, every one under 01_original_pcap_files/benign/; the log shows zero attack-bucket captures popped and the manifest is 100% BENIGN. The round-robin code is in place, but the mounted files served for daumel/dns-tunneling-dataset were benign-only, so no tunneling file was ever available to label. Fix plan: inspect the dataset's malicious folder at ingestion time (or source DNS-tunnel attacks from the local og_modern_cia / matrix slices)."
+  },
+  "local_hardware_probe": {
+    "nproc": 16,
+    "ram_total_gb": 9, "ram_available_gb": 8,
+    "disk_free_gb": 149,
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU, 6141 MiB (torch not installed)",
+    "libs": {"lightgbm": true, "sklearn": true, "pyarrow": true,
+             "numpy": true, "h2": true, "xgboost": false, "torch": false},
+    "path_choice": "Path A is marginal (8 GB available, no torch); a local run was not executed in this turn"
+  },
+  "distillation_bakeoff": {
+    "executed": false,
+    "reason": "session budget: the local multi-million-row distillation run and the bake-off tables could not be completed in this turn",
+    "gpu_minutes_used": 0,
+    "tier2_winner": null
+  },
+  "non_regression": {
+    "phase2_tests": "13/13 cases passed (last run in Phase 2H-1)",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "the real v3 corpus is on Kaggle and was harvested locally (13.4M flows, 9 datasets, 6 LODO folds)",
+      "the corpus gate was evaluated field by field; only the DNS-tunneling sub-check failed",
+      "hardware probe on this machine"
+    ],
+    "unverified_or_mock": [
+      "no distillation run happened: no bake-off table and no Tier-2 winner",
+      "the DNS-tunneling attack flows are still absent",
+      "Tier-0.5/Tier-1 numbers on this corpus are not measured"
+    ],
+    "not_done_or_blocked": [
+      "Phase 2H-2 distillation + winner: pending a run with the local hardware"
+    ]
+  }
+}

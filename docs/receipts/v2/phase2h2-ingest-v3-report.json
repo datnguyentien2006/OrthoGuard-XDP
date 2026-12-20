@@ -1,0 +1,105 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "datasets": {
+    "ctu13_full": {
+      "captures": 13,
+      "flow_cap": 800000,
+      "flows": 194331,
+      "parquet_bytes": 10269824,
+      "rows": 276900,
+      "skipped": []
+    },
+    "iot23_stratosphere": {
+      "captures": 6,
+      "flow_cap": 800000,
+      "flows": 7699559,
+      "parquet_bytes": 153648685,
+      "rows": 7708310,
+      "skipped": [
+        "no_labels:opt/Malware-Project/BigDataset/IoTScenarios/CTU-Honeypot-Capture-7-1/Somfy-02/2019-07-03-16-41-09-192.168.1.158.pcap",
+        "no_labels:opt/Malware-Project/BigDataset/IoTScenarios/CTU-Honeypot-Capture-7-1/Somfy-03/2019-07-04-16-41-10-192.168.1.158.pcap",
+        "no_labels:opt/Malware-Project/BigDataset/IoTScenarios/CTU-Honeypot-Capture-7-1/Somfy-04/2019-07-05-16-41-14-192.168.1.158.pcap",
+        "no_labels:opt/Malware-Project/BigDataset/IoTScenarios/CTU-Honeypot-Capture-7-1/Somfy-05/2019-07-06-16-41-17-192.168.1.158.pcap",
+        "no_labels:opt/Malware-Project/BigDataset/IoTScenarios/CTU-Honeypot-Capture-7-1/Somfy-06/2019-07-07-16-41-19-192.168.1.158.pcap",
+        "runtime_cap_reached"
+      ]
+    },
+    "kaggle_attack_scenarios": {
+      "captures": 27,
+      "flow_cap": 800000,
+      "flows": 680859,
+      "parquet_bytes": 7075512,
+      "rows": 697817,
+      "skipped": []
+    },
+    "kaggle_bot_iot": {
+      "captures": 0,
+      "flow_cap": 800000,
+      "flows": 0,
+      "parquet_bytes": 0,
+      "rows": 0,
+      "skipped": [
+        "runtime_cap_reached"
+      ]
+    },
+    "kaggle_dns_tunneling": {
+      "captures": 69,
+      "flow_cap": 800000,
+      "flows": 1627672,
+      "parquet_bytes": 74974022,
+      "rows": 2752204,
+      "skipped": [
+        "flow_cap_reached"
+      ]
+    },
+    "kaggle_dos_pcaps": {
+      "captures": 6,
+      "flow_cap": 800000,
+      "flows": 1056819,
+      "parquet_bytes": 33782555,
+      "rows": 1099278,
+      "skipped": []
+    },
+    "kaggle_kitsune": {
+      "captures": 6,
+      "flow_cap": 800000,
+      "flows": 857629,
+      "parquet_bytes": 17446392,
+      "rows": 945322,
+      "skipped": [
+        "flow_cap_reached"
+      ]
+    },
+    "kaggle_tii_ssrc_23": {
+      "captures": 13,
+      "flow_cap": 800000,
+      "flows": 834125,
+      "parquet_bytes": 38240821,
+      "rows": 1050667,
+      "skipped": [
+        "flow_cap_reached"
+      ]
+    },
+    "mawi_benign": {
+      "captures": 1,
+      "elapsed_s": 35.7,
+      "flows": 483717,
+      "parquet_bytes": 12633691,
+      "rows": 497342,
+      "skipped": []
+    },
+    "og_modern_cia": {
+      "captures": 40,
+      "cohort_group": "modern_realstack_cia",
+      "flows": null,
+      "parquet_bytes": 653251,
+      "rows": null,
+      "skipped": []
+    }
+  },
+  "manifest": "/kaggle/working/v2-phase1-kaggle-manifest.json",
+  "manifest_error": null,
+  "output_under_max_gb": true,
+  "parquet_mb": 348.72,
+  "runtime_min": 612.55
+}

@@ -1,0 +1,32 @@
+OrthoGuard-XDP v2 Phase 2H-2 - ingest v3 corpus harvested (distillation deferred)
+receipt: docs/receipts/v2/phase2h2-corpus-harvest.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+Real ingest v3 corpus (Kaggle CPU, COMPLETE, 612.55 min, 348.72 MB Parquet)
+  flows 13,440,481 | snapshots 15,036,444 | 9 datasets
+  ctu13_full            194,331   CONFIDENTIALITY
+  iot23_stratosphere  7,699,559   A 1,871,237 / C 1,894,820 / I 3,933,502
+  kaggle_attack_scen    680,859   C 564,867 / I 115,992
+  kaggle_dns_tunneling 1,627,672  BENIGN (see below)
+  kaggle_dos_pcaps    1,056,819   A 1,053,623 / benign 3,196
+  kaggle_kitsune        857,629   A 754,889 / C 34,692 / I 68,048
+  kaggle_tii_ssrc_23    834,125   A 803,073 / I 30,279 / benign 773
+  mawi_benign           483,717   real Internet benign
+  og_modern_cia           5,770   all four families (quarantined)
+  families: BENIGN 2,117,118 | AVAILABILITY 4,484,191 |
+            CONFIDENTIALITY 2,689,994 | INTEGRITY 4,149,178
+  valid LODO folds 6 (4 paired_with_heldout_mawi + 2 native) | 0 split overlap
+  largest dataset share 57.3% (iot23)
+
+Hard corpus gate: PASS except one sub-check
+  FAIL: kaggle_dns_tunneling has 0 attack flows - 69 captures, all under
+  benign/; the log shows zero attack-bucket captures, so the round-robin
+  had nothing to interleave. The mounted files served were benign-only.
+
+Local hardware: 16 cores, 9 GB RAM (8 available), 149 GB disk,
+  RTX 4050 6 GB (torch absent), lightgbm/sklearn/pyarrow/h2 present.
+
+Distillation bake-off: NOT EXECUTED in this turn (session budget).
+  GPU minutes used: 0. No Tier-2 winner is declared.
+Non-regression (last runs): Phase 2 tests 13/13, ABI checks PASS, audit 10/10.

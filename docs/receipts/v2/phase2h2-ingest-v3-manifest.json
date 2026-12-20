@@ -1,0 +1,1452 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "cohort_groups": {
+    "modern_realstack_cia": [
+      "og_modern_cia"
+    ],
+    "public_internet": [
+      "ctu13_full",
+      "iot23_stratosphere",
+      "kaggle_attack_scenarios",
+      "kaggle_dns_tunneling",
+      "kaggle_dos_pcaps",
+      "kaggle_kitsune",
+      "kaggle_tii_ssrc_23",
+      "mawi_benign"
+    ]
+  },
+  "datasets": {
+    "ctu13_full": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 194331,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 0.639489,
+        "test_flows": 38867,
+        "test_flows_with_train_host_pair": 24855,
+        "test_host_pairs": 12374,
+        "test_host_pairs_seen_in_train": 2954
+      },
+      "only_classes_present": [
+        "AVAILABILITY_DOS"
+      ],
+      "shards": [
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110810-neris__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110811-neris__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110812-rbot__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110815-fast-flux-2__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110815-fast-flux__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110815-rbot-dos__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110816-donbot__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110816-qvod__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110816-sogou__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110817-bot__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110818-bot-2__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110818-bot__00000.parquet",
+        "/kaggle/working/shards/ctu13_full/ctu13_full__botnet-capture-20110819-bot__00000.parquet"
+      ],
+      "single_class_cohort": true,
+      "snapshots": 276900,
+      "source_balance_warning": true,
+      "splits": {
+        "cal": {
+          "flows": 19433
+        },
+        "golden_benign": {
+          "flows": 0
+        },
+        "test": {
+          "flows": 38867
+        },
+        "train": {
+          "flows": 136031
+        }
+      },
+      "y_bin": {
+        "1": 194331
+      },
+      "y_family": {
+        "2": 194331
+      }
+    },
+    "iot23_stratosphere": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 7699559,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 0.03076,
+        "test_flows": 1539913,
+        "test_flows_with_train_host_pair": 47367,
+        "test_host_pairs": 1531374,
+        "test_host_pairs_seen_in_train": 46938
+      },
+      "only_classes_present": [
+        "AVAILABILITY_DOS"
+      ],
+      "shards": [
+        "/kaggle/working/shards/iot23_stratosphere/iot23_stratosphere__2018-05-09-192_168_100_103__00000.parquet",
+        "/kaggle/working/shards/iot23_stratosphere/iot23_stratosphere__2018-09-06-11-43-12-192_168_100_111_only15000000__00000.parquet",
+        "/kaggle/working/shards/iot23_stratosphere/iot23_stratosphere__2018-09-21-capture__00000.parquet",
+        "/kaggle/working/shards/iot23_stratosphere/iot23_stratosphere__2018-10-25-14-06-32-192_168_1_132__00000.parquet",
+        "/kaggle/working/shards/iot23_stratosphere/iot23_stratosphere__2019-07-03-15-15-47-first_start_somfy_gateway__00000.parquet"
+      ],
+      "single_class_cohort": true,
+      "snapshots": 7708310,
+      "source_balance_warning": true,
+      "splits": {
+        "cal": {
+          "flows": 769955
+        },
+        "golden_benign": {
+          "flows": 0
+        },
+        "test": {
+          "flows": 1539913
+        },
+        "train": {
+          "flows": 5389691
+        }
+      },
+      "y_bin": {
+        "1": 7699559
+      },
+      "y_family": {
+        "1": 1871237,
+        "2": 1894820,
+        "3": 3933502
+      }
+    },
+    "kaggle_attack_scenarios": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 680859,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 0.968511,
+        "test_flows": 136173,
+        "test_flows_with_train_host_pair": 131885,
+        "test_host_pairs": 136,
+        "test_host_pairs_seen_in_train": 8
+      },
+      "only_classes_present": [
+        "AVAILABILITY_DOS"
+      ],
+      "shards": [
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__0day__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__blackEnergy__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__distcc_exec_backdoor2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__distcc_exec_backdoor__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__hydra_ftp2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__hydra_ftp__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__hydra_ssh2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__hydra_ssh__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__java_rmi2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__java_rmi__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__mirai__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__netbios_ssn2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__netbios_ssn__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__normal2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__normal__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__replayAttacks__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__ruby_drb2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__ruby_drb__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__smtp22__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__smtp__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__tomcat2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__tomcat__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__unreallrcd2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__unreallrcd__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__vsftpd2__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__vsftpd__00000.parquet",
+        "/kaggle/working/shards/kaggle_attack_scenarios/kaggle_attack_scenarios__zeus__00000.parquet"
+      ],
+      "single_class_cohort": true,
+      "snapshots": 697817,
+      "source_balance_warning": true,
+      "splits": {
+        "cal": {
+          "flows": 68085
+        },
+        "golden_benign": {
+          "flows": 0
+        },
+        "test": {
+          "flows": 136173
+        },
+        "train": {
+          "flows": 476601
+        }
+      },
+      "y_bin": {
+        "1": 680859
+      },
+      "y_family": {
+        "2": 564867,
+        "3": 115992
+      }
+    },
+    "kaggle_dns_tunneling": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 1627672,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 0.0,
+        "test_flows": 309241,
+        "test_flows_with_train_host_pair": 0,
+        "test_host_pairs": 3,
+        "test_host_pairs_seen_in_train": 0
+      },
+      "only_classes_present": [
+        "BENIGN"
+      ],
+      "shards": [
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__20160429_081458__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00000_20230805150331__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00001_20230805152732__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00002_20230805155315__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00003_20230805162300__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00004_20230805165638__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00005_20230805173251__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00006_20230805193455__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00007_20230805194417__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00008_20230805195347__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00009_20230805200318__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00010_20230805201245__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00011_20230805202204__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00012_20230805204207__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00013_20230805204920__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00014_20230805205702__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00015_20230805210440__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00016_20230805211220__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00017_20230805211952__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00018_20230805212730__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00019_20230805214304__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00020_20230805215042__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00021_20230805215807__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00022_20230805220555__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00023_20230805221350__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00024_20230805222144__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00025_20230805222942__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00026_20230806094925__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00027_20230806095642__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00028_20230806100400__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00029_20230806101125__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00030_20230806101852__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00031_20230806102617__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00032_20230806103352__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00033_20230806104653__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00034_20230806105420__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00035_20230806110151__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00036_20230806110924__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00037_20230806111651__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00038_20230806112421__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00039_20230806113145__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00040_20230806114153__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00041_20230806114902__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00042_20230806115543__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00043_20230806120251__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00044_20230806121012__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00045_20230806121741__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00046_20230806122528__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00047_20230806123846__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00048_20230806124619__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00049_20230806125329__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00050_20230806130025__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00051_20230806130724__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00052_20230806131440__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00053_20230806132202__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00054_20230806133254__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00055_20230806134019__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00056_20230806134743__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00057_20230806135504__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00058_20230806140330__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00059_20230806141220__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00060_20230806142107__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00061_20230806143445__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00062_20230806144212__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00063_20230806144951__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00064_20230806145733__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00065_20230806150519__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00066_20230806151305__00000.parquet",
+        "/kaggle/working/shards/kaggle_dns_tunneling/kaggle_dns_tunneling__normal_00067_20230806152800__00000.parquet"
+      ],
+      "single_class_cohort": true,
+      "snapshots": 2752204,
+      "source_balance_warning": true,
+      "splits": {
+        "cal": {
+          "flows": 154620
+        },
+        "golden_benign": {
+          "flows": 81470
+        },
+        "test": {
+          "flows": 309241
+        },
+        "train": {
+          "flows": 1082341
+        }
+      },
+      "y_bin": {
+        "0": 1627672
+      },
+      "y_family": {
+        "0": 1627672
+      }
+    },
+    "kaggle_dos_pcaps": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 1056819,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 0.616165,
+        "test_flows": 211328,
+        "test_flows_with_train_host_pair": 130213,
+        "test_host_pairs": 72,
+        "test_host_pairs_seen_in_train": 4
+      },
+      "only_classes_present": [
+        "AVAILABILITY_DOS",
+        "BENIGN"
+      ],
+      "shards": [
+        "/kaggle/working/shards/kaggle_dos_pcaps/kaggle_dos_pcaps__ACK__00000.parquet",
+        "/kaggle/working/shards/kaggle_dos_pcaps/kaggle_dos_pcaps__DoS-GoldenEye_attack__00000.parquet",
+        "/kaggle/working/shards/kaggle_dos_pcaps/kaggle_dos_pcaps__DoS-GoldenEye_benign__00000.parquet",
+        "/kaggle/working/shards/kaggle_dos_pcaps/kaggle_dos_pcaps__DoS-Hulk_attack__00000.parquet",
+        "/kaggle/working/shards/kaggle_dos_pcaps/kaggle_dos_pcaps__DoS-Hulk_benign__00000.parquet",
+        "/kaggle/working/shards/kaggle_dos_pcaps/kaggle_dos_pcaps__PUSH-ACK__00000.parquet"
+      ],
+      "single_class_cohort": false,
+      "snapshots": 1099278,
+      "source_balance_warning": false,
+      "splits": {
+        "cal": {
+          "flows": 105663
+        },
+        "golden_benign": {
+          "flows": 183
+        },
+        "test": {
+          "flows": 211328
+        },
+        "train": {
+          "flows": 739645
+        }
+      },
+      "y_bin": {
+        "0": 3196,
+        "1": 1053623
+      },
+      "y_family": {
+        "0": 3196,
+        "1": 1053623
+      }
+    },
+    "kaggle_kitsune": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 857629,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 0.401103,
+        "test_flows": 171527,
+        "test_flows_with_train_host_pair": 68800,
+        "test_host_pairs": 126,
+        "test_host_pairs_seen_in_train": 10
+      },
+      "only_classes_present": [
+        "AVAILABILITY_DOS"
+      ],
+      "shards": [
+        "/kaggle/working/shards/kaggle_kitsune/kaggle_kitsune__ARP_MitM_pcap__00000.parquet",
+        "/kaggle/working/shards/kaggle_kitsune/kaggle_kitsune__Active_Wiretap_pcap__00000.parquet",
+        "/kaggle/working/shards/kaggle_kitsune/kaggle_kitsune__Fuzzing_pcap__00000.parquet",
+        "/kaggle/working/shards/kaggle_kitsune/kaggle_kitsune__Mirai_pcap__00000.parquet",
+        "/kaggle/working/shards/kaggle_kitsune/kaggle_kitsune__OS_Scan_pcap__00000.parquet",
+        "/kaggle/working/shards/kaggle_kitsune/kaggle_kitsune__SSDP_Flood_pcap__00000.parquet"
+      ],
+      "single_class_cohort": true,
+      "snapshots": 945322,
+      "source_balance_warning": true,
+      "splits": {
+        "cal": {
+          "flows": 85762
+        },
+        "golden_benign": {
+          "flows": 0
+        },
+        "test": {
+          "flows": 171527
+        },
+        "train": {
+          "flows": 600340
+        }
+      },
+      "y_bin": {
+        "1": 857629
+      },
+      "y_family": {
+        "1": 754889,
+        "2": 34692,
+        "3": 68048
+      }
+    },
+    "kaggle_tii_ssrc_23": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 834125,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 1.0,
+        "test_flows": 166818,
+        "test_flows_with_train_host_pair": 166818,
+        "test_host_pairs": 1,
+        "test_host_pairs_seen_in_train": 1
+      },
+      "only_classes_present": [
+        "AVAILABILITY_DOS",
+        "BENIGN"
+      ],
+      "shards": [
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__ack_tcp_dos__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__audio__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__background__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__bruteforce_dns__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__bruteforce_ftp__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__bruteforce_http__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__bruteforce_ssh__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__bruteforce_telnet__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__cwr_tcp_dos__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__http__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__rtp__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__text__00000.parquet",
+        "/kaggle/working/shards/kaggle_tii_ssrc_23/kaggle_tii_ssrc_23__udp__00000.parquet"
+      ],
+      "single_class_cohort": false,
+      "snapshots": 1050667,
+      "source_balance_warning": false,
+      "splits": {
+        "cal": {
+          "flows": 83408
+        },
+        "golden_benign": {
+          "flows": 39
+        },
+        "test": {
+          "flows": 166818
+        },
+        "train": {
+          "flows": 583860
+        }
+      },
+      "y_bin": {
+        "0": 773,
+        "1": 833352
+      },
+      "y_family": {
+        "0": 773,
+        "1": 803073,
+        "3": 30279
+      }
+    },
+    "mawi_benign": {
+      "cohort_group": "public_internet",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 483717,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 0.223581,
+        "test_flows": 91886,
+        "test_flows_with_train_host_pair": 20544,
+        "test_host_pairs": 73311,
+        "test_host_pairs_seen_in_train": 4959
+      },
+      "only_classes_present": [
+        "BENIGN"
+      ],
+      "shards": [
+        "/kaggle/working/shards/mawi_benign/mawi_benign__mawi_stream__00000.parquet"
+      ],
+      "single_class_cohort": true,
+      "snapshots": 497342,
+      "source_balance_warning": true,
+      "splits": {
+        "cal": {
+          "flows": 45942
+        },
+        "golden_benign": {
+          "flows": 24293
+        },
+        "test": {
+          "flows": 91886
+        },
+        "train": {
+          "flows": 321596
+        }
+      },
+      "y_bin": {
+        "0": 483717
+      },
+      "y_family": {
+        "0": 483717
+      }
+    },
+    "og_modern_cia": {
+      "cohort_group": "modern_realstack_cia",
+      "flow_overlap": {
+        "cal__golden_benign": 0,
+        "cal__test": 0,
+        "golden_benign__test": 0,
+        "train__cal": 0,
+        "train__golden_benign": 0,
+        "train__test": 0
+      },
+      "flows": 5770,
+      "host_pair_overlap_train_test": {
+        "overlap_rate": 1.0,
+        "test_flows": 1137,
+        "test_flows_with_train_host_pair": 1137,
+        "test_host_pairs": 1,
+        "test_host_pairs_seen_in_train": 1
+      },
+      "only_classes_present": [
+        "AVAILABILITY_DOS",
+        "BENIGN"
+      ],
+      "shards": [
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_bulk_tls_exfil__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_bulk_tls_exfil__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_cred_stuffing_api__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_cred_stuffing_api__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_dns_tunnel_exfil__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_dns_tunnel_exfil__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_fast_portscan__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_fast_portscan__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_http2_rapid_reset__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_http2_rapid_reset__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_http_sqli_abuse__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_http_sqli_abuse__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_https_c2_beacon__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_https_c2_beacon__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_keepalive_mimicry__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_keepalive_mimicry__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_reverse_shell_dump__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_reverse_shell_dump__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_rudy__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_rudy__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_slowloris__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_slowloris__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_slowread__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_slowread__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_stealth_portscan__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_stealth_portscan__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_syn_ack_udp_flood__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__atk_syn_ack_udp_flood__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_chunked_upload__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_chunked_upload__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_dns_cdn_high_entropy__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_dns_cdn_high_entropy__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_dns_normal__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_dns_normal__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_http2_tls__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_http2_tls__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_keepalive_burst__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_keepalive_burst__train_pool__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_lossy_mobile__heldout_eval__00000.parquet",
+        "/kaggle/working/shards/og_modern_cia/og_modern_cia__benign_lossy_mobile__train_pool__00000.parquet"
+      ],
+      "single_class_cohort": false,
+      "snapshots": 8604,
+      "source_balance_warning": false,
+      "splits": {
+        "cal": {
+          "flows": 567
+        },
+        "golden_benign": {
+          "flows": 93
+        },
+        "test": {
+          "flows": 1137
+        },
+        "train": {
+          "flows": 3973
+        }
+      },
+      "y_bin": {
+        "0": 1760,
+        "1": 4010
+      },
+      "y_family": {
+        "0": 1760,
+        "1": 1369,
+        "2": 1284,
+        "3": 1357
+      }
+    }
+  },
+  "lodo_folds": [
+    {
+      "eval_mode": "paired_with_heldout_mawi",
+      "fold": 0,
+      "heldout_mawi": {
+        "dataset_id": "mawi_benign",
+        "excluded_from_lodo_train": true,
+        "slice_frac": 0.2,
+        "slice_policy": "temporal tail: last slice_frac of mawi_benign flows by first_ts_us"
+      },
+      "lodo_test": [
+        "ctu13_full",
+        "mawi_benign"
+      ],
+      "lodo_train": [
+        "iot23_stratosphere",
+        "kaggle_attack_scenarios",
+        "kaggle_dns_tunneling",
+        "kaggle_dos_pcaps",
+        "kaggle_kitsune",
+        "kaggle_tii_ssrc_23"
+      ],
+      "n_attack": 194331,
+      "n_benign": 96743
+    },
+    {
+      "eval_mode": "paired_with_heldout_mawi",
+      "fold": 1,
+      "heldout_mawi": {
+        "dataset_id": "mawi_benign",
+        "excluded_from_lodo_train": true,
+        "slice_frac": 0.2,
+        "slice_policy": "temporal tail: last slice_frac of mawi_benign flows by first_ts_us"
+      },
+      "lodo_test": [
+        "iot23_stratosphere",
+        "mawi_benign"
+      ],
+      "lodo_train": [
+        "ctu13_full",
+        "kaggle_attack_scenarios",
+        "kaggle_dns_tunneling",
+        "kaggle_dos_pcaps",
+        "kaggle_kitsune",
+        "kaggle_tii_ssrc_23"
+      ],
+      "n_attack": 7699559,
+      "n_benign": 96743
+    },
+    {
+      "eval_mode": "paired_with_heldout_mawi",
+      "fold": 2,
+      "heldout_mawi": {
+        "dataset_id": "mawi_benign",
+        "excluded_from_lodo_train": true,
+        "slice_frac": 0.2,
+        "slice_policy": "temporal tail: last slice_frac of mawi_benign flows by first_ts_us"
+      },
+      "lodo_test": [
+        "kaggle_attack_scenarios",
+        "mawi_benign"
+      ],
+      "lodo_train": [
+        "ctu13_full",
+        "iot23_stratosphere",
+        "kaggle_dns_tunneling",
+        "kaggle_dos_pcaps",
+        "kaggle_kitsune",
+        "kaggle_tii_ssrc_23"
+      ],
+      "n_attack": 680859,
+      "n_benign": 96743
+    },
+    {
+      "eval_mode": "native_two_class",
+      "fold": 3,
+      "lodo_test": [
+        "kaggle_dos_pcaps"
+      ],
+      "lodo_train": [
+        "ctu13_full",
+        "iot23_stratosphere",
+        "kaggle_attack_scenarios",
+        "kaggle_dns_tunneling",
+        "kaggle_kitsune",
+        "kaggle_tii_ssrc_23",
+        "mawi_benign"
+      ],
+      "n_attack": 1053623,
+      "n_benign": 3196
+    },
+    {
+      "eval_mode": "paired_with_heldout_mawi",
+      "fold": 4,
+      "heldout_mawi": {
+        "dataset_id": "mawi_benign",
+        "excluded_from_lodo_train": true,
+        "slice_frac": 0.2,
+        "slice_policy": "temporal tail: last slice_frac of mawi_benign flows by first_ts_us"
+      },
+      "lodo_test": [
+        "kaggle_kitsune",
+        "mawi_benign"
+      ],
+      "lodo_train": [
+        "ctu13_full",
+        "iot23_stratosphere",
+        "kaggle_attack_scenarios",
+        "kaggle_dns_tunneling",
+        "kaggle_dos_pcaps",
+        "kaggle_tii_ssrc_23"
+      ],
+      "n_attack": 857629,
+      "n_benign": 96743
+    },
+    {
+      "eval_mode": "native_two_class",
+      "fold": 5,
+      "lodo_test": [
+        "kaggle_tii_ssrc_23"
+      ],
+      "lodo_train": [
+        "ctu13_full",
+        "iot23_stratosphere",
+        "kaggle_attack_scenarios",
+        "kaggle_dns_tunneling",
+        "kaggle_dos_pcaps",
+        "kaggle_kitsune",
+        "mawi_benign"
+      ],
+      "n_attack": 833352,
+      "n_benign": 773
+    }
+  ],
+  "modern_cia_track": {
+    "datasets": [
+      "og_modern_cia"
+    ],
+    "policy": "evaluated in its own holdout track; NEVER used to inflate public-dataset LODO scores"
+  },
+  "num_datasets": 9,
+  "num_flows": 13440481,
+  "num_shards": 180,
+  "num_snapshots": 15036444,
+  "short_flow_coverage": {
+    "by_dataset_ybin_yfamily": [
+      {
+        "dataset_id": "ctu13_full",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 84980,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "ctu13_full",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 27256,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "ctu13_full",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 34571,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "ctu13_full",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 130093,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 10,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1871232,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 1049,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 114,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 496,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1894538,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 5968,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 1460,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "iot23_stratosphere",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 3933443,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_attack_scenarios",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 14,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "kaggle_attack_scenarios",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 6,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "kaggle_attack_scenarios",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 564867,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "kaggle_attack_scenarios",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 16609,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_attack_scenarios",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 295,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_attack_scenarios",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 54,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_attack_scenarios",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 115972,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_dns_tunneling",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 2070,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_dns_tunneling",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 241,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_dns_tunneling",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 1131401,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_dns_tunneling",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1618492,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_dos_pcaps",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 3196,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_dos_pcaps",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 46086,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_dos_pcaps",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1049996,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 65529,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 138,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 19,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 754832,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 183,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 124,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 20908,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 34691,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 388,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 414,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 61,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_kitsune",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 68035,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 248,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 2711,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 770,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 252354,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 144,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 731436,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 5813,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 4732,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 22182,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "kaggle_tii_ssrc_23",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 30277,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "mawi_benign",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 8375,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "mawi_benign",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 5823,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "mawi_benign",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 483144,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 45,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 70,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 1431,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1760,
+        "y_bin": 0,
+        "y_family": 0
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 149,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 31,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1369,
+        "y_bin": 1,
+        "y_family": 1
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 3,
+        "is_short_flow": 0,
+        "snapshots": 2,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 17,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 1,
+        "is_short_flow": 1,
+        "snapshots": 1044,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1284,
+        "y_bin": 1,
+        "y_family": 2
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 4,
+        "is_short_flow": 0,
+        "snapshots": 45,
+        "y_bin": 1,
+        "y_family": 3
+      },
+      {
+        "dataset_id": "og_modern_cia",
+        "eval_stage": 2,
+        "is_short_flow": 1,
+        "snapshots": 1357,
+        "y_bin": 1,
+        "y_family": 3
+      }
+    ],
+    "overall": {
+      "long_snapshots": 533493,
+      "short_pct": 96.452,
+      "short_snapshots": 14502951
+    }
+  },
+  "shortcut_audit": {
+    "auc_hi": 0.985,
+    "auc_lo": 0.015,
+    "features": {
+      "f0": {
+        "auc": 0.776554,
+        "flag": false
+      },
+      "f1": {
+        "auc": 0.25053,
+        "flag": false
+      },
+      "f10": {
+        "auc": 0.889685,
+        "flag": false
+      },
+      "f11": {
+        "auc": 0.534779,
+        "flag": false
+      },
+      "f12": {
+        "auc": 0.508009,
+        "flag": false
+      },
+      "f13": {
+        "auc": 0.528972,
+        "flag": false
+      },
+      "f14": {
+        "auc": 0.568955,
+        "flag": false
+      },
+      "f15": {
+        "auc": 0.495658,
+        "flag": false
+      },
+      "f16": {
+        "auc": 0.416998,
+        "flag": false
+      },
+      "f17": {
+        "auc": 0.843496,
+        "flag": false
+      },
+      "f18": {
+        "auc": 0.21694,
+        "flag": false
+      },
+      "f19": {
+        "auc": 0.830639,
+        "flag": false
+      },
+      "f2": {
+        "auc": 0.246728,
+        "flag": false
+      },
+      "f20": {
+        "auc": 0.517559,
+        "flag": false
+      },
+      "f21": {
+        "auc": 0.5,
+        "flag": false
+      },
+      "f22": {
+        "auc": 0.501764,
+        "flag": false
+      },
+      "f23": {
+        "auc": 0.194922,
+        "flag": false
+      },
+      "f24": {
+        "auc": 0.195164,
+        "flag": false
+      },
+      "f25": {
+        "auc": 0.888533,
+        "flag": false
+      },
+      "f26": {
+        "auc": 0.4884,
+        "flag": false
+      },
+      "f27": {
+        "auc": 0.448031,
+        "flag": false
+      },
+      "f28": {
+        "auc": 0.244882,
+        "flag": false
+      },
+      "f29": {
+        "auc": 0.364083,
+        "flag": false
+      },
+      "f3": {
+        "auc": 0.251948,
+        "flag": false
+      },
+      "f4": {
+        "auc": 0.502634,
+        "flag": false
+      },
+      "f5": {
+        "auc": 0.852352,
+        "flag": false
+      },
+      "f6": {
+        "auc": 0.899007,
+        "flag": false
+      },
+      "f7": {
+        "auc": 0.88958,
+        "flag": false
+      },
+      "f8": {
+        "auc": 0.889682,
+        "flag": false
+      },
+      "f9": {
+        "auc": 0.890006,
+        "flag": false
+      }
+    },
+    "positives": 80193,
+    "rows": 100000,
+    "shortcut_warnings": []
+  },
+  "signature": {
+    "sha256": "0eda1391af89f5baaacb9295dd4d4ba991a38f9a5d3eee1d55aa48fbe3700a38"
+  },
+  "split_params": {
+    "auc_cap": 100000,
+    "cal_frac": 0.1,
+    "golden_mod": 20,
+    "temporal_order": "first_ts_us then flow_uid",
+    "train_frac": 0.7
+  }
+}
