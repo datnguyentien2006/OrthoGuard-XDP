@@ -32,15 +32,15 @@ from control_plane.v2.distill import teacher as TT  # noqa: E402
 
 FEATS = schema_v2.FEATURE_COLUMNS
 META_COLS = ["dataset_id", "flow_uid", "host_pair_hash", "first_ts_us",
-             "y_bin", "y_family", "y_subtype", "eval_stage",
+             "pkt_idx", "y_bin", "y_family", "y_subtype", "eval_stage",
              "flow_snap_weight"]
 OG_EVAL = REPO / "tools" / "og_eval_v2" / "og_eval_v2"
 
 
 def load_rows(shard_paths, cap=0):
     cols = META_COLS + FEATS
-    X, y, fam, sub, stage, uid, did, w, first_ts = ([], [], [], [], [], [],
-                                                   [], [], [])
+    X, y, fam, sub, stage, uid, did, w, first_ts, pkt = ([], [], [], [], [],
+                                                       [], [], [], [], [])
     for p in shard_paths:
         for b in parquet_io.read_shard_batches(p, columns=cols,
                                               batch_size=65536):
@@ -54,6 +54,7 @@ def load_rows(shard_paths, cap=0):
                 stage.append(d["eval_stage"][i])
                 w.append(d["flow_snap_weight"][i])
                 first_ts.append(d["first_ts_us"][i])
+                pkt.append(d["pkt_idx"][i])
                 X.append([d[c][i] for c in FEATS])
                 if cap and len(y) >= cap:
                     break
@@ -65,7 +66,8 @@ def load_rows(shard_paths, cap=0):
             "fam": np.array(fam), "sub": np.array(sub),
             "stage": np.array(stage), "uid": np.array(uid),
             "did": np.array(did), "w": np.array(w, dtype=np.float64),
-            "first_ts_us": np.array(first_ts, dtype=np.int64)}
+            "first_ts_us": np.array(first_ts, dtype=np.int64),
+            "pkt_idx": np.array(pkt, dtype=np.int64)}
 
 
 def roc_auc(y, s):
@@ -414,6 +416,20 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     receipt["pillar6_eot_and_parity"] = {
         "eot_budgets": eot, "parity": parity,
         "estimated_ebpf_ops": op_count}
+    # Phase 2C blocks: stage scorecards, cascade, modern scorecard, salt EoT
+    from control_plane.v2.distill import eval_blocks as EB
+
+    p_teacher = teacher.predict_proba(d["X"])[te]
+    receipt["phase2c_stage12_short_flow"] = EB.stage12_scorecard(
+        dte, scores, p_teacher)
+    receipt["phase2c_stage34_deep_flow"] = EB.stage34_scorecard(
+        dte, scores, p_teacher, models)
+    receipt["phase2c_end_to_end_flow_cascade"] = EB.flow_cascade(
+        dte, scores, models)
+    receipt["phase2c_modern_holdout_scorecard"] = EB.modern_scorecard(
+        dte, scores, models)
+    receipt["phase2c_eot_salt_aware"] = EB.eot_salt_aware(
+        models, scores, dte)
     m = H.sign_manifest(receipt)
     parquet_io.write_json(out_path, m)
     return m

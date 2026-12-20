@@ -1,0 +1,31 @@
+OrthoGuard-XDP v2 Phase 2C checkpoint - 2.3/2.4 closed, 2.1/2.2 audited, GPU held
+receipt: docs/receipts/v2/phase2c-distill-gaps-audit.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+Kaggle CPU ingest v2: RUNNING (0 GPU minutes)
+  poll: kaggle kernels status mytham/orthoguard-v2-phase-1-ingest
+  GPU T4 distillation NOT pushed (hard brake: corpus gate needs the finished ingest)
+
+Local closure (dry run: 123143 rows, 31 s)
+  2.3 DONE  stage-1/2 and stage-3/4 scorecards, end-to-end causal flow cascade,
+            og_modern_cia hard-negative scorecard (eval_blocks.py)
+  2.4 DONE  salt-unaware vs salt-known-oracle EoT, detection rate at threshold,
+            physical constraints; B2 eps 0.15/+2 chaff, B4 eps 0.35/+6 chaff
+  2.1 AUDIT Tier-1 eps0/eps05: 1 clear-benign leaf, offload 0.2876,
+            escape 0.0001, clear-attack FPR 0.0001
+            -> escape/FPR gates HOLD; offload below the 55-80% target
+  2.2 AUDIT TinyMLP-int8 AUC 0.957884 -> 0.981533 after ilog2_q4 (+0.0236),
+            GBDT-MTD 0.994111; parity 0 mismatches (10 models x 10000 rows)
+  importance top3 f26 0.179 / f24 0.140 / f9 0.081; f22 below top-10; no >45% flag
+  2D  DONE  depth-agnostic /kaggle/input discovery + CODE_VERSION guard +
+            og_modern_cia dedupe in the GPU kernel script
+            (typed low-RAM loader still pending)
+
+End-to-end cascade (local): F1 0.953, recall 0.911, FPR 0.0,
+  short-flow recall 0.005, per-family recall A 0.03 / C 0.99 / I 0.0
+  -> the Tier-0.5 threshold needs recalibration on the multi-class corpus
+     before any GPU bake-off; the local corpus is class-ordered in time.
+
+Non-regression: Phase 2 tests 9/9, Phase 1 19/19, Phase 0 parity 9/9,
+ABI hash PASS, abi_v2.py PASS, cross_layer_audit 10/10 PASS.
