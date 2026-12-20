@@ -41,7 +41,8 @@ def _uid_hash(s, cache):
 class TypedCorpus:
     def __init__(self, X, y_bin, y_family, eval_stage, is_short_flow,
                  split_code, dataset_code, subtype_code, flow_snap_weight,
-                 flow_uid_hash, datasets, subtypes, splits):
+                 flow_uid_hash, datasets, subtypes, splits,
+                 first_ts_us=None, pkt_idx=None):
         self.X = X
         self.y_bin = y_bin
         self.y_family = y_family
@@ -55,6 +56,10 @@ class TypedCorpus:
         self.datasets = datasets
         self.subtypes = subtypes
         self.splits = splits
+        self.first_ts_us = (first_ts_us if first_ts_us is not None
+                            else np.zeros(len(y_bin), dtype=np.int64))
+        self.pkt_idx = (pkt_idx if pkt_idx is not None
+                        else np.zeros(len(y_bin), dtype=np.int32))
 
     def __len__(self):
         return len(self.y_bin)
@@ -69,7 +74,9 @@ class TypedCorpus:
                 + self.dataset_code.dtype.itemsize
                 + self.subtype_code.dtype.itemsize
                 + self.flow_snap_weight.dtype.itemsize
-                + self.flow_uid_hash.dtype.itemsize)
+                + self.flow_uid_hash.dtype.itemsize
+                + self.first_ts_us.dtype.itemsize
+                + self.pkt_idx.dtype.itemsize)
 
     @property
     def nbytes(self):
@@ -117,15 +124,16 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
         keep_frac[k] = (min(1.0, keep / n) if n else 1.0, n)
     seen = {}
     cols = ["abi_sha256", "dataset_id", "flow_uid", "y_bin", "y_family",
-            "y_subtype", "eval_stage", "is_short_flow", "flow_snap_weight"] + \
-        FEATS
+            "y_subtype", "eval_stage", "is_short_flow", "flow_snap_weight",
+            "first_ts_us", "pkt_idx"] + FEATS
     datasets, subtypes = [], []
     ds_id, sub_id = {}, {}
     uid_cache = {}
     chunks = {c: [] for c in FEATS}
     meta = {c: [] for c in ("y_bin", "y_family", "eval_stage",
                            "is_short_flow", "dataset_code", "subtype_code",
-                           "flow_snap_weight", "flow_uid_hash")}
+                           "flow_snap_weight", "flow_uid_hash", "first_ts_us",
+                           "pkt_idx")}
     for p in paths:
         for b in _shard_batches(p, cols):
             d = b.to_pydict()
@@ -163,6 +171,10 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
             meta["flow_uid_hash"].append(np.asarray(hashes, dtype=np.uint64))
             meta["dataset_code"].append(np.asarray(dcode, dtype=np.int16))
             meta["subtype_code"].append(np.asarray(scode, dtype=np.int16))
+            meta["first_ts_us"].append(
+                np.asarray(d["first_ts_us"], dtype=np.int64)[keep_idx])
+            meta["pkt_idx"].append(
+                np.asarray(d["pkt_idx"], dtype=np.int32)[keep_idx])
     X = np.empty((sum(len(c) for c in chunks["f0"]), 30), dtype=np.int32)
     for j, c in enumerate(FEATS):
         X[:, j] = np.concatenate(chunks[c]) if chunks[c] else np.zeros(0, np.int32)
@@ -177,7 +189,11 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
         np.concatenate(meta["subtype_code"]) if meta["subtype_code"] else np.zeros(0, np.int16),
         np.concatenate(meta["flow_snap_weight"]) if meta["flow_snap_weight"] else np.zeros(0, np.float32),
         np.concatenate(meta["flow_uid_hash"]) if meta["flow_uid_hash"] else np.zeros(0, np.uint64),
-        datasets, subtypes, ["train", "cal", "golden_benign", "test"])
+        datasets, subtypes, ["train", "cal", "golden_benign", "test"],
+        first_ts_us=(np.concatenate(meta["first_ts_us"])
+                     if meta["first_ts_us"] else np.zeros(0, np.int64)),
+        pkt_idx=(np.concatenate(meta["pkt_idx"])
+                 if meta["pkt_idx"] else np.zeros(0, np.int32)))
     gc.collect()
     return corpus
 

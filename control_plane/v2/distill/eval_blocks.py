@@ -134,7 +134,7 @@ def flow_cascade(dte, scores, models):
                         pred, at = 1, "tier2"
         decided[uid] = (y, pred, at)
         if dte["fam"][rows[0][1]] == 1 and y == 1 and pred == 0:
-            key = (dte["sub"][rows[0][1]], at)
+            key = (EV.sub_name(dte, rows[0][1]), at)
             missed_avail[key] = missed_avail.get(key, 0) + 1
     ys = np.array([v[0] for v in decided.values()])
     ps = np.array([v[1] for v in decided.values()])
@@ -247,17 +247,17 @@ def cascade_metrics_vec(c):
 
 def modern_scorecard(dte, scores, models):
     """Hard-negative scorecard on og_modern_cia rows only."""
-    mask = dte["did"] == "og_modern_cia"
+    from control_plane.v2.distill import evaluator as EV
+
+    mask = EV.dataset_mask(dte, "og_modern_cia")
     if not mask.any():
         return {"skipped": "no og_modern_cia rows in the test split"}
-    sub = dte["sub"]
     mtd = scores["og_v2_gbdt_mtd"]
     t05s = scores["tier0_5"]
     t05 = models["tier0_5"]
 
     def rows(prefix):
-        return np.array([mask[i] and sub[i].startswith(prefix)
-                         for i in range(len(sub))])
+        return mask & EV.sub_mask_prefix(dte, prefix)
 
     def rate(m, idx):
         return round(float((m[idx] > 0).mean()), 6) if idx.any() else None

@@ -37,37 +37,48 @@ META_COLS = ["dataset_id", "flow_uid", "host_pair_hash", "first_ts_us",
 OG_EVAL = REPO / "tools" / "og_eval_v2" / "og_eval_v2"
 
 
+def typed_view(corpus):
+    """Dict view over a TypedCorpus (shared by the loader and tests)."""
+    return {
+        "X": corpus.X, "y": corpus.y_bin, "fam": corpus.y_family,
+        "stage": corpus.eval_stage, "w": corpus.flow_snap_weight,
+        "first_ts_us": corpus.first_ts_us, "pkt_idx": corpus.pkt_idx,
+        "uid": corpus.flow_uid_hash,
+        "did": corpus.dataset_code, "sub_code": corpus.subtype_code,
+        "dataset_names": corpus.datasets, "subtype_names": corpus.subtypes,
+        "corpus": corpus,
+    }
+
+
 def load_rows(shard_paths, cap=0):
-    cols = META_COLS + FEATS
-    X, y, fam, sub, stage, uid, did, w, first_ts, pkt = ([], [], [], [], [],
-                                                       [], [], [], [], [])
-    for p in shard_paths:
-        for b in parquet_io.read_shard_batches(p, columns=cols,
-                                              batch_size=65536):
-            d = b.to_pydict()
-            for i in range(b.num_rows):
-                uid.append(d["flow_uid"][i])
-                did.append(d["dataset_id"][i])
-                y.append(d["y_bin"][i])
-                fam.append(d["y_family"][i])
-                sub.append(d["y_subtype"][i])
-                stage.append(d["eval_stage"][i])
-                w.append(d["flow_snap_weight"][i])
-                first_ts.append(d["first_ts_us"][i])
-                pkt.append(d["pkt_idx"][i])
-                X.append([d[c][i] for c in FEATS])
-                if cap and len(y) >= cap:
-                    break
-            if cap and len(y) >= cap:
-                break
-        if cap and len(y) >= cap:
-            break
-    return {"X": np.array(X, dtype=np.int64), "y": np.array(y, dtype=np.int64),
-            "fam": np.array(fam), "sub": np.array(sub),
-            "stage": np.array(stage), "uid": np.array(uid),
-            "did": np.array(did), "w": np.array(w, dtype=np.float64),
-            "first_ts_us": np.array(first_ts, dtype=np.int64),
-            "pkt_idx": np.array(pkt, dtype=np.int64)}
+    """Typed view over data_loader.TypedCorpus - no legacy row dicts.
+
+    Every downstream block slices these NumPy arrays by mask; no Python
+    per-row dicts or duplicate full-table copies exist in the pipeline.
+    """
+    from control_plane.v2.distill import data_loader as DL
+
+    return typed_view(DL.load_shards(shard_paths, max_rows=cap or None))
+
+
+def dataset_mask(d, name):
+    """Boolean mask for one dataset name (compact int8 codes)."""
+    try:
+        code = d["dataset_names"].index(name)
+    except ValueError:
+        return np.zeros(len(d["y"]), dtype=bool)
+    return d["did"] == code
+
+
+def sub_name(d, i):
+    return d["subtype_names"][int(d["sub_code"][i])]
+
+
+def sub_mask_prefix(d, prefix):
+    codes = [i for i, n in enumerate(d["subtype_names"])
+             if n.startswith(prefix)]
+    return np.isin(d["sub_code"], codes) if codes else \
+        np.zeros(len(d["y"]), dtype=bool)
 
 
 def roc_auc(y, s):
@@ -253,19 +264,22 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
         max_lodo_folds=3):
     d = load_rows(shard_paths, cap=row_cap)
     splits = {}
-    for did in sorted(set(d["did"].tolist())):
-        mask = d["did"] == did
+    for code in np.unique(d["did"]):
+        mask = d["did"] == code
         flows = {}
         for uid, ts, yb in zip(d["uid"][mask], d["first_ts_us"][mask],
                               d["y"][mask]):
             flows.setdefault(uid, (int(ts), int(yb), 0, ""))
-        splits[did] = H.assign_splits(flows)
-    train_u = set().union(*[set(s["train"]) for s in splits.values()])
-    cal_u = set().union(*[set(s["cal"]) for s in splits.values()])
-    test_u = set().union(*[set(s["test"]) for s in splits.values()])
-    tr = np.array([u in train_u for u in d["uid"]])
-    ca = np.array([u in cal_u for u in d["uid"]])
-    te = np.array([u in test_u for u in d["uid"]])
+        splits[d["dataset_names"][int(code)]] = H.assign_splits(flows)
+
+    def uid_arr(name):
+        s = set().union(*[set(sp[name]) for sp in splits.values()])
+        return np.fromiter(s, dtype=np.uint64)
+
+    train_u, cal_u, test_u = uid_arr("train"), uid_arr("cal"), uid_arr("test")
+    tr = np.isin(d["uid"], train_u)
+    ca = np.isin(d["uid"], cal_u)
+    te = np.isin(d["uid"], test_u)
     Xtr, ytr, wtr = d["X"][tr], d["y"][tr], d["w"][tr]
     Xcal, ycal = d["X"][ca], d["y"][ca]
     sw = balance_weights(ytr, wtr, fam=d["fam"][tr])
@@ -291,8 +305,9 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
                "pillar6_eot_and_parity": {}}
     # pillar 1: per-dataset temporal holdout + macro over two-class datasets
     per_ds = {}
-    for did in sorted(set(dte["did"].tolist())):
-        mask = dte["did"] == did
+    for code in np.unique(dte["did"]):
+        did = dte["dataset_names"][int(code)]
+        mask = dte["did"] == code
         per_ds[did] = {m: metrics(dte["y"][mask], s[mask])
                        for m, s in scores.items()}
     macro = {}
@@ -308,10 +323,11 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     # balanced diagnostic: benign from cal/golden vs attack from test
     golden_u = set().union(*[set(s["golden_benign"])
                              for s in splits.values()])
-    ben_rows = np.array([(u in cal_u or u in golden_u) and yy == 0
-                         for u, yy in zip(d["uid"], d["y"])])
-    atk_rows = np.array([(u in test_u) and yy == 1
-                         for u, yy in zip(d["uid"], d["y"])])
+    golden_arr = np.fromiter(golden_u, dtype=np.uint64) if golden_u else \
+        np.zeros(0, dtype=np.uint64)
+    ben_rows = ((np.isin(d["uid"], cal_u) | np.isin(d["uid"], golden_arr))
+                & (d["y"] == 0))
+    atk_rows = np.isin(d["uid"], test_u) & (d["y"] == 1)
     diag_mask = ben_rows | atk_rows
     if ben_rows.sum() and atk_rows.sum():
         d_diag = subset(d, diag_mask)
@@ -325,18 +341,23 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
                 "skipped": "one side empty"}
     # pillar 2: genuine LODO on public datasets (teacher + tier0.5 only)
     yb_by_ds = {}
-    for did in sorted(set(d["did"].tolist())):
+    for code in np.unique(d["did"]):
+        did = d["dataset_names"][int(code)]
         if did == H.MODERN_DATASET_ID:
             continue
-        mask = d["did"] == did
+        mask = d["did"] == code
         yb_by_ds[did] = {"y_bin": {str(int(k)): int(v) for k, v in
                                   zip(*np.unique(d["y"][mask], return_counts=True))}}
     p2 = {}
     for fold in H.lodo_folds(yb_by_ds)[:max_lodo_folds]:
         test_ids = set(fold["lodo_test"])
         train_ids = set(fold["lodo_train"])
-        ftr = np.array([x in train_ids for x in d["did"]])
-        fte = np.array([x in test_ids for x in d["did"]])
+        tcode = [d["dataset_names"].index(x) for x in train_ids
+                 if x in d["dataset_names"]]
+        ecode = [d["dataset_names"].index(x) for x in test_ids
+                 if x in d["dataset_names"]]
+        ftr = np.isin(d["did"], tcode)
+        fte = np.isin(d["did"], ecode)
         if ftr.sum() == 0 or fte.sum() == 0:
             continue
         t = TT.Teacher().fit(d["X"][ftr], d["y"][ftr],
@@ -372,10 +393,10 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
             "eps_frac": v["eps_frac"]}
     # pillar 5: modern holdout scorecards
     best = scores["og_v2_gbdt_mtd"]
-    sub = dte["sub"]
+
     def sc(prefix):
-        mask = np.array([x.startswith(prefix) for x in sub])
-        return mask
+        return sub_mask_prefix(dte, prefix)
+
     ka = models["tier1_eps05"].views["leaf_class"]
     keep_mask = sc("modern_benign_keepalive_burst")
     keep_flows = {}

@@ -257,6 +257,108 @@ def case_vectorized_cascade(tmp):
           % (dt, delta_mb))
 
 
+def case_typed_pipeline_static(tmp):
+    """No legacy row-dict loader remains in the GPU distillation path."""
+    files = [REPO / "control_plane/v2/distill/evaluator.py",
+             REPO / "control_plane/v2/distill/eval_blocks.py",
+             REPO / "notebooks/kaggle_phase2_distill/phase2_kaggle_distill.py"]
+    for f in files:
+        src = f.read_text(encoding="utf-8")
+        assert "to_pydict(" not in src, f
+        assert "iter_batches(" not in src, f
+    ev = (REPO / "control_plane/v2/distill/evaluator.py").read_text(
+        encoding="utf-8")
+    assert "load_shards(" in ev
+    ker = (REPO / "notebooks/kaggle_phase2_distill/phase2_kaggle_distill.py"
+           ).read_text(encoding="utf-8")
+    assert "load_rows(" not in ker
+
+
+def case_full_pipeline_500k(tmp):
+    """500k-row multi-dataset TypedCorpus through every runnable block."""
+    import resource
+    import time as _time
+
+    from control_plane.v2 import dataset_hygiene as HH
+    from control_plane.v2.distill import data_loader as DL
+    from control_plane.v2.distill import eval_blocks as EB
+    from control_plane.v2.distill import evaluator as EV
+
+    rng = np.random.RandomState(3)
+    n, nflow = 500000, 100000
+    y = (rng.rand(n) < 0.4).astype(np.int8)
+    corpus = DL.TypedCorpus(
+        X=rng.randint(0, 100000, (n, 30)).astype(np.int32),
+        y_bin=y, y_family=rng.randint(0, 4, n).astype(np.int8),
+        eval_stage=rng.choice([1, 2, 3, 4], n).astype(np.int8),
+        is_short_flow=rng.randint(0, 2, n).astype(np.int8),
+        split_code=np.zeros(n, np.int8),
+        dataset_code=rng.randint(0, 4, n).astype(np.int16),
+        subtype_code=rng.randint(0, 6, n).astype(np.int16),
+        flow_snap_weight=np.full(n, 0.25, np.float32),
+        flow_uid_hash=np.repeat(np.arange(nflow), 5).astype(np.uint64),
+        datasets=["ds_a", "ds_b", "og_modern_cia", "ds_d"],
+        subtypes=["modern_atk_dns_tunnel_exfil", "modern_benign_dns_cdn",
+                  "modern_atk_bulk_tls_exfil", "modern_benign_chunked",
+                  "modern_atk_fast_portscan", "modern_atk_stealth_portscan"],
+        splits=["train", "cal", "golden_benign", "test"])
+    view = EV.typed_view(corpus)
+    t05 = rng.randint(-2000, 2000, n)
+    mtd = rng.randint(-100, 100, n)
+    t1c = rng.choice([0, 1, 2], n).astype(np.int8)
+    rss0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    t0 = _time.perf_counter()
+    # end-to-end cascade (vectorized) + metrics
+    c = EB.flow_cascade_vec(view["uid"], view["y"], view["fam"],
+                            view["stage"], t05, 0, t1c, mtd)
+    met = EB.cascade_metrics_vec(c)
+    # stage scorecards (2 representative models)
+    for lo, hi in ((1, 2), (3, 4)):
+        mask = (view["stage"] >= lo) & (view["stage"] <= hi)
+        EV.metrics(view["y"][mask], t05[mask])
+        EV.metrics(view["y"][mask], mtd[mask])
+    # within-dataset masks
+    assert EV.dataset_mask(view, "og_modern_cia").sum() > 0
+    assert EV.sub_mask_prefix(view, "modern_atk_dns").sum() > 0
+    # train a compact model set on a 5k subsample and run hard negatives + EoT
+    idx = rng.choice(n, 5000, replace=False)
+    xs, ys = view["X"][idx], view["y"][idx]
+    ps = rng.rand(len(idx))
+    m05 = S.tier05_model(xs, ps, xs[:2000], ys[:2000])
+    m1 = S.tier1_model(xs, ps, ys, xs[:2000], ys[:2000], eps_frac=0.05)
+    experts, w = S.candidate_a(xs, ps)
+    models = {"tier0_5": m05, "tier1_eps05": m1,
+              "expert_0": experts[0], "expert_1": experts[1],
+              "expert_2": experts[2],
+              "tiny_mlp_int8": S.TinyMLP(epochs=30).fit(xs, S.logit(ps)).quantize(),
+              "vanilla": S.vanilla_model(xs, ps),
+              "advtrain": S.advtrain_model(xs, ps, EV.augment),
+              "static_gbdt": S.static_gbdt(xs, ps)}
+    scores = {"og_v2_gbdt_mtd": mtd, "tier0_5": t05}
+    EB.modern_scorecard(view, scores, models)
+    EB.eot_salt_aware(models, scores, view, max_rows=400)
+    # public LODO fold structure with quarantine (training skipped for speed)
+    yb = {}
+    for code in np.unique(view["did"]):
+        name = view["dataset_names"][int(code)]
+        if name == HH.MODERN_DATASET_ID:
+            continue
+        mask = view["did"] == code
+        yb[name] = {"y_bin": {str(int(k)): int(v) for k, v in
+                             zip(*np.unique(view["y"][mask], return_counts=True))}}
+    folds = HH.lodo_folds(yb)
+    assert all("og_modern_cia" not in f["lodo_test"] + f["lodo_train"]
+               for f in folds)
+    dt = _time.perf_counter() - t0
+    rss1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    delta_mb = max(0, rss1 - rss0) / 1024.0
+    assert met["flows"] == nflow
+    assert dt < 15.0, "full pipeline on 500k rows took %.2f s" % dt
+    assert delta_mb < 1500, "delta RSS %.1f MB" % delta_mb
+    print("  [typed pipeline] 500k rows: %.2f s, delta RSS %.1f MB"
+          % (dt, delta_mb))
+
+
 CASES = {
     "teacher": case_teacher,
     "tier05": case_tier05,
@@ -264,6 +366,8 @@ CASES = {
     "ilog2_q4": case_ilog2_q4,
     "data_loader": case_data_loader,
     "vectorized_cascade": case_vectorized_cascade,
+    "typed_pipeline_static": case_typed_pipeline_static,
+    "full_pipeline_500k": case_full_pipeline_500k,
     "candidate_a": case_candidate_a,
     "mlp_int8": case_mlp_int8,
     "parity_c": case_parity_c,
