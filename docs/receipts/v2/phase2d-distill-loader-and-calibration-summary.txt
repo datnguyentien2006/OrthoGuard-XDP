@@ -1,0 +1,25 @@
+OrthoGuard-XDP v2 Phase 2D checkpoint - loader + calibration fixes, GPU held
+receipt: docs/receipts/v2/phase2d-distill-loader-and-calibration.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+Kaggle CPU ingest v2: RUNNING (0 GPU minutes)
+  poll: kaggle kernels status mytham/orthoguard-v2-phase-1-ingest
+  GPU T4 distillation NOT pushed (hard brake: corpus gate not evaluable)
+
+Local fixes (dry run 123143 rows, 52 s)
+  2.1 typed low-RAM loader DONE: 141 bytes/row, int32 X (N,30), int8/int16
+      metadata, uint64 flow hash, per-batch ABI assert, stratified cap.
+      Unit test PASS. (Evaluator still uses its streaming row loader.)
+  2.2 Tier-0.5 DONE: stage-1/2-exact training, C-I-A family-balanced weights,
+      outlier-safe 99.5th-percentile threshold with cal fallback flag.
+      Cascade short-flow recall 0.005 -> 0.496; integrity recall 0 -> 0.594;
+      cascade F1 0.953 -> 0.976. Availability recall still 0.04.
+  2.3 Tier-1 DONE: attack_weight x min_samples_leaf sweep.
+      eps0/eps05: 1 clear-benign leaf, offload 0.3096, escape 0.0,
+      clear-attack FPR 0.0. Offload improved 0.288 -> 0.310 but the
+      >= 4 leaf / 55-80% target still needs the multi-class corpus.
+
+Parity: 10 models x 10000 rows, 0 Python-vs-C mismatches.
+og_model_v2_abi.h: gcc -O3 PASS + clang -target bpf PASS.
+Non-regression: Phase 2 tests 10/10, ABI checks PASS, cross_layer_audit 10/10.

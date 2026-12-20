@@ -74,19 +74,51 @@ def predict_many(model, X):
     return np.array([model.predict_int(row) for row in X], dtype=np.int64)
 
 
-def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=4, depth=3):
-    X = Xtr[:, TIER05_FEATS]
-    m = to_model("tier0_5", fit_logit_gbdt(X, logit(p_tr), n_trees, depth),
+def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=4, depth=3, stage_tr=None,
+                 fam_tr=None, w_tr=None, stage_cal=None):
+    """Stage-1/2-exact, family-balanced, quantile-calibrated Tier-0.5."""
+    mask = np.ones(len(p_tr), dtype=bool)
+    fallback = False
+    if stage_tr is not None:
+        m = np.isin(stage_tr, (1, 2))
+        if m.sum() >= 100:
+            mask = m
+        else:
+            fallback = True
+    sw = None
+    if w_tr is not None:
+        sw = np.asarray(w_tr, dtype=np.float64).copy()
+        if fam_tr is not None:
+            fams = np.asarray(fam_tr)
+            for f in np.unique(fams):
+                cnt = max(1, int((fams == f).sum()))
+                sw[fams == f] *= 1.0 / cnt
+        sw = sw * 4.0 / max(1e-9, sw.mean())  # average weight kept at 4
+    X = Xtr[mask][:, TIER05_FEATS]
+    m = to_model("tier0_5",
+                 fit_logit_gbdt(X, logit(p_tr)[mask], n_trees, depth,
+                                sample_weight=None if sw is None else sw[mask]),
                  feats=TIER05_FEATS)
     scores = predict_many(m, Xcal)
-    ben = np.sort(scores[ycal == 0])
+    cmask = np.ones(len(ycal), dtype=bool)
+    if stage_cal is not None:
+        cmask = np.isin(stage_cal, (1, 2))
+    ben = np.sort(scores[cmask & (ycal == 0)])
+    cal_fallback = False
+    if len(ben) < 20:
+        cal_fallback = True
+        ben = np.sort(scores[ycal == 0])
     if len(ben):
-        # tie-safe FPR calibration: at most floor(n * 0.5%) benign rows
-        # strictly above the threshold.
+        # smallest integer score with FPR <= 0.5% (outlier-safe quantile,
+        # never max+1: one noisy scanner must not zero the recall)
         k = int(len(ben) * 0.005)
         m.threshold = int(ben[max(0, len(ben) - 1 - k)])
     else:
-        m.threshold = 0
+        m.threshold, cal_fallback = 0, True
+    m.views = {"stage_filter_fallback": fallback,
+               "cal_fallback_used": cal_fallback,
+               "n_cal_benign": int(len(ben)),
+               "threshold": m.threshold}
     return m
 
 
@@ -114,34 +146,21 @@ def _perturb_row(x, eps_frac, rng):
     return xp
 
 
-def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
-                min_benign_leaves=4, seed=0):
-    """One-sided safety demotion: CLEAR_BENIGN needs Wilson<=1.5% + eps
-    stability; CLEAR_ATTACK needs Wilson(benign)<=0.5%; else ESCALATE."""
-    X = Xtr[:, INGRESS_FEATS]
-    z = logit(p_tr)
-    best = None
-    for msl in (30, 50, 80):
-        dt = DecisionTreeRegressor(max_depth=4, min_samples_leaf=msl,
-                                   random_state=seed)
-        dt.fit(X, z)
-        if best is None or _tier1_score(dt, X, ytr) > best[0]:
-            best = (_tier1_score(dt, X, ytr), dt, msl)
-    _, dt, msl = best
-    m = to_model("tier1", [dt], feats=INGRESS_FEATS)
+def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed):
+    """(offload, escape, ca_fpr, clear-benign leaves) for one tree."""
     leaf = dt.apply(X).astype(int)
-    rng = np.random.RandomState(seed)
     pert_leaf = np.array([])
-    if Xcal is not None:
+    if Xcal is not None and len(Xcal):
+        rng = np.random.RandomState(seed)
         pert_leaf = np.array([
             dt.apply(_perturb_row(x, eps_frac, rng)[INGRESS_FEATS]
                      .reshape(1, -1))[0]
             for x in Xcal])
-    stats = {}
+    stats, classes = {}, {}
     for lf in np.unique(leaf):
         mask = leaf == lf
         n = int(mask.sum())
-        na = int((ytr[mask] == 1).sum())
+        na = int((y[mask] == 1).sum())
         nb = n - na
         n_p = int((pert_leaf == lf).sum()) if len(pert_leaf) else 0
         na_p = (int(((pert_leaf == lf) & (ycal == 1)).sum())
@@ -151,41 +170,70 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
                           "wilson_attack": round(wilson_upper(na, n), 6),
                           "wilson_benign": round(wilson_upper(nb, n), 6),
                           "eps_perturbed_attack_rate": round(p_rate, 6)}
-    classes = {}
-    for lf, s in stats.items():
-        if (s["n"] >= 50 and s["wilson_attack"] <= 0.015
-                and s["eps_perturbed_attack_rate"] <= 0.020):
-            classes[lf] = "CLEAR_BENIGN"
-        elif s["wilson_benign"] <= 0.005:
-            classes[lf] = "CLEAR_ATTACK"
+        if n >= 50 and wilson_upper(na, n) <= 0.015 and p_rate <= 0.020:
+            classes[int(lf)] = "CLEAR_BENIGN"
+        elif wilson_upper(nb, n) <= 0.005:
+            classes[int(lf)] = "CLEAR_ATTACK"
         else:
-            classes[lf] = "ESCALATE"
-    ben_rows = leaf[ytr == 0]
-    atk_rows = leaf[ytr == 1]
+            classes[int(lf)] = "ESCALATE"
+    ben_rows = leaf[y == 0]
+    atk_rows = leaf[y == 1]
     offload = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
                              for l in ben_rows])) if len(ben_rows) else 0.0
     escape = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
                             for l in atk_rows])) if len(atk_rows) else 0.0
     ca_fpr = float(np.mean([classes[int(l)] == "CLEAR_ATTACK"
                             for l in ben_rows])) if len(ben_rows) else 0.0
-    m.views = {"leaf_class": classes, "leaf_stats": stats,
-               "min_samples_leaf": msl, "eps_frac": eps_frac,
-               "offload_benign": round(offload, 4),
-               "attack_escape": round(escape, 4),
-               "clear_attack_benign_fpr": round(ca_fpr, 4),
-               "n_clear_benign_leaves": sum(
-                   1 for c in classes.values() if c == "CLEAR_BENIGN")}
+    return {"offload": offload, "escape": escape, "ca_fpr": ca_fpr,
+            "n_clear_benign": sum(1 for c in classes.values()
+                                  if c == "CLEAR_BENIGN"),
+            "leaf_class": classes, "leaf_stats": stats}
+
+
+def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
+                min_benign_leaves=4, seed=0, stage_tr=None, stage_cal=None,
+                sweep=True):
+    """Depth-4 safety-demoted Tier-1; sweeps attack-weight x min-leaf.
+
+    Selects the candidate maximizing eps=0.05 offload subject to
+    attack_escape <= 1.5% and clear-attack FPR <= 0.5%.
+    """
+    mask = np.ones(len(p_tr), dtype=bool)
+    if stage_tr is not None:
+        m34 = np.isin(stage_tr, (3, 4))
+        if m34.sum() >= 100:
+            mask = m34
+    X = Xtr[mask][:, INGRESS_FEATS]
+    z = logit(p_tr)[mask]
+    y = ytr[mask]
+    Xc, yc = Xcal, ycal
+    if stage_cal is not None and ycal is not None:
+        m34c = np.isin(stage_cal, (3, 4))
+        if m34c.sum() >= 20:
+            Xc, yc = Xcal[m34c], ycal[m34c]
+    combos = ([(aw, msl) for aw in (1.0, 2.5, 5.0, 10.0)
+               for msl in (50, 150, 300)] if sweep else [(1.0, 50)])
+    best = None
+    for aw, msl in combos:
+        dt = DecisionTreeRegressor(max_depth=4, min_samples_leaf=msl,
+                                   random_state=seed)
+        dt.fit(X, z, sample_weight=1.0 + aw * y)
+        ev = _tier1_eval(dt, X, y, Xc, yc, eps_frac, seed)
+        ok = ev["escape"] <= 0.015 and ev["ca_fpr"] <= 0.005
+        rank = (1 if ok else 0, ev["offload"], ev["n_clear_benign"])
+        if best is None or rank > best[0]:
+            best = (rank, dt, msl, aw, ev)
+    _, dt, msl, aw, ev = best
+    m = to_model("tier1", [dt], feats=INGRESS_FEATS)
+    m.views = {"leaf_class": ev["leaf_class"], "leaf_stats": ev["leaf_stats"],
+               "min_samples_leaf": msl, "attack_weight": aw,
+               "eps_frac": eps_frac,
+               "offload_benign": round(ev["offload"], 4),
+               "attack_escape": round(ev["escape"], 4),
+               "clear_attack_benign_fpr": round(ev["ca_fpr"], 4),
+               "n_clear_benign_leaves": ev["n_clear_benign"],
+               "sweep_ok": bool(best[0][0])}
     return m
-
-
-def _tier1_score(dt, X, y):
-    leaf = dt.apply(X).astype(int)
-    score = 0
-    for lf in np.unique(leaf):
-        mask = leaf == lf
-        if mask.sum() >= 50 and (y[mask] == 0).mean() >= 0.9:
-            score += int(mask.sum())
-    return score
 
 
 def candidate_a(Xtr, p_tr, weights=None):

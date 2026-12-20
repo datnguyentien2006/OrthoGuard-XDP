@@ -19,7 +19,7 @@ for _p in (str(REPO), str(HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from control_plane.v2 import schema_v2  # noqa: E402
+from control_plane.v2 import parquet_io, schema_v2  # noqa: E402
 from control_plane.v2.distill import evaluator as EV  # noqa: E402
 from control_plane.v2.distill import export as E  # noqa: E402
 from control_plane.v2.distill import students as S  # noqa: E402
@@ -174,11 +174,61 @@ def case_kernel_metadata(tmp):
     ast.parse((d / meta["code_file"]).read_text(encoding="utf-8"))
 
 
+def _row(dataset_id, i):
+    row = {"abi_sha256": schema_v2.ABI_SHA256, "dataset_id": dataset_id,
+           "capture_file": "cap.pcap",
+           "flow_uid": "%s:cap:%d" % (dataset_id, i // 2),
+           "host_pair_hash": "h%d" % (i % 9), "proto": 6,
+           "first_ts_us": i * 1000, "snap_ts_us": i * 1000 + i % 2,
+           "pkt_idx": i % 2 + 1, "eval_stage": 1 if i % 2 == 0 else 3,
+           "is_short_flow": 1 if i % 2 == 0 else 0,
+           "flow_snap_weight": 0.5, "y_bin": i % 2,
+           "y_family": 2 if i % 2 else 0, "y_subtype": "s"}
+    for c in schema_v2.FEATURE_COLUMNS:
+        row[c] = i
+    return row
+
+
+def case_data_loader(tmp):
+    from control_plane.v2.distill import data_loader as DL
+
+    out = Path(tmp) / "d"
+    w = parquet_io.ShardWriter(out, "dl_ds", "cap.pcap", chunk_rows=50)
+    for i in range(300):
+        w.write(_row("dl_ds", i))
+    stats = w.close()
+    c = DL.load_shards(stats["files"])
+    assert c.X.dtype == np.int32 and c.X.shape[1] == 30
+    assert c.y_bin.dtype == np.int8 and c.flow_uid_hash.dtype == np.uint64
+    assert c.flow_snap_weight.dtype == np.float32
+    assert c.bytes_per_row <= 160, c.bytes_per_row
+    assert len(c) == 300
+    assert c.datasets == ["dl_ds"]
+    c2 = DL.load_shards(stats["files"], max_rows=100)
+    assert len(c2) <= 300
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    t = parquet_io.read_shard_table(stats["files"][0])
+    idx = t.schema.get_field_index("abi_sha256")
+    bad = t.set_column(idx, "abi_sha256",
+                       pa.array(["0" * 64] * t.num_rows, type=pa.string()))
+    bp = Path(tmp) / "bad.parquet"
+    pq.write_table(bad, bp)
+    try:
+        DL.load_shards([str(bp)])
+    except schema_v2.SchemaError:
+        pass
+    else:
+        raise AssertionError("tampered ABI accepted by the loader")
+
+
 CASES = {
     "teacher": case_teacher,
     "tier05": case_tier05,
     "tier1_multileaf": case_tier1_multileaf,
     "ilog2_q4": case_ilog2_q4,
+    "data_loader": case_data_loader,
     "candidate_a": case_candidate_a,
     "mlp_int8": case_mlp_int8,
     "parity_c": case_parity_c,

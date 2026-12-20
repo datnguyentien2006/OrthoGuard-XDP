@@ -172,11 +172,16 @@ def augment(X, seed=0):
     return np.clip(Xa, 0, 2147483647)
 
 
-def build_models(Xtr, p_tr, ytr, Xcal, ycal):
+def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
+                 w_tr=None, stage_cal=None):
     m = {}
-    m["tier0_5"] = S.tier05_model(Xtr, p_tr, Xcal, ycal)
-    m["tier1_eps0"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.0)
-    m["tier1_eps05"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.05)
+    m["tier0_5"] = S.tier05_model(Xtr, p_tr, Xcal, ycal, stage_tr=stage_tr,
+                                 fam_tr=fam_tr, w_tr=w_tr,
+                                 stage_cal=stage_cal)
+    m["tier1_eps0"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.0,
+                                   stage_tr=stage_tr, stage_cal=stage_cal)
+    m["tier1_eps05"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.05,
+                                    stage_tr=stage_tr, stage_cal=stage_cal)
     experts, w = S.candidate_a(Xtr, p_tr)
     m["expert_0"], m["expert_1"], m["expert_2"] = experts
     m["og_v2_gbdt_mtd"] = (experts, w)
@@ -258,7 +263,9 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     sw = balance_weights(ytr, wtr)
     teacher = TT.Teacher().fit(Xtr, ytr, sw).calibrate(Xcal, ycal)
     p_tr = teacher.predict_proba(Xtr)
-    models = build_models(Xtr, p_tr, ytr, Xcal, ycal)
+    models = build_models(Xtr, p_tr, ytr, Xcal, ycal,
+                          stage_tr=d["stage"][tr], fam_tr=d["fam"][tr],
+                          w_tr=d["w"][tr], stage_cal=d["stage"][ca])
     dte = subset(d, te)
     scores = score_all(models, dte["X"])
     receipt = {"abi_sha256": schema_v2.ABI_SHA256,
