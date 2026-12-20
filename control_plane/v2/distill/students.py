@@ -147,16 +147,32 @@ def _perturb_row(x, eps_frac, rng):
 
 
 def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
-    """(offload, escape, ca_fpr, clear-benign leaves) for one tree."""
+    """(offload, escape, ca_fpr, clear-benign leaves) for one tree.
+
+    CLEAR_BENIGN is admitted greedily under a GLOBAL escape budget:
+    overall calibration attack escape <= 1.5% and per-family escape
+    <= 2.0% for families with >= 50 cal flows. The per-leaf support
+    scales with the calibration size (0.2% of cal, clamped to 50..300).
+    """
     leaf = dt.apply(X).astype(int)
-    leaf_cal = dt.apply(Xcal).astype(int) if Xcal is not None and len(Xcal) else np.array([])
+    have_cal = Xcal is not None and len(Xcal)
+    leaf_cal = dt.apply(Xcal).astype(int) if have_cal else np.array([])
     pert_leaf = np.array([])
-    if Xcal is not None and len(Xcal):
+    if have_cal:
         rng = np.random.RandomState(seed)
         pert_leaf = np.array([
             dt.apply(_perturb_row(x, eps_frac, rng).reshape(1, -1))[0]
             for x in Xcal])
-    stats, classes = {}, {}
+    fam_cal = np.asarray(ycal_fam) if (ycal_fam is not None and have_cal) \
+        else None
+    min_support = max(50, min(300, int(0.002 * len(ycal)))) if have_cal else 50
+    stats, classes, cand = {}, {}, []
+    fam_tot = {}
+    if fam_cal is not None:
+        for f in np.unique(fam_cal):
+            fm = fam_cal == f
+            fam_tot[int(f)] = (int(fm.sum()), int((fm & (ycal == 1)).sum()))
+    cal_atk_total = int((ycal == 1).sum()) if have_cal else 0
     for lf in np.unique(leaf):
         mask = leaf == lf
         n = int(mask.sum())
@@ -166,44 +182,68 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
         na_p = (int(((pert_leaf == lf) & (ycal == 1)).sum())
                 if len(pert_leaf) else 0)
         p_rate = (na_p / n_p) if n_p else 0.0
-        fam_ok = True
-        fam_stats = {}
-        if ycal_fam is not None and len(leaf_cal):
-            fams = np.asarray(ycal_fam)
-            for fm in np.unique(fams):
-                fmask = (leaf_cal == lf) & (fams == fm)
-                n_f = int(fmask.sum())
-                if n_f < 20:
-                    continue
-                na_f = int((fmask & (ycal == 1)).sum())
-                ub = wilson_upper(na_f, n_f)
-                fam_stats[str(int(fm))] = {"n": n_f,
-                                           "wilson_attack": round(ub, 6)}
-                if ub > 0.03:
-                    fam_ok = False
-        stats[int(lf)] = {"n": n, "n_attack": na, "n_benign": nb,
-                          "wilson_attack": round(wilson_upper(na, n), 6),
-                          "wilson_benign": round(wilson_upper(nb, n), 6),
-                          "eps_perturbed_attack_rate": round(p_rate, 6),
-                          "family_wilson": fam_stats}
-        if (n >= 50 and wilson_upper(na, n) <= 0.015 and p_rate <= 0.020
-                and fam_ok):
-            classes[int(lf)] = "CLEAR_BENIGN"
-        elif wilson_upper(nb, n) <= 0.005:
+        if have_cal:
+            cm = leaf_cal == lf
+            n_cal = int(cm.sum())
+            k_cal = int((cm & (ycal == 1)).sum())
+        else:
+            n_cal, k_cal = n, na
+        stats[int(lf)] = {"n_leaf_train": n, "n_leaf_cal": n_cal,
+                          "k_attack_cal": k_cal,
+                          "wilson_attack_cal": round(
+                              wilson_upper(k_cal, n_cal), 6),
+                          "wilson_benign_train": round(
+                              wilson_upper(nb, n), 6),
+                          "eps_perturbed_attack_rate": round(p_rate, 6)}
+        if wilson_upper(nb, n) <= 0.005:
             classes[int(lf)] = "CLEAR_ATTACK"
         else:
             classes[int(lf)] = "ESCALATE"
-    ben_rows = leaf[y == 0]
-    atk_rows = leaf[y == 1]
-    offload = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
-                             for l in ben_rows])) if len(ben_rows) else 0.0
-    escape = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
-                            for l in atk_rows])) if len(atk_rows) else 0.0
-    ca_fpr = float(np.mean([classes[int(l)] == "CLEAR_ATTACK"
-                            for l in ben_rows])) if len(ben_rows) else 0.0
+            if (n_cal >= min_support
+                    and wilson_upper(k_cal, n_cal) <= 0.015
+                    and k_cal / max(1, n_cal) <= 0.010
+                    and p_rate <= 0.020):
+                cand.append((k_cal / max(1, n_cal), -n_cal, int(lf)))
+    cand.sort()
+    admitted = []
+    for _, _, lf in cand:
+        new_adm = admitted + [lf]
+        k_sum = sum(stats[x]["k_attack_cal"] for x in new_adm)
+        ok = cal_atk_total == 0 or k_sum / cal_atk_total <= 0.015
+        if ok and fam_cal is not None:
+            for f, (n_f, k_f) in fam_tot.items():
+                if n_f < 50 or not k_f:
+                    continue
+                cf = sum(int(((leaf_cal == x) & (fam_cal == f)
+                              & (ycal == 1)).sum()) for x in new_adm)
+                if cf / k_f > 0.020:
+                    ok = False
+                    break
+        if ok:
+            admitted = new_adm
+    for lf in admitted:
+        classes[lf] = "CLEAR_BENIGN"
+    if have_cal:
+        adm = np.isin(leaf_cal, admitted)
+        ben_m = ycal == 0
+        atk_m = ycal == 1
+        offload = float(adm[ben_m].mean()) if ben_m.any() else 0.0
+        escape = float(adm[atk_m].mean()) if atk_m.any() else 0.0
+        ca = np.array([classes.get(int(l)) == "CLEAR_ATTACK"
+                       for l in leaf_cal[ben_m]]) if ben_m.any() else np.array([])
+        ca_fpr = float(ca.mean()) if len(ca) else 0.0
+    else:
+        ben_rows = leaf[y == 0]
+        atk_rows = leaf[y == 1]
+        offload = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
+                                 for l in ben_rows])) if len(ben_rows) else 0.0
+        escape = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
+                                for l in atk_rows])) if len(atk_rows) else 0.0
+        ca_fpr = float(np.mean([classes[int(l)] == "CLEAR_ATTACK"
+                                for l in ben_rows])) if len(ben_rows) else 0.0
     return {"offload": offload, "escape": escape, "ca_fpr": ca_fpr,
-            "n_clear_benign": sum(1 for c in classes.values()
-                                  if c == "CLEAR_BENIGN"),
+            "n_clear_benign": len(admitted),
+            "min_support": min_support,
             "leaf_class": classes, "leaf_stats": stats}
 
 

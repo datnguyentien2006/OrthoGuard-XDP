@@ -94,7 +94,8 @@ def case_tier1_multileaf(tmp):
     assert set(m0.views["leaf_class"].values()) <= {
         "CLEAR_BENIGN", "CLEAR_ATTACK", "ESCALATE"}
     for s in m.views["leaf_stats"].values():
-        assert s["wilson_attack"] >= 0.0 and "eps_perturbed_attack_rate" in s
+        assert s["wilson_attack_cal"] >= 0.0
+        assert "eps_perturbed_attack_rate" in s
 
 
 def case_ilog2_q4(tmp):

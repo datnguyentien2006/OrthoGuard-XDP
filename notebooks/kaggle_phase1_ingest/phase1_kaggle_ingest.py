@@ -30,15 +30,16 @@ WORK = Path("/kaggle/working")
 REPO = WORK / "OrthoGuard-XDP"
 SHARDS = WORK / "shards"
 
-MAX_INGEST_MINUTES = 120
+MAX_INGEST_MINUTES = 60
 MAX_OUTPUT_GB = 6.0
 FLOW_CAP_DEFAULT = 800_000
 FLOW_CAP_BY_DATASET = {
     "mawi_benign": 1_500_000,
     "og_modern_cia": 0,        # unlimited: small critical cohort
-    "kaggle_dns_tunneling": 0,
-    "kaggle_kitsune": 0,
-    "kaggle_dos_pcaps": 0,
+    # fair-share caps: one huge source must never starve the others
+    "kaggle_dns_tunneling": 800_000,
+    "kaggle_kitsune": 800_000,
+    "kaggle_dos_pcaps": 800_000,
 }
 
 

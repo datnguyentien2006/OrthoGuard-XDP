@@ -1,0 +1,30 @@
+OrthoGuard-XDP v2 Phase 2F - ingest v2 corpus audit + Wilson fix (GPU held)
+receipt: docs/receipts/v2/phase2f-corpus-audit-and-wilson-fix.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+ingest v2: COMPLETE after 131.25 min
+  flows 7,777,092 | snapshots 12,129,333 | Parquet 349.79 MB
+  ctu13_full         194,331 flows  (CONFIDENTIALITY)
+  kaggle_dns_tunneling 6,748,636     (BENIGN)
+  kaggle_tii_ssrc_23   834,125       (AVAILABILITY 803,073 / INTEGRITY 30,279 / benign 773)
+  families: BENIGN 6,749,409 | AVAILABILITY 803,073 | CONFIDENTIALITY 194,331 | INTEGRITY 30,279
+  valid LODO folds: 1 (tii native two-class)
+
+HARD CORPUS GATE: FAIL
+  PASS: ABI, flows >= 1M, benign >= 50k, all 4 families >= 5k
+  FAIL: distinct public datasets = 3 (< 4), LODO folds = 1 (< 3), no MAWI backbone
+  -> GPU T4 NOT launched (hard brake)
+
+ingest root cause: unlimited DNS-tunneling consumed the whole budget
+  fix: fair-share flow caps (800k) + MAX_INGEST_MINUTES 120 -> 60; v3 re-push pending
+
+Wilson-95 leaf-math trap FIXED
+  old impossible gate: per-leaf/per-family <= 3% with family denominators
+  new: cal denominators, support = max(50, min(300, 0.2% of cal)), greedy global
+  budget (overall escape <= 1.5%, per-family <= 2.0%)
+  local result: 0 clear-benign leaves, offload 0.0, escape 0.0 (attack-dominated
+  cal); mechanism proof: unit test reaches offload >= 0.55 on separable data
+
+Parity: 10 models x 10,000 rows, 0 mismatches. gcc + clang-bpf compile PASS.
+GPU: 0 minutes used. Non-regression: Phase 2 tests 11/11, ABI PASS, audit 10/10.

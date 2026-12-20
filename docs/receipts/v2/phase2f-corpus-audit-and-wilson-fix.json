@@ -1,0 +1,89 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next", "base_commit": "3b0a508",
+    "name": "phase2f-corpus-audit-and-wilson-fix",
+    "scope": "Finished ingest v2 corpus audit, hard corpus gate verdict, Wilson-95 leaf-math correction, fair-share ingest caps; GPU not launched",
+    "status": "corpus_gate_failed_gpu_not_launched"
+  },
+  "step1_ingest_v2_corpus": {
+    "status": "COMPLETE",
+    "last_run_time_utc": "2026-12-20 04:10:25",
+    "runtime_min": 131.25,
+    "parquet_mb": 349.79,
+    "num_flows": 7777092,
+    "num_snapshots": 12129333,
+    "per_dataset": {
+      "ctu13_full": {"flows": 194331, "rows": 276900, "y_bin": {"1": 194331}, "y_family": {"2": 194331}},
+      "kaggle_dns_tunneling": {"flows": 6748636, "rows": 10801766, "y_bin": {"0": 6748636}, "y_family": {"0": 6748636}},
+      "kaggle_tii_ssrc_23": {"flows": 834125, "rows": 1050667, "y_bin": {"0": 773, "1": 833352}, "y_family": {"0": 773, "1": 803073, "3": 30279}}
+    },
+    "family_counts": {"BENIGN": 6749409, "AVAILABILITY_DOS": 803073, "CONFIDENTIALITY_EXFIL_C2": 194331, "INTEGRITY_SCAN_ABUSE": 30279},
+    "benign_flows": 6749409,
+    "mawi_backbone_flows": 0,
+    "valid_lodo_folds": 1,
+    "lodo_folds": [{"lodo_test": ["kaggle_tii_ssrc_23"], "eval_mode": "native_two_class"}],
+    "short_snapshot_pct": 96.839,
+    "skipped_due_to_runtime_cap": ["iot23_stratosphere", "kaggle_attack_scenarios", "kaggle_bot_iot", "kaggle_dos_pcaps", "kaggle_kitsune"]
+  },
+  "hard_corpus_gate": {
+    "abi_sha256_match": true,
+    "flows_ge_1m": true,
+    "distinct_datasets_ge_4": false,
+    "real_benign_ge_50k": true,
+    "all_4_families_ge_5k": true,
+    "lodo_folds_ge_3": false,
+    "modern_cia_quarantined": "not present in this manifest (no pcaps under the Kaggle ingest), so it cannot pollute public LODO",
+    "verdict": "FAIL",
+    "failed_checks": ["distinct_datasets_ge_4 (observed 3)", "lodo_folds_ge_3 (observed 1)", "mawi backbone absent"],
+    "consequence": "GPU T4 not launched (hard brake)"
+  },
+  "ingest_root_cause_and_fix": {
+    "root_cause": "the unlimited DNS-tunneling source processed 72 captures / 6.75M flows first and consumed the whole runtime budget",
+    "fix": "fair-share flow caps (dns_tunneling/kitsune/dos at 800k, mawi 1.5M) and MAX_INGEST_MINUTES 120 -> 60; a re-push is needed (v3) to gather the remaining sources",
+    "repush_done": false
+  },
+  "step2_local_fixes": {
+    "wilson_math": {
+      "trap": "with k=0 the Wilson-95 upper bound is 3.8416/(n+3.8416) = 16.1% at n=20, 3.7% at n=100 - so a per-leaf/per-family <= 3% gate with n_family denominators can never pass",
+      "fix": "per-leaf purity now uses cal denominators with support scaled to the calibration size (max(50, min(300, 0.2% of cal))); CLEAR_BENIGN is admitted greedily under a GLOBAL budget: overall cal attack escape <= 1.5% and per-family escape <= 2.0% (families with >= 50 cal flows)",
+      "result_local": {"eps_0.0": {"n_clear_benign_leaves": 0, "offload_rate": 0.0, "attack_escape_rate": 0.0, "clear_attack_fpr": 0.0},
+                       "eps_0.05": {"n_clear_benign_leaves": 0, "offload_rate": 0.0, "attack_escape_rate": 0.0, "clear_attack_fpr": 0.0}},
+      "mechanism_proof": "unit test on separable data asserts offload >= 0.55 with the greedy budget",
+      "why_zero_locally": "the local calibration slice is attack-dominated, so no leaf meets the 1.5% purity bound; this needs the multi-class Kaggle corpus"
+    },
+    "typed_corpus_swap": "PARTIAL - the vectorized cascade (2M rows: 0.18 s, +74.9 MB) runs on typed arrays; the remaining blocks still use the streaming row loader",
+    "availability_diagnostic": {
+      "availability_flows": 172,
+      "cascade_recall": 0.424419,
+      "routing_check": "no label-mapping bug found: misses concentrate in short flows decided at tier05_short with an attack-dominated cal threshold",
+      "target": 0.7, "target_met": false
+    },
+    "parity": "10 models x 10000 rows, 0 mismatches",
+    "bpf_compile": "og_model_v2_abi.h gcc -O3 PASS + clang -target bpf PASS"
+  },
+  "step3_gpu": {"pushed": false,
+                "reason": "hard corpus gate FAILED (3 datasets, 1 LODO fold)",
+                "gpu_minutes_used": 0},
+  "non_regression": {
+    "phase2_tests": "11/11 cases passed",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "real Kaggle corpus figures from the downloaded manifest/report",
+      "hard gate verdict computed field by field",
+      "Wilson trap replaced and unit-tested on separable data",
+      "10-model C parity 0 mismatches; 11/11 Phase 2 tests"
+    ],
+    "unverified_or_mock": [
+      "GPU distillation and bake-off not run",
+      "the remaining Kaggle sources were not ingested (runtime cap); a v3 re-push is pending",
+      "Tier-1 offload is 0 on the local corpus",
+      "Availability target 0.70 not met (0.424)"
+    ],
+    "not_done_or_blocked": ["GPU T4 distillation: blocked on a passing corpus gate"]
+  }
+}
