@@ -1,5 +1,5 @@
 {
-  "id": "YOUR_KAGGLE_USERNAME/orthoguard-v2-phase1-ingest",
+  "id": "mytham/orthoguard-v2-phase1-ingest",
   "title": "OrthoGuard v2 Phase 1 Ingest",
   "code_file": "phase1_kaggle_ingest.py",
   "language": "python",
@@ -18,7 +18,8 @@
     "ymirsky/network-attack-dataset-kitsune",
     "yashwanthkumbam/apaddos-dataset",
     "daniaherzalla/tii-ssrc-23",
-    "sonalimishra3/iot-2023-dataset-full"
+    "sonalimishra3/iot-2023-dataset-full",
+    "mytham/orthoguard-v2-modern-cia"
   ],
   "competition_sources": [],
   "kernel_sources": [],

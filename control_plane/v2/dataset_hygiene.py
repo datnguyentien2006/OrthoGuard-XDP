@@ -45,9 +45,14 @@ def _flow_meta_batch(batch, flows):
         cur = flows.get(uid)
         if cur is None:
             flows[uid] = (int(ts), int(yb), int(yf), hh)
-        elif cur[:3] != (int(ts), int(yb), int(yf)):
+            continue
+        if cur[0] != int(ts) or cur[3] != hh:
             raise schema_v2.SchemaError(
-                "flow_uid %s has inconsistent metadata across snapshots" % uid)
+                "flow_uid %s has inconsistent per-flow metadata" % uid)
+        # Labels may legitimately transition at an attack onset
+        # (e.g. Kitsune benign prefix -> attack). Keep the most severe
+        # label for split stratification; the whole flow stays in one split.
+        flows[uid] = (cur[0], max(cur[1], int(yb)), max(cur[2], int(yf)), hh)
 
 
 def collect_flows(shard_paths, batch_size=65536):
