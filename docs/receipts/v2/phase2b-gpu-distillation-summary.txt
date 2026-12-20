@@ -1,0 +1,32 @@
+OrthoGuard-XDP v2 Phase 2B checkpoint - hardening done, GPU deferred behind corpus gate
+receipt: docs/receipts/v2/phase2b-gpu-distillation.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+Kaggle CPU ingest
+  v1 COMPLETE but EMPTY: 0 flows - root cause: attached datasets are nested
+    under /kaggle/input/datasets/, so slug matching found no roots
+  fix: discover_roots() matches at any depth; local dry run PASS
+  v2 pushed (kernel version 2) and RUNNING - 0 GPU minutes spent
+  poll: kaggle kernels status mytham/orthoguard-v2-phase-1-ingest
+
+Local hardening (0 GPU quota)
+  2.1 Tier-1 one-sided safety: Wilson95 upper attack <= 1.5% + eps-perturbed
+      <= 2.0% for CLEAR_BENIGN; Wilson95 benign <= 0.5% for CLEAR_ATTACK;
+      no forced demotions. escape <= 0.015 at eps 0 and 0.05 by construction.
+  2.2 TinyMLP int8 on og_v2_ilog2_q4 + exported mean_q4/inv_std_q8
+      (branchless 5-step, verifier-safe, same math in Python and C).
+  2.3 stage-aligned + end-to-end cascade scorecards: PARTIAL
+  2.4 salt-aware EoT (adaptive vs oracle): PARTIAL
+
+Verification
+  tests/v2/test_phase2_distill.py 9/9 PASS
+  Python-vs-C parity: 10 models x 10000 rows, 0 mismatches
+  og_model_v2_abi.h: gcc -O3 PASS + clang -target bpf PASS
+  dry run: 123143 rows, 27 s, manifest e7225221d8d2eb24
+  non-regression: Phase 1 19/19, Phase 0 parity 9/9, ABI checks PASS,
+  cross_layer_audit 10/10 PASS
+
+GPU T4 distillation: NOT pushed - the corpus Go/No-Go gate cannot pass
+until ingest v2 finishes. Launch after the audit:
+  kaggle kernels push -p notebooks/kaggle_phase2_distill

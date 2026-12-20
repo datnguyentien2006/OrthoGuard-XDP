@@ -90,56 +90,102 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=4, depth=3):
     return m
 
 
-def tier1_model(Xtr, p_tr, ytr, eps_frac=0.05, min_benign_leaves=4):
+def wilson_upper(k, n, z=1.96):
+    """One-sided 95% Wilson upper confidence bound on a rate."""
+    if n <= 0:
+        return 1.0
+    ph = k / n
+    den = 1.0 + z * z / n
+    centre = ph + z * z / (2 * n)
+    half = z * ((ph * (1 - ph) / n + z * z / (4 * n * n)) ** 0.5)
+    return min(1.0, (centre + half) / den)
+
+
+MUTABLE_FEATS = [0, 1, 4, 8, 11, 7, 18, 19, 20]
+
+
+def _perturb_row(x, eps_frac, rng):
+    xp = np.array(x, dtype=np.int64, copy=True)
+    for f in MUTABLE_FEATS:
+        span = max(1, int(abs(xp[f]) * eps_frac))
+        xp[f] = max(0, xp[f] + rng.randint(-span, span))
+    if xp[2] > xp[3]:
+        xp[3] = xp[2]
+    return xp
+
+
+def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
+                min_benign_leaves=4, seed=0):
+    """One-sided safety demotion: CLEAR_BENIGN needs Wilson<=1.5% + eps
+    stability; CLEAR_ATTACK needs Wilson(benign)<=0.5%; else ESCALATE."""
     X = Xtr[:, INGRESS_FEATS]
-    dt = fit_logit_gbdt(X, logit(p_tr), 1, 4)[0]
+    z = logit(p_tr)
+    best = None
+    for msl in (30, 50, 80):
+        dt = DecisionTreeRegressor(max_depth=4, min_samples_leaf=msl,
+                                   random_state=seed)
+        dt.fit(X, z)
+        if best is None or _tier1_score(dt, X, ytr) > best[0]:
+            best = (_tier1_score(dt, X, ytr), dt, msl)
+    _, dt, msl = best
     m = to_model("tier1", [dt], feats=INGRESS_FEATS)
     leaf = dt.apply(X).astype(int)
+    rng = np.random.RandomState(seed)
+    pert_leaf = np.array([])
+    if Xcal is not None:
+        pert_leaf = np.array([
+            dt.apply(_perturb_row(x, eps_frac, rng)[INGRESS_FEATS]
+                     .reshape(1, -1))[0]
+            for x in Xcal])
     stats = {}
     for lf in np.unique(leaf):
         mask = leaf == lf
-        stats[int(lf)] = (int(mask.sum()), int((ytr[mask] == 1).sum()))
-    tau = 0.01
+        n = int(mask.sum())
+        na = int((ytr[mask] == 1).sum())
+        nb = n - na
+        n_p = int((pert_leaf == lf).sum()) if len(pert_leaf) else 0
+        na_p = (int(((pert_leaf == lf) & (ycal == 1)).sum())
+                if len(pert_leaf) else 0)
+        p_rate = (na_p / n_p) if n_p else 0.0
+        stats[int(lf)] = {"n": n, "n_attack": na, "n_benign": nb,
+                          "wilson_attack": round(wilson_upper(na, n), 6),
+                          "wilson_benign": round(wilson_upper(nb, n), 6),
+                          "eps_perturbed_attack_rate": round(p_rate, 6)}
     classes = {}
-    while True:
-        classes = {}
-        for lf, (n, na) in stats.items():
-            p_rob = (na + eps_frac * n) / (n * (1 + eps_frac)) if n else 0.5
-            classes[lf] = ("CLEAR_BENIGN" if p_rob <= tau else
-                           "CLEAR_ATTACK" if p_rob >= 0.9 else "ESCALATE")
-        if sum(1 for c in classes.values() if c == "CLEAR_BENIGN") \
-                >= min_benign_leaves or tau >= 0.25:
-            break
-        tau += 0.01
-    forced = []
-    n_cb = sum(1 for c in classes.values() if c == "CLEAR_BENIGN")
-    if n_cb < min_benign_leaves:
-        # Pareto demotion: guarantee >= 4 clear-benign leaves by demoting
-        # the lowest attack-purity leaves first.
-        def p_rob(item):
-            n, na = item[1]
-            return (na + eps_frac * n) / (n * (1 + eps_frac)) if n else 1.0
-
-        for lf, _ in sorted(stats.items(), key=p_rob):
-            if classes[lf] != "CLEAR_BENIGN":
-                classes[lf] = "CLEAR_BENIGN"
-                forced.append(lf)
-                n_cb += 1
-            if n_cb >= min_benign_leaves:
-                break
-    m.views = {"leaf_class": classes, "tau_benign": round(tau, 4),
-               "eps_frac": eps_frac, "forced_demotions": forced}
+    for lf, s in stats.items():
+        if (s["n"] >= 50 and s["wilson_attack"] <= 0.015
+                and s["eps_perturbed_attack_rate"] <= 0.020):
+            classes[lf] = "CLEAR_BENIGN"
+        elif s["wilson_benign"] <= 0.005:
+            classes[lf] = "CLEAR_ATTACK"
+        else:
+            classes[lf] = "ESCALATE"
     ben_rows = leaf[ytr == 0]
     atk_rows = leaf[ytr == 1]
-    offload = np.mean([classes[int(l)] == "CLEAR_BENIGN" for l in ben_rows]) \
-        if len(ben_rows) else 0.0
-    escape = np.mean([classes[int(l)] == "CLEAR_BENIGN" for l in atk_rows]) \
-        if len(atk_rows) else 0.0
-    m.views.update({"offload_benign": round(float(offload), 4),
-                    "attack_escape": round(float(escape), 4),
-                    "n_clear_benign_leaves": sum(
-                        1 for c in classes.values() if c == "CLEAR_BENIGN")})
+    offload = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
+                             for l in ben_rows])) if len(ben_rows) else 0.0
+    escape = float(np.mean([classes[int(l)] == "CLEAR_BENIGN"
+                            for l in atk_rows])) if len(atk_rows) else 0.0
+    ca_fpr = float(np.mean([classes[int(l)] == "CLEAR_ATTACK"
+                            for l in ben_rows])) if len(ben_rows) else 0.0
+    m.views = {"leaf_class": classes, "leaf_stats": stats,
+               "min_samples_leaf": msl, "eps_frac": eps_frac,
+               "offload_benign": round(offload, 4),
+               "attack_escape": round(escape, 4),
+               "clear_attack_benign_fpr": round(ca_fpr, 4),
+               "n_clear_benign_leaves": sum(
+                   1 for c in classes.values() if c == "CLEAR_BENIGN")}
     return m
+
+
+def _tier1_score(dt, X, y):
+    leaf = dt.apply(X).astype(int)
+    score = 0
+    for lf in np.unique(leaf):
+        mask = leaf == lf
+        if mask.sum() >= 50 and (y[mask] == 0).mean() >= 0.9:
+            score += int(mask.sum())
+    return score
 
 
 def candidate_a(Xtr, p_tr, weights=None):
@@ -206,10 +252,20 @@ class TinyMLP:
             acts.append(h)
         return acts
 
+    def _transform(self, X):
+        from control_plane.v2.distill.export import ilog2_q4
+
+        L = np.vectorize(ilog2_q4)(np.maximum(np.asarray(X), 0))
+        return (L - self._mean_q4) / self._std_q4
+
     def fit(self, X, z, sample_weight=None):
+        from control_plane.v2.distill.export import ilog2_q4
+
         X = np.asarray(X, dtype=np.float64)
-        self.xmax = np.maximum(X.max(axis=0), 1)
-        Xn = X / self.xmax
+        L = np.vectorize(ilog2_q4)(np.maximum(X, 0))
+        self._mean_q4 = L.mean(axis=0)
+        self._std_q4 = L.std(axis=0) + 1e-6
+        Xn = (L - self._mean_q4) / self._std_q4
         z = np.asarray(z, dtype=np.float64)
         self._init(X.shape[1])
         n = len(X)
@@ -229,12 +285,12 @@ class TinyMLP:
         return self
 
     def predict(self, X):
-        return self._forward(np.asarray(X) / self.xmax)[-1][:, 0]
+        return self._forward(self._transform(X))[-1][:, 0]
 
     def quantize(self):
         """Fixed-point int8 export with exact shared input normalization."""
         layers = []
-        act_scale = self.xmax / 127.0
+        act_scale = np.full(len(self._mean_q4), 1.0)
         for i, (w, b) in enumerate(self.params):
             s_in = float(np.mean(act_scale))
             s_w = float(np.max(np.abs(w))) / 127.0 or 1e-9
@@ -247,8 +303,10 @@ class TinyMLP:
                            "shift": shift, "weights": wq.T.tolist(),
                            "bias": bq.tolist()})
             act_scale = np.full(w.shape[1], s_w * s_in * (2 ** shift))
-        return MLPModel("tinymlp_int8", layers,
-                        xmax=[int(np.ceil(v)) for v in self.xmax])
+        mean_q4 = [int(round(v)) for v in self._mean_q4]
+        inv_std_q8 = [int(round(256.0 / v)) for v in self._std_q4]
+        return MLPModel("tinymlp_int8", layers, mean_q4=mean_q4,
+                        inv_std_q8=inv_std_q8)
 
     def predict_int(self, X):
         m = self.quantize()

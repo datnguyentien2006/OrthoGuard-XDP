@@ -21,7 +21,8 @@ static unsigned int n_units;
 static unsigned int score_shift;
 static unsigned int kind;
 static struct og_mlp_layer mlp[OG_MLP_MAX_LAYERS];
-static int mlp_xmax[OG_MLP_MAX_IN];
+static int mlp_mean_q4[OG_MLP_MAX_IN];
+static int mlp_inv_std_q8[OG_MLP_MAX_IN];
 static unsigned int mlp_n_in;
 
 static unsigned int rd_u32(FILE *f)
@@ -93,7 +94,9 @@ static void load_model(const char *path)
 		if (mlp_n_in > OG_MLP_MAX_IN)
 			exit(2);
 		for (i = 0; i < mlp_n_in; i++)
-			mlp_xmax[i] = rd_i32(f);
+			mlp_mean_q4[i] = rd_i32(f);
+		for (i = 0; i < mlp_n_in; i++)
+			mlp_inv_std_q8[i] = rd_i32(f);
 		for (l = 0; l < n_units; l++) {
 			mlp[l].in_dim = rd_u32(f);
 			mlp[l].out_dim = rd_u32(f);
@@ -137,7 +140,8 @@ static int eval_mlp(const int *x)
 	int n_in = (int)mlp_n_in;
 
 	for (i = 0; i < (unsigned int)n_in; i++) {
-		int q = (x[i] * 127 + mlp_xmax[i] / 2) / mlp_xmax[i];
+		int q = (((int)og_v2_ilog2_q4((unsigned int)x[i])
+			  - mlp_mean_q4[i]) * mlp_inv_std_q8[i]) >> 8;
 
 		if (q < -127)
 			q = -127;

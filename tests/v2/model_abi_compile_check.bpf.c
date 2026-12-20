@@ -14,8 +14,11 @@ const struct og_model_file_header og_model_hdr SEC(".rodata") = {
 SEC("xdp")
 int og_model_abi_check(struct xdp_md *ctx)
 {
+	unsigned int v = og_v2_ilog2_q4(123456);
+
 	(void)ctx;
-	return og_model_hdr.kind == OG_MODEL_KIND_MLP ? 1 : 2;
+	return (int)(og_model_hdr.kind == OG_MODEL_KIND_MLP ? 1 : 2)
+	       + (int)(v & 1u);
 }
 
 char _license[] SEC("license") = "GPL";

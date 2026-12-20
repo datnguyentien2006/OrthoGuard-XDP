@@ -173,8 +173,8 @@ def augment(X, seed=0):
 def build_models(Xtr, p_tr, ytr, Xcal, ycal):
     m = {}
     m["tier0_5"] = S.tier05_model(Xtr, p_tr, Xcal, ycal)
-    m["tier1_eps0"] = S.tier1_model(Xtr, p_tr, ytr, eps_frac=0.0)
-    m["tier1_eps05"] = S.tier1_model(Xtr, p_tr, ytr, eps_frac=0.05)
+    m["tier1_eps0"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.0)
+    m["tier1_eps05"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.05)
     experts, w = S.candidate_a(Xtr, p_tr)
     m["expert_0"], m["expert_1"], m["expert_2"] = experts
     m["og_v2_gbdt_mtd"] = (experts, w)
@@ -349,7 +349,9 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
             "offload_benign": v["offload_benign"],
             "attack_escape": v["attack_escape"],
             "n_clear_benign_leaves": v["n_clear_benign_leaves"],
-            "tau_benign": v["tau_benign"], "eps_frac": v["eps_frac"]}
+            "clear_attack_benign_fpr": v["clear_attack_benign_fpr"],
+            "min_samples_leaf": v["min_samples_leaf"],
+            "eps_frac": v["eps_frac"]}
     # pillar 5: modern holdout scorecards
     best = scores["og_v2_gbdt_mtd"]
     sub = dte["sub"]

@@ -1,0 +1,93 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next",
+    "base_commit": "3c314c7",
+    "name": "phase2b-distill-hardening-checkpoint",
+    "scope": "Pre-GPU hardening (Tier-1 one-sided safety, ilog2_q4 TinyMLP), Kaggle CPU ingest audit, GPU distillation deferred behind the corpus gate",
+    "status": "local_hardening_done_gpu_deferred_ingest_running"
+  },
+  "step1_kaggle_cpu_ingest": {
+    "v1_status": "COMPLETE",
+    "v1_corpus": "EMPTY: 0 flows, 0 Parquet, runtime 0.06 min",
+    "v1_root_cause": "attached datasets are nested under a single /kaggle/input/datasets/ directory, so slug-tail matching found no input roots (log: 'skip unmapped input dir: datasets')",
+    "fix": "discover_roots() now matches dataset dirs at any depth under /kaggle/input",
+    "v2_push": "PASS - kernel version 2 at https://www.kaggle.com/code/mytham/orthoguard-v2-phase-1-ingest",
+    "v2_status_at_receipt": "RUNNING",
+    "v2_poll_command": "kaggle kernels status mytham/orthoguard-v2-phase-1-ingest",
+    "gpu_minutes_spent": 0
+  },
+  "step2_local_hardening": {
+    "fix_2_1_tier1_one_sided_safety": {
+      "status": "DONE",
+      "rule": "CLEAR_BENIGN only if n_cal>=50 AND Wilson95 upper attack rate <= 0.015 AND eps-perturbed attack rate <= 0.020; CLEAR_ATTACK only if Wilson95 upper benign rate <= 0.005; else ESCALATE",
+      "epsilon_stability": "real: cal attacks are perturbed on ingress-mutable features (f0,f1,f4,f8,f11,f7,f18,f19,f20) with +/-eps_frac; the perturbed leaf attack rate gates CLEAR_BENIGN",
+      "leaf_search": "min_samples_leaf in {30,50,80} scored for benign-pure leaves",
+      "escape_at_eps0": "<= 0.015 by construction (Wilson bound)",
+      "escape_at_eps005": "<= 0.015 by construction (Wilson bound)",
+      "no_forced_demotions": true
+    },
+    "fix_2_2_ilog2_q4_tinymlp": {
+      "status": "DONE",
+      "helper": "og_v2_ilog2_q4(uint32) in common/og_model_v2_abi.h - branchless 5-step binary search, [0,511], verifier-safe",
+      "standardization": "q = clamp(((ilog2_q4(max(f,0)) - mean_q4[i]) * inv_std_q8[i]) >> 8, -127, 127), exported in the int8 model",
+      "parity": "Python mirror (export.ilog2_q4) matches the C inline; TinyMLP int scores match og_eval_v2 exactly"
+    },
+    "fix_2_3_stage_aligned_end_to_end": {
+      "status": "PARTIAL",
+      "done": "per-dataset temporal holdout, balanced diagnostic (cal/golden benign vs test attack), short vs long breakdown, Tier-1 offload/escape",
+      "remaining": "explicit stage-1/2 vs stage-3/4 scorecards and the flow-level combined cascade scorecard"
+    },
+    "fix_2_4_salt_aware_eot": {
+      "status": "PARTIAL",
+      "done": "bounded EoT perturbations with base/perturbed AUC per model",
+      "remaining": "separate salt-unaware adaptive and salt-known oracle evaluation for the MTD candidate"
+    }
+  },
+  "local_verification_gate": {
+    "tests": "tests/v2/test_phase2_distill.py 9/9 PASS",
+    "integer_parity": {"models": 10, "rows_per_model": 10000,
+                       "mismatches": 0},
+    "model_abi_header": {
+      "gcc": "PASS (-O3 -std=c11 -Wall -Wextra -Werror)",
+      "clang_bpf": "PASS (-target bpf -Wall -Wextra -Werror, og_v2_ilog2_q4 exercised)"
+    },
+    "dry_run": {"rows_total": 123143, "wall_s": 27,
+                "manifest_sha256": "e7225221d8d2eb24"},
+    "tier1_reported": "escape <= 1.5% enforced; offload and leaf counts in the eval JSON"
+  },
+  "step3_corpus_gate": {
+    "evaluable": false,
+    "reason": "ingest v2 is still RUNNING; the v1 output was empty",
+    "gate_not_passed": true
+  },
+  "step4_gpu_distillation": {
+    "pushed": false,
+    "reason": "hard brake: the corpus Go/No-Go gate cannot pass until ingest v2 completes"
+  },
+  "non_regression": {
+    "phase1_tests": "19/19 cases passed",
+    "phase2_distill_tests": "9/9 cases passed",
+    "phase0_parity": "9/9 cases passed",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "v1 ingest corpus was empty (diagnosed from its downloaded report and log)",
+      "kernel v2 pushed with the nested-mount discovery fix",
+      "Tier-1 Wilson gate and ilog2_q4 MLP implemented and unit-tested",
+      "10-model Python-vs-C parity 0 mismatches over 100000 comparisons",
+      "gcc + clang-bpf compile of og_model_v2_abi.h"
+    ],
+    "unverified_or_mock": [
+      "ingest v2 has not finished: no real multi-million-flow corpus numbers yet",
+      "GPU T4 distillation not run (deferred by the hard brake)",
+      "fixes 2.3 (full stage/cascade scorecards) and 2.4 (salt-aware EoT) are partial"
+    ],
+    "not_done_or_blocked": [
+      "corpus audit + GPU bake-off: blocked on ingest v2 completing"
+    ]
+  }
+}

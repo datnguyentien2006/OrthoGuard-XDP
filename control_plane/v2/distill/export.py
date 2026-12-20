@@ -22,6 +22,16 @@ SCORE_SHIFT = 10
 INT16_MIN, INT16_MAX = -32768, 32767
 
 
+def ilog2_q4(x):
+    """Exact Python mirror of og_v2_ilog2_q4 in og_model_v2_abi.h."""
+    x = int(x) & 0xFFFFFFFF
+    if x == 0:
+        return 0
+    b = x.bit_length() - 1
+    frac = ((x << (31 - b)) & 0xFFFFFFFF) >> 27
+    return (b << 4) | (frac & 0xF)
+
+
 class GBDTModel:
     """List of trees; each tree is a list of node dicts."""
 
@@ -78,18 +88,19 @@ class GBDTModel:
 
 
 class MLPModel:
-    def __init__(self, name, layers, xmax=None):
+    def __init__(self, name, layers, mean_q4=None, inv_std_q8=None):
         self.name = name
         self.layers = layers  # [{in,out,shift,weights[[int8]],bias[[]]}]
-        self.xmax = [int(max(1, v)) for v in
-                     (xmax if xmax is not None else [1] * 30)]
+        self.mean_q4 = [int(v) for v in (mean_q4 or [0] * 30)]
+        self.inv_std_q8 = [int(v) for v in (inv_std_q8 or [256] * 30)]
         self.threshold = 0
 
     def quantize_input(self, x):
-        """Exact fixed-point normalization shared with og_eval_v2.c."""
+        """Exact ilog2_q4 standardization shared with og_eval_v2.c."""
         out = []
-        for v, mx in zip(np.asarray(x).ravel().tolist(), self.xmax):
-            q = (int(v) * 127 + mx // 2) // mx
+        for v, mu, inv in zip(np.asarray(x).ravel().tolist(),
+                              self.mean_q4, self.inv_std_q8):
+            q = ((ilog2_q4(max(0, int(v))) - mu) * inv) >> 8
             out.append(max(-127, min(127, q)))
         return out
 
@@ -115,8 +126,9 @@ class MLPModel:
     def bin_bytes(self):
         out = bytearray(struct.pack("<IIII", MAGIC, KIND_MLP,
                                     len(self.layers), SCORE_SHIFT))
-        out += struct.pack("<I", len(self.xmax))
-        out += struct.pack("<%di" % len(self.xmax), *self.xmax)
+        out += struct.pack("<I", len(self.mean_q4))
+        out += struct.pack("<%di" % len(self.mean_q4), *self.mean_q4)
+        out += struct.pack("<%di" % len(self.inv_std_q8), *self.inv_std_q8)
         for ly in self.layers:
             out += struct.pack("<IIi", ly["in"], ly["out"], ly["shift"])
             for o in range(ly["out"]):
@@ -128,7 +140,8 @@ class MLPModel:
         return {"name": self.name, "kind": "mlp", "n_layers": len(self.layers),
                 "dims": [self.layers[0]["in"]] + [ly["out"]
                                                   for ly in self.layers],
-                "xmax": self.xmax, "threshold": self.threshold}
+                "mean_q4": self.mean_q4, "inv_std_q8": self.inv_std_q8,
+                "threshold": self.threshold}
 
 
 def write_bin(path, model):

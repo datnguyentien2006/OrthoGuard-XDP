@@ -160,6 +160,16 @@ def ingest_entry(entry, root, shards, summary, deadline):
         log(did, rel, "flows", st.get("flows"), "rows", st.get("rows_written"))
 
 
+def discover_roots(inp, entries):
+    """(entry, root) pairs - Kaggle may nest inputs under datasets/."""
+    found = {}
+    for d in sorted(p for p in Path(inp).rglob("*") if p.is_dir()):
+        e = match_entry(d.name, entries)
+        if e is not None and e["name"] not in found:
+            found[e["name"]] = (e, d)
+    return list(found.values())
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--local-dry-run", action="store_true")
@@ -180,13 +190,7 @@ def main(argv=None):
     repo = bootstrap(work, local_repo=local_repo)
     entries = catalog(repo)["entries"]
     summary = {}
-    for d in sorted(inp.iterdir()):
-        if not d.is_dir():
-            continue
-        e = match_entry(d.name, entries)
-        if e is None:
-            log("skip unmapped input dir:", d.name)
-            continue
+    for e, d in discover_roots(inp, entries):
         log("ingest:", e["name"], "from", d)
         try:
             ingest_entry(e, d, shards, summary, deadline)

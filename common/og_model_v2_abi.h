@@ -58,10 +58,42 @@ struct og_mlp_layer {
 	int bias[OG_MLP_MAX_OUT];
 };
 
+/* Integer log2 with 4 fractional bits, range [0, 511].
+ * Branchless 5-step binary search - verifier-safe, no loops.
+ * Shared by the MLP exporter, the C evaluator and future XDP code. */
+static inline unsigned int og_v2_ilog2_q4(unsigned int x)
+{
+	unsigned int b = 0, y = x;
+
+	if (x == 0)
+		return 0;
+	if (y >= (1u << 16)) {
+		b += 16;
+		y >>= 16;
+	}
+	if (y >= (1u << 8)) {
+		b += 8;
+		y >>= 8;
+	}
+	if (y >= (1u << 4)) {
+		b += 4;
+		y >>= 4;
+	}
+	if (y >= (1u << 2)) {
+		b += 2;
+		y >>= 2;
+	}
+	if (y >= (1u << 1))
+		b += 1;
+	y = (x << (31 - b)) >> 27; /* MSB at bit 31, next 4 bits at 27..30 */
+	return (b << 4) | (y & 0xFu);
+}
+
 struct og_model_mlp {
 	unsigned int n_layers;
 	unsigned int n_in;
-	int xmax[OG_MLP_MAX_IN]; /* exact fixed-point input normalization */
+	int mean_q4[OG_MLP_MAX_IN];   /* mean of ilog2_q4(feature) */
+	int inv_std_q8[OG_MLP_MAX_IN]; /* 256 / std of ilog2_q4(feature) */
 	struct og_mlp_layer layers[OG_MLP_MAX_LAYERS];
 };
 
@@ -69,9 +101,11 @@ struct og_model_mlp {
  *   u32 magic, u32 kind, u32 n_units, u32 score_shift
  *   GBDT: per tree: u32 n_nodes, then per node:
  *         i32 feature, i32 threshold, i32 left, i32 right, i32 leaf_score
- *   MLP : u32 n_in, i32 xmax[n_in], then per layer: u32 in, u32 out,
- *         i32 shift, i8 weights[out][in] (row-major), i32 bias[out]
- *         with x_q = clamp((x*127 + xmax/2) / xmax, -127, 127)
+ *   MLP : u32 n_in, i32 mean_q4[n_in], i32 inv_std_q8[n_in], then per
+ *         layer: u32 in, u32 out, i32 shift, i8 weights[out][in]
+ *         (row-major), i32 bias[out] with
+ *         x_q = clamp(((ilog2_q4(x) - mean_q4) * inv_std_q8) >> 8,
+ *                     -127, 127)
  */
 struct og_model_file_header {
 	unsigned int magic;
