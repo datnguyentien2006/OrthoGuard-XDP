@@ -1,0 +1,73 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next", "base_commit": "7e57e1e",
+    "name": "phase2g-ingest-v3-and-fair-share",
+    "scope": "Forensic DNS-tunneling diagnosis, fair-share time-budgeted ingest v3 with MAWI streaming and modern-CIA registration; GPU held until the v3 corpus gate",
+    "status": "ingest_v3_running_gpu_deferred"
+  },
+  "forensic_diagnosis_ingest_v2": {
+    "kaggle_dns_tunneling_100pct_benign": {
+      "evidence": "72 captures processed, all under dns-exfiltration-dataset/01_original_pcap_files/benign/top_1_million_domains/; the catalog rule order is benign-first and the source cap was unlimited (0), and captures are walked in sorted order",
+      "regex_mislabel": false,
+      "root_cause": "benign files sorted first and consumed the entire runtime budget before any malicious file ran",
+      "fix": "class round-robin scheduling + per-class caps (250k benign + 250k attack) in ingest v3"
+    },
+    "ctu13_full_0pct_benign": {
+      "evidence": "194,331 flows all y_family=2; the adapter used binetflow infected-host mode",
+      "root_cause": "in CTU-13 captures nearly every flow touches the infected VM, so infected-host labeling marks the capture attack-centric by design (documented provenance, not a routing bug)",
+      "fix": "kept round-robin across scenarios; benign backbone comes from MAWI"
+    }
+  },
+  "ingest_v3": {
+    "kernel_slug": "mytham/orthoguard-v2-phase-1-ingest",
+    "version": 3,
+    "enable_gpu": false,
+    "gpu_minutes_spent": 0,
+    "pushed": true,
+    "status_at_receipt": "RUNNING",
+    "poll_command": "kaggle kernels status mytham/orthoguard-v2-phase-1-ingest",
+    "guards": {
+      "max_ingest_minutes": 60,
+      "max_sec_per_source": 420,
+      "max_output_gb": 6.0,
+      "extractor_timeout": "per-capture remaining-source deadline (hard kill)",
+      "per_dataset_flow_caps": {"default": 800000, "mawi_benign": 1500000,
+                                "kaggle_dns_tunneling": 800000, "kaggle_kitsune": 800000,
+                                "kaggle_dos_pcaps": 800000},
+      "class_round_robin": true,
+      "mawi_streaming": "curl | gzip -dc | og-extract-v2 (zero disk), 3.5M packet cap, 2024 entry",
+      "modern_cia_registration": "attached private Parquet copied to shards/og_modern_cia first (quarantined cohort)"
+    },
+    "local_dry_run": {"pcap_sources": 3, "datasets": 4, "flows": 3134,
+                      "mawi_flows": 570, "mawi_elapsed_s": 4.9,
+                      "lodo_folds": 2, "manifest_built": true, "runtime_min": 0.16}
+  },
+  "typed_corpus_swap": {
+    "status": "PARTIAL",
+    "done": "vectorized cascade on typed arrays (2M rows: 0.109 s, +74.9 MB)",
+    "remaining": "training/LODO/EoT blocks still consume the streaming row arrays of evaluator.load_rows"
+  },
+  "gpu": {"pushed": false, "gpu_minutes_used": 0,
+           "reason": "ingest v3 corpus gate not evaluable yet"},
+  "non_regression": {
+    "phase2_tests": "11/11 cases passed",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "DNS-tunneling root cause from the downloaded report + catalog rules",
+      "ingest v3 pushed and running with fair-share guards",
+      "local dry run of v3 includes a real MAWI stream (570 flows)",
+      "11/11 Phase 2 tests"
+    ],
+    "unverified_or_mock": [
+      "ingest v3 corpus numbers (still RUNNING)",
+      "GPU T4 distillation and bake-off (not run)",
+      "100% TypedCorpus swap not finished"
+    ],
+    "not_done_or_blocked": ["corpus gate + GPU distillation: waiting on ingest v3"]
+  }
+}

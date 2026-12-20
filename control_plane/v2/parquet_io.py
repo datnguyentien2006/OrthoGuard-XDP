@@ -40,15 +40,16 @@ def extractor_cmd(pcap, extractor):
     return None, [extractor, "-i", p]
 
 
-def stream_extract(pcap, csv_out, extractor, extra_args=()):
+def stream_extract(pcap, csv_out, extractor, extra_args=(), timeout_s=None):
     """Run og-extract-v2 on one capture, tee CSV to csv_out.
 
-    Returns {"rows": n, "csv_bytes": n}. The capture is never fully
-    materialized: the extractor streams it row by row.
+    timeout_s bounds the extractor subprocess (killed on expiry).
+    Returns {"rows": n, "csv_bytes": n, "timed_out": bool}.
     """
     decomp, ext = extractor_cmd(pcap, extractor)
     ext = ext + list(extra_args)
     rows = 0
+    timed_out = False
     with open(csv_out, "wb") as out:
         dec = subprocess.Popen(decomp, stdout=subprocess.PIPE) if decomp else None
         try:
@@ -58,16 +59,23 @@ def stream_extract(pcap, csv_out, extractor, extra_args=()):
         finally:
             if dec and dec.stdout:
                 dec.stdout.close()
-        _, err = proc.communicate()
+        try:
+            _, err = proc.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            _, err = proc.communicate()
+            timed_out = True
         if dec:
+            dec.terminate()
             dec.wait()
-        if proc.returncode != 0:
+        if proc.returncode != 0 and not timed_out:
             raise RuntimeError("extractor failed rc=%d: %s"
                                % (proc.returncode, err.decode("utf-8", "replace")[-800:]))
     with open(csv_out, "rb") as f:
         for _ in f:
             rows += 1
-    return {"rows": max(0, rows - 1), "csv_bytes": os.path.getsize(csv_out)}
+    return {"rows": max(0, rows - 1), "csv_bytes": os.path.getsize(csv_out),
+            "timed_out": timed_out}
 
 
 HEADER = None

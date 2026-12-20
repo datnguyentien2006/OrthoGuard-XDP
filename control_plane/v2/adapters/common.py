@@ -158,20 +158,24 @@ def shard_from_csv(csv_path, dataset_id, capture_file, out_dir, label_fn,
 
 def build_shard(pcap, dataset_id, out_dir, label_fn, extractor=None,
                 extra_args=(), max_rows_per_file=0, keep_csv=False,
-                capture_file=None, chunk_rows=parquet_io.CHUNK_ROWS):
+                capture_file=None, chunk_rows=parquet_io.CHUNK_ROWS,
+                timeout_s=None):
     """Extract one capture and write labeled shards via label_fn(row).
 
     label_fn returns (y_bin, y_family, y_subtype) or None to drop.
+    timeout_s bounds the extractor subprocess (hard wall clock).
     """
     extractor = extractor or DEFAULT_EXTRACTOR
     capture = capture_file or Path(pcap).name
     csv_path = parquet_io.temp_csv()
     try:
-        ext = parquet_io.stream_extract(pcap, csv_path, extractor, extra_args)
+        ext = parquet_io.stream_extract(pcap, csv_path, extractor, extra_args,
+                                        timeout_s=timeout_s)
         stats = shard_from_csv(csv_path, dataset_id, capture, out_dir,
                                label_fn, max_rows_per_file=max_rows_per_file,
                                chunk_rows=chunk_rows)
         stats["extractor_rows"] = ext["rows"]
+        stats["timed_out"] = ext["timed_out"]
     finally:
         if keep_csv:
             print("csv kept: %s" % csv_path, file=sys.stderr)

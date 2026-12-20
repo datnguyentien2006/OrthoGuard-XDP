@@ -254,7 +254,8 @@ def label_fn_for_entry(entry, labels_path):
         return kitsune_adapter.make_label_fn(folder,
                                              entry.get("onset_ts_us"))
     if ad == "path_pattern":
-        rel = Path(entry.get("local_path") or entry["url"]).name
+        rel = entry.get("_relpath") or Path(
+            entry.get("local_path") or entry["url"]).name
         rules = (entry.get("adapter_config") or {}).get("rules", [])
         return lambda r: path_pattern_adapter.label_for(rel, rules)
     if ad == "zeek":
