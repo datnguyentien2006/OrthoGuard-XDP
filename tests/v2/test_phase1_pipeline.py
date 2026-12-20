@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Phase 1 dataset-factory tests: 5 adapters, Parquet hygiene, notebook.
+"""Phase 1 dataset-factory tests: 6 adapters, Parquet hygiene, notebook.
 
 Run: python3 -B tests/v2/test_phase1_pipeline.py
 Requires the built extractor (make -C tools/og_extract_v2 all) and
@@ -459,6 +459,42 @@ def case_writer_memory(tmp):
     assert len(rows) == 30000
 
 
+def case_cohort_quarantine(tmp):
+    """og_modern_cia is quarantined from public LODO folds."""
+    _write_fake_shard(Path(tmp) / "m", "og_modern_cia", 10, shortcut=False)
+    _write_fake_shard(Path(tmp) / "a", "ds_pub_a", 20)
+    _write_fake_shard(Path(tmp) / "b", "ds_pub_b", 20)
+    paths = [str(p) for p in Path(tmp).rglob("*.parquet")]
+    m = H.build_manifest(paths, auc_cap=5000)
+    assert m["cohort_groups"][H.MODERN_COHORT] == ["og_modern_cia"], \
+        m["cohort_groups"]
+    assert m["cohort_groups"][H.PUBLIC_COHORT] == ["ds_pub_a", "ds_pub_b"]
+    for f in m["lodo_folds"]:
+        members = f["lodo_test"] + f["lodo_train"]
+        assert "og_modern_cia" not in members, f
+        assert f["n_benign"] > 0 and f["n_attack"] > 0, f
+    assert m["datasets"]["og_modern_cia"]["cohort_group"] == H.MODERN_COHORT
+    assert m["modern_cia_track"]["datasets"] == ["og_modern_cia"]
+
+
+def case_capture_factory(tmp):
+    sys.path.insert(0, str(REPO / "scripts"))
+    import v2_capture_modern_cia as F
+    import v2_feature_signal_audit as A
+
+    ast.parse(F.SERVER_PY)
+    ast.parse(F.CLIENT_PY)
+    fams = {s[2] for s in F.SCENARIOS}
+    assert fams == {0, 1, 2, 3}, fams  # all C-I-A pillars covered
+    assert sum(1 for s in F.SCENARIOS if s[1] == 0) >= 5
+    assert sum(1 for s in F.SCENARIOS if s[1] == 1) >= 12
+    ids = [s[0] for s in F.SCENARIOS]
+    assert len(ids) == len(set(ids)), "duplicate scenario ids"
+    for sid in ids:
+        assert ('"%s"' % sid) in F.CLIENT_PY, sid
+    assert {"modern_" + s for s in ids} == set(A.MODERN_SCENARIOS)
+
+
 def case_notebook(tmp):
     p = REPO / "notebooks" / "phase1_dataset_factory_colab.ipynb"
     nb = json.loads(p.read_text(encoding="utf-8"))
@@ -488,6 +524,8 @@ CASES = {
     "zeek": case_zeek,
     "ingest_limiter": case_ingest_limiter,
     "catalog": case_catalog,
+    "cohort_quarantine": case_cohort_quarantine,
+    "capture_factory": case_capture_factory,
     "abi_tamper": case_abi_tamper,
     "writer_memory": case_writer_memory,
     "notebook": case_notebook,

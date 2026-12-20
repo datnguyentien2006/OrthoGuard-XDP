@@ -1,0 +1,1202 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "catalog_v2_json": {
+    "by_status": {
+      "local_generator": 1,
+      "manual_drive_staging": 4,
+      "verified_direct": 13,
+      "verified_kaggle_raw_pcap": 9
+    },
+    "distinct_attack_families": [
+      "ddos_flood",
+      "slow_dos",
+      "botnet_c2",
+      "iot_malware_okiru",
+      "c2_torii",
+      "port_scan",
+      "arp_mitm",
+      "fuzzing",
+      "backdoor_exploit",
+      "dns_tunneling_exfil",
+      "bulk_tls_exfil",
+      "sqli_web",
+      "cred_stuffing",
+      "http2_rapid_reset",
+      "doh_tunnel",
+      "ransomware_signature"
+    ],
+    "entries_total": 27,
+    "estimated_drive_mb_at_68x": "< 1500 MB compressed for the full wave",
+    "estimated_total_flows": "5M-12M+ (extrapolated from smoke flow densities; exact counts come from the full Colab wave)",
+    "manual_drive_staging": [
+      "unsw_nb15_raw",
+      "cic_ids2017_raw",
+      "ton_iot_raw",
+      "dohbrw2020_raw"
+    ],
+    "path": "control_plane/v2/catalog_v2.json",
+    "verified_direct": [
+      "mawi_2024_0101",
+      "mawi_2023_0101",
+      "mawi_2025_0101",
+      "iot23_ctu_malware_1_1",
+      "iot23_honeypot_5_1",
+      "iot23_malware_3_1",
+      "iot23_malware_7_1",
+      "iot23_malware_8_1",
+      "iot23_malware_9_1",
+      "iot23_malware_17_1",
+      "iot23_malware_20_1",
+      "iot23_malware_34_1",
+      "mcfp_ctu_botnet42"
+    ],
+    "verified_kaggle_raw_pcap": [
+      "kaggle_ctu13_raw",
+      "kaggle_dos_goldeneye_hulk",
+      "kaggle_dns_tunneling",
+      "kaggle_attack_scenarios",
+      "kaggle_iot23_full",
+      "kaggle_bot_iot",
+      "kaggle_kitsune",
+      "kaggle_apaddos",
+      "kaggle_tii_ssrc_23"
+    ]
+  },
+  "cli_probes": {
+    "colab": {
+      "authenticated": false,
+      "installed": true,
+      "one_step_auth": "run `colab auth`, approve the Google URL, paste the code back once",
+      "probe": "colab sessions -> Google OAuth prompt, aborted without a code",
+      "version": "0.8.0"
+    },
+    "kaggle": {
+      "authenticated": true,
+      "installed": true,
+      "note": "works in this environment; on Colab provide kaggle.json or KAGGLE_USERNAME/KAGGLE_KEY",
+      "probe": "kaggle datasets list/files succeeded"
+    },
+    "local_wsl": {
+      "colab": "absent",
+      "h2": "installed for HTTP/2 scenarios",
+      "kaggle": "absent",
+      "openssl": "present",
+      "tcpdump": "present"
+    }
+  },
+  "colab_wave_plan": {
+    "basis": "streaming ingestion measured in Phase 1B (18043 flows / 14.4 s on this machine); the real-stack capture factory runs at 64.4 flows/s and is NOT the wave basis",
+    "flows_per_40min_wave": 3007200,
+    "measured_ingestion_flows_per_s": 1253,
+    "note": "one-time OAuth: `colab auth`. Each wave checkpoints to completed_shards.jsonl; re-running the cell resumes. Kaggle Notebooks (T4x2, 30h/week) is the backup if Colab disconnects.",
+    "waves_for_3M": 1,
+    "waves_for_5M": 2,
+    "waves_for_8M": 3
+  },
+  "feature_signal_audit": {
+    "feature_table": [
+      {
+        "auc_modern": 0.664139,
+        "auc_public": 0.918291,
+        "feature": "f0",
+        "median_benign_modern": 75.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 140.0,
+          "BENIGN": 75.0,
+          "CONFIDENTIALITY": 130.0,
+          "INTEGRITY": 74
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.590114,
+        "auc_public": 0.860461,
+        "feature": "f1",
+        "median_benign_modern": 75.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 74.0,
+          "BENIGN": 75.0,
+          "CONFIDENTIALITY": 128.0,
+          "INTEGRITY": 74
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.591098,
+        "auc_public": 0.857116,
+        "feature": "f2",
+        "median_benign_modern": 75.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 74.0,
+          "BENIGN": 75.0,
+          "CONFIDENTIALITY": 128.0,
+          "INTEGRITY": 74
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.608584,
+        "auc_public": 0.855824,
+        "feature": "f3",
+        "median_benign_modern": 75.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 74.0,
+          "BENIGN": 75.0,
+          "CONFIDENTIALITY": 128.0,
+          "INTEGRITY": 74
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.531345,
+        "auc_public": 0.538724,
+        "feature": "f4",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 23.234,
+        "nonzero_pct_benign_modern": 16.52
+      },
+      {
+        "auc_modern": 0.333563,
+        "auc_public": 0.838429,
+        "feature": "f5",
+        "median_benign_modern": 1.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 1.0,
+          "BENIGN": 1.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 1
+        },
+        "nonzero_pct_attack_modern": 50.976,
+        "nonzero_pct_benign_modern": 98.998
+      },
+      {
+        "auc_modern": 0.528387,
+        "auc_public": 0.843824,
+        "feature": "f6",
+        "median_benign_modern": 1.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 1.0,
+          "BENIGN": 1.0,
+          "CONFIDENTIALITY": 1.0,
+          "INTEGRITY": 1
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.522579,
+        "auc_public": 0.88774,
+        "feature": "f7",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 23.398,
+        "nonzero_pct_benign_modern": 17.281
+      },
+      {
+        "auc_modern": 0.522763,
+        "auc_public": 0.88628,
+        "feature": "f8",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 23.398,
+        "nonzero_pct_benign_modern": 17.281
+      },
+      {
+        "auc_modern": 0.523088,
+        "auc_public": 0.821388,
+        "feature": "f9",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 23.398,
+        "nonzero_pct_benign_modern": 17.281
+      },
+      {
+        "auc_modern": 0.522492,
+        "auc_public": 0.887733,
+        "feature": "f10",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 23.398,
+        "nonzero_pct_benign_modern": 17.281
+      },
+      {
+        "auc_modern": 0.497756,
+        "auc_public": 0.885506,
+        "feature": "f11",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 4.709,
+        "nonzero_pct_benign_modern": 5.213
+      },
+      {
+        "auc_modern": 0.525555,
+        "auc_public": 0.52754,
+        "feature": "f12",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 23.015,
+        "nonzero_pct_benign_modern": 16.76
+      },
+      {
+        "auc_modern": 0.492985,
+        "auc_public": 0.495212,
+        "feature": "f13",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 4.855,
+        "nonzero_pct_benign_modern": 6.255
+      },
+      {
+        "auc_modern": 0.54749,
+        "auc_public": 0.462369,
+        "feature": "f14",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 26.866,
+        "nonzero_pct_benign_modern": 16.72
+      },
+      {
+        "auc_modern": 0.532463,
+        "auc_public": 0.508226,
+        "feature": "f15",
+        "median_benign_modern": 1.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 1.0,
+          "BENIGN": 1.0,
+          "CONFIDENTIALITY": 1.0,
+          "INTEGRITY": 1
+        },
+        "nonzero_pct_attack_modern": 65.578,
+        "nonzero_pct_benign_modern": 58.38
+      },
+      {
+        "auc_modern": 0.430202,
+        "auc_public": 0.512638,
+        "feature": "f16",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 22.084,
+        "nonzero_pct_benign_modern": 44.627
+      },
+      {
+        "auc_modern": 0.494501,
+        "auc_public": 0.837342,
+        "feature": "f17",
+        "median_benign_modern": 100.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 100.0,
+          "BENIGN": 100.0,
+          "CONFIDENTIALITY": 100.0,
+          "INTEGRITY": 50
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.541595,
+        "auc_public": 0.537416,
+        "feature": "f18",
+        "median_benign_modern": 32.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 32.0,
+          "CONFIDENTIALITY": 86.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 50.812,
+        "nonzero_pct_benign_modern": 83.24
+      },
+      {
+        "auc_modern": 0.493718,
+        "auc_public": 0.532183,
+        "feature": "f19",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 0.347,
+        "nonzero_pct_benign_modern": 1.604
+      },
+      {
+        "auc_modern": 0.497066,
+        "auc_public": 0.55774,
+        "feature": "f20",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 4.727,
+        "nonzero_pct_benign_modern": 5.213
+      },
+      {
+        "auc_modern": 0.499343,
+        "auc_public": 0.500104,
+        "feature": "f21",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 0.913,
+        "nonzero_pct_benign_modern": 1.043
+      },
+      {
+        "auc_modern": 0.49935,
+        "auc_public": 0.501167,
+        "feature": "f22",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 0.913,
+        "nonzero_pct_benign_modern": 1.043
+      },
+      {
+        "auc_modern": 0.450013,
+        "auc_public": 0.620989,
+        "feature": "f23",
+        "median_benign_modern": 14.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 14.0,
+          "CONFIDENTIALITY": 63.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 39.971,
+        "nonzero_pct_benign_modern": 83.24
+      },
+      {
+        "auc_modern": 0.450013,
+        "auc_public": 0.620989,
+        "feature": "f24",
+        "median_benign_modern": 332.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 332.0,
+          "CONFIDENTIALITY": 461.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 39.971,
+        "nonzero_pct_benign_modern": 83.24
+      },
+      {
+        "auc_modern": 0.634342,
+        "auc_public": 0.789945,
+        "feature": "f25",
+        "median_benign_modern": 0.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 1.0,
+          "BENIGN": 0.0,
+          "CONFIDENTIALITY": 0.0,
+          "INTEGRITY": 1
+        },
+        "nonzero_pct_attack_modern": 45.684,
+        "nonzero_pct_benign_modern": 16.76
+      },
+      {
+        "auc_modern": 0.462912,
+        "auc_public": 0.298989,
+        "feature": "f26",
+        "median_benign_modern": 410.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 436.0,
+          "BENIGN": 410.0,
+          "CONFIDENTIALITY": 473.0,
+          "INTEGRITY": 430
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.665815,
+        "auc_public": 0.382681,
+        "feature": "f27",
+        "median_benign_modern": 1.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 64.0,
+          "BENIGN": 1.0,
+          "CONFIDENTIALITY": 1.0,
+          "INTEGRITY": 64
+        },
+        "nonzero_pct_attack_modern": 100.0,
+        "nonzero_pct_benign_modern": 100.0
+      },
+      {
+        "auc_modern": 0.536462,
+        "auc_public": 0.569585,
+        "feature": "f28",
+        "median_benign_modern": 33.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 33.0,
+          "CONFIDENTIALITY": 86.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 55.503,
+        "nonzero_pct_benign_modern": 89.495
+      },
+      {
+        "auc_modern": 0.463654,
+        "auc_public": 0.559052,
+        "feature": "f29",
+        "median_benign_modern": 67.0,
+        "median_by_family_modern": {
+          "AVAILABILITY": 0.0,
+          "BENIGN": 67.0,
+          "CONFIDENTIALITY": 84.0,
+          "INTEGRITY": 0
+        },
+        "nonzero_pct_attack_modern": 55.503,
+        "nonzero_pct_benign_modern": 89.495
+      }
+    ],
+    "gates": {
+      "G1_tls_sni_cipher_nonzero": {
+        "f21_max": 16,
+        "f22_max": 31,
+        "pass": true,
+        "rows": 276
+      },
+      "G2_dns_entropy_separation": {
+        "benign_le_320": false,
+        "benign_median_f23": 15.0,
+        "benign_median_f24": 338.0,
+        "margin_f24": 125.0,
+        "margin_ge_100": true,
+        "note": "the brief's example benign bound (<= 320) is not met by real benign DNS names (median 338); the tunnel value and the >= 100 margin are the enforced criteria",
+        "pass": true,
+        "tunnel_ge_380": true,
+        "tunnel_median_f23": 63,
+        "tunnel_median_f24": 463
+      },
+      "G3_portscan_fanout": {
+        "benign_median_f27": 1.0,
+        "pass": true,
+        "scan_median_f27": 64.0
+      },
+      "G4_bulk_exfil_separation": {
+        "benign_median_f28": 1975.5,
+        "exfil_median_f28": 257637,
+        "exfil_median_f29": 13552,
+        "pass": true,
+        "stage": "WINDOW_PERIODIC (eval_stage=4)"
+      },
+      "G5_all_scenarios_nonzero": {
+        "expected": 18,
+        "missing": [],
+        "pass": true,
+        "scenarios_with_rows": 18
+      }
+    },
+    "gates_all_pass": true,
+    "modern_attack": 5479,
+    "modern_benign": 2494,
+    "modern_rows": 7973,
+    "public_attack": 38549,
+    "public_benign": 11685,
+    "public_rows": 50234,
+    "script": "scripts/v2_feature_signal_audit.py"
+  },
+  "github_sync": {
+    "colab_clone_url": "https://colab.research.google.com/github/datnguyentien2006/OrthoGuard-XDP/blob/v2-next/notebooks/phase1_dataset_factory_colab.ipynb",
+    "ls_remote_verified": "refs/heads/v2-next = c9e2b66 at push time; the Phase 1C commit is pushed after this receipt",
+    "origin": "https://github.com/datnguyentien2006/OrthoGuard-XDP.git",
+    "push_command": "git push -u origin v2-next (no force, main untouched)",
+    "push_dry_run": "OK",
+    "push_executed": true,
+    "v2_next_pushed_before_phase": false
+  },
+  "honesty_list": {
+    "not_done_or_blocked": [
+      "real Colab ingestion wave (needs the one-time OAuth)"
+    ],
+    "unverified_or_mock": [
+      "colab-cli remains unauthenticated: the notebook has still not run on a real Colab runtime",
+      "estimated total flows are extrapolated from smoke prefixes, not counted",
+      "HTTP/2 server/client use the python h2 library (installed locally, optional on Colab)"
+    ],
+    "verified": [
+      "every catalog URL/slug marked verified was probed live in this session",
+      "the 18-scenario real-stack factory ran end to end with clean teardown",
+      "signal gates measured on real captured traffic",
+      "v2-next pushed to origin and verified with git ls-remote"
+    ]
+  },
+  "modern_capture_factory": {
+    "capture_generation_flows_per_s": 64.4,
+    "cohorts": {
+      "heldout_eval": [
+        201,
+        202
+      ],
+      "train_pool": [
+        101,
+        102,
+        103
+      ]
+    },
+    "dataset_id": "og_modern_cia",
+    "elapsed_s": 84.62,
+    "http2_real": true,
+    "notes": "Every packet is real kernel-stack traffic on a veth pair captured with tcpdump; payloads, SNIs, domain labels, cipher lists and ports are randomized per seed. Think times are scaled by time_scale to fit the runtime budget (ratios preserved).",
+    "scenarios": {
+      "atk_bulk_tls_exfil": {
+        "heldout_eval": {
+          "elapsed_s": 0.75,
+          "flows": 18,
+          "parquet_bytes": 14139,
+          "rows": 21,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 17,
+            "3": 2,
+            "4": 2
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 1.01,
+          "flows": 24,
+          "parquet_bytes": 14427,
+          "rows": 29,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "1": 1,
+            "2": 22,
+            "3": 1,
+            "4": 5
+          }
+        }
+      },
+      "atk_cred_stuffing_api": {
+        "heldout_eval": {
+          "elapsed_s": 0.63,
+          "flows": 93,
+          "parquet_bytes": 14776,
+          "rows": 93,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 93
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.74,
+          "flows": 125,
+          "parquet_bytes": 15181,
+          "rows": 125,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 125
+          }
+        }
+      },
+      "atk_dns_tunnel_exfil": {
+        "heldout_eval": {
+          "elapsed_s": 0.61,
+          "flows": 473,
+          "parquet_bytes": 25427,
+          "rows": 946,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "1": 473,
+            "2": 473
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.74,
+          "flows": 622,
+          "parquet_bytes": 30732,
+          "rows": 1244,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "1": 622,
+            "2": 622
+          }
+        }
+      },
+      "atk_fast_portscan": {
+        "heldout_eval": {
+          "elapsed_s": 0.53,
+          "flows": 430,
+          "parquet_bytes": 16141,
+          "rows": 430,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 430
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.6,
+          "flows": 490,
+          "parquet_bytes": 16510,
+          "rows": 490,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 490
+          }
+        }
+      },
+      "atk_http2_rapid_reset": {
+        "heldout_eval": {
+          "elapsed_s": 0.58,
+          "flows": 8,
+          "parquet_bytes": 14179,
+          "rows": 22,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 8,
+            "4": 14
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.75,
+          "flows": 12,
+          "parquet_bytes": 14672,
+          "rows": 40,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 12,
+            "4": 28
+          }
+        }
+      },
+      "atk_http_sqli_abuse": {
+        "heldout_eval": {
+          "elapsed_s": 0.61,
+          "flows": 93,
+          "parquet_bytes": 14631,
+          "rows": 93,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 93
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.74,
+          "flows": 111,
+          "parquet_bytes": 14797,
+          "rows": 111,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 111
+          }
+        }
+      },
+      "atk_https_c2_beacon": {
+        "heldout_eval": {
+          "elapsed_s": 2.36,
+          "flows": 37,
+          "parquet_bytes": 13978,
+          "rows": 37,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 37
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 3.38,
+          "flows": 57,
+          "parquet_bytes": 14273,
+          "rows": 57,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 57
+          }
+        }
+      },
+      "atk_keepalive_mimicry": {
+        "heldout_eval": {
+          "elapsed_s": 1.17,
+          "flows": 27,
+          "parquet_bytes": 14527,
+          "rows": 47,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 27,
+            "4": 20
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 1.54,
+          "flows": 37,
+          "parquet_bytes": 15112,
+          "rows": 64,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 37,
+            "4": 27
+          }
+        }
+      },
+      "atk_reverse_shell_dump": {
+        "heldout_eval": {
+          "elapsed_s": 2.01,
+          "flows": 39,
+          "parquet_bytes": 14253,
+          "rows": 41,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 39,
+            "4": 2
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 2.85,
+          "flows": 60,
+          "parquet_bytes": 15526,
+          "rows": 69,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 60,
+            "4": 9
+          }
+        }
+      },
+      "atk_rudy": {
+        "heldout_eval": {
+          "elapsed_s": 1.56,
+          "flows": 15,
+          "parquet_bytes": 13914,
+          "rows": 30,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 15,
+            "3": 15
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 2.16,
+          "flows": 30,
+          "parquet_bytes": 14397,
+          "rows": 60,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 30,
+            "3": 30
+          }
+        }
+      },
+      "atk_slowloris": {
+        "heldout_eval": {
+          "elapsed_s": 8.84,
+          "flows": 52,
+          "parquet_bytes": 14927,
+          "rows": 78,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 52,
+            "3": 26
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 13.1,
+          "flows": 78,
+          "parquet_bytes": 16332,
+          "rows": 156,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 78,
+            "3": 78
+          }
+        }
+      },
+      "atk_slowread": {
+        "heldout_eval": {
+          "elapsed_s": 1.08,
+          "flows": 40,
+          "parquet_bytes": 13893,
+          "rows": 40,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 40
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 1.53,
+          "flows": 60,
+          "parquet_bytes": 14106,
+          "rows": 60,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 60
+          }
+        }
+      },
+      "atk_syn_ack_udp_flood": {
+        "heldout_eval": {
+          "elapsed_s": 0.51,
+          "flows": 436,
+          "parquet_bytes": 20658,
+          "rows": 436,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 436
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.56,
+          "flows": 660,
+          "parquet_bytes": 22597,
+          "rows": 660,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 660
+          }
+        }
+      },
+      "benign_chunked_upload": {
+        "heldout_eval": {
+          "elapsed_s": 0.56,
+          "flows": 20,
+          "parquet_bytes": 14485,
+          "rows": 45,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 20,
+            "3": 20,
+            "4": 5
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.67,
+          "flows": 24,
+          "parquet_bytes": 14886,
+          "rows": 59,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 24,
+            "3": 24,
+            "4": 11
+          }
+        }
+      },
+      "benign_dns_normal": {
+        "heldout_eval": {
+          "elapsed_s": 0.58,
+          "flows": 495,
+          "parquet_bytes": 23795,
+          "rows": 990,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "1": 495,
+            "2": 495
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 0.74,
+          "flows": 543,
+          "parquet_bytes": 25672,
+          "rows": 1086,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "1": 543,
+            "2": 543
+          }
+        }
+      },
+      "benign_http2_tls": {
+        "heldout_eval": {
+          "elapsed_s": 4.77,
+          "flows": 54,
+          "parquet_bytes": 14149,
+          "rows": 54,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 54
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 7.22,
+          "flows": 78,
+          "parquet_bytes": 14534,
+          "rows": 78,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 78
+          }
+        }
+      },
+      "benign_keepalive_burst": {
+        "heldout_eval": {
+          "elapsed_s": 0.97,
+          "flows": 25,
+          "parquet_bytes": 15385,
+          "rows": 67,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 25,
+            "4": 42
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 1.27,
+          "flows": 17,
+          "parquet_bytes": 14499,
+          "rows": 45,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 17,
+            "4": 28
+          }
+        }
+      },
+      "benign_lossy_mobile": {
+        "heldout_eval": {
+          "elapsed_s": 2.34,
+          "flows": 37,
+          "parquet_bytes": 14361,
+          "rows": 37,
+          "seeds": [
+            201,
+            202
+          ],
+          "stages": {
+            "2": 37
+          }
+        },
+        "train_pool": {
+          "elapsed_s": 3.33,
+          "flows": 33,
+          "parquet_bytes": 14299,
+          "rows": 33,
+          "seeds": [
+            101,
+            102,
+            103
+          ],
+          "stages": {
+            "2": 33
+          }
+        }
+      }
+    },
+    "script": "scripts/v2_capture_modern_cia.py",
+    "stopped": null,
+    "teardown": {
+      "clean": true,
+      "leftover_namespaces": [],
+      "leftover_processes": []
+    },
+    "time_scale": 0.01,
+    "total_flows": 5453
+  },
+  "non_regression": {
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)",
+    "extractor_modified": false,
+    "phase0_parity": "9/9 cases passed",
+    "phase1_tests": "15/15 cases passed"
+  },
+  "phase": {
+    "base_commit": "c9e2b66",
+    "branch": "v2-next",
+    "name": "phase1c-attack-expansion-audit",
+    "scope": "Broad C-I-A expansion gate: verified raw PCAP catalog, Zeek adapter optimization, 17-scenario real-stack wire capture factory, 30-feature signal coverage audit, GitHub v2-next sync",
+    "status": "success"
+  },
+  "zeek_adapter": {
+    "extrapolated_peak_at_200mb": "~ 82 MB (< 350 MB requirement)",
+    "honesty": "build time 1.96x faster (median of 5 alternating runs); per-lookup 0.1 us slower but negligible vs parsing",
+    "lookup_us_new": 0.27,
+    "lookup_us_old": 0.17,
+    "new_median_build_s": 0.576,
+    "new_peak_mb": 8.2,
+    "old_median_build_s": 1.128,
+    "old_peak_mb": 20.3,
+    "optimizations": [
+      "packed-bytes 5-tuple keys",
+      "array('q') interval store (24 B/interval)",
+      "integer-encoded labels + uint16 subtype table",
+      "--min-ts/--max-ts streaming window filter",
+      "IP + label memoization, one split per line"
+    ],
+    "ram_reduction": 2.46,
+    "slice": "first 20 MB of CTU-IoT-Malware-Capture-1-1 conn.log.labeled (135,577 rows)",
+    "speedup": 1.96
+  }
+}

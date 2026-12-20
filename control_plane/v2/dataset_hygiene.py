@@ -26,6 +26,16 @@ from control_plane.v2 import schema_v2
 
 SPLIT_NAMES = ("train", "cal", "golden_benign", "test")
 
+# Cohort quarantine: modern real-stack captures are evaluated in their own
+# holdout track and never inflate public-dataset LODO scores.
+PUBLIC_COHORT = "public_internet"
+MODERN_COHORT = "modern_realstack_cia"
+MODERN_DATASET_ID = "og_modern_cia"
+
+
+def cohort_group_of(dataset_id):
+    return MODERN_COHORT if dataset_id == MODERN_DATASET_ID else PUBLIC_COHORT
+
 
 def _flow_meta_batch(batch, flows):
     d = batch.to_pydict()
@@ -150,7 +160,7 @@ def lodo_folds(datasets, heldout_mawi_frac=0.2):
     (strictly excluded from lodo_train); a pure-benign cohort (mawi
     itself) is marked single-class and produces no fold.
     """
-    ids = sorted(datasets)
+    ids = sorted(d for d in datasets if cohort_group_of(d) == PUBLIC_COHORT)
     if len(ids) < 2:
         return []
     mawi = datasets.get("mawi_benign", {}).get("y_bin", {})
@@ -292,6 +302,7 @@ def build_manifest(shard_paths, auc_cap=100000, golden_mod=20,
             "host_pair_overlap_train_test": host_pair_overlap(flows, splits),
             "source_balance_warning": len(yb) < 2,
             "single_class_cohort": len(yb) < 2,
+            "cohort_group": cohort_group_of(did),
             "only_classes_present": sorted(
                 schema_v2.FAMILY_NAMES[k] for k in yb),
         }
@@ -305,6 +316,17 @@ def build_manifest(shard_paths, auc_cap=100000, golden_mod=20,
         "num_snapshots": sum(v["snapshots"] for v in per_ds.values()),
         "datasets": per_ds,
         "lodo_folds": lodo_folds(per_ds),
+        "cohort_groups": {
+            PUBLIC_COHORT: sorted(d for d in per_ds
+                                  if cohort_group_of(d) == PUBLIC_COHORT),
+            MODERN_COHORT: sorted(d for d in per_ds
+                                  if cohort_group_of(d) == MODERN_COHORT),
+        },
+        "modern_cia_track": {
+            "datasets": sorted(d for d in per_ds
+                               if cohort_group_of(d) == MODERN_COHORT),
+            "policy": "evaluated in its own holdout track; NEVER used to inflate public-dataset LODO scores",
+        },
         "shortcut_audit": shortcut_audit(feats, labels, hi=auc_hi,
                                          lo=auc_lo),
         "short_flow_coverage": _coverage_report(cov),

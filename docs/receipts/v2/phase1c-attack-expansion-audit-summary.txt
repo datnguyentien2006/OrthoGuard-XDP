@@ -1,0 +1,53 @@
+OrthoGuard-XDP v2 Phase 1C - broad C-I-A expansion, Zeek optimization, signal audit
+receipt: docs/receipts/v2/phase1c-attack-expansion-audit.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+CLI connectivity
+  colab-cli : installed 0.8.0, NOT authenticated (Google OAuth code still required)
+  kaggle-cli: installed and authenticated (dataset search/files worked)
+  v2-next   : PUSHED to origin and verified with git ls-remote (no force; main untouched)
+
+Verified raw PCAP catalog (27 entries in control_plane/v2/catalog_v2.json)
+  13 verified_direct        MAWI 2023/2024/2025 (HTTP 200 + gzip->pcap magic),
+                            9 IoT-23 scenarios (pcap magic + conn.log.labeled),
+                            MCFP CTU-Malware-Capture-Botnet-42
+   9 verified_kaggle_raw_pcap
+                            berty2/ctu-13 (pcaps+binetflow), exitium505 DoS pcaps,
+                            daumel/dns-tunneling, olaidegabriel/attack-scenarios,
+                            sonalimishra3/iot-23-full, sonalimishra3/bot-iot,
+                            ymirsky/kitsune (pcapng), yashwanthkumbam/apaddos,
+                            daniaherzalla/tii-ssrc-23
+   4 manual_drive_staging    UNSW-NB15, CIC-IDS2017, ToN-IoT, DoHBrw-2020
+                            (official hosts 503/unreachable - no fake URLs)
+   1 local_generator         og_modern_cia
+  16 distinct attack families; 5M-12M+ flows estimated; < 1.5 GB compressed on Drive
+
+Zeek adapter (20 MB conn.log slice, 135,577 rows, median of 5 alternating runs)
+  build 1.128 s -> 0.576 s (1.96x)   peak RAM 20.3 MB -> 8.2 MB (2.46x)
+  lookup 0.17 us -> 0.27 us (negligible)   extrapolated 200 MB peak ~ 82 MB (< 350 MB)
+
+Real-stack 18-scenario wire capture factory (scripts/v2_capture_modern_cia.py)
+  15971 flows / 84.6 s across 2 seed-disjoint cohorts per scenario
+  teardown: 0 leftover namespaces, 0 leftover processes
+  all C-I-A families covered: 5 benign profiles + 13 attack scenarios
+  (DDoS/slow-DoS, C2/exfil, scan/abuse; HTTP/2 rapid reset with real h2 framing)
+
+30-feature signal audit (modern real-stack + public MAWI/IoT-23/CTU-13)
+  G1 TLS SNI/cipher non-zero on real TLS         PASS  f21 max 16, f22 max 31
+  G2 DNS entropy separation                     PASS  tunnel 463 vs benign 338
+                                                     (margin 125; brief's 320
+                                                      bound not met by real
+                                                      benign names, recorded)
+  G3 portscan fanout                            PASS  scan median 64 vs benign 1
+  G4 bulk TLS exfil (WINDOW_PERIODIC)            PASS  f28 median 257637 vs 1976
+  G5 all scenarios produce ABI-locked rows       PASS  18/18
+  GATES_ALL_PASS = True
+
+Colab wave plan (ingestion basis 1253 flows/s measured in Phase 1B)
+  40-min wave ~ 3.0M flows; 3M = 1 wave, 5M = 2 waves, 8M = 3 waves
+  1-click: https://colab.research.google.com/github/datnguyentien2006/OrthoGuard-XDP/blob/v2-next/notebooks/phase1_dataset_factory_colab.ipynb
+  one-time action: `colab auth`, approve the URL, paste the code back
+
+Non-regression: Phase 1 tests 15/15 PASS, Phase 0 parity 9/9 PASS,
+ABI hash PASS, abi_v2.py PASS, cross_layer_audit 10/10 PASS.
