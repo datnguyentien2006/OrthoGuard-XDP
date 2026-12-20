@@ -27,6 +27,11 @@ if str(REPO) not in sys.path:
 from control_plane.v2 import schema_v2  # noqa: E402
 from control_plane.v2.adapters import common  # noqa: E402
 
+# All six local CTU-13 / benign captures are ONE logical dataset.
+# Per-file dataset_ids made every LODO fold single-class; grouping them keeps
+# folds two-class while capture_file and y_subtype preserve v1 provenance.
+LOCAL_DATASET_ID = "ctu13_local"
+
 # (filename substring, (y_bin, y_family, y_subtype)) - v1 scenario names
 # from docs/receipts/phase7d1-pcap-rq1.json inventory.
 PER_FILE_RULES = [
@@ -115,7 +120,7 @@ def build(pcap, dataset_id, out_dir, extractor=None, max_snaps=8,
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__)
-    common.add_common_args(ap)
+    common.add_common_args(ap, dataset_id_default=LOCAL_DATASET_ID)
     ap.add_argument("--binetflow", default=None)
     ap.add_argument("--infected-ips", default=None)
     ap.add_argument("--infected-family", type=int, default=None)

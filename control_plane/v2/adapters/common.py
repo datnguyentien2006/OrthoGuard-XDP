@@ -57,10 +57,13 @@ def norm_header(name):
     return " ".join(str(name).replace("_", " ").split()).lower()
 
 
-def add_common_args(ap):
+def add_common_args(ap, dataset_id_default=None):
     ap.add_argument("--pcap", required=True,
                     help="raw capture (.pcap/.pcapng[.gz|.zst])")
-    ap.add_argument("--dataset-id", required=True)
+    if dataset_id_default is None:
+        ap.add_argument("--dataset-id", required=True)
+    else:
+        ap.add_argument("--dataset-id", default=dataset_id_default)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--extractor", default=DEFAULT_EXTRACTOR)
     ap.add_argument("--max-snaps-per-flow", type=int, default=8,
@@ -129,6 +132,30 @@ class ShardStats:
         return d
 
 
+def shard_from_csv(csv_path, dataset_id, capture_file, out_dir, label_fn,
+                   max_rows_per_file=0, chunk_rows=parquet_io.CHUNK_ROWS):
+    """Label an existing extractor CSV and write ZSTD Parquet shards."""
+    stats = ShardStats(dataset_id, capture_file)
+    counts = parquet_io.count_flow_snaps(csv_path)
+    stats.data["extractor_rows"] = sum(counts.values())
+    writer = parquet_io.ShardWriter(
+        out_dir, dataset_id, capture_file, chunk_rows=chunk_rows,
+        max_rows_per_file=max_rows_per_file)
+    try:
+        for r in parquet_io.iter_rows(csv_path):
+            label = label_fn(r)
+            if label is None:
+                stats.data["rows_dropped_unlabeled"] += 1
+                continue
+            row = parquet_io.make_row(r, dataset_id, capture_file, counts,
+                                      label)
+            stats.add_row(row)
+            writer.write(row)
+    finally:
+        wstats = writer.close()
+    return stats.finish(wstats)
+
+
 def build_shard(pcap, dataset_id, out_dir, label_fn, extractor=None,
                 extra_args=(), max_rows_per_file=0, keep_csv=False,
                 capture_file=None, chunk_rows=parquet_io.CHUNK_ROWS):
@@ -139,26 +166,12 @@ def build_shard(pcap, dataset_id, out_dir, label_fn, extractor=None,
     extractor = extractor or DEFAULT_EXTRACTOR
     capture = capture_file or Path(pcap).name
     csv_path = parquet_io.temp_csv()
-    stats = ShardStats(dataset_id, capture)
     try:
         ext = parquet_io.stream_extract(pcap, csv_path, extractor, extra_args)
-        stats.data["extractor_rows"] = ext["rows"]
-        counts = parquet_io.count_flow_snaps(csv_path)
-        writer = parquet_io.ShardWriter(
-            out_dir, dataset_id, capture, chunk_rows=chunk_rows,
-            max_rows_per_file=max_rows_per_file)
-        try:
-            for r in parquet_io.iter_rows(csv_path):
-                label = label_fn(r)
-                if label is None:
-                    stats.data["rows_dropped_unlabeled"] += 1
-                    continue
-                row = parquet_io.make_row(r, dataset_id, capture, counts,
-                                          label)
-                stats.add_row(row)
-                writer.write(row)
-        finally:
-            wstats = writer.close()
+        stats = shard_from_csv(csv_path, dataset_id, capture, out_dir,
+                               label_fn, max_rows_per_file=max_rows_per_file,
+                               chunk_rows=chunk_rows)
+        stats["extractor_rows"] = ext["rows"]
     finally:
         if keep_csv:
             print("csv kept: %s" % csv_path, file=sys.stderr)
@@ -167,7 +180,7 @@ def build_shard(pcap, dataset_id, out_dir, label_fn, extractor=None,
                 Path(csv_path).unlink()
             except OSError:
                 pass
-    return stats.finish(wstats)
+    return stats
 
 
 def check_feature_lock():

@@ -1,0 +1,42 @@
+OrthoGuard-XDP v2 Phase 1B - connectivity audit, LODO fix, verified raw PCAP catalog
+receipt: docs/receipts/v2/phase1b-connectivity-and-catalog.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+CLI connectivity
+  colab-cli : installed 0.8.0, NOT authenticated (OAuth code required)
+  kaggle-cli: installed and authenticated (datasets list works)
+  v2-next on GitHub: NOT pushed (origin has only main @ 56226a9; local head 30bce2a)
+  push dry-run: OK, not executed. Colab Cell 1 falls back to the Drive bundle
+  og_v2_code_bundle.tar.gz (verified: 367 files, 5996840 B)
+
+Live-verified raw PCAP sources (catalog_v2.json)
+  MAWI 2023/2024/2025  https://mawi.wide.ad.jp/mawi/samplepoint-F/<Y>/<Y>01011400.pcap.gz
+      HTTP 200, gzip -> pcap magic d4c3b2a1 (real Internet benign backbone, UNFILTERED)
+  IoT-23              CTU-IoT-Malware-Capture-1-1 pcap (145.9 MB) + conn.log.labeled (148.3 MB)
+  Kaggle raw PCAPs    berty2/ctu-13-dataset (2.4 GB pcaps+binetflow)
+                      exitium505/dos-goldeneye-and-hulk-pcaps (127 MB attack+benign pcaps)
+  Manual staging      UNSW-NB15, CIC-IDS2017, ToN-IoT, DoHBrw-2020 (public hosts 503/unreachable)
+  Rejected Kaggle    feature-CSV-only datasets (dhoogla/*, bertvankeulen/cicids-2017, ...)
+
+LODO fix
+  local CTU-13 files grouped as dataset_id=ctu13_local; folds are now
+  two-class guaranteed: native two-class folds, pure-ATTACK paired with a
+  held-out MAWI slice (excluded from lodo_train), pure-benign marked
+  single_class_cohort. Proven on real smoke data: IoT-23 prefix was 100%
+  attack -> paired fold (7001 attack + 2208 held-out MAWI benign).
+
+Local live-stream smoke (exact Colab command, 50k packets/stream)
+  MAWI  : 11042 flows / 11685 snaps / 4.04 s
+  IoT-23: 7001 flows / 7131 snaps / 10.55 s
+  totals: 18043 flows, 18816 snaps, 0.59 MB Parquet, 14.4 s = 1253 flows/s
+  manifest: 2 datasets, 0 split flow overlap, 1 valid two-class LODO fold,
+            shortcut warnings 0 (12,852 rows, 4,908 positives)
+  extrapolated (linear): 3M flows ~ 40 min, 5M ~ 67 min, 10M ~ 133 min
+  (40-min session covers ~3M; checkpoint makes 10M a 4-session job)
+
+Real Colab execution: PENDING. One-time user action: run `colab auth`,
+approve the Google URL, paste the code back; then the smoke can be executed.
+
+Non-regression: Phase 1 tests 13/13 PASS, Phase 0 parity 9/9 PASS,
+ABI hash PASS, cross_layer_audit 10/10 PASS.

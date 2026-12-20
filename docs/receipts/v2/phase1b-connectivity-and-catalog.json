@@ -1,0 +1,138 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next",
+    "base_commit": "30bce2a",
+    "name": "phase1b-connectivity-and-catalog",
+    "scope": "Live connectivity audit for colab/kaggle CLIs, LODO grouping fix, live-verified multi-million-flow raw PCAP catalog, time-budgeted Colab ingest runner, real streaming smoke",
+    "status": "success_local_execution_colab_auth_pending"
+  },
+  "cli_probes": {
+    "colab": {
+      "installed": true,
+      "version": "0.8.0",
+      "authenticated": false,
+      "capabilities": "provision remote CPU/GPU/TPU runtimes, exec code, upload/download, Drive mount",
+      "probe": "`colab sessions` -> OAuth prompt (authorization code required)",
+      "one_step_auth": "run `colab auth` once (or ask the agent to run it), open the printed Google URL, approve, paste the code back; login persists in ~/.config/colab-cli"
+    },
+    "kaggle": {
+      "installed": true,
+      "authenticated": true,
+      "probe": "`kaggle datasets list -s pcap --max-size 10000000000 -v` succeeded",
+      "note": "authenticated in the harness environment; on Colab provide kaggle.json at ~/.kaggle/ or KAGGLE_USERNAME/KAGGLE_KEY"
+    },
+    "local_wsl": {
+      "kaggle": "absent", "colab": "absent", "colab-cli": "absent",
+      "gdown": "absent", "rclone": "absent", "gsutil": "absent",
+      "kaggle_json": false, "kaggle_env": false, "colab_config": false
+    },
+    "local_windows": {
+      "kaggle_json": false,
+      "kaggle_env": false,
+      "colab_cli_config_dir_present": true,
+      "colab_authenticated": false
+    }
+  },
+  "github_sync": {
+    "origin": "https://github.com/datnguyentien2006/OrthoGuard-XDP.git",
+    "remote_refs_seen": ["refs/heads/main (56226a9)"],
+    "v2_next_pushed": false,
+    "local_head": "30bce2a",
+    "push_dry_run": "OK: would create refs/heads/v2-next (not executed - no remote mutation without operator instruction)",
+    "colab_fallback": "notebook Cell 1 supports git clone -b v2-next OR a Drive bundle; fallback bundle verified: og_v2_code_bundle.tar.gz, 367 files, 5996840 bytes (no .git/datasets/binaries/paper)"
+  },
+  "catalog_v2_json": {
+    "path": "control_plane/v2/catalog_v2.json",
+    "verified_live": [
+      {"name": "mawi_2024_0101", "status": "verified_direct", "http_status": 200, "magic_check": "gzip -> pcap d4c3b2a1", "size_mb": 3425, "pillar": "real Internet benign backbone", "url": "https://mawi.wide.ad.jp/mawi/samplepoint-F/2024/202401011400.pcap.gz"},
+      {"name": "mawi_2023_0101", "status": "verified_direct", "http_status": 200, "magic_check": "gzip -> pcap d4c3b2a1", "pillar": "real Internet benign backbone", "url": "https://mawi.wide.ad.jp/mawi/samplepoint-F/2023/202301011400.pcap.gz"},
+      {"name": "mawi_2025_0101", "status": "verified_direct", "http_status": 200, "magic_check": "gzip -> pcap d4c3b2a1", "pillar": "real Internet benign backbone", "url": "https://mawi.wide.ad.jp/mawi/samplepoint-F/2025/202501011400.pcap.gz"},
+      {"name": "iot23_ctu_malware_1_1", "status": "verified_direct", "http_status": 200, "magic_check": "pcap d4c3b2a1 (145928231 B) + conn.log.labeled (148305428 B)", "pillar": "C2 / port-scan IoT malware with Zeek labels", "url": "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/CTU-IoT-Malware-Capture-1-1/2018-05-09-192.168.100.103.pcap"},
+      {"name": "kaggle_ctu13_raw", "status": "verified_kaggle_raw_pcap", "kaggle_slug": "berty2/ctu-13-dataset", "magic_check": "files listing: CTU-13-Dataset/<n>/*.pcap + *.binetflow", "size_mb": 2414, "pillar": "botnet C2 + mixed background"},
+      {"name": "kaggle_dos_goldeneye_hulk", "status": "verified_kaggle_raw_pcap", "kaggle_slug": "exitium505/dos-goldeneye-and-hulk-pcaps", "magic_check": "files listing: DoS-GoldenEye/Hulk attack + benign .pcap", "size_mb": 127, "pillar": "availability DoS"}
+    ],
+    "manual_drive_staging": [
+      {"name": "unsw_nb15_raw", "reason": "official page HTTP 503 to curl"},
+      {"name": "cic_ids2017_raw", "reason": "iscxdownloads.cs.unb.ca unreachable (curl code 000)"},
+      {"name": "ton_iot_raw", "reason": "official page HTTP 503 to curl"},
+      {"name": "dohbrw2020_raw", "reason": "page live but PCAP download host unreachable"}
+    ],
+    "schema_hook_only": ["og_modern_cia (local_generator; never mixed into public LODO scores)"],
+    "kaggle_slugs_rejected": {
+      "dhoogla/unswnb15": "parquet feature tables only",
+      "bertvankeulen/cicids-2017": "CSV feature files only",
+      "bcccdatasets/bccc-cira-cic-dohbrw-2020": "single feature CSV",
+      "yasiralifarrukh/unsw-and-cicids2017-labelled-pcap-data": "payload CSVs",
+      "surajsooraj26/iot-23": "CSVs only despite the title",
+      "dhoogla/ctu13": "binetflow parquet (derived flow features)",
+      "dhoogla/iot23-dataset": "features/metadata parquet"
+    },
+    "achievable_scale_note": "MAWI traces are multi-million-flow each (smoke: 0.22 flows/pkt); CTU-13 tar is 1.99 GB of 13 scenarios; IoT-23 plus Kaggle DoS add millions more. 3M-10M+ raw flows is achievable; exact counts come from the full wave."
+  },
+  "lodo_grouping_fix": {
+    "dataset_grouping": "the six local CTU-13/benign captures now share dataset_id ctu13_local (capture_file and y_subtype keep v1 provenance)",
+    "lodo_rule": "a fold is emitted only if it is two-class: native two-class dataset forms its own fold; a pure-ATTACK cohort is paired with a held-out temporal slice of mawi_benign (excluded from lodo_train); a pure-benign cohort is marked single_class_cohort and emits no fold",
+    "unit_tests": ["case_hygiene (native fold + single-class marking)", "case_lodo_paired (paired_with_heldout_mawi, mawi excluded from train)"],
+    "real_data_proof": "IoT-23 smoke prefix was 100% attack -> manifest emitted eval_mode=paired_with_heldout_mawi with n_attack=7001, n_benign=2208 (no single-class fold)"
+  },
+  "local_smoke": {
+    "command": "python3 -B scripts/v2_colab_ingest.py --catalog control_plane/v2/catalog_v2.json --entry mawi_2024_0101 --entry iot23_ctu_malware_1_1 --out-dir <tmp>/shards --checkpoint <tmp>/completed_shards.jsonl --smoke --max-packets 50000 --max-runtime-min 15 --min-free-disk-gb 5 --labels-range-mb 20",
+    "per_entry": [
+      {"entry": "mawi_2024_0101", "max_packets": 50000, "flows": 11042, "snapshots": 11685, "elapsed_s": 4.04},
+      {"entry": "iot23_ctu_malware_1_1", "max_packets": 50000, "flows": 7001, "snapshots": 7131, "elapsed_s": 10.55}
+    ],
+    "totals": {"flows": 18043, "snapshots": 18816, "parquet_mb": 0.59, "elapsed_s": 14.4, "flows_per_s": 1253, "rows_per_s": 1307},
+    "manifest": {
+      "num_datasets": 2,
+      "num_flows": 18043,
+      "num_snapshots": 18816,
+      "short_snapshot_pct": 95.7,
+      "lodo_folds": 1,
+      "lodo_fold_detail": {"lodo_test": ["iot23_stratosphere", "mawi_benign"], "eval_mode": "paired_with_heldout_mawi", "n_benign": 2208, "n_attack": 7001},
+      "all_split_flow_overlaps_zero": true,
+      "shortcut_audit": {"rows": 12852, "positives": 4908, "warnings": 0},
+      "signature_sha256_prefix": "4cd313fcec3fb1f5"
+    },
+    "extrapolated_free_colab_runtime": {
+      "basis": "linear at the measured 1253 flows/s (download + extract + Parquet + label parsing, this machine); Colab CPU should be comparable but is unmeasured",
+      "3M_flows_min": 39.9,
+      "5M_flows_min": 66.5,
+      "10M_flows_min": 133.0,
+      "note": "the 40-minute session budget covers ~3M flows per session; the checkpoint makes 10M a resumable 4-session job"
+    }
+  },
+  "real_colab_execution": {
+    "status": "not_run_auth_required",
+    "reason": "colab-cli is installed (0.8.0) but not authenticated; it printed a Google OAuth URL and aborted without a code",
+    "exact_user_action": [
+      "1. Ask the agent to run `colab auth` (or run it yourself), open the printed Google URL, approve access, paste the authorization code back once.",
+      "2. The agent then runs `colab run` on the notebook smoke (SMOKE_MODE=True) and records the Drive/Colab link."
+    ],
+    "kaggle_cli": "already authenticated in this environment; no user action needed here"
+  },
+  "non_regression": {
+    "phase1_tests": "13/13 cases passed",
+    "phase0_parity": "9/9 cases passed (unchanged; extractor not modified in Phase 1B)",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "every catalog URL/slug marked verified was probed live in this session",
+      "local streaming smoke on real MAWI + IoT-23 data through the exact runner command",
+      "LODO fix on real single-class smoke data",
+      "13/13 Phase 1 tests, ABI checks, cross_layer_audit"
+    ],
+    "unverified_or_mock": [
+      "colab-cli execution: NOT run (OAuth needed); notebook execution on Colab is pending",
+      "Kaggle raw-PCAP downloads were verified by file listing, not downloaded in this session",
+      "estimated_flows for mawi_2023/2025 and the CTU-13 tar remain null until the full wave",
+      "extrapolated runtimes assume the smoke rate holds at scale"
+    ],
+    "not_done_or_blocked": [
+      "full multi-million-flow Colab wave (blocked on colab auth; user one-time action)"
+    ]
+  }
+}

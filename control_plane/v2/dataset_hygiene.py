@@ -141,13 +141,47 @@ def host_pair_overlap(flows, splits):
             "overlap_rate": round(hit / len(test), 6) if test else 0.0}
 
 
-def lodo_folds(dataset_ids):
-    ids = sorted(dataset_ids)
+def lodo_folds(datasets, heldout_mawi_frac=0.2):
+    """Two-class-guaranteed LODO folds.
+
+    datasets: {dataset_id: {"y_bin": {"0": n_benign, "1": n_attack}}}.
+    Native two-class datasets form a clean fold alone; a pure-ATTACK
+    cohort is paired with a held-out temporal slice of mawi_benign
+    (strictly excluded from lodo_train); a pure-benign cohort (mawi
+    itself) is marked single-class and produces no fold.
+    """
+    ids = sorted(datasets)
     if len(ids) < 2:
         return []
-    return [{"fold": i, "lodo_test": d,
-             "lodo_train": [x for x in ids if x != d]}
-            for i, d in enumerate(ids)]
+    mawi = datasets.get("mawi_benign", {}).get("y_bin", {})
+    mawi_benign = int(mawi.get("0", 0))
+    folds = []
+    for d in ids:
+        yb = datasets[d].get("y_bin", {})
+        n0, n1 = int(yb.get("0", 0)), int(yb.get("1", 0))
+        others = [x for x in ids if x != d]
+        if n0 > 0 and n1 > 0:
+            folds.append({"fold": len(folds), "lodo_test": [d],
+                          "lodo_train": others,
+                          "eval_mode": "native_two_class",
+                          "n_benign": n0, "n_attack": n1})
+        elif n1 > 0 and n0 == 0 and mawi_benign > 0:
+            train = [x for x in others if x != "mawi_benign"]
+            n_slice = max(1, int(round(mawi_benign * heldout_mawi_frac)))
+            folds.append({
+                "fold": len(folds),
+                "lodo_test": [d, "mawi_benign"],
+                "lodo_train": train,
+                "eval_mode": "paired_with_heldout_mawi",
+                "n_attack": n1,
+                "n_benign": n_slice,
+                "heldout_mawi": {
+                    "dataset_id": "mawi_benign",
+                    "slice_frac": heldout_mawi_frac,
+                    "slice_policy": "temporal tail: last slice_frac of mawi_benign flows by first_ts_us",
+                    "excluded_from_lodo_train": True,
+                }})
+    return folds
 
 
 def rank_auc(values, labels):
@@ -257,6 +291,7 @@ def build_manifest(shard_paths, auc_cap=100000, golden_mod=20,
             "flow_overlap": pairs,
             "host_pair_overlap_train_test": host_pair_overlap(flows, splits),
             "source_balance_warning": len(yb) < 2,
+            "single_class_cohort": len(yb) < 2,
             "only_classes_present": sorted(
                 schema_v2.FAMILY_NAMES[k] for k in yb),
         }
@@ -269,7 +304,7 @@ def build_manifest(shard_paths, auc_cap=100000, golden_mod=20,
         "num_flows": sum(v["flows"] for v in per_ds.values()),
         "num_snapshots": sum(v["snapshots"] for v in per_ds.values()),
         "datasets": per_ds,
-        "lodo_folds": lodo_folds(per_ds.keys()),
+        "lodo_folds": lodo_folds(per_ds),
         "shortcut_audit": shortcut_audit(feats, labels, hi=auc_hi,
                                          lo=auc_lo),
         "short_flow_coverage": _coverage_report(cov),

@@ -283,11 +283,12 @@ def _fake_row(dataset_id, flow_idx, snap, y_bin, f0, f1, host):
 
 
 def _write_fake_shard(out_dir, dataset_id, n_flows, shortcut=True,
-                      only_benign=False):
+                      only_class=None):
     w = parquet_io.ShardWriter(out_dir, dataset_id, "cap.pcap",
                                chunk_rows=7, row_group_rows=20)
     for i in range(n_flows):
-        y = 0 if only_benign else (1 if i % 2 == 0 else 0)
+        y = only_class if only_class is not None else (
+            1 if i % 2 == 0 else 0)
         host = "h%d" % (i % 5) if dataset_id == "ds_a" else "u%d" % i
         for snap in range(2):
             f0 = (1000 + i if y else i) if shortcut else 0
@@ -298,16 +299,20 @@ def _write_fake_shard(out_dir, dataset_id, n_flows, shortcut=True,
 def case_hygiene(tmp):
     a = _write_fake_shard(Path(tmp) / "a", "ds_a", 40)
     b = _write_fake_shard(Path(tmp) / "b", "ds_b", 10, shortcut=False,
-                          only_benign=True)
+                          only_class=0)
     # all-benign dataset B (source balance warning)
     m = H.build_manifest([a["files"][0], b["files"][0]], auc_cap=10000)
     assert m["num_datasets"] == 2, m["num_datasets"]
     assert m["abi_sha256"] == schema_v2.ABI_SHA256
-    assert len(m["lodo_folds"]) == 2, m["lodo_folds"]
-    for fold in m["lodo_folds"]:
-        assert fold["lodo_test"] not in fold["lodo_train"]
-        assert len(fold["lodo_train"]) == 1
+    # only ds_a is two-class -> exactly one native fold; the pure-benign
+    # ds_b is marked single-class instead of emitting a broken fold.
+    assert len(m["lodo_folds"]) == 1, m["lodo_folds"]
+    fold = m["lodo_folds"][0]
+    assert fold["lodo_test"] == ["ds_a"], fold
+    assert fold["eval_mode"] == "native_two_class", fold
+    assert fold["n_benign"] > 0 and fold["n_attack"] > 0, fold
     da, db = m["datasets"]["ds_a"], m["datasets"]["ds_b"]
+    assert db["single_class_cohort"] and not da["single_class_cohort"]
     for d in (da, db):
         assert set(d["flow_overlap"]) == {
             "train__cal", "train__golden_benign", "train__test",
@@ -327,6 +332,97 @@ def case_hygiene(tmp):
     m2 = json.loads(json.dumps(m))
     m2["datasets"]["ds_a"]["flows"] += 1
     assert not H.verify_manifest(m2)
+
+
+def case_lodo_paired(tmp):
+    """Pure-attack cohort pairs with held-out mawi; mawi never in train."""
+    _write_fake_shard(Path(tmp) / "atk", "mta_malware", 8, only_class=1)
+    _write_fake_shard(Path(tmp) / "mawi", "mawi_benign", 10, only_class=0)
+    _write_fake_shard(Path(tmp) / "mix", "ds_mix", 20)
+    paths = [str(p) for p in Path(tmp).rglob("*.parquet")]
+    m = H.build_manifest(paths, auc_cap=5000)
+    folds = m["lodo_folds"]
+    assert len(folds) == 2, folds  # ds_mix native + mta_malware paired
+    for f in folds:  # no single-class fold may ever be emitted
+        assert f["n_benign"] > 0 and f["n_attack"] > 0, f
+    paired = [f for f in folds
+              if f["eval_mode"] == "paired_with_heldout_mawi"]
+    assert len(paired) == 1, folds
+    pf = paired[0]
+    assert pf["lodo_test"] == ["mta_malware", "mawi_benign"], pf
+    assert "mawi_benign" not in pf["lodo_train"], pf
+    assert pf["heldout_mawi"]["excluded_from_lodo_train"], pf
+    assert m["datasets"]["mawi_benign"]["single_class_cohort"]
+    native = [f for f in folds if f["eval_mode"] == "native_two_class"]
+    assert [f["lodo_test"] for f in native] == [["ds_mix"]], native
+
+
+def case_zeek(tmp):
+    need_extractor()
+    base = 1525878000
+    pkts = [(base * 10**9 + 5 * 10**9,
+             tcp_frame("192.168.100.103", "65.127.233.163", 51524, 23)),
+            (base * 10**9 + 10 * 10**9,
+             udp_frame("192.168.100.103", "8.8.8.8", 5353, 53))]
+    p = Path(tmp) / "z.pcap"
+    T.write_pcap(str(p), T.LINKTYPE_ETH, pkts)
+    log = Path(tmp) / "conn.log.labeled"
+    log.write_text(
+        "#separator \\t\n"
+        "#fields\tts\tuid\tid.orig_h\tid.orig_p\tid.resp_h\tid.resp_p"
+        "\tproto\tservice\tduration\tlabel\tdetailed-label\n"
+        "1525878005.0\tC1\t192.168.100.103\t51524\t65.127.233.163\t23"
+        "\ttcp\t-\t1.0\tMalicious\tPartOfAHorizontalPortScan\n"
+        "1525878010.0\tC2\t192.168.100.103\t5353\t8.8.8.8\t53"
+        "\tudp\t-\t0.5\tBenign\t-\n", encoding="utf-8")
+    from control_plane.v2.adapters import zeek_labeled_adapter
+
+    st = zeek_labeled_adapter.build(str(p), "iot23_t", str(Path(tmp) / "s"),
+                                    str(log), extractor=EXTRACTOR, tol_sec=5.0)
+    rows = read_shard_rows(Path(tmp) / "s")
+    check_common(rows)
+    assert st["join"]["flow_rows_joined"] == 2, st["join"]
+    subs = {r["y_subtype"] for r in rows}
+    assert "zeek_partofahorizontalportscan" in subs, subs
+    fams = {r["y_family"] for r in rows}
+    assert fams == {schema_v2.INTEGRITY_SCAN_ABUSE, schema_v2.BENIGN}, fams
+
+
+def case_ingest_limiter(tmp):
+    sys.path.insert(0, str(REPO / "scripts"))
+    import v2_colab_ingest as ing
+
+    recs = [(i * 1000, tcp_frame("10.9.0.1", "10.9.0.2", 1111, 80))
+            for i in range(50)]
+    p = Path(tmp) / "lim.pcap"
+    T.write_pcap(str(p), T.LINKTYPE_ETH, recs)
+    dst = Path(tmp) / "lim10.pcap"
+    with open(p, "rb") as src, open(dst, "wb") as out:
+        n = ing.limit_pcap_stream(src, out, 10)
+    assert n == 10, n
+    data = dst.read_bytes()
+    assert data[:4] == b"\xd4\xc3\xb2\xa1"
+    pos, cnt = 24, 0
+    while pos + 16 <= len(data):
+        incl = int.from_bytes(data[pos + 8:pos + 12], "little")
+        pos += 16 + incl
+        cnt += 1
+    assert cnt == 10, cnt
+
+
+def case_catalog(tmp):
+    cat = json.loads((REPO / "control_plane/v2/catalog_v2.json").read_text(
+        encoding="utf-8"))
+    assert cat["abi_sha256"] == schema_v2.ABI_SHA256
+    allowed = {"verified_direct", "verified_kaggle_raw_pcap",
+               "manual_drive_staging", "local_generator"}
+    for e in cat["entries"]:
+        assert e["verified_status"] in allowed, e
+        assert e["dataset_id"] and e["adapter"], e
+        if e["verified_status"] == "verified_direct":
+            assert e.get("url") or e.get("kaggle_slug"), e
+        if e.get("kaggle_slug"):
+            assert ".csv" not in e["kaggle_slug"]
 
 
 def case_abi_tamper(tmp):
@@ -388,6 +484,10 @@ CASES = {
     "unsw_nb15": case_unsw,
     "ton_iot": case_ton_iot,
     "hygiene": case_hygiene,
+    "lodo_paired": case_lodo_paired,
+    "zeek": case_zeek,
+    "ingest_limiter": case_ingest_limiter,
+    "catalog": case_catalog,
     "abi_tamper": case_abi_tamper,
     "writer_memory": case_writer_memory,
     "notebook": case_notebook,
