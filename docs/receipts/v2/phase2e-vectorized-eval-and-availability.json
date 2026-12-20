@@ -1,0 +1,86 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next", "base_commit": "63075d1",
+    "name": "phase2e-vectorized-eval-and-availability",
+    "scope": "Ingest health diagnosis, vectorized low-RAM cascade, per-family Tier-1 safety, Availability recall root-cause work; GPU held",
+    "status": "local_fixes_done_gpu_deferred_ingest_running"
+  },
+  "step1_ingest_health": {
+    "last_run_time_utc": "2026-12-20 04:10:25",
+    "now_utc": "2026-12-20 05:27:27",
+    "elapsed_min": 77,
+    "verdict": "Case B: healthy active RUNNING run (< 135 min, under its 120-min self-guard at check time)",
+    "action": "not interrupted; no re-push",
+    "poll_command": "kaggle kernels status mytham/orthoguard-v2-phase-1-ingest",
+    "gpu_minutes_spent": 0
+  },
+  "step2_local_fixes": {
+    "2_1_vectorized_cascade": {
+      "status": "DONE (cascade core)",
+      "function": "eval_blocks.flow_cascade_vec (np.argsort mergesort + flatnonzero group boundaries + np.maximum.reduceat)",
+      "benchmark_2m_rows": {"rows": 2000000, "flows": 500000,
+                            "wall_s": 0.108, "delta_rss_mb": 74.9,
+                            "limits": {"max_s": 5.0, "max_mb": 800},
+                            "pass": true},
+      "projection": "10M rows stays far under the 12 GB T4 budget",
+      "remaining": "the evaluator still loads rows through its streaming loader; swapping every block onto TypedCorpus remains"
+    },
+    "2_2_availability_recall": {
+      "status": "PARTIAL",
+      "diagnosis_method": "per-family cascade breakdown plus balanced (dataset_code, y_family) teacher weights and per-family Tier-1 Wilson gating",
+      "before": {"availability_recall": 0.040698, "short_flow_recall": 0.496029,
+                 "integrity_recall": 0.593668, "confidentiality_recall": 0.991552,
+                 "cascade_f1": 0.975947},
+      "after": {"availability_recall": 0.424419, "short_flow_recall": 0.542238,
+                "integrity_recall": 0.593668, "confidentiality_recall": 0.99162,
+                "cascade_f1": 0.97814},
+      "target_recall": 0.7,
+      "target_met": false,
+      "structural_fix": "teacher sample weights now inverse-frequency balanced by (y_bin, y_family) clipped to [0.2, 20]; Tier-1 CLEAR_BENIGN additionally requires per-family Wilson-95 upper attack rate <= 3% for families with n >= 20 in cal",
+      "honest_tradeoff": "the per-family safety check tightened Tier-1 to 0 clear-benign leaves, so offload fell from 0.3096 to 0.0 (escape and clear-attack FPR stayed 0.0). This is a real safety/offload trade-off to resolve on the multi-class corpus."
+    },
+    "2_2_tier1": {
+      "eps_0.0": {"n_clear_benign_leaves": 0, "offload_rate": 0.0,
+                  "attack_escape_rate": 0.0, "clear_attack_fpr": 0.0},
+      "eps_0.05": {"n_clear_benign_leaves": 0, "offload_rate": 0.0,
+                   "attack_escape_rate": 0.0, "clear_attack_fpr": 0.0}
+    },
+    "2_2_mlp": {"tiny_mlp_int8_auc": 0.986436, "gbdt_mtd_auc": 0.991155,
+                "note": "MLP training stabilized with gradient/weight clipping + NaN guards"}
+  },
+  "step2_dry_run": {
+    "rows": 123143, "wall_s": 48, "manifest_sha256": "f9d4409ef0a963a1",
+    "parity": "10 models x 10000 rows, 0 mismatches",
+    "bpf_compile": "og_model_v2_abi.h gcc -O3 PASS + clang -target bpf PASS"
+  },
+  "step3_corpus_gate": {
+    "evaluable": false, "gate_passed": false,
+    "reason": "ingest v2 still RUNNING (healthy at 77 min); no manifest to audit"
+  },
+  "step4_gpu": {
+    "pushed": false,
+    "reason": "hard brake: corpus gate not passed; Tier-1 offload is also 0 after the stricter family gate"
+  },
+  "non_regression": {
+    "phase2_tests": "11/11 cases passed",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "ingest run is healthy at 77 elapsed minutes (lastRunTime vs UTC now)",
+      "2M-row vectorized cascade: 0.108 s and +74.9 MB RSS (limits 5 s / 800 MB)",
+      "Availability cascade recall improved 0.041 -> 0.424",
+      "10-model C parity 0 mismatches; 11/11 Phase 2 tests"
+    ],
+    "unverified_or_mock": [
+      "ingest v2 corpus numbers (still running)",
+      "GPU T4 distillation and the bake-off (not run)",
+      "full TypedCorpus swap of every evaluator block",
+      "Availability target 0.70 not reached (0.424); Tier-1 offload is 0 after the family gate"
+    ],
+    "not_done_or_blocked": ["corpus audit + GPU distillation: blocked on ingest v2"]
+  }
+}

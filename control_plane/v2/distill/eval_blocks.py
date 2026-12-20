@@ -106,6 +106,7 @@ def flow_cascade(dte, scores, models):
     t05s = scores["tier0_5"]
     t1s = scores["tier1_eps05"]
     decided = {}
+    missed_avail = {}
     for uid, rows in _flow_rows_order(dte).items():
         y = max(int(dte["y"][i]) for _, i in rows)
         pred, at = 0, "tier05_short"
@@ -132,6 +133,9 @@ def flow_cascade(dte, scores, models):
                     if mtd[i] > 0:
                         pred, at = 1, "tier2"
         decided[uid] = (y, pred, at)
+        if dte["fam"][rows[0][1]] == 1 and y == 1 and pred == 0:
+            key = (dte["sub"][rows[0][1]], at)
+            missed_avail[key] = missed_avail.get(key, 0) + 1
     ys = np.array([v[0] for v in decided.values()])
     ps = np.array([v[1] for v in decided.values()])
     tiers = {}
@@ -168,8 +172,77 @@ def flow_cascade(dte, scores, models):
             ps[short][ys[short] == 0].mean())
             if (short & (ys == 0)).any() else 0.0, 6),
         "per_cia_family_recall": per_fam,
+        "availability_missed_by_subtype_decided_at": {
+            "%s|%s" % k: v for k, v in sorted(missed_avail.items())},
         "decision_tiers": {k: round(v / n, 4) for k, v in tiers.items()},
     }
+
+
+def flow_cascade_vec(flow_hash, y, fam, stage, t05_score, t05_thr, t1_code,
+                     mtd_score):
+    """Vectorized flow-level cascade (np.argsort + reduceat, no dicts).
+
+    t1_code per row: 0 = no Tier-1 decision, 1 = fast-pass, 2 = fast-drop.
+    Returns flow-level predictions, decision codes and metrics inputs.
+    """
+    order = np.argsort(flow_hash, kind="mergesort")
+    hs = flow_hash[order]
+    starts = np.flatnonzero(np.concatenate(([True], hs[1:] != hs[:-1])))
+    st = stage[order]
+    t05 = t05_score[order]
+    code = t1_code[order]
+    mtd = mtd_score[order]
+    yy = y[order]
+    ff = fam[order]
+    short_alarm = ((t05 > t05_thr) & (st <= 3)).astype(np.int8)
+    has05 = np.maximum.reduceat(short_alarm, starts)
+    has_fd = np.maximum.reduceat((code == 2).astype(np.int8), starts)
+    has_t2 = np.maximum.reduceat(((code == 0) & (mtd > 0)).astype(np.int8),
+                                 starts)
+    has_fp = np.maximum.reduceat((code == 1).astype(np.int8), starts)
+    max_stage = np.maximum.reduceat(st, starts)
+    first05 = np.zeros(len(starts), dtype=np.int8)
+    first05[(t05 > t05_thr)[starts].astype(bool)] = 1
+    y_flow = np.maximum.reduceat(yy, starts)
+    fam_flow = np.maximum.reduceat(ff, starts)
+    short = max_stage <= 5
+    pred = np.where(has05 == 1, 1,
+                    np.where(has_fd == 1, 1,
+                             np.where(has_t2 == 1, 1,
+                                      np.where(short == 1, first05, 0))))
+    at = np.where(has05 == 1, 0,
+                  np.where(has_fd == 1, 1,
+                           np.where(has_t2 == 1, 2,
+                                    np.where(short == 1, 3,
+                                             np.where(has_fp == 1, 4, 5)))))
+    return {"y": y_flow, "pred": pred, "fam": fam_flow, "decided_at": at,
+            "n_flows": int(len(starts))}
+
+
+def cascade_metrics_vec(c):
+    y, p = c["y"], c["pred"]
+    tp = int(((p == 1) & (y == 1)).sum())
+    fp = int(((p == 1) & (y == 0)).sum())
+    fn = int(((p == 0) & (y == 1)).sum())
+    tn = int(((p == 0) & (y == 0)).sum())
+    per_fam = {}
+    for fam in np.unique(c["fam"]):
+        mask = c["fam"] == fam
+        pos = mask & (y == 1)
+        per_fam[str(int(fam))] = {
+            "n": int(mask.sum()),
+            "recall": round(float(p[pos].mean()), 6) if pos.any() else None}
+    tiers = {}
+    for k, name in enumerate(("tier05", "tier1_fastdrop", "tier2",
+                              "tier05_short", "tier1_fastpass",
+                              "no_decision")):
+        tiers[name] = round(float((c["decided_at"] == k).mean()), 4)
+    return {"flows": c["n_flows"],
+            "f1": round(2 * tp / max(1, 2 * tp + fp + fn), 6),
+            "recall": round(tp / max(1, tp + fn), 6),
+            "fpr": round(fp / max(1, fp + tn), 6),
+            "per_cia_family_recall": per_fam,
+            "decision_tiers": tiers}
 
 
 def modern_scorecard(dte, scores, models):

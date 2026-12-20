@@ -146,15 +146,15 @@ def _perturb_row(x, eps_frac, rng):
     return xp
 
 
-def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed):
+def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
     """(offload, escape, ca_fpr, clear-benign leaves) for one tree."""
     leaf = dt.apply(X).astype(int)
+    leaf_cal = dt.apply(Xcal).astype(int) if Xcal is not None and len(Xcal) else np.array([])
     pert_leaf = np.array([])
     if Xcal is not None and len(Xcal):
         rng = np.random.RandomState(seed)
         pert_leaf = np.array([
-            dt.apply(_perturb_row(x, eps_frac, rng)[INGRESS_FEATS]
-                     .reshape(1, -1))[0]
+            dt.apply(_perturb_row(x, eps_frac, rng).reshape(1, -1))[0]
             for x in Xcal])
     stats, classes = {}, {}
     for lf in np.unique(leaf):
@@ -166,11 +166,28 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed):
         na_p = (int(((pert_leaf == lf) & (ycal == 1)).sum())
                 if len(pert_leaf) else 0)
         p_rate = (na_p / n_p) if n_p else 0.0
+        fam_ok = True
+        fam_stats = {}
+        if ycal_fam is not None and len(leaf_cal):
+            fams = np.asarray(ycal_fam)
+            for fm in np.unique(fams):
+                fmask = (leaf_cal == lf) & (fams == fm)
+                n_f = int(fmask.sum())
+                if n_f < 20:
+                    continue
+                na_f = int((fmask & (ycal == 1)).sum())
+                ub = wilson_upper(na_f, n_f)
+                fam_stats[str(int(fm))] = {"n": n_f,
+                                           "wilson_attack": round(ub, 6)}
+                if ub > 0.03:
+                    fam_ok = False
         stats[int(lf)] = {"n": n, "n_attack": na, "n_benign": nb,
                           "wilson_attack": round(wilson_upper(na, n), 6),
                           "wilson_benign": round(wilson_upper(nb, n), 6),
-                          "eps_perturbed_attack_rate": round(p_rate, 6)}
-        if n >= 50 and wilson_upper(na, n) <= 0.015 and p_rate <= 0.020:
+                          "eps_perturbed_attack_rate": round(p_rate, 6),
+                          "family_wilson": fam_stats}
+        if (n >= 50 and wilson_upper(na, n) <= 0.015 and p_rate <= 0.020
+                and fam_ok):
             classes[int(lf)] = "CLEAR_BENIGN"
         elif wilson_upper(nb, n) <= 0.005:
             classes[int(lf)] = "CLEAR_ATTACK"
@@ -192,7 +209,7 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed):
 
 def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
                 min_benign_leaves=4, seed=0, stage_tr=None, stage_cal=None,
-                sweep=True):
+                fam_cal=None, sweep=True):
     """Depth-4 safety-demoted Tier-1; sweeps attack-weight x min-leaf.
 
     Selects the candidate maximizing eps=0.05 offload subject to
@@ -206,11 +223,14 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
     X = Xtr[mask][:, INGRESS_FEATS]
     z = logit(p_tr)[mask]
     y = ytr[mask]
-    Xc, yc = Xcal, ycal
+    Xc, yc, fc = Xcal, ycal, fam_cal
     if stage_cal is not None and ycal is not None:
         m34c = np.isin(stage_cal, (3, 4))
         if m34c.sum() >= 20:
             Xc, yc = Xcal[m34c], ycal[m34c]
+            fc = fam_cal[m34c] if fam_cal is not None else None
+    if Xc is not None:
+        Xc = Xc[:, INGRESS_FEATS]
     combos = ([(aw, msl) for aw in (1.0, 2.5, 5.0, 10.0)
                for msl in (50, 150, 300)] if sweep else [(1.0, 50)])
     best = None
@@ -218,7 +238,7 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
         dt = DecisionTreeRegressor(max_depth=4, min_samples_leaf=msl,
                                    random_state=seed)
         dt.fit(X, z, sample_weight=1.0 + aw * y)
-        ev = _tier1_eval(dt, X, y, Xc, yc, eps_frac, seed)
+        ev = _tier1_eval(dt, X, y, Xc, yc, eps_frac, seed, ycal_fam=fc)
         ok = ev["escape"] <= 0.015 and ev["ca_fpr"] <= 0.005
         rank = (1 if ok else 0, ev["offload"], ev["n_clear_benign"])
         if best is None or rank > best[0]:
@@ -326,8 +346,10 @@ class TinyMLP:
                     else d * (acts[i + 1] > 0)
                 gw = acts[i].T @ d_pre
                 gb = d_pre.sum(axis=0)
-                self.params[i][0] -= self.lr * gw
-                self.params[i][1] -= self.lr * gb
+                self.params[i][0] = np.clip(
+                    self.params[i][0] - self.lr * np.clip(gw, -1, 1), -5, 5)
+                self.params[i][1] = np.clip(
+                    self.params[i][1] - self.lr * np.clip(gb, -1, 1), -5, 5)
                 if i > 0:
                     d = d_pre @ w.T
         return self
@@ -340,6 +362,8 @@ class TinyMLP:
         layers = []
         act_scale = np.full(len(self._mean_q4), 1.0)
         for i, (w, b) in enumerate(self.params):
+            w = np.nan_to_num(w, nan=0.0, posinf=5.0, neginf=-5.0)
+            b = np.nan_to_num(b, nan=0.0, posinf=5.0, neginf=-5.0)
             s_in = float(np.mean(act_scale))
             s_w = float(np.max(np.abs(w))) / 127.0 or 1e-9
             wq = np.clip(np.round(w / s_w), -127, 127).astype(int)

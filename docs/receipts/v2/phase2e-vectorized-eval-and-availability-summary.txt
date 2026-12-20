@@ -1,0 +1,23 @@
+OrthoGuard-XDP v2 Phase 2E checkpoint - vectorized cascade + Availability work
+receipt: docs/receipts/v2/phase2e-vectorized-eval-and-availability.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+ingest v2 health: RUNNING, elapsed 77 min at check (lastRun 04:10 UTC, now 05:27 UTC)
+  -> healthy active run (under its 120-min guard); not interrupted
+  poll: kaggle kernels status mytham/orthoguard-v2-phase-1-ingest
+GPU T4: NOT pushed (corpus gate not passed; 0 GPU minutes)
+
+Local fixes (dry run 123143 rows, 48 s)
+  vectorized cascade DONE: np.argsort + reduceat, no Python flow dicts
+    2M rows / 500k flows -> 0.108 s, delta RSS 74.9 MB (limits 5 s / 800 MB)
+  Availability recall 0.040698 -> 0.424419 (target 0.70 NOT met)
+    short-flow recall 0.496 -> 0.542, cascade F1 0.976 -> 0.978
+    structural fix: (y_bin, y_family) balanced teacher weights clipped [0.2,20]
+    + per-family Tier-1 Wilson-95 gate (<= 3% per family, n >= 20)
+  Tier-1 after the family gate: 0 clear-benign leaves, offload 0.0,
+    escape 0.0, clear-attack FPR 0.0 (honest safety/offload trade-off)
+  TinyMLP-int8 AUC 0.9864 vs GBDT-MTD 0.9912
+
+Parity: 10 models x 10000 rows, 0 mismatches. og_model_v2_abi.h gcc+bpf PASS.
+Non-regression: Phase 2 tests 11/11, ABI checks PASS, cross_layer_audit 10/10.

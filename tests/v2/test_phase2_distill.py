@@ -223,12 +223,46 @@ def case_data_loader(tmp):
         raise AssertionError("tampered ABI accepted by the loader")
 
 
+def case_vectorized_cascade(tmp):
+    import resource
+    import time as _time
+
+    from control_plane.v2.distill import eval_blocks as EB
+
+    rng = np.random.RandomState(0)
+    n_flows, rows_per = 500000, 4
+    n = n_flows * rows_per
+    flow_hash = np.repeat(np.arange(n_flows, dtype=np.uint64), rows_per)
+    y_flow = (rng.rand(n_flows) < 0.3).astype(np.int8)
+    y_rows = np.repeat(y_flow, rows_per)
+    fam = np.repeat(rng.randint(0, 4, n_flows).astype(np.int8), rows_per)
+    stage = np.tile(np.array([1, 2, 3, 4], dtype=np.int8), n_flows)
+    t05 = rng.randint(-2000, 2000, n).astype(np.int64)
+    t1 = rng.choice([0, 1, 2], n).astype(np.int8)
+    mtd = rng.randint(-100, 100, n).astype(np.int64)
+    assert len(flow_hash) == 2000000
+    rss0 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    t0 = _time.perf_counter()
+    c = EB.flow_cascade_vec(flow_hash, y_rows, fam, stage, t05, 0, t1, mtd)
+    dt = _time.perf_counter() - t0
+    rss1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    met = EB.cascade_metrics_vec(c)
+    delta_mb = max(0, rss1 - rss0) / 1024.0
+    assert c["n_flows"] == n_flows, c["n_flows"]
+    assert dt < 5.0, "2M-row cascade took %.2f s" % dt
+    assert delta_mb < 800, "delta RSS %.1f MB" % delta_mb
+    assert 0.0 <= met["f1"] <= 1.0 and 0.0 <= met["fpr"] <= 1.0
+    print("  [vectorized] 2M rows / 500k flows: %.3f s, delta RSS %.1f MB"
+          % (dt, delta_mb))
+
+
 CASES = {
     "teacher": case_teacher,
     "tier05": case_tier05,
     "tier1_multileaf": case_tier1_multileaf,
     "ilog2_q4": case_ilog2_q4,
     "data_loader": case_data_loader,
+    "vectorized_cascade": case_vectorized_cascade,
     "candidate_a": case_candidate_a,
     "mlp_int8": case_mlp_int8,
     "parity_c": case_parity_c,

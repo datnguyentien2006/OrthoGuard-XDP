@@ -155,11 +155,17 @@ def write_eval_csv(path, d, n):
             f.write(",".join(meta + [str(int(v)) for v in d["X"][i]]) + "\n")
 
 
-def balance_weights(y, w):
+def balance_weights(y, w, fam=None):
     counts = {}
     for v in y:
         counts[int(v)] = counts.get(int(v), 0) + 1
     fac = np.array([1.0 / max(1, counts[int(v)]) for v in y])
+    if fam is not None:
+        fc = {}
+        for v in fam:
+            fc[int(v)] = fc.get(int(v), 0) + 1
+        fac = np.clip(fac * np.array([1.0 / max(1, fc[int(v)]) for v in fam]),
+                      0.2, 20.0)
     sw = w * fac
     return sw / sw.mean()
 
@@ -173,15 +179,17 @@ def augment(X, seed=0):
 
 
 def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
-                 w_tr=None, stage_cal=None):
+                 w_tr=None, stage_cal=None, fam_cal=None):
     m = {}
     m["tier0_5"] = S.tier05_model(Xtr, p_tr, Xcal, ycal, stage_tr=stage_tr,
                                  fam_tr=fam_tr, w_tr=w_tr,
                                  stage_cal=stage_cal)
     m["tier1_eps0"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.0,
-                                   stage_tr=stage_tr, stage_cal=stage_cal)
+                                   stage_tr=stage_tr, stage_cal=stage_cal,
+                                   fam_cal=fam_cal)
     m["tier1_eps05"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.05,
-                                    stage_tr=stage_tr, stage_cal=stage_cal)
+                                    stage_tr=stage_tr, stage_cal=stage_cal,
+                                    fam_cal=fam_cal)
     experts, w = S.candidate_a(Xtr, p_tr)
     m["expert_0"], m["expert_1"], m["expert_2"] = experts
     m["og_v2_gbdt_mtd"] = (experts, w)
@@ -260,12 +268,13 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     te = np.array([u in test_u for u in d["uid"]])
     Xtr, ytr, wtr = d["X"][tr], d["y"][tr], d["w"][tr]
     Xcal, ycal = d["X"][ca], d["y"][ca]
-    sw = balance_weights(ytr, wtr)
+    sw = balance_weights(ytr, wtr, fam=d["fam"][tr])
     teacher = TT.Teacher().fit(Xtr, ytr, sw).calibrate(Xcal, ycal)
     p_tr = teacher.predict_proba(Xtr)
     models = build_models(Xtr, p_tr, ytr, Xcal, ycal,
                           stage_tr=d["stage"][tr], fam_tr=d["fam"][tr],
-                          w_tr=d["w"][tr], stage_cal=d["stage"][ca])
+                          w_tr=d["w"][tr], stage_cal=d["stage"][ca],
+                          fam_cal=d["fam"][ca])
     dte = subset(d, te)
     scores = score_all(models, dte["X"])
     receipt = {"abi_sha256": schema_v2.ABI_SHA256,
