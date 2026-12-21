@@ -23,12 +23,12 @@ from control_plane.v2.distill.data_loader import rss_mb  # noqa: E402
 
 # Streaming per-(dataset, family) flow caps. Minority cohorts are uncapped.
 DEFAULT_CAPS = {
-    "iot23_stratosphere": 300000,   # per family cell (~900k rows total)
+    "iot23_stratosphere": 600000,   # per family cell
     "kaggle_dns_tunneling": 150000,  # pure-DNS shortcut guard (< mawi)
-    "kaggle_dos_pcaps": 300000,
-    "kaggle_kitsune": 300000,
-    "kaggle_tii_ssrc_23": 300000,
-    "kaggle_attack_scenarios": 300000,
+    "kaggle_dos_pcaps": 500000,
+    "kaggle_kitsune": 500000,
+    "kaggle_tii_ssrc_23": 500000,
+    "kaggle_attack_scenarios": 500000,
 }
 
 

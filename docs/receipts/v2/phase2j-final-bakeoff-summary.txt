@@ -1,0 +1,67 @@
+OrthoGuard-XDP v2 Phase 2J - final quality gate (partial fixes, honest status)
+receipt: docs/receipts/v2/phase2j-final-quality-gate.json
+
+abi_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c (unchanged)
+
+Run telemetry
+  loaded 854,141 rows (train 593,060 / cal 85,286 / test 170,095) = 2x Phase 2I
+  wall 238 s, peak RSS 1.32 GB, GPU minutes 0 (100% local)
+
+Clean bake-off (macro temporal AUC | balanced diagnostic AUC | PR-AUC)
+  Teacher                  -      |        -      |    -
+  Tier-0.5              0.9354    |     0.8623    | 0.9879
+  Tier-1 (e0/e05)       0.9506    |     0.6118    | 0.9821
+  GBDT-MTD 24:13:13     0.9885    |     0.9741    | 0.9970
+  GBDT-MTD 30:10:10     0.9885    |        -      |    -
+  NoMTD                 0.9497    |     0.9746    | 0.9971
+  Static-GBDT           0.9825    |     0.9703    | 0.9965
+  Vanilla-Depth6        0.9166    |     0.9658    | 0.9953
+  AdvTrain-Depth6       0.9738    |     0.9778    | 0.9973
+  TinyMLP-int8          0.2511    |     0.9148    | 0.9882
+
+Tier-1 multi-leaf (eps 0 vs 0.05)
+  n_clear_benign 0 | offload 0.0 | escape 0.0 | clear-attack FPR 0.0 (both eps)
+  -> prior-invariant admission was NOT implemented this turn
+
+End-to-end cascade (MTD as Tier-2)
+  F1 0.3958 | recall 0.2470 | FPR 0.0081 | short-flow recall 0.1957
+  per-family recall A 0.5510 / C 0.0837 / I 0.0348
+  tiers: tier05 16.6%, tier05_short 77.2%, tier1_fastdrop 4.1%, tier2 2.1%
+
+Public LODO
+  one fold evaluated this run (per-fold teacher AUC in the eval JSON);
+  og_modern_cia strictly excluded
+
+og_modern_cia hard negatives
+  sparse: the local temporal test split is single-class for most modern
+  scenarios, so most scorecard cells are empty (the quarantine holds)
+
+White-box EoT B2/B4 (1,500 benign + 1,500 attack; NON-NULL now)
+  model                B2 AUC   B2 det   B4 AUC   B4 det
+  Vanilla              0.9814   0.799    0.9653   0.799
+  AdvTrain             0.9669   0.881    0.9697   0.870
+  Static-GBDT          0.9840   0.496    0.9839   0.518
+  GBDT-MTD salt-unaware 0.9757  0.460    0.9700   0.201
+  GBDT-MTD salt-known  0.9750   0.445    0.9681   0.140
+  TinyMLP-int8          0.5817  0.489    0.5961   0.508
+
+C-parity: 10 models x 20,000 rows = 200,000 comparisons, 0 mismatches
+BPF: clang -target bpf with the real exported header PASS
+
+Fix status
+  DONE : symmetric C-I-A 10+10+10 views, MTD 24:13:13 + 30:10:10,
+         Tier-0.5 8 trees, experts 6 trees, 854k-row load,
+         non-null salt-aware EoT (two-class assert)
+  OPEN : prior-invariant Tier-1 admission (offload still 0),
+         TinyMLP macro-AUC bug (0.2511), two-track MAWI calibration,
+         full public LODO table, dense modern hard-negative scorecard
+
+Recommendation
+  No Tier-2 winner is frozen. GBDT-MTD (24:13:13) and NoMTD tie on balanced
+  AUC (0.9741/0.9746); MTD leads macro AUC (0.9885) and its salt-unaware and
+  salt-known EoT AUCs nearly coincide (0.9757/0.9750 at B2), so the salt adds
+  little measured robustness yet. AdvTrain is the most attack-robust at the
+  operating threshold. TinyMLP-int8 is not competitive until its macro-AUC
+  bug is fixed.
+
+Non-regression: ABI hash PASS, abi_v2.py PASS, cross_layer_audit 10/10 PASS.

@@ -56,7 +56,7 @@ def case_teacher(tmp):
 def case_tier05(tmp):
     X, y, p = _data()
     m = S.tier05_model(X[:400], p[:400], X[400:], y[400:])
-    assert len(m.trees) == 4
+    assert len(m.trees) == 8
     assert all(len(t) <= 15 for t in m.trees)
     ben_cal = S.predict_many(m, X[400:][y[400:] == 0])
     # contract: at most floor(n * 0.5%) calibration benign rows above it
@@ -118,11 +118,14 @@ def case_ilog2_q4(tmp):
 def case_candidate_a(tmp):
     X, y, p = _data()
     experts, w = S.candidate_a(X[:400], p[:400])
-    assert len(experts) == 3 and w == [30, 10, 10]
-    assert all(len(e.trees) == 4 for e in experts)
+    assert len(experts) == 3 and w == [24, 13, 13]
+    assert all(len(e.trees) == 6 for e in experts)
     assert all(len(t) <= 31 for e in experts for t in e.trees)
     flat = sorted(sum((S.VIEWS[k] for k in S.VIEWS), []))
     assert flat == list(range(30)), "views must partition f0..f29 disjointly"
+    assert all(len(S.VIEWS[k]) == 10 for k in S.VIEWS), "10+10+10 required"
+    assert not (set(S.VIEWS[0]) & set(S.VIEWS[1]))
+    assert not (set(S.VIEWS[1]) & set(S.VIEWS[2]))
     sc = S.combine_experts(experts, w, X[400:])
     sc_eq = S.combine_experts(experts, [1, 1, 1], X[400:])
     assert not np.array_equal(sc, sc_eq)

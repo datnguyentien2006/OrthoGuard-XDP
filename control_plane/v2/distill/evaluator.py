@@ -205,6 +205,7 @@ def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
     experts, w = S.candidate_a(Xtr, p_tr)
     m["expert_0"], m["expert_1"], m["expert_2"] = experts
     m["og_v2_gbdt_mtd"] = (experts, w)
+    m["og_v2_gbdt_mtd30"] = (experts, S.MTD_WEIGHTS_30)
     m["og_v2_nomtd"] = (experts, [1, 1, 1])
     m["tiny_mlp_int8"] = S.TinyMLP().fit(Xtr, S.logit(p_tr)).quantize()
     m["vanilla"] = S.vanilla_model(Xtr, p_tr)
@@ -221,7 +222,7 @@ def score_all(m, X):
         out["tier1_eps0"] = S.predict_many(m["tier1_eps0"], X)
     if "tier1_eps05" in m:
         out["tier1_eps05"] = S.predict_many(m["tier1_eps05"], X)
-    for name in ("og_v2_gbdt_mtd", "og_v2_nomtd"):
+    for name in ("og_v2_gbdt_mtd", "og_v2_gbdt_mtd30", "og_v2_nomtd"):
         if name in m:
             out[name] = S.combine_experts(*m[name], X)
     if "tiny_mlp_int8" in m:
@@ -510,7 +511,7 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     receipt["phase2c_modern_holdout_scorecard"] = EB.modern_scorecard(
         dte, scores, models)
     receipt["phase2c_eot_salt_aware"] = EB.eot_salt_aware(
-        models, scores, dte)
+        models, scores, d)
     m = H.sign_manifest(receipt)
     parquet_io.write_json(out_path, m)
     return m

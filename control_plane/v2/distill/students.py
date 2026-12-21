@@ -21,11 +21,14 @@ from control_plane.v2.distill.export import (  # noqa: E402
 TIER05_FEATS = list(range(18, 28))
 INGRESS_FEATS = list(range(0, 15)) + list(range(18, 28))
 VIEWS = {
-    0: [0, 1, 2, 3, 4, 5, 18, 19, 20, 21],
-    1: [6, 7, 8, 9, 10, 11, 12, 22, 25, 26],
-    2: [13, 14, 15, 16, 17, 23, 24, 27, 28, 29],
+    # Symmetric C-I-A partition: each expert sees Availability,
+    # Confidentiality AND Integrity signal (strictly disjoint 10+10+10).
+    0: [0, 2, 4, 15, 18, 19, 21, 23, 25, 28],
+    1: [1, 3, 5, 6, 8, 10, 13, 22, 24, 26],
+    2: [7, 9, 11, 12, 14, 16, 17, 20, 27, 29],
 }
-MTD_WEIGHTS = [30, 10, 10]
+MTD_WEIGHTS = [24, 13, 13]
+MTD_WEIGHTS_30 = [30, 10, 10]
 
 
 def logit(p, eps=1e-6):
@@ -74,7 +77,7 @@ def predict_many(model, X):
     return np.array([model.predict_int(row) for row in X], dtype=np.int64)
 
 
-def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=4, depth=3, stage_tr=None,
+def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
                  fam_tr=None, w_tr=None, stage_cal=None):
     """Stage-1/2-exact, family-balanced, quantile-calibrated Tier-0.5."""
     mask = np.ones(len(p_tr), dtype=bool)
@@ -300,7 +303,7 @@ def candidate_a(Xtr, p_tr, weights=None):
     z = logit(p_tr)
     experts = []
     for vid, feats in VIEWS.items():
-        dts = fit_logit_gbdt(Xtr[:, feats], z, 4, 4, seed=vid)
+        dts = fit_logit_gbdt(Xtr[:, feats], z, 6, 4, seed=vid)
         experts.append(to_model("expert_%d" % vid, dts, feats=feats))
     return experts, (weights or MTD_WEIGHTS)
 

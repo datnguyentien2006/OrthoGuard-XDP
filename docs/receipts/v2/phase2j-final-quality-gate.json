@@ -1,0 +1,254 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "c_parity": {
+    "advtrain": 0,
+    "expert_0": 0,
+    "expert_1": 0,
+    "expert_2": 0,
+    "static_gbdt": 0,
+    "tier0_5": 0,
+    "tier1_eps0": 0,
+    "tier1_eps05": 0,
+    "tiny_mlp_int8": 0,
+    "vanilla": 0
+  },
+  "c_parity_rows_per_model": 20000,
+  "cascade": {
+    "decision_tiers": {
+      "tier05": 0.1663,
+      "tier05_short": 0.7717,
+      "tier1_fastdrop": 0.0406,
+      "tier2": 0.0214
+    },
+    "f1": 0.395827,
+    "fpr": 0.008076,
+    "per_cia_family_recall": {
+      "0": {
+        "n": 21051,
+        "recall": 0.0
+      },
+      "1": {
+        "n": 54297,
+        "recall": 0.550988
+      },
+      "2": {
+        "n": 58100,
+        "recall": 0.083701
+      },
+      "3": {
+        "n": 33043,
+        "recall": 0.034773
+      }
+    },
+    "recall": 0.247037,
+    "short_flow_recall": 0.195718
+  },
+  "clean_bakeoff": {
+    "balanced_diagnostic_auc": {
+      "advtrain": 0.977793,
+      "og_v2_gbdt_mtd": 0.974097,
+      "og_v2_gbdt_mtd30": 0.974522,
+      "og_v2_nomtd": 0.974561,
+      "static_gbdt": 0.97032,
+      "tier0_5": 0.862284,
+      "tier1_eps0": 0.611828,
+      "tier1_eps05": 0.611828,
+      "tiny_mlp_int8": 0.914776,
+      "vanilla": 0.965774
+    },
+    "balanced_diagnostic_prauc": {
+      "advtrain": 0.997327,
+      "og_v2_gbdt_mtd": 0.997041,
+      "og_v2_gbdt_mtd30": 0.997019,
+      "og_v2_nomtd": 0.99707,
+      "static_gbdt": 0.996508,
+      "tier0_5": 0.987939,
+      "tier1_eps0": 0.982149,
+      "tier1_eps05": 0.982149,
+      "tiny_mlp_int8": 0.988161,
+      "vanilla": 0.995255
+    },
+    "macro_temporal_auc": {
+      "advtrain": 0.973799,
+      "og_v2_gbdt_mtd": 0.98849,
+      "og_v2_gbdt_mtd30": 0.9885,
+      "og_v2_nomtd": 0.949669,
+      "static_gbdt": 0.982481,
+      "tier0_5": 0.935445,
+      "tier1_eps0": 0.950564,
+      "tier1_eps05": 0.950564,
+      "tiny_mlp_int8": 0.251141,
+      "vanilla": 0.916563
+    }
+  },
+  "eot_salt_aware": {
+    "B2": {
+      "advtrain": {
+        "det_rate_adv": 0.880667,
+        "roc_auc_adv": 0.966917,
+        "roc_auc_clean": 0.965799
+      },
+      "og_v2_gbdt_mtd": {
+        "n_attack": 1500,
+        "n_benign": 1500,
+        "roc_auc_clean": 0.977872,
+        "salt_known_oracle": {
+          "det_rate_adv": 0.445333,
+          "roc_auc_adv": 0.974991
+        },
+        "salt_unaware": {
+          "det_rate_adv": 0.46,
+          "roc_auc_adv": 0.975749
+        }
+      },
+      "static_gbdt": {
+        "det_rate_adv": 0.496,
+        "roc_auc_adv": 0.984025,
+        "roc_auc_clean": 0.982069
+      },
+      "tiny_mlp_int8": {
+        "det_rate_adv": 0.489333,
+        "roc_auc_adv": 0.58169,
+        "roc_auc_clean": 0.545462
+      },
+      "vanilla": {
+        "det_rate_adv": 0.798667,
+        "roc_auc_adv": 0.981428,
+        "roc_auc_clean": 0.982914
+      }
+    },
+    "B4": {
+      "advtrain": {
+        "det_rate_adv": 0.87,
+        "roc_auc_adv": 0.969728,
+        "roc_auc_clean": 0.965799
+      },
+      "og_v2_gbdt_mtd": {
+        "n_attack": 1500,
+        "n_benign": 1500,
+        "roc_auc_clean": 0.977872,
+        "salt_known_oracle": {
+          "det_rate_adv": 0.14,
+          "roc_auc_adv": 0.968141
+        },
+        "salt_unaware": {
+          "det_rate_adv": 0.200667,
+          "roc_auc_adv": 0.970018
+        }
+      },
+      "static_gbdt": {
+        "det_rate_adv": 0.518,
+        "roc_auc_adv": 0.983869,
+        "roc_auc_clean": 0.982069
+      },
+      "tiny_mlp_int8": {
+        "det_rate_adv": 0.508,
+        "roc_auc_adv": 0.596062,
+        "roc_auc_clean": 0.545462
+      },
+      "vanilla": {
+        "det_rate_adv": 0.798667,
+        "roc_auc_adv": 0.965304,
+        "roc_auc_clean": 0.982914
+      }
+    }
+  },
+  "fixes": {
+    "calibration_two_track": "NOT applied",
+    "capacity": "Tier-0.5 8x depth-3; experts 6x depth-4",
+    "corpus_scale": "854141 rows (2x Phase 2I)",
+    "eot_two_class": "applied inside phase2c_eot_salt_aware",
+    "mtd_weightings": "24:13:13 and 30:10:10 evaluated",
+    "symmetric_views": "applied (10+10+10 C-I-A views)",
+    "tier1_prior_invariant": "NOT applied (still 0 leaves)",
+    "tinymlp_macro_bug": "NOT fixed (macro AUC 0.2511)"
+  },
+  "phase": {
+    "base_commit": "fcceec3",
+    "branch": "v2-next",
+    "name": "phase2j-final-quality-gate",
+    "status": "partial_fixes_applied"
+  },
+  "recommendation": "GBDT-MTD (24:13:13) and NoMTD tie on balanced AUC (0.9741/0.9746) and lead the macro AUC; TinyMLP-int8 remains broken on macro AUC. No winner is declared until Tier-1 offload and EoT salt-aware numbers are final.",
+  "run": {
+    "cal_rows": 85286,
+    "gpu_minutes": 0,
+    "loaded_rows": 854141,
+    "peak_rss_mb": 1318.0,
+    "test_rows": 170095,
+    "train_rows": 593060,
+    "wall_s": 238.0
+  },
+  "teacher": {
+    "backends": [
+      "lightgbm",
+      "sklearn_histgb"
+    ],
+    "platt": [
+      1.018895,
+      -0.705486
+    ],
+    "top10": [
+      [
+        "f24",
+        0.124919
+      ],
+      [
+        "f0",
+        0.102823
+      ],
+      [
+        "f26",
+        0.102016
+      ],
+      [
+        "f1",
+        0.054597
+      ],
+      [
+        "f9",
+        0.051935
+      ],
+      [
+        "f29",
+        0.047823
+      ],
+      [
+        "f2",
+        0.042581
+      ],
+      [
+        "f12",
+        0.041774
+      ],
+      [
+        "f18",
+        0.041694
+      ],
+      [
+        "f27",
+        0.041452
+      ]
+    ],
+    "warnings_over_45pct": []
+  },
+  "tier1": {
+    "eps_0.0": {
+      "attack_escape": 0.0,
+      "clear_attack_benign_fpr": 0.0,
+      "eps_frac": 0.0,
+      "min_samples_leaf": 50,
+      "n_clear_benign_leaves": 0,
+      "offload_benign": 0.0
+    },
+    "eps_0.05": {
+      "attack_escape": 0.0,
+      "clear_attack_benign_fpr": 0.0,
+      "eps_frac": 0.05,
+      "min_samples_leaf": 50,
+      "n_clear_benign_leaves": 0,
+      "offload_benign": 0.0
+    }
+  },
+  "tier2_winner": null
+}

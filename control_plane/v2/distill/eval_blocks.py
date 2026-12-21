@@ -305,6 +305,8 @@ def eot_salt_aware(models, scores, dte, seed=7, max_rows=1500):
     neg = np.where(dte["y"] == 0)[0][:max_rows]
     idx = np.concatenate([pos, neg])
     y = dte["y"][idx]
+    if len(np.unique(y)) < 2:
+        raise RuntimeError("EoT sample must contain both classes")
     X = dte["X"][idx]
     static = {"vanilla": models["vanilla"], "advtrain": models["advtrain"],
               "static_gbdt": models["static_gbdt"]}
@@ -325,15 +327,17 @@ def eot_salt_aware(models, scores, dte, seed=7, max_rows=1500):
                 "roc_auc_adv": _m(y, adv)["roc_auc"],
                 "det_rate_clean": round(float((clean[y == 1] > 0).mean()), 6),
                 "det_rate_adv": round(float((adv[y == 1] > 0).mean()), 6)}
-        mclean = scores["og_v2_gbdt_mtd"][idx]
+        clean_ex = np.array([[e.predict_int(x) for e in ex] for x in X])
+        mclean = (24 * clean_ex[:, 0] + 13 * clean_ex[:, 1]
+                  + 13 * clean_ex[:, 2]) // 50
         su, sk = [], []
         for x in X:
             cands = [perturb(x, eps, chaff, rng) for _ in range(5)]
             best_su, best_sk = None, None
             for c in cands:
                 es = [e.predict_int(c) for e in ex]
-                salt_scores = [(30 * es[p] + 10 * es[(p + 1) % 3]
-                                + 10 * es[(p + 2) % 3]) // 50 for p in range(3)]
+                salt_scores = [(24 * es[p] + 13 * es[(p + 1) % 3]
+                                + 13 * es[(p + 2) % 3]) // 50 for p in range(3)]
                 mean_s = sum(salt_scores) / 3.0
                 min_s = min(salt_scores)
                 best_su = mean_s if best_su is None else min(best_su, mean_s)
@@ -342,7 +346,9 @@ def eot_salt_aware(models, scores, dte, seed=7, max_rows=1500):
             sk.append(best_sk)
         su, sk = np.array(su), np.array(sk)
         block["models"]["og_v2_gbdt_mtd"] = {
+            "weights": "24:13:13",
             "roc_auc_clean": _m(y, mclean)["roc_auc"],
+            "n_benign": int((y == 0).sum()), "n_attack": int((y == 1).sum()),
             "salt_unaware": {
                 "roc_auc_adv": _m(y, su)["roc_auc"],
                 "det_rate_adv": round(float((su[y == 1] > 0).mean()), 6)},
