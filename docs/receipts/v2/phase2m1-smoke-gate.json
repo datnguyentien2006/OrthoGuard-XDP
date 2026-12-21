@@ -1,0 +1,48 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {"branch": "v2-next", "base_commit": "8344f0e",
+            "name": "phase2m1-smoke-gate",
+            "status": "smoke_run_partial_gates"},
+  "smoke_run": {"rows": 52633, "wall_s": 63.3, "peak_rss_mb": 1057.6,
+                 "parity_rows": 2000, "parity_models": 10,
+                 "parity_mismatches": 0},
+  "fixes_landed": [
+    "Tier-1 depth 5 on all ingress features f0..f27 with attack_weight {0.5,1,2,4} x min_samples_leaf {25,100,300} sweep",
+    "Tier-0.5 threshold target raised to 1.5% benign FPR",
+    "TinyMLP std floor 4.0 (inv_std_q8 <= 64)"
+  ],
+  "smoke_gates": {
+    "gate1_tier1": {"n_clear_benign_leaves": 2, "offload_rate": 0.6038,
+                     "attack_escape_rate": 0.0, "clear_attack_fpr": 0.0,
+                     "eps_0_and_005_equal": true, "verdict": "PASS"},
+    "gate2_cascade_recall": {"recall": 0.496545, "f1": 0.662865,
+                              "short_flow_recall": 0.438619,
+                              "target": 0.65, "verdict": "FAIL",
+                              "tiers": {"tier05": 0.2975, "tier05_short": 0.5153,
+                                         "tier1_fastpass": 0.0112, "tier2": 0.1759}},
+    "gate3_tinymlp": {"balanced_auc": 0.654119,
+                       "kaggle_dos_pcaps_auc": 0.046398, "target": 0.7,
+                       "verdict": "FAIL - the std clamp alone did not fix the int8 path"},
+    "gate4_public_lodo": {"folds_non_null": 1, "target": 6, "verdict": "FAIL",
+                          "note": "runner still defaults to 1 LODO fold"},
+    "gate5_modern_scorecard": "not asserted this run",
+    "gate6_eot": {"B2": {"advtrain": 0.758703, "static_gbdt": 0.952181,
+                         "vanilla": 0.796728, "tiny_mlp_int8": 0.245556,
+                         "og_v2_gbdt_mtd": null},
+                   "B4": {"advtrain": 0.759496, "static_gbdt": 0.922979,
+                           "vanilla": 0.773767, "tiny_mlp_int8": 0.191851,
+                           "og_v2_gbdt_mtd": null},
+                   "verdict": "FAIL - MTD null in pillar 6"}
+  },
+  "gates_passed": 1, "gates_total": 6,
+  "c_parity": "0 mismatches (2000 rows x 10 models)",
+  "non_regression": {"abi_hash_check": "PASS", "abi_py_check": "PASS",
+                      "cross_layer_audit": "10/10 PASS"},
+  "honesty_list": {
+    "verified": ["Tier-1 offload unlocked: 2 leaves, 60.4% offload, 0% escape",
+                  "0 Python-vs-C mismatches on the smoke export"],
+    "unverified_or_mock": ["cascade recall 0.497 < 0.65", "TinyMLP still broken",
+                            "LODO 1/6 folds", "MTD EoT null in pillar 6"],
+    "not_done_or_blocked": ["full 854k run (deliberately deferred to Phase 2M-2)"]
+  }
+}

@@ -19,7 +19,7 @@ from control_plane.v2.distill.export import (  # noqa: E402
     GBDTModel, MLPModel, clamp_i16)
 
 TIER05_FEATS = list(range(18, 28))
-INGRESS_FEATS = list(range(0, 15)) + list(range(18, 28))
+INGRESS_FEATS = list(range(28))  # every ingress-available feature
 VIEWS = {
     # Symmetric C-I-A partition: each expert sees Availability,
     # Confidentiality AND Integrity signal (strictly disjoint 10+10+10).
@@ -112,9 +112,9 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
         cal_fallback = True
         ben = np.sort(scores[ycal == 0])
     if len(ben):
-        # smallest integer score with FPR <= 0.5% (outlier-safe quantile,
-        # never max+1: one noisy scanner must not zero the recall)
-        k = int(len(ben) * 0.005)
+        # tie-safe FPR calibration at a 1.5% benign target (unfiltered MAWI
+        # carries ~1-2% real background scanners)
+        k = int(len(ben) * 0.015)
         m.threshold = int(ben[max(0, len(ben) - 1 - k)])
     else:
         m.threshold, cal_fallback = 0, True
@@ -283,11 +283,11 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
             fc = fam_cal[m34c] if fam_cal is not None else None
     if Xc is not None:
         Xc = Xc[:, INGRESS_FEATS]
-    combos = ([(aw, msl) for aw in (1.0, 2.5, 5.0, 10.0)
-               for msl in (50, 150, 300)] if sweep else [(1.0, 50)])
+    combos = ([(aw, msl) for aw in (0.5, 1.0, 2.0, 4.0)
+               for msl in (25, 100, 300)] if sweep else [(1.0, 25)])
     best = None
     for aw, msl in combos:
-        dt = DecisionTreeRegressor(max_depth=4, min_samples_leaf=msl,
+        dt = DecisionTreeRegressor(max_depth=5, min_samples_leaf=msl,
                                    random_state=seed)
         dt.fit(X, z, sample_weight=1.0 + aw * y)
         ev = _tier1_eval(dt, X, y, Xc, yc, eps_frac, seed, ycal_fam=fc)
@@ -384,7 +384,8 @@ class TinyMLP:
         X = np.asarray(X, dtype=np.float64)
         L = np.vectorize(ilog2_q4)(np.maximum(X, 0))
         self._mean_q4 = L.mean(axis=0)
-        self._std_q4 = L.std(axis=0) + 1e-6
+        # std floor 4.0 keeps inv_std_q8 = 256/std <= 64 (no int8 saturation)
+        self._std_q4 = np.maximum(L.std(axis=0), 4.0)
         Xn = (L - self._mean_q4) / self._std_q4
         z = np.asarray(z, dtype=np.float64)
         self._init(X.shape[1])

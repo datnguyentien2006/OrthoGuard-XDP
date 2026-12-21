@@ -37,6 +37,8 @@ def main(argv=None):
     ap.add_argument("--shards-dir", required=True)
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--row-cap", type=int, default=3200000)
+    ap.add_argument("--smoke-rows", type=int, default=0,
+                    help="fast gate: subsample to N rows (0 = full corpus)")
     ap.add_argument("--parity-rows", type=int, default=20000)
     ap.add_argument("--max-lodo-folds", type=int, default=1)
     ap.add_argument("--no-caps", action="store_true")
@@ -47,11 +49,12 @@ def main(argv=None):
     if not paths:
         raise SystemExit("no parquet shards under %s" % a.shards_dir)
     caps = None if a.no_caps else DEFAULT_CAPS
+    row_cap = a.smoke_rows if a.smoke_rows else a.row_cap
     print("shards=%d caps=%s rss_mb=%.1f" % (len(paths), caps, rss_mb()),
           flush=True)
     t0 = time.time()
     m = EV.run(paths, str(out / "v2-phase2-distillation-eval.json"),
-               row_cap=a.row_cap, parity_rows=a.parity_rows,
+               row_cap=row_cap, parity_rows=a.parity_rows,
                max_lodo_folds=a.max_lodo_folds, dataset_caps=caps,
                export_dir=str(out / "models"))
     par = m["pillar6_eot_and_parity"].get("parity", {})
