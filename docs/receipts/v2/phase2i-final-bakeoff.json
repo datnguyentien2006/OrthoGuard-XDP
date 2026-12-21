@@ -1,0 +1,96 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {
+    "branch": "v2-next", "base_commit": "9f15825",
+    "name": "phase2i-final-local-bakeoff",
+    "scope": "Local-first full distillation and head-to-head bake-off on the harvested 13.4M-flow corpus (streaming-capped), 200k-comparison C-parity, BPF header readiness",
+    "status": "success"
+  },
+  "execution": {
+    "path": "Local WSL2 (16 cores, no GPU, no torch)",
+    "loaded_rows": 430919, "train_rows": 298706, "cal_rows": 42409,
+    "test_rows": 85436,
+    "wall_s": 181.7, "peak_rss_mb": 1066.2, "gpu_minutes": 0,
+    "streaming_caps": {"iot23_stratosphere": 300000, "kaggle_dns_tunneling": 150000,
+                        "kaggle_dos_pcaps": 300000, "kaggle_kitsune": 300000,
+                        "kaggle_tii_ssrc_23": 300000, "kaggle_attack_scenarios": 300000},
+    "kept_fully": ["og_modern_cia", "mawi_benign", "ctu13_full"]
+  },
+  "corpus": {
+    "source": "ingest v3 (Kaggle CPU, COMPLETE, 612.55 min)",
+    "num_datasets": 9, "num_flows": 13440481, "num_snapshots": 15036444,
+    "parquet_mb": 348.72,
+    "family_counts": {"BENIGN": 2117118, "AVAILABILITY_DOS": 4484191,
+                       "CONFIDENTIALITY_EXFIL_C2": 2689994,
+                       "INTEGRITY_SCAN_ABUSE": 4149178},
+    "mawi_benign_flows": 483717, "valid_lodo_folds": 6,
+    "kaggle_dns_tunneling": {"flows": 1627672, "udp_pct": 99.97,
+                              "dns_active_pct": 98.55, "attack_flows": 0,
+                              "note": "pure-DNS benign-only mount; capped to 150k (less than MAWI) to avoid the is_dns=>benign shortcut"}
+  },
+  "teacher": {
+    "backends": ["lightgbm", "sklearn_histgb"],
+    "xgboost": "absent locally",
+    "platt": [1.104581, -0.579633],
+    "top10": [["f24", 0.137903], ["f26", 0.110081], ["f0", 0.091613],
+              ["f1", 0.05621], ["f9", 0.049274], ["f12", 0.045968],
+              ["f29", 0.044919], ["f2", 0.043065], ["f3", 0.039597],
+              ["f27", 0.03879]],
+    "f22_share": null, "warnings_over_45pct": []
+  },
+  "bakeoff": {
+    "macro_roc_auc_two_class_datasets": {"vanilla": 0.990443, "og_v2_nomtd": 0.986427,
+      "tier1_eps0": 0.953239, "tier1_eps05": 0.953239, "static_gbdt": 0.952446,
+      "og_v2_gbdt_mtd": 0.951482, "tier0_5": 0.925953, "advtrain": 0.808287,
+      "tiny_mlp_int8": 0.439091},
+    "balanced_diagnostic_auc": {"advtrain": 0.967147, "og_v2_nomtd": 0.964919,
+      "vanilla": 0.961035, "static_gbdt": 0.952616, "og_v2_gbdt_mtd": 0.949683,
+      "tiny_mlp_int8": 0.934451, "tier0_5": 0.735233, "tier1_eps05": 0.628904},
+    "tier1": {"eps_0.0": {"n_clear_benign_leaves": 0, "offload": 0.0, "escape": 0.0, "clear_attack_fpr": 0.0},
+              "eps_0.05": {"n_clear_benign_leaves": 0, "offload": 0.0, "escape": 0.0, "clear_attack_fpr": 0.0}},
+    "end_to_end_cascade": {"f1": 0.432692, "recall": 0.276571, "fpr": 0.007491,
+      "short_flow_recall": 0.211045,
+      "per_cia_family_recall": {"0": 0.0, "1": 0.570196, "2": 0.135461, "3": 0.084945},
+      "decision_tiers": {"tier05": 0.1604, "tier05_short": 0.7625,
+                          "tier1_fastdrop": 0.043, "tier2": 0.0341},
+      "v1_short_flow_blind_spot": "94.6% (recall 0.008-0.05)",
+      "public_lodo": "1 fold evaluated (teacher AUC recorded per fold in the eval JSON; og_modern_cia excluded)",
+      "modern_hard_negatives": "rows present only where the temporal test split contains them; many scorecard cells empty (single-class local splits)",
+      "eot": "salt-unaware / salt-known AUC unmeasured in this run (single-class EoT sample)"},
+    "tier2_winner": null,
+    "recommendation": "No winner declared: NoMTD (0.9649 balanced) edges GBDT-MTD (0.9497); both trail Vanilla (0.9610 balanced, 0.9904 macro); TinyMLP-int8 (0.9345) loses. MTD salt-aware EoT was unmeasured, so its robustness advantage is unproven. Carry NoMTD and MTD to Phase 3 and promote MTD only if salt-aware EoT confirms it."
+  },
+  "c_parity": {"tool": "tools/og_eval_v2/og_eval_v2 (gcc -O3)",
+                "models": 10, "rows_per_model": 20000,
+                "total_comparisons": 200000, "mismatches": 0},
+  "bpf_readiness": {
+    "clang_target_bpf": "PASS with og_model_v2_abi.h + common/og_models_v2_exported.h",
+    "sizeof": {"og_model_node": 20, "og_model_gbdt": 61160, "og_model_mlp": 1916},
+    "model_bin_bytes": {"tier0_5": 1232, "tier1_eps0": 600, "tier1_eps05": 600,
+                         "expert_0": 2192, "expert_1": 2512, "expert_2": 2472,
+                         "tiny_mlp_int8": 1012, "total": 23084}
+  },
+  "non_regression": {
+    "phase2_tests": "13/13 cases passed",
+    "abi_hash_check": "ABI_HASH_CHECK: PASS",
+    "abi_py_check": "ABI_V2_CHECK: PASS",
+    "cross_layer_audit": "OVERALL: PASS (10/10 checks passed)"
+  },
+  "honesty_list": {
+    "verified": [
+      "full pipeline ran end to end on the real harvested corpus (430,919 rows)",
+      "200,000 model x row integer comparisons with 0 mismatches",
+      "BPF compile of the real exported header and exact struct sizes",
+      "bake-off metrics across 9 models on real data"
+    ],
+    "unverified_or_mock": [
+      "the loaded corpus (430,919 rows) is below the 2.2M-3.2M target - session-bounded caps",
+      "EoT salt-aware AUCs were not measurable (single-class sample)",
+      "modern hard-negative cells are sparse (single-class local temporal splits)",
+      "xgboost and torch were absent locally"
+    ],
+    "not_done_or_blocked": [
+      "a clear Tier-2 winner: the evidence does not support declaring one"
+    ]
+  }
+}

@@ -129,7 +129,7 @@ def assign_splits(flows, golden_mod=20, train_frac=0.7, cal_frac=0.1):
 
 
 def _stable_int(text):
-    return int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16)
+    return int(hashlib.sha256(str(text).encode("utf-8")).hexdigest()[:8], 16)
 
 
 def overlap_check(splits):

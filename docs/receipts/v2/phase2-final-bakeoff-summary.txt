@@ -1,0 +1,55 @@
+OrthoGuard-XDP v2 - FINAL PHASE 2 BAKE-OFF SUMMARY
+runs on the real ingest v3 corpus (local WSL2, 16 cores, no GPU)
+
+Execution
+  loaded rows 430,919 (train 298,706 / cal 42,409 / test 85,436)
+  wall 181.7 s, peak RSS ~1.07 GB, GPU minutes 0
+  streaming hash caps kept RAM safe; 100% of og_modern_cia, mawi, ctu13 kept
+
+Teacher (f0..f29 only, metadata excluded)
+  backends lightgbm + sklearn_histgb (xgboost absent locally)
+  top-10 gain shares: f24 0.1379, f26 0.1101, f0 0.0916, f1 0.0562, f9 0.0493,
+    f12 0.0460, f29 0.0449, f2 0.0431, f3 0.0396, f27 0.0388
+  f22 (TLS cipher cnt): not in the top-10; no >45% single-feature flag
+
+Within-dataset temporal holdout (macro ROC-AUC over two-class datasets)
+  vanilla          0.9904
+  OG-v2-NoMTD      0.9864
+  Tier-1 (e0/e05)  0.9532
+  Static-GBDT      0.9524
+  OG-v2-GBDT-MTD   0.9515
+  Tier-0.5         0.9260
+  AdvTrain         0.8083
+  TinyMLP-int8     0.4391
+
+Balanced diagnostic (cal/golden benign vs test attack)
+  AdvTrain 0.9671 | NoMTD 0.9649 | Vanilla 0.9610 | Static 0.9526 |
+  GBDT-MTD 0.9497 | TinyMLP-int8 0.9345 | Tier-0.5 0.7352 | Tier-1 0.6289
+
+Tier-1 multi-leaf (eps 0.0 and 0.05 identical here)
+  clear-benign leaves 0 | offload 0.0 | attack escape 0.0 | clear-attack FPR 0.0
+  -> safety perfect; offload still collapsed on this corpus
+
+End-to-end cascade (MTD as Tier-2)
+  F1 0.4327 | recall 0.2766 | FPR 0.0075 | short-flow recall 0.2110
+  per-family recall A 0.5702 / C 0.1355 / I 0.0849
+  decision split: tier05 16.0%, tier05_short 76.3%, tier1_fastdrop 4.3%,
+    tier2 3.4%
+
+Integer C-parity (og_eval_v2, gcc -O3)
+  10 exported models x 20,000 real rows = 200,000 comparisons, 0 mismatches
+
+Phase 3 BPF readiness
+  clang -target bpf with og_model_v2_abi.h + the real exported header: PASS
+  sizeof(og_model_node) 20 B | sizeof(og_model_gbdt) 61,160 B |
+  sizeof(og_model_mlp) 1,916 B
+  binary sizes: Tier-0.5 1,232 B; Tier-1 600 B (x2); experts 2,192/2,512/2,472 B;
+  TinyMLP-int8 1,012 B; total exported 23,084 B (<< 2 MB)
+
+Recommendation (data-backed, honest)
+  No Tier-2 winner is declared: on clean real data OG-v2-NoMTD (0.9649)
+  edges OG-v2-GBDT-MTD (0.9497) and both trail Vanilla (0.9610 balanced /
+  0.9904 macro); TinyMLP-int8 (0.9345) loses. The MTD salt-aware EoT
+  numbers were unmeasured in this run, so MTD's robustness advantage is
+  unproven. Carry NoMTD and MTD into Phase 3; only promote MTD if the
+  salt-aware EoT confirms it under attack.

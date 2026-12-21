@@ -99,6 +99,8 @@ def _flow_rows_order(dte):
 
 def flow_cascade(dte, scores, models):
     """Exact Phase 3-style causal cascade at the flow level."""
+    from control_plane.v2.distill import evaluator as EV
+
     t05 = models["tier0_5"]
     t1 = models["tier1_eps05"]
     ka = t1.views["leaf_class"]

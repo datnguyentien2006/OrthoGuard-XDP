@@ -110,11 +110,30 @@ def _stratum_counts(paths, abi_expected):
 
 
 def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
-                min_stratum_keep=MIN_STRATUM_KEEP):
-    """Load shards into a TypedCorpus with stratified proportional capping."""
+                min_stratum_keep=MIN_STRATUM_KEEP, dataset_caps=None,
+                per_cell_cap=None):
+    """Load shards into a TypedCorpus with RAM-safe streaming caps.
+
+    dataset_caps: {dataset_id: max flows} - deterministic flow-hash
+    downsampling per (dataset, family) cell inside the batch reader, so
+    every snapshot of a kept flow stays together (causal integrity).
+    """
     paths = [str(p) for p in paths]
     counts = _stratum_counts(paths, abi_expected)
     total = sum(counts.values()) or 1
+    cell_total = {}
+    for (did, fam, _stage), n in counts.items():
+        cell_total[(did, fam)] = cell_total.get((did, fam), 0) + n
+    cell_thr = {}
+    caps = dataset_caps or {}
+    for (did, fam), n in cell_total.items():
+        cap = caps.get(did, per_cell_cap)
+        if cap is None:
+            cell_thr[(did, fam)] = 10000
+        else:
+            flows = max(1, n)  # ~1 row per flow on average; cap is in flows
+            frac = min(1.0, cap / flows)
+            cell_thr[(did, fam)] = max(1, int(round(frac * 10000)))
     keep_frac = {}
     for k, n in counts.items():
         if max_rows and total > max_rows:
@@ -145,8 +164,14 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
                 j = seen.get(k, 0)
                 seen[k] = j + 1
                 stride = max(1, int(round(1.0 / frac))) if frac < 1 else 1
-                if j % stride == 0:
-                    keep_idx.append(i)
+                if j % stride != 0:
+                    continue
+                thr = cell_thr.get((did, int(fam)), 10000)
+                if thr < 10000:
+                    h = _uid_hash(d["flow_uid"][i], uid_cache)
+                    if int(h) % 10000 >= thr:
+                        continue
+                keep_idx.append(i)
             if not keep_idx:
                 continue
             for c in FEATS:
