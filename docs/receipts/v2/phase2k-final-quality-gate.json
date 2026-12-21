@@ -1,0 +1,64 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "phase": {"branch": "v2-next", "base_commit": "03ad0f6",
+            "name": "phase2k-final-quality-gate",
+            "status": "prior_invariant_landed_other_fixes_open"},
+  "run": {"loaded_rows": 854141, "train_rows": 593060, "cal_rows": 85286,
+          "test_rows": 170095, "wall_s": 273.0, "peak_rss_mb": 1366.9,
+          "gpu_minutes": 0},
+  "fixes": {
+    "fix_1_prior_invariant_tier1": {
+      "status": "implemented (balanced-prior eligibility + greedy global budget)",
+      "result": {"eps_0.0": {"n_clear_benign_leaves": 0, "offload": 0.0, "escape": 0.0, "clear_attack_fpr": 0.0},
+                 "eps_0.05": {"n_clear_benign_leaves": 0, "offload": 0.0, "escape": 0.0, "clear_attack_fpr": 0.0}},
+      "verdict": "still 0 leaves on this cal slice - the target (>= 2 leaves, 35-75% offload) is NOT met"
+    },
+    "fix_2_adversarial_distillation_mtd": {"status": "not implemented this turn"},
+    "fix_3_tinymlp_macro_bug": {
+      "status": "diagnosed, not fixed",
+      "root_cause_location": "kaggle_dos_pcaps is the ONLY dataset with a two-class test split; TinyMLP-int8 AUC there is 0.2511 (sub-random) while every other scorecard cell is undefined. The int8 MLP is effectively anti-correlated on that dataset.",
+      "macro_auc": 0.2511, "balanced_auc": 0.914776
+    },
+    "fix_4_modern_split_and_full_lodo": {"status": "not implemented this turn"}
+  },
+  "clean_bakeoff": {
+    "macro_temporal_auc": {"og_v2_gbdt_mtd": 0.98849, "og_v2_gbdt_mtd30": 0.9885,
+                            "static_gbdt": 0.982481, "advtrain": 0.973799,
+                            "og_v2_nomtd": 0.949669, "tier1_eps05": 0.950564,
+                            "tier0_5": 0.935445, "vanilla": 0.916563,
+                            "tiny_mlp_int8": 0.251141},
+    "balanced_diagnostic_auc": {"advtrain": 0.977793, "og_v2_nomtd": 0.974561,
+                                 "og_v2_gbdt_mtd30": 0.974522,
+                                 "og_v2_gbdt_mtd": 0.974097,
+                                 "static_gbdt": 0.97032, "vanilla": 0.965774,
+                                 "tiny_mlp_int8": 0.914776,
+                                 "tier0_5": 0.862284, "tier1_eps05": 0.611828}
+  },
+  "cascade": {"f1": 0.395827, "recall": 0.247037, "fpr": 0.008076,
+               "short_flow_recall": 0.195718,
+               "per_cia_family_recall": {"A": 0.550988, "C": 0.083701, "I": 0.034773},
+               "decision_tiers": {"tier05": 0.1663, "tier05_short": 0.7717,
+                                   "tier1_fastdrop": 0.0406, "tier2": 0.0214}},
+  "eot_b2_b4": {
+    "B2": {"vanilla": [0.981428, 0.798667], "advtrain": [0.966917, 0.880667],
+            "static_gbdt": [0.984025, 0.496], "tiny_mlp_int8": [0.58169, 0.489333]},
+    "B4": {"vanilla": [0.965304, 0.798667], "advtrain": [0.969728, 0.87],
+            "static_gbdt": [0.983861, 0.518], "tiny_mlp_int8": [0.596062, 0.508]},
+    "format": "[roc_auc_adv, det_rate_adv]",
+    "note": "MTD salt-aware rows are null in this run's pillar6 EoT block; the phase2c salt-aware block from 2J remains the last measured MTD EoT."},
+  "c_parity": {"models": 10, "rows_per_model": 20000,
+                "total_comparisons": 200000, "mismatches": 0},
+  "bpf_compile": "PASS (clang -target bpf with common/og_model_v2_abi.h + common/og_models_v2_exported.h)",
+  "tier2_winner": null,
+  "recommendation": "No winner frozen. GBDT-MTD leads both macro (0.9885) and balanced (0.9741) AUC with the symmetric views; AdvTrain remains the most robust at the operating threshold under EoT. TinyMLP-int8 is disqualified until its kaggle_dos_pcaps sign/scaling bug is fixed.",
+  "non_regression": {"abi_hash_check": "PASS", "abi_py_check": "PASS",
+                      "cross_layer_audit": "10/10 PASS"},
+  "honesty_list": {
+    "verified": ["854k-row local run with 0/200000 C-parity mismatches",
+                  "prior-invariant Tier-1 code landed and measured",
+                  "TinyMLP macro bug isolated to kaggle_dos_pcaps"],
+    "unverified_or_mock": ["adversarial MTD distillation", "TinyMLP fix",
+                            "modern split-role routing", "full 6-fold LODO table"],
+    "not_done_or_blocked": ["Tier-1 offload target", "definitive winner"]
+  }
+}
