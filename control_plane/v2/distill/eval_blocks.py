@@ -95,7 +95,8 @@ def _flow_rows_order(dte):
 
 def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
                   mtd_thr_short=None, tier2_model="og_v2_gbdt_mtd",
-                  sum_thr=None, sum_scale=None, tie_thr=None):
+                  sum_thr=None, sum_scale=None, tie_thr=None,
+                  strict_tier2=False):
     """Exact Phase 3-style causal cascade at the flow level.
 
     Tau-0.5 comes from the calibrated Tier-0.5 view (or an explicit
@@ -103,6 +104,13 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
     snapshots, and Tau-2-short on stage 1/2 benign for early snapshots;
     short flows fall back to BOTH calibrated heads instead of silently
     defaulting to benign.
+
+    strict_tier2=True makes early-only flows (no deep snapshot) a pure
+    function of the SHARED stages: the Tier-0.5 alarm (tau_05, no
+    tie-break) and the Tier-1 leaf classes only. No Tier-2 score, fused
+    threshold or tie-break enters those decisions, so swapping the Tier-2
+    scorer cannot move short-flow predictions - only genuinely escalated
+    deep flows can differ between Tier-2 candidates.
     """
     from control_plane.v2.distill import evaluator as EV
 
@@ -126,8 +134,8 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
         # FPR budget in Tier-2 score order instead of being admitted blind
         if t05s[i] > thr05:
             return True
-        return (tie_thr is not None and t05s[i] == thr05
-                and mtd[i] > tie_thr)
+        return (not strict_tier2 and tie_thr is not None
+                and t05s[i] == thr05 and mtd[i] > tie_thr)
 
     decided = {}
     missed_avail = {}
@@ -142,12 +150,21 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
         if at != "tier05":
             deep = [(pk, i) for pk, i in rows if pk >= 6]
             if not deep:
-                # short flow: use EVERY early snapshot (not just the first),
-                # including Tier-1 CLEAR_ATTACK leaves reached early
-                pred = 1 if any(
-                    t05_alarm(i) or mtd[i] > thr2s or fused_alarm(i)
-                    or ka.get(t1.leaf_index(dte["X"][i])) == "CLEAR_ATTACK"
-                    for _, i in rows) else 0
+                if strict_tier2:
+                    # early-only flow: shared Tier-0.5 alarm + Tier-1 leaves
+                    # only (no Tier-2 score, no fused/tie thresholds)
+                    pred = 1 if any(
+                        t05_alarm(i)
+                        or ka.get(t1.leaf_index(dte["X"][i]))
+                        == "CLEAR_ATTACK" for _, i in rows) else 0
+                else:
+                    # short flow: use EVERY early snapshot (not just the
+                    # first), including Tier-1 CLEAR_ATTACK leaves reached
+                    # early
+                    pred = 1 if any(
+                        t05_alarm(i) or mtd[i] > thr2s or fused_alarm(i)
+                        or ka.get(t1.leaf_index(dte["X"][i])) == "CLEAR_ATTACK"
+                        for _, i in rows) else 0
                 at = "tier05_short"
             else:
                 at = "no_decision"
@@ -174,10 +191,10 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
         if dte["fam"][rows[0][1]] == 1 and y == 1 and pred == 0:
             key = (EV.sub_name(dte, rows[0][1]), at)
             missed_avail[key] = missed_avail.get(key, 0) + 1
-    ys = np.array([v[0] for v in decided.values()])
-    ps = np.array([v[1] for v in decided.values()])
+    ys = np.array([v[0] for v in decided.values()], dtype=np.int64)
+    ps = np.array([v[1] for v in decided.values()], dtype=np.int64)
     did_seq = np.array([dte["did"][rows[0][1]]
-                        for rows in order.values()])
+                        for rows in order.values()], dtype=np.int64)
     per_ds = {}
     for k, yy_ in enumerate(ys):
         ds = dte["dataset_names"][int(did_seq[k])]
@@ -213,16 +230,18 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
         s["flows"] += 1
         s["attacks"] += int(yy_ == 1)
         s["caught"] += int(yy_ == 1 and pp_ == 1)
-    n = max(1, len(ys))
+    n = max(1, len(ys))  # ratio denominator only - never the reported count
     tp = int(((ps == 1) & (ys == 1)).sum())
     fp = int(((ps == 1) & (ys == 0)).sum())
     fn = int(((ps == 0) & (ys == 1)).sum())
     score_vec = np.array([max(mtd[i] for _, i in rows)
-                          for rows in order.values()])
+                          for rows in order.values()], dtype=np.int64)
     short = np.array([max(pk for pk, _ in rows) <= 5
-                      for rows in order.values()])
-    fam_arr = np.array([dte["fam"][rows[0][1]] for rows in order.values()])
-    did_arr = np.array([dte["did"][rows[0][1]] for rows in order.values()])
+                      for rows in order.values()], dtype=bool)
+    fam_arr = np.array([dte["fam"][rows[0][1]] for rows in order.values()],
+                       dtype=np.int64)
+    did_arr = np.array([dte["did"][rows[0][1]] for rows in order.values()],
+                       dtype=np.int64)
     try:
         mawi_code = dte["dataset_names"].index("mawi_benign")
     except ValueError:
@@ -241,7 +260,8 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
             "attacks": int((yy == 1).sum())}
     ben = ys == 0
     return {
-        "flows": int(n), "f1": round(2 * tp / max(1, 2 * tp + fp + fn), 6),
+        "flows": int(len(ys)),
+        "f1": round(2 * tp / max(1, 2 * tp + fp + fn), 6),
         "recall": round(tp / max(1, tp + fn), 6),
         "fpr": round(fp / max(1, fp + int(((ps == 0) & (ys == 0)).sum())), 6),
         "clean_non_mawi_fpr": round(
@@ -260,7 +280,9 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
         "tier_stats": tier_stats,
         "per_dataset_recall": per_ds,
         "thresholds": {"tier2_model": tier2_model, "tau_05": thr05,
-                       "tau_2": int(mtd_thr), "tau_2_short": int(thr2s)},
+                       "tau_2": int(mtd_thr),
+                       "tau_2_short": None if strict_tier2 else int(thr2s),
+                       "strict_tier2": bool(strict_tier2)},
     }
 
 
@@ -295,12 +317,18 @@ def fused_threshold(scores_cal, tier2_model, benign_mask, target):
 def flow_operating_curve(dcal, dte, scores_cal, scores_test, models,
                          targets=(0.005, 0.01, 0.015, 0.02),
                          tier2_models=("og_v2_gbdt_mtd", "og_v2_nomtd",
-                                       "tiny_mlp_int8")):
+                                       "tiny_mlp_int8"),
+                         strict_tier2=True):
     """4-point FPR operating curve for the end-to-end cascade.
 
     Both heads are recalibrated on the calibration split at every target
     benign FPR (Tier-0.5 on stage 1/2 benign, Tier-2 on stage 3/4 benign)
     and the cascade is replayed for each Tier-2 scorer.
+
+    strict_tier2=True (default) replays with flow_cascade(strict_tier2=True):
+    early-only flows are decided by the shared Tier-0.5 + Tier-1 stages, so
+    the 3 Tier-2 candidates see the exact same short-flow decisions at each
+    FPR target and only genuinely escalated deep flows vary.
     """
     from control_plane.v2.distill import students as S
 
@@ -316,18 +344,23 @@ def flow_operating_curve(dcal, dte, scores_cal, scores_test, models,
     for tgt in targets:
         tau05, fpr05 = S.calibrate_tau(scores_cal["tier0_5"], ben12, tgt)
         row = {"target_cal_fpr": tgt, "tau_05": tau05,
-               "tau_05_cal_fpr": fpr05, "models": {}}
+               "tau_05_cal_fpr": fpr05, "strict_tier2": bool(strict_tier2),
+               "models": {}}
         for name in tier2_models:
             if name not in scores_cal or name not in scores_test:
                 continue
             tau2, fpr2 = S.calibrate_tau(scores_cal[name], ben34, tgt)
-            tau_sum, sum_scale, fpr_sum = fused_threshold(
-                scores_cal, name, ben12, tgt)
-            tau_tie = tie_threshold(scores_cal, name, ben12, tau05, tgt)
+            if strict_tier2:
+                tau_sum = sum_scale = fpr_sum = tau_tie = None
+            else:
+                tau_sum, sum_scale, fpr_sum = fused_threshold(
+                    scores_cal, name, ben12, tgt)
+                tau_tie = tie_threshold(scores_cal, name, ben12, tau05, tgt)
             c = flow_cascade(dte, scores_test, models, t05_thr=tau05,
                              mtd_thr=tau2, mtd_thr_short=tau2,
                              tier2_model=name, sum_thr=tau_sum,
-                             sum_scale=sum_scale, tie_thr=tau_tie)
+                             sum_scale=sum_scale, tie_thr=tau_tie,
+                             strict_tier2=strict_tier2)
             row["models"][name] = {
                 "recall": c["recall"], "f1": c["f1"],
                 "short_flow_recall": c["short_flow_recall"],
@@ -337,8 +370,10 @@ def flow_operating_curve(dcal, dte, scores_cal, scores_test, models,
                 "decision_tiers": c["decision_tiers"],
                 "tau_2": tau2, "tau_2_cal_fpr": fpr2,
                 "tau_sum": tau_sum, "tau_sum_cal_fpr": fpr_sum,
-                "sum_scale": [round(v, 6) for v in sum_scale],
-                "tau_tie": tau_tie}
+                "sum_scale": ([round(v, 6) for v in sum_scale]
+                              if sum_scale else None),
+                "tau_tie": tau_tie,
+                "strict_tier2": bool(strict_tier2)}
         out["target_%.1fpct" % (100.0 * tgt)] = row
     return out
 
@@ -418,8 +453,20 @@ def _populated(obj):
     return 0 if obj is None else 1
 
 
-def modern_scorecard(dte, scores, models):
-    """Hard-negative scorecard on og_modern_cia heldout rows only."""
+def modern_scorecard(dte, scores, models, tau_2=None, t05_thr=None,
+                      t1_code=None):
+    """Hard-negative scorecard on og_modern_cia heldout rows only.
+
+    End-to-end (`e2e`) is the cascade decision, not a raw uncalibrated cut:
+    a row is e2e-positive when the Tier-0.5 early head fires
+    (``t05 > t05_thr``) OR the Tier-2 head exceeds its calibrated operating
+    point (``mtd > tau_2``) OR - when ``t1_code`` is supplied - Tier-1
+    demotes it to CLEAR_ATTACK (``t1_code == 2``, the flow_cascade_vec
+    convention). ``tau_2=None`` keeps the raw Tier-2 cut at 0 but still
+    includes the Tier-0.5 alarm, so the e2e rate can never fall below the
+    Tier-0.5 rate; ``t05_thr=None`` uses the frozen Tier-0.5 threshold.
+    ``e2e_rule`` in the returned dict records exactly which rule was used.
+    """
     from control_plane.v2.distill import evaluator as EV
 
     mask = EV.dataset_mask(dte, "og_modern_cia")
@@ -429,15 +476,24 @@ def modern_scorecard(dte, scores, models):
     mtd = scores["og_v2_gbdt_mtd"]
     t05s = scores["tier0_5"]
     t05 = models["tier0_5"]
+    thr05 = int(t05.threshold) if t05_thr is None else int(t05_thr)
+    tau2 = 0 if tau_2 is None else int(tau_2)
+    e2e = (np.asarray(t05s) > thr05) | (np.asarray(mtd) > tau2)
+    e2e_rule = ("cascade: t05 > t05_thr OR mtd > tau_2"
+                if tau_2 is not None
+                else "cascade: t05 > t05_thr OR mtd > 0 (tau_2 default)")
+    if t1_code is not None:
+        e2e = e2e | (np.asarray(t1_code) == 2)
+        e2e_rule += " OR tier1 CLEAR_ATTACK"
 
     def rows(prefix):
         return mask & EV.sub_mask_prefix(dte, prefix)
 
-    def rate(m, idx):
-        return round(float((m[idx] > 0).mean()), 6) if idx.any() else None
+    def rate(idx):
+        return round(float(e2e[idx].mean()), 6) if idx.any() else None
 
     def t05_rate(idx):
-        return (round(float((t05s[idx] > t05.threshold).mean()), 6)
+        return (round(float((t05s[idx] > thr05).mean()), 6)
                 if idx.any() else None)
 
     ka = models["tier1_eps05"].views["leaf_class"]
@@ -456,30 +512,60 @@ def modern_scorecard(dte, scores, models):
             "tunnel_tier05_rate": t05_rate(rows("modern_atk_dns_tunnel")),
             "cdn_dns_tier05_fpr": t05_rate(rows("modern_benign_dns_cdn")),
             "normal_dns_tier05_fpr": t05_rate(rows("modern_benign_dns_normal")),
-            "tunnel_e2e_rate": rate(mtd, rows("modern_atk_dns_tunnel")),
-            "cdn_dns_e2e_fpr": rate(mtd, rows("modern_benign_dns_cdn"))},
+            "tunnel_e2e_rate": rate(rows("modern_atk_dns_tunnel")),
+            "cdn_dns_e2e_fpr": rate(rows("modern_benign_dns_cdn"))},
         "bulk_exfil_vs_chunked_upload": {
-            "exfil_e2e_rate": rate(mtd, rows("modern_atk_bulk_tls_exfil")),
-            "chunked_upload_e2e_fpr": rate(mtd, rows("modern_benign_chunked"))},
+            "exfil_e2e_rate": rate(rows("modern_atk_bulk_tls_exfil")),
+            "chunked_upload_e2e_fpr": rate(rows("modern_benign_chunked"))},
         "portscan_regimes": {
-            "stealth_recall": rate(mtd, rows("modern_atk_stealth")),
-            "fast_recall": rate(mtd, rows("modern_atk_fast"))},
+            "stealth_recall": rate(rows("modern_atk_stealth")),
+            "fast_recall": rate(rows("modern_atk_fast"))},
         "keepalive_survival": (round(survived / len(keep_uid), 4)
                                if keep_uid else None),
         "compound_and_modern_dos": {
-            k: rate(mtd, rows("modern_atk_" + k)) for k in
+            k: rate(rows("modern_atk_" + k)) for k in
             ("http2_rapid_reset", "slowloris", "rudy", "slowread",
              "https_c2_beacon", "keepalive_mimicry")},
         "extra_regimes": {
-            k: rate(mtd, rows("modern_atk_" + k)) for k in
+            k: rate(rows("modern_atk_" + k)) for k in
             ("cred_stuffing_api", "reverse_shell_dump", "syn_ack_udp_flood",
              "http_sqli_abuse")},
         "compound": {
-            "any_modern_attack_rate": rate(mtd, atk_all),
-            "any_modern_benign_fpr": rate(mtd, ben_all)},
+            "any_modern_attack_rate": rate(atk_all),
+            "any_modern_benign_fpr": rate(ben_all)},
     }
+    # scenario count is fixed before metadata is appended (22 scenarios)
     out["populated_scenarios"] = _populated(out)
+    out["e2e_rule"] = e2e_rule
+    out["tau_05"] = thr05
+    out["tau_2"] = None if tau_2 is None else tau2
+    dt = out["dns_tunnel_vs_cdn"]
+    if dt["tunnel_e2e_rate"] is not None \
+            and dt["tunnel_tier05_rate"] is not None:
+        assert dt["tunnel_e2e_rate"] >= dt["tunnel_tier05_rate"], (
+            "e2e cascade (%s) must dominate the Tier-0.5 rate: %s < %s"
+            % (e2e_rule, dt["tunnel_e2e_rate"], dt["tunnel_tier05_rate"]))
     return out
+
+
+_U64 = np.uint64
+
+
+def _splitmix64(x):
+    """Deterministic uint64 avalanche hash (splitmix64) over an array."""
+    x = np.asarray(x, dtype=np.uint64) + _U64(0x9E3779B97F4A7C15)
+    x = (x ^ (x >> _U64(30))) * _U64(0xBF58476D1CE4E5B9)
+    x = (x ^ (x >> _U64(27))) * _U64(0x94D049BB133111EB)
+    return x ^ (x >> _U64(31))
+
+
+def flow_salt(flow_uid_hash):
+    """Per-flow secret salt permutation index in {0,1,2} (24:13:13 view).
+
+    Deterministic in the flow hash: splitmix64(flow_uid) % 3. Unknown to the
+    attacker, identical across reruns and across the clean/adv evaluations.
+    """
+    return (_splitmix64(flow_uid_hash) % _U64(3)).astype(np.int64)
 
 
 def _salt_perm_scores(es):
@@ -487,6 +573,12 @@ def _salt_perm_scores(es):
     es = np.asarray(es, dtype=np.int64)
     return np.stack([(24 * es[:, p] + 13 * es[:, (p + 1) % 3]
                       + 13 * es[:, (p + 2) % 3]) // 50 for p in range(3)], axis=1)
+
+
+def _salt_perm_scores_nd(es):
+    """(..., 3) expert scores -> (..., 3) permutation scores on the last axis."""
+    es = np.asarray(es, dtype=np.int64)
+    return _salt_perm_scores(es.reshape(-1, 3)).reshape(es.shape)
 
 
 def balanced_eot_sample(dcal, dte, n_ben=1500, n_atk=1500):
@@ -520,50 +612,67 @@ def balanced_eot_sample(dcal, dte, n_ben=1500, n_atk=1500):
                      for f in (1, 2, 3)}}
 
 
-def eot_salt_aware(models, dcal, dte, seed=7, n_ben=1500, n_atk=1500):
+def _eot_sample_assert(dte, idx, meta):
+    """The EoT sample must be 2-class and C-I-A stratified (hard contract)."""
+    y = dte["y"][idx]
+    assert len(np.unique(y)) == 2, "EoT sample must be 2-class: %s" % meta
+    assert meta["n_benign"] > 0 and meta["n_attack"] > 0, meta
+    missing = [k for k in ("1", "2", "3")
+               if meta["attack_per_family"].get(k, 0) <= 0]
+    assert not missing, (
+        "EoT attack sample not C-I-A stratified (missing families %s): %s"
+        % (missing, meta))
+
+
+def eot_salt_aware(models, dcal, dte, seed=7, n_ben=1500, n_atk=1500,
+                   n_candidates=5, n_cal=500):
     """White-box EoT with salt-unaware vs salt-known MTD split.
 
-    Every model is scored on the same guaranteed 2-class balanced sample
-    and its detection rate uses a calibration-split threshold at 1.5%
-    benign FPR (never the arbitrary score > 0 cut).
+    Every flow carries an ACTUAL per-flow secret salt
+    p = splitmix64(flow_uid_hash) % 3. ``salt_unaware`` is scored with that
+    permutation while the adversary - who cannot see the salt - optimizes
+    each candidate against the expected weights (the mean over the 3
+    permutations) and we report the salted score of the candidate it picks.
+    ``salt_known`` takes the min over candidates AND permutations.
+    ``og_v2_nomtd`` keeps the true 1:1:1 expert weights (never permuted).
+
+    The ``n_candidates`` random perturbations are generated ONCE per row and
+    EVERY model is scored on the SAME candidate set, so model comparisons
+    are paired. The reported statistic is min-of-N for ALL models, and each
+    threshold is calibrated at 1.5% benign FPR on that same min-of-N
+    statistic over ``n_cal`` benign cal rows with a fresh candidate set
+    (never on the clean score, which is a different statistic).
     """
     from control_plane.v2.distill.students import calibrate_tau
 
     rng = np.random.RandomState(seed)
     idx, sample_meta = balanced_eot_sample(dcal, dte, n_ben, n_atk)
+    _eot_sample_assert(dte, idx, sample_meta)
     X, y = dte["X"][idx], dte["y"][idx]
+    salt = flow_salt(dte["uid"][idx])
+    rows = np.arange(len(X))
     static = {"static_gbdt": models["static_gbdt"],
               "vanilla": models["vanilla"], "advtrain": models["advtrain"]}
     ex = [models["expert_%d" % k] for k in range(3)]
     mlp = models["tiny_mlp_int8"]
-    # calibration thresholds from clean cal benign rows
-    cb = np.where(np.asarray(dcal["y"]) == 0)[0][:2000]
+    cb = np.where(np.asarray(dcal["y"]) == 0)[0][:n_cal]
     Xcb = dcal["X"][cb]
-    cal_ex = np.array([[e.predict_int(x) for e in ex] for x in Xcb],
-                      dtype=np.int64)
-    cal_salt = _salt_perm_scores(cal_ex)
+    salt_cb = flow_salt(dcal["uid"][cb])
+    rows_cb = np.arange(len(Xcb))
     ones = np.ones(len(Xcb), dtype=bool)
-    thr = {"og_v2_gbdt_mtd": {
-               "salt_unaware": calibrate_tau(cal_salt.mean(axis=1), ones)[0],
-               "salt_known": calibrate_tau(cal_salt.min(axis=1), ones)[0]},
-           "og_v2_nomtd": calibrate_tau(cal_ex.sum(axis=1) // 3, ones)[0],
-           "tiny_mlp_int8": calibrate_tau(
-               np.array([mlp.predict_int(x) for x in Xcb]), ones)[0]}
-    for name, mdl in static.items():
-        thr[name] = calibrate_tau(
-            np.array([mdl.predict_int(x) for x in Xcb]), ones)[0]
+    # clean (unperturbed) scores
     clean_ex = np.array([[e.predict_int(x) for e in ex] for x in X],
                         dtype=np.int64)
-    clean_salt = _salt_perm_scores(clean_ex)
-    clean = {"og_v2_gbdt_mtd": {"salt_unaware": clean_salt.mean(axis=1),
-                                "salt_known": clean_salt.min(axis=1)},
+    clean_perm = _salt_perm_scores(clean_ex)
+    clean = {"og_v2_gbdt_mtd": {
+                 "salt_unaware": clean_perm[rows, salt],
+                 "salt_known": clean_perm.min(axis=1)},
              "og_v2_nomtd": clean_ex.sum(axis=1) // 3,
              "tiny_mlp_int8": mlp.predict_int_many(X)}
     for name, mdl in static.items():
         clean[name] = np.array([mdl.predict_int(x) for x in X])
 
-    def cell(name, key, clean_s, adv_s):
-        t = thr[name][key] if isinstance(thr[name], dict) else thr[name]
+    def cell(clean_s, adv_s, t):
         return {"threshold_cal_1p5": int(t),
                 "roc_auc_clean": _m(y, clean_s)["roc_auc"],
                 "roc_auc_adv": _m(y, adv_s)["roc_auc"],
@@ -572,45 +681,70 @@ def eot_salt_aware(models, dcal, dte, seed=7, n_ben=1500, n_atk=1500):
                 "det_rate_adv_at_thr": round(
                     float((adv_s[y == 1] > t).mean()), 6),
                 "fpr_clean_at_thr": round(
-                    float((clean_s[y == 0] > t).mean()), 6)}
+                    float((clean_s[y == 0] > t).mean()), 6),
+                "fpr_adv_at_thr": round(
+                    float((adv_s[y == 0] > t).mean()), 6)}
 
-    out = {"sample": sample_meta}
+    out = {"sample": sample_meta,
+           "statistic": "min_of_%d" % n_candidates,
+           "threshold_calibration":
+               "1.5%% benign FPR on the same min-of-%d statistic over cal "
+               "benign rows with a fresh candidate set" % n_candidates,
+           "salt": {"derivation": "splitmix64(flow_uid_hash) % 3",
+                    "n_sample": int(len(salt)),
+                    "histogram": {str(k): int((salt == k).sum())
+                                  for k in (0, 1, 2)}}}
     for budget, eps, chaff in ((2, 0.15, 2), (4, 0.35, 6)):
-        su_adv = np.empty(len(X), dtype=np.int64)
-        sk_adv = np.empty(len(X), dtype=np.int64)
-        nom_adv = np.empty(len(X), dtype=np.int64)
-        st_adv = {name: np.empty(len(X), dtype=np.int64) for name in static}
-        mlp_adv = np.empty(len(X), dtype=np.int64)
-        for j, x in enumerate(X):
-            es_l, st_l, ml_l = [], {name: [] for name in static}, []
-            for _ in range(5):
-                c = perturb(x, eps, chaff, rng)
-                es_l.append([e.predict_int(c) for e in ex])
-                for name, mdl in static.items():
-                    st_l[name].append(mdl.predict_int(c))
-                ml_l.append(mlp.predict_int(c))
-            es = np.array(es_l, dtype=np.int64)
-            ss = _salt_perm_scores(es)
-            su_adv[j] = int(ss.mean(axis=1).min())
-            sk_adv[j] = int(ss.min(axis=1).min())
-            nom_adv[j] = int((es.sum(axis=1) // 3).min())
-            for name in static:
-                st_adv[name][j] = int(min(st_l[name]))
-            mlp_adv[j] = int(min(ml_l))
-        block = {"eps_frac": eps, "chaff_max": chaff, "models": {
-            "og_v2_gbdt_mtd": {
-                "weights": "24:13:13",
-                "salt_unaware": cell("og_v2_gbdt_mtd", "salt_unaware",
-                                     clean["og_v2_gbdt_mtd"]["salt_unaware"],
-                                     su_adv),
-                "salt_known": cell("og_v2_gbdt_mtd", "salt_known",
-                                   clean["og_v2_gbdt_mtd"]["salt_known"],
-                                   sk_adv)},
-            "og_v2_nomtd": cell("og_v2_nomtd", None,
-                                clean["og_v2_nomtd"], nom_adv),
-            "tiny_mlp_int8": cell("tiny_mlp_int8", None,
-                                  clean["tiny_mlp_int8"], mlp_adv)}}
+        rng_cal = np.random.RandomState(seed + 100 + budget)
+        # ONE shared candidate set per row - every model scores the same rows
+        cands = np.array([[perturb(x, eps, chaff, rng)
+                           for _ in range(n_candidates)] for x in X])
+        cal_cands = np.array([[perturb(x, eps, chaff, rng_cal)
+                               for _ in range(n_candidates)] for x in Xcb])
+        es_t = np.array([[[e.predict_int(c) for e in ex] for c in row]
+                         for row in cands], dtype=np.int64)
+        es_c = np.array([[[e.predict_int(c) for e in ex] for c in row]
+                         for row in cal_cands], dtype=np.int64)
+        perm_t = _salt_perm_scores_nd(es_t)
+        perm_c = _salt_perm_scores_nd(es_c)
+        adv, adv_cal = {}, {}
+        # salt_unaware: attacker minimizes the EXPECTED (mean) score; the
+        # defender then applies the per-flow secret permutation.
+        k_t = perm_t.mean(axis=2).argmin(axis=1)
+        k_c = perm_c.mean(axis=2).argmin(axis=1)
+        adv["mtd|salt_unaware"] = perm_t[rows, k_t, salt]
+        adv_cal["mtd|salt_unaware"] = perm_c[rows_cb, k_c, salt_cb]
+        adv["mtd|salt_known"] = perm_t.min(axis=(1, 2))
+        adv_cal["mtd|salt_known"] = perm_c.min(axis=(1, 2))
+        adv["og_v2_nomtd"] = (es_t.sum(axis=2) // 3).min(axis=1)
+        adv_cal["og_v2_nomtd"] = (es_c.sum(axis=2) // 3).min(axis=1)
+        for name, mdl in static.items():
+            adv[name] = np.array(
+                [min(mdl.predict_int(c) for c in row) for row in cands])
+            adv_cal[name] = np.array(
+                [min(mdl.predict_int(c) for c in row) for row in cal_cands])
+        adv["tiny_mlp_int8"] = np.array(
+            [min(mlp.predict_int(c) for c in row) for row in cands])
+        adv_cal["tiny_mlp_int8"] = np.array(
+            [min(mlp.predict_int(c) for c in row) for row in cal_cands])
+        thr = {k: calibrate_tau(adv_cal[k], ones)[0] for k in adv}
+        block = {"eps_frac": eps, "chaff_max": chaff,
+                 "n_candidates": n_candidates, "models": {
+                     "og_v2_gbdt_mtd": {
+                         "weights": "24:13:13",
+                         "salt_unaware": cell(
+                             clean["og_v2_gbdt_mtd"]["salt_unaware"],
+                             adv["mtd|salt_unaware"], thr["mtd|salt_unaware"]),
+                         "salt_known": cell(
+                             clean["og_v2_gbdt_mtd"]["salt_known"],
+                             adv["mtd|salt_known"], thr["mtd|salt_known"])},
+                     "og_v2_nomtd": cell(clean["og_v2_nomtd"],
+                                         adv["og_v2_nomtd"],
+                                         thr["og_v2_nomtd"]),
+                     "tiny_mlp_int8": cell(clean["tiny_mlp_int8"],
+                                           adv["tiny_mlp_int8"],
+                                           thr["tiny_mlp_int8"])}}
         for name in static:
-            block["models"][name] = cell(name, None, clean[name], st_adv[name])
+            block["models"][name] = cell(clean[name], adv[name], thr[name])
         out["B%d" % budget] = block
     return out

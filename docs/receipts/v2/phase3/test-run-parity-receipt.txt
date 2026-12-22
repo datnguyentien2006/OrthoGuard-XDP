@@ -1,0 +1,45 @@
+OrthoGuard-XDP v2 - Phase 3A BPF_PROG_TEST_RUN parity, hot-swap & latency
+
+host kernel: 6.18.58.1-microsoft-standard-WSL2
+mode: BPF_PROG_TEST_RUN (generic XDP/TC path) - NOT native-XDP line rate,
+      no Mpps claim (Rule 9)
+command: same harness invocation as verifier-receipt.txt
+
+verbatim:
+-- scenario tcp_tls_gbdt           steps=42 tau_05=2147483647 tau_2=3015 slot=2 --
+
+-- scenario tcp_tls_mlp            steps=42 tau_05=2147483647 tau_2=3015 slot=3 --
+
+-- scenario tier05_block           steps=9 tau_05=-2147483648 tau_2=3015 slot=2 --
+
+-- scenario tier1_clear_benign     steps=40 tau_05=2147483647 tau_2=4015 slot=2 --
+
+-- scenario udp_dns                steps=40 tau_05=2147483647 tau_2=0 slot=2 --
+
+-- scenario tcp_small_flood        steps=70 tau_05=2147483647 tau_2=3015 slot=2 --
+
+-- scenario tcp_keepalive          steps=40 tau_05=2147483647 tau_2=-1723 slot=2 --
+
+-- scenario icmp_echo_gated        steps=40 tau_05=2147483647 tau_2=-1723 slot=2 --
+
+-- scenario tier1_clear_attack     steps=20 tau_05=2147483647 tau_2=2015 slot=2 --
+
+-- scenario server_first_then_client steps=40 tau_05=2147483647 tau_2=0 slot=2 --
+
+-- hot swap (no reload) --
+   salt 9e3779b9 -> 9e3779ba: key assignment 0 -> 2
+   slot flow tier1 score=0 tau_2=3015 prog_id=3
+   slot flow tier1 score=0 tau_2=3015 prog_id=4
+
+-- BPF_PROG_TEST_RUN benchmark (generic XDP/TC path under WSL2; NOT native line rate) --
+  entry_cached_drop            retval=1 repeat=100000  114 ns/pkt
+  entry_cached_pass(amortized) retval=2 repeat=100000  189 ns/pkt
+  tier05                       retval=2 repeat=100000  116 ns/pkt
+  tier1_clear_benign           retval=2 repeat=100000  77 ns/pkt
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  619 ns/pkt
+  tier1_to_t2_tinymlp          retval=2 repeat=100000  2704 ns/pkt
+  tc_egress                    retval=0 repeat=100000  110 ns/pkt
+
+== summary: 4940 checks, 0 failures ==
+HARNESS: PASS
+NOTE: BPF_PROG_TEST_RUN numbers are generic-path WSL2 measurements, not native-XDP line rate (Rule 9).

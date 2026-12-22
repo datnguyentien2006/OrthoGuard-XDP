@@ -1,0 +1,16 @@
+OrthoGuard-XDP v2 - Phase 3A environment probe (read-only)
+
+host: Windows + WSL2 Ubuntu-24.04 (not bare metal, no native NIC XDP)
+kernel: 6.18.58.1-microsoft-standard-WSL2   (uname -r)
+clang:  Ubuntu clang version 18.1.3 (1ubuntu1), target x86_64-pc-linux-gnu
+libbpf: 1.3.0  (/usr/include/bpf/libbpf.h; /usr/lib/x86_64-linux-gnu/libbpf.so -> libbpf.so.1.3.0; libbpf.a present)
+kernel bpf headers: /usr/include/linux/bpf.h present
+bpftool: NOT installed in this distro (harness uses libbpf directly)
+privileges: the WSL distro root user is available via `wsl -d Ubuntu-24.04 -u root -- ...`
+  (id -> uid=0(root)); the normal user has no passwordless sudo.
+cpu: x86_64, native clang/llvm toolchain.
+
+abi: OG_ABI_V2_SHA256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+
+note: every ns/pkt number produced in Phase 3A is BPF_PROG_TEST_RUN on this
+WSL2 kernel - never native-NIC line rate and never a Mpps claim.

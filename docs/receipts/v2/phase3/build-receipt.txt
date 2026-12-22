@@ -1,0 +1,10 @@
+OrthoGuard-XDP v2 - Phase 3A build receipt (WSL2 Ubuntu-24.04, clang 18.1.3, gcc 13.3, libbpf 1.3.0)
+
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu       -I common -I data_plane/v2 -Wall -Wextra -Werror       -c data_plane/v2/og_xdp_v2.bpf.c -o <tmp>/og_xdp_v2.bpf.o
+  XDP_BUILD_RC=0
+
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu       -I common -I data_plane/v2 -Wall -Wextra -Werror       -c data_plane/v2/og_tc_egress_v2.bpf.c -o <tmp>/og_tc_egress_v2.bpf.o
+  TC_BUILD_RC=0
+
+gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2     tools/og_v2_dataplane/og_v2_test_harness.c     -o <tmp>/og_v2_test_harness -lbpf -lelf -lz
+  HARNESS_BUILD_RC=0

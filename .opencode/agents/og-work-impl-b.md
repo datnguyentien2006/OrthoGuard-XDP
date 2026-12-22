@@ -1,7 +1,7 @@
 ---
 description: OrthoGuard-XDP Track B writer - control_plane/ Python ML/compiler/orchestration, attack_engine/, testbed/, experiments/, docs/, paper/
 mode: subagent
-model: opencode/muse-ember-1.1-free#max
+model: opencode/subq-savant-1.4-free#max
 permission:
   edit: allow
   read: allow

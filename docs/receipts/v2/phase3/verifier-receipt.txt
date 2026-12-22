@@ -1,0 +1,28 @@
+OrthoGuard-XDP v2 - Phase 3A kernel verifier receipt (real WSL2 kernel)
+
+host kernel: 6.18.58.1-microsoft-standard-WSL2 (generic XDP/TC path, NOT native NIC)
+command: wsl -d Ubuntu-24.04 -u root -- <tmp>/og_v2_test_harness            --xdp <tmp>/og_xdp_v2.bpf.o --tc <tmp>/og_tc_egress_v2.bpf.o
+load: bpf_object__load rc=0 for BOTH objects (all programs accepted)
+log level: BPF_LOG_LEVEL1 (libbpf kernel_log_level=1)
+
+verbatim:
+== verifier summary ==
+  program[0]: verified insns=38487
+  program[1]: verified insns=1911
+  program[2]: verified insns=394
+  program[3]: verified insns=4571
+  program[4]: verified insns=33191
+  program[5]: verified insns=510
+== static stack proxy (max r10 offset, not the verifier number) ==
+  xdp: xdp_og_v2_entry      344 bytes
+  xdp: xdp_og_v2_t05        40 bytes
+  xdp: xdp_og_v2_tier1      40 bytes
+  xdp: xdp_og_v2_gbdt       136 bytes
+  xdp: xdp_og_v2_mlp        208 bytes
+  tc : tc_og_v2_egress      144 bytes
+unit cross-check: 1091 checks so far, 0 failures
+
+A successful bpf_object__load is itself the kernel stack-limit check
+(the verifier rejects any program whose stack use exceeds 512 bytes);
+the per-program numbers above are a static r10-offset proxy, not the
+verifier's own stack accounting.

@@ -1,7 +1,7 @@
 ---
 description: OrthoGuard-XDP Track A writer - data_plane/ C/eBPF XDP programs, BPF maps, shared headers, C benchmarks, Makefile
 mode: subagent
-model: opencode/muse-ember-1.1-free#max
+model: opencode/subq-savant-1.4-free#max
 permission:
   edit: allow
   read: allow
