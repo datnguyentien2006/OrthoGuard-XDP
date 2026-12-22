@@ -1,0 +1,24 @@
+OrthoGuard-XDP v2 - Phase 4A-2 full local distillation run
+
+command: timeout 3600s python3 scripts/v2_run_phase2_local.py \
+           --shards-dir datasets/v2_shards/ingest_v3 --out-dir <temp>/og_v2_p4a2_final
+note: the operator's 2400 s wrapper was exceeded at 39 min 16 s under heavy
+      external load (unrelated cargo build), so the run was relaunched with
+      a 3600 s budget; the successful run took 2524.2 s.
+environment: WSL2 Ubuntu-24.04 on Windows, python 3.12.3, lightgbm 4.7.0,
+             sklearn 1.10.0, pyarrow 26.0.1, xgboost unavailable
+console: shards=180 ... modern_cohort_share=0.100 rss_mb=123.4
+         teacher: _fit_xgb unavailable (No module named 'xgboost') [x7]
+         DONE wall_s=2524.2 rows=1021190 rss_mb=1535.3 parity_mismatches=0
+         parity_rows=20000 models=10
+         RUN_RC=0
+rows loaded: 1021190 (train 706659 / cal 102310 / test 205608)
+peak RSS: 1535.3 MB = 1.50 GB
+in-run C parity: 10 models x 20,000 rows = 0 mismatches
+quality gates: 5/6 PASS
+  gate1_tier1              PASS
+  gate2_cascade_recall     FAIL
+  gate3_tinymlp            PASS
+  gate4_public_lodo        PASS
+  gate5_modern_scorecard   PASS
+  gate6_eot                PASS

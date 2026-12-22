@@ -8,25 +8,33 @@
       "n_trees": 8,
       "name": "tier0_5",
       "score_shift": 10,
-      "threshold": -639,
+      "threshold": 2384,
       "views": {
         "balanced_on": [
           "y_bin",
           "y_family"
         ],
         "cal_fallback_used": false,
-        "cal_fpr_at_tau": 0.010279,
+        "cal_fpr_at_tau": 0.002963,
         "cal_percentile": 98.5,
         "hard_neg_upweight": {
           "n_cal_benign_rows_in_tau": 138,
           "n_train_rows": 603,
           "weight": 1.5
         },
-        "n_cal_benign": 12453,
+        "modern_cohort_upweight": {
+          "achieved_share": 0.1,
+          "n_cal_benign_rows_excluded_from_tau": 304,
+          "n_scenarios": 20,
+          "n_train_rows": 3620,
+          "target_share": 0.1,
+          "tau_cohort": "clean_public_excluding_modern"
+        },
+        "n_cal_benign": 12149,
         "stage_filter_fallback": false,
         "target_fpr": 0.015,
-        "tau_05": -639,
-        "threshold": -639
+        "tau_05": 2384,
+        "threshold": 2384
       }
     },
     {
@@ -498,7 +506,7 @@
     {
       "kind": "gbdt",
       "mtd_weights": null,
-      "n_nodes": 186,
+      "n_nodes": 182,
       "n_trees": 6,
       "name": "expert_0",
       "score_shift": 10,
@@ -508,7 +516,7 @@
     {
       "kind": "gbdt",
       "mtd_weights": null,
-      "n_nodes": 176,
+      "n_nodes": 186,
       "n_trees": 6,
       "name": "expert_1",
       "score_shift": 10,

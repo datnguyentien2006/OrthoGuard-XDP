@@ -1,0 +1,11 @@
+OrthoGuard-XDP v2 - Phase 4A-2 zero-retrain rescore (from the receipt)
+
+command: python3 scripts/v2_rescore_frozen_phase2.py --shards-dir \
+           datasets/v2_shards/ingest_v3 --models-dir control_plane/v2/models \
+           --out docs/receipts/v2/phase4a2/phase2-errata-rescore.json
+rows loaded: 1021190
+wall_s: 1191.7
+spec-verbatim tau_05: spec 2384 = rescore 2384 (frozen Phase-2 receipt -6360)
+Tier-1 offload: spec 0.2479 = rescore 0.2479 (frozen 0.2479)
+tau_2: rescore 558 (frozen 387)
+consistency: tunnel_e2e>=tier05 True | short invariant True | salt!=nomtd True

@@ -35,6 +35,68 @@ TARGET_FPR = 0.015
 # evaluator.run from the train_pool cohort only; heldout_eval rows are never
 # in it, so the upweight cannot leak into the report-only holdout.
 MODERN_HN_UPWEIGHT = 1.5
+# Modern-cohort weighting: og_modern_cia train_pool rows (benign hard
+# negatives AND C-I-A attacks) are raised to a target effective share of the
+# gradient, normalized per scenario so a chatty scenario cannot dominate.
+# 0.10 sits inside the documented 8-12% band; on the shipped corpus that is
+# a ~20-40x per-row boost.
+MODERN_COHORT_SHARE = 0.10
+MODERN_COHORT_SHARE_RANGE = (0.08, 0.12)
+
+
+def configure_modern_cohort(share):
+    """Set the target modern-cohort share (clamped to the documented band)."""
+    global MODERN_COHORT_SHARE
+    lo, hi = MODERN_COHORT_SHARE_RANGE
+    MODERN_COHORT_SHARE = float(min(max(float(share), lo), hi))
+    return MODERN_COHORT_SHARE
+
+
+def modern_cohort_weights(is_modern, scenario_code, base=None,
+                          target_share=None):
+    """Per-row weights giving the modern cohort a target gradient share.
+
+    ``is_modern`` must select og_modern_cia train_pool rows only (split
+    0/1): heldout_eval routing is the caller's responsibility and must
+    never be in it. ``scenario_code`` is a compact per-row scenario id
+    (e.g. the loader's subtype code): every scenario receives the SAME
+    total weight whatever its row count, so the per-row boost is about
+    ``target_share * n_rest / (n_scenarios * rows_in_scenario)`` - roughly
+    20-40x for the shipped corpus. ``base`` is the already-balanced weight
+    vector the cohort is mixed into (ones by default); the returned vector
+    puts exactly ``target_share`` of the total weight on the modern rows.
+
+    The result can be passed as ``modern_weight`` to the GBDT students or
+    multiplied into ``TinyMLP.fit(sample_weight=...)``.
+    """
+    is_modern = np.asarray(is_modern, dtype=bool)
+    if target_share is None:
+        target_share = MODERN_COHORT_SHARE
+    lo, hi = MODERN_COHORT_SHARE_RANGE
+    target_share = float(min(max(float(target_share), lo), hi))
+    w = (np.ones(len(is_modern), dtype=np.float64) if base is None
+         else np.asarray(base, dtype=np.float64).copy())
+    if not is_modern.any():
+        return w
+    rest = float(w[~is_modern].sum())
+    if rest <= 0 or target_share >= 1.0:
+        return w
+    scen = (np.zeros(len(is_modern), dtype=np.int64)
+            if scenario_code is None else np.asarray(scenario_code))
+    groups = {}
+    for i in np.flatnonzero(is_modern):
+        groups.setdefault(int(scen[i]), []).append(int(i))
+    modern_total = target_share * rest / (1.0 - target_share)
+    per_scen = modern_total / max(1, len(groups))
+    for idx in groups.values():
+        idx = np.asarray(idx, dtype=np.int64)
+        have = float(w[idx].sum())
+        if have <= 0:
+            w[idx] = per_scen / max(1, len(idx))
+        else:
+            w[idx] *= per_scen / have
+    return w
+
 
 # Problem-space mutable ingress features (shared with eval_blocks EoT).
 PS_MUTABLE = [0, 1, 4, 8, 11, 7, 18, 19, 20]
@@ -109,8 +171,11 @@ def quantize_tree(dt, feats=None):
             f = int(t.feature[i])
             if feats is not None:
                 f = int(feats[f])  # slice index -> absolute ABI feature
+            # sklearn routes x <= t_float; for integer features that is
+            # exactly x <= floor(t_float), so the exported integer threshold
+            # must floor - int(round()) would admit one extra value.
             nodes.append({"feature": f,
-                          "threshold": int(round(float(t.threshold[i]))),
+                          "threshold": int(np.floor(float(t.threshold[i]))),
                           "left": int(t.children_left[i]),
                           "right": int(t.children_right[i]),
                           "leaf_score": 0})
@@ -128,27 +193,36 @@ def predict_many(model, X):
 def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
                  fam_tr=None, w_tr=None, stage_cal=None, ybin_tr=None,
                  target_fpr=TARGET_FPR, hard_neg_mask=None, hard_neg_cal=None,
-                 hard_neg_weight=MODERN_HN_UPWEIGHT):
+                 hard_neg_weight=MODERN_HN_UPWEIGHT, modern_mask=None,
+                 modern_scenario=None, modern_share=None, modern_cal=None):
     """Stage-1/2-exact, balanced, quantile-calibrated Tier-0.5.
 
     Weights are inverse-frequency balanced on (y_bin, y_family); the
     threshold is the tie-safe (1 - target_fpr) benign quantile.
     ``hard_neg_mask`` (train rows) force-includes and upweights the benign
-    og_modern_cia hard negatives; ``hard_neg_cal`` keeps the modern cal hard
-    negatives inside the tau calibration set even when their stage is 3/4.
+    og_modern_cia hard negatives (``hard_neg_cal`` widens the stage filter
+    for their cal rows). ``modern_mask``/``modern_scenario`` raise the
+    whole modern train_pool cohort (benign AND attacks) to ``modern_share``
+    of the gradient via modern_cohort_weights; ``modern_cal`` removes the
+    modern cohort from the tau set - including the <20-row fallback - so
+    tau comes from clean public cal quantiles (a modern cohort must never
+    yank tau_05). All masks are the caller's: heldout_eval must never be
+    in them.
     """
     hn = (np.zeros(len(p_tr), dtype=bool) if hard_neg_mask is None
           else np.asarray(hard_neg_mask, dtype=bool))
+    mod = (np.zeros(len(p_tr), dtype=bool) if modern_mask is None
+           else np.asarray(modern_mask, dtype=bool))
     mask = np.ones(len(p_tr), dtype=bool)
     fallback = False
     if stage_tr is not None:
-        m = np.isin(stage_tr, (1, 2)) | hn
+        m = np.isin(stage_tr, (1, 2)) | hn | mod
         if m.sum() >= 100:
             mask = m
         else:
             fallback = True
     sw = None
-    if w_tr is not None or hn.any():
+    if w_tr is not None or hn.any() or mod.any():
         sw = (np.ones(len(p_tr), dtype=np.float64) if w_tr is None
               else np.asarray(w_tr, dtype=np.float64).copy())
         if fam_tr is not None:
@@ -162,6 +236,14 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
                 cnt = max(1, int((ybs == v).sum()))
                 sw[ybs == v] *= 1.0 / cnt
         sw[hn] *= float(hard_neg_weight)
+        if mod.any():
+            # target the share inside the rows actually fitted, not the
+            # full corpus (the stage filter would otherwise inflate it)
+            scen = (None if modern_scenario is None
+                    else np.asarray(modern_scenario)[mask])
+            sw = np.asarray(sw, dtype=np.float64).copy()
+            sw[mask] = modern_cohort_weights(mod[mask], scen, base=sw[mask],
+                                             target_share=modern_share)
         sw = sw * 4.0 / max(1e-9, sw.mean())  # average weight kept at 4
     X = Xtr[mask][:, TIER05_FEATS]
     m = to_model("tier0_5",
@@ -171,14 +253,24 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
     scores = predict_many(m, Xcal)
     hn_cal = (np.zeros(len(ycal), dtype=bool) if hard_neg_cal is None
               else np.asarray(hard_neg_cal, dtype=bool))
+    mod_cal = (np.zeros(len(ycal), dtype=bool) if modern_cal is None
+               else np.asarray(modern_cal, dtype=bool))
     cmask = np.ones(len(ycal), dtype=bool)
     if stage_cal is not None:
         cmask = np.isin(stage_cal, (1, 2)) | hn_cal
+    # Clean public quantiles: the modern cohort never sets tau. Applied
+    # unconditionally - mod_cal is all-False when no cohort mask is given.
+    cmask = cmask & ~mod_cal
     ben_mask = cmask & (ycal == 0)
+    excluded_from_tau = 0
+    if stage_cal is not None and modern_cal is not None:
+        excluded_from_tau = int((
+            (ycal == 0) & (np.isin(stage_cal, (1, 2)) | hn_cal)
+            & mod_cal).sum())
     cal_fallback = False
     if int(ben_mask.sum()) < 20:
         cal_fallback = True
-        ben_mask = ycal == 0
+        ben_mask = (ycal == 0) & ~mod_cal
     m.threshold, cal_fpr = calibrate_tau(scores, ben_mask, target_fpr)
     if cal_fpr is None:
         m.threshold, cal_fallback = 0, True
@@ -194,8 +286,27 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
                "hard_neg_upweight": {
                    "weight": float(hard_neg_weight),
                    "n_train_rows": int(hn.sum()),
-                   "n_cal_benign_rows_in_tau": int((hn_cal
-                                                   & (ycal == 0)).sum())}}
+                   # cal hard negatives that actually reach the tau set:
+                   # the modern cohort is excluded from tau (clean public cal)
+                   "n_cal_hard_neg_rows": int(
+                       (hn_cal & (ycal == 0) & ~mod_cal).sum())},
+               "modern_cohort_upweight": {
+                   "target_share": (float(modern_share)
+                                    if modern_share is not None
+                                    else float(MODERN_COHORT_SHARE)),
+                   "achieved_share": (
+                       round(float(sw[mask][mod[mask]].sum()
+                                   / sw[mask].sum()), 4)
+                       if (mod.any() and sw is not None) else None),
+                   "n_train_rows": int(mod.sum()),
+                   "n_scenarios": (
+                       int(len(np.unique(np.asarray(modern_scenario)[mod])))
+                       if (mod.any() and modern_scenario is not None)
+                       else None),
+                   "tau_cohort": ("clean_public_excluding_modern"
+                                  if modern_cal is not None
+                                  else "all_cal_benign"),
+                   "n_cal_benign_rows_excluded_from_tau": excluded_from_tau}}
     return m
 
 
@@ -384,20 +495,29 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
 
 def candidate_a(Xtr, p_tr, weights=None, adv_distill=False,
                  adv_max_rows=200000, seed=1234, hard_neg_mask=None,
-                 hard_neg_weight=MODERN_HN_UPWEIGHT):
+                 hard_neg_weight=MODERN_HN_UPWEIGHT, modern_mask=None,
+                 modern_scenario=None, modern_share=None):
     """3 disjoint C-I-A experts with optional adversarial distillation.
 
     Adversarial distillation appends bounded B2/B4 problem-space perturbed
     copies of attack flows (teacher target retained), so the MTD experts
     keep their detection margin under the EoT attacker. Benign
     og_modern_cia hard negatives (``hard_neg_mask``) carry an upweighted
-    sample weight through both the clean and the perturbed rows.
+    sample weight through both the clean and the perturbed rows; a
+    ``modern_mask`` (train_pool benign AND attacks, never heldout_eval)
+    instead targets ``modern_share`` of the gradient via
+    modern_cohort_weights.
     """
     z = logit(p_tr)
     hn = (np.zeros(len(p_tr), dtype=bool) if hard_neg_mask is None
           else np.asarray(hard_neg_mask, dtype=bool))
+    mod = (np.zeros(len(p_tr), dtype=bool) if modern_mask is None
+           else np.asarray(modern_mask, dtype=bool))
     sw = np.ones(len(p_tr), dtype=np.float64)
     sw[hn] = float(hard_neg_weight)
+    if mod.any():
+        sw = modern_cohort_weights(mod, modern_scenario, base=sw,
+                                   target_share=modern_share)
     Xs, Zs, Ws = [Xtr], [z], [sw]
     if adv_distill:
         rng = np.random.RandomState(seed)
@@ -416,7 +536,8 @@ def candidate_a(Xtr, p_tr, weights=None, adv_distill=False,
     experts = []
     for vid, feats in VIEWS.items():
         dts = fit_logit_gbdt(Xa[:, feats], za, 6, 4, seed=vid,
-                             sample_weight=(wa if hn.any() else None))
+                             sample_weight=(wa if (hn.any() or mod.any())
+                                            else None))
         experts.append(to_model("expert_%d" % vid, dts, feats=feats))
     return experts, (weights or MTD_WEIGHTS)
 

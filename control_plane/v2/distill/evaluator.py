@@ -84,7 +84,9 @@ def sub_mask_prefix(d, prefix):
 
 # Benign og_modern_cia hard negatives: the traffic a false-positive-prone
 # detector is most likely to alarm on. They are upweighted in every
-# trainable student and kept inside the tau calibration set.
+# trainable student but EXCLUDED from the tau calibration set, which uses
+# clean public cal benign only (the modern cohort has its own FPR card) -
+# same rule as the tau block in run().
 MODERN_HARD_NEG_PREFIXES = (
     "modern_benign_chunked",     # chunked upload
     "modern_benign_dns_cdn",      # high-entropy CDN DNS
@@ -238,7 +240,8 @@ def pair_balance_weights(did, fam):
 def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
                  w_tr=None, stage_cal=None, fam_cal=None, did_tr=None,
                  did_cal=None, quarantine_code=None, hard_neg_tr=None,
-                 hard_neg_cal=None):
+                 hard_neg_cal=None, modern_tr=None, modern_scen_tr=None,
+                 modern_share=None, modern_cal=None):
     m = {}
     # family-balanced weights (measured: adding y_bin balance collapses the
     # Tier-0.5 precision/recall operating point)
@@ -246,7 +249,11 @@ def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
                                  fam_tr=fam_tr, w_tr=w_tr,
                                  stage_cal=stage_cal,
                                  hard_neg_mask=hard_neg_tr,
-                                 hard_neg_cal=hard_neg_cal)
+                                 hard_neg_cal=hard_neg_cal,
+                                 modern_mask=modern_tr,
+                                 modern_scenario=modern_scen_tr,
+                                 modern_share=modern_share,
+                                 modern_cal=modern_cal)
     # Tier-1 is the public-cohort inline fast path: it is trained and
     # calibrated on the quarantined public cohort with a hard-label target,
     # so the modern C-I-A track (its own holdout) cannot shift its
@@ -273,7 +280,10 @@ def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
                                     stage_tr=st1, stage_cal=sc1,
                                     fam_cal=fc1)
     experts, w = S.candidate_a(Xtr, p_tr, adv_distill=True,
-                               hard_neg_mask=hard_neg_tr)
+                               hard_neg_mask=hard_neg_tr,
+                               modern_mask=modern_tr,
+                               modern_scenario=modern_scen_tr,
+                               modern_share=modern_share)
     m["expert_0"], m["expert_1"], m["expert_2"] = experts
     m["og_v2_gbdt_mtd"] = (experts, w)
     m["og_v2_gbdt_mtd30"] = (experts, S.MTD_WEIGHTS_30)
@@ -287,6 +297,12 @@ def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
         mlp_w = (np.ones(len(ytr), dtype=np.float64) if mlp_w is None
                  else np.asarray(mlp_w, dtype=np.float64).copy())
         mlp_w[np.asarray(hard_neg_tr, dtype=bool)] *= S.MODERN_HN_UPWEIGHT
+    if modern_tr is not None and np.asarray(modern_tr, dtype=bool).any():
+        mlp_w = (np.ones(len(ytr), dtype=np.float64) if mlp_w is None
+                 else np.asarray(mlp_w, dtype=np.float64).copy())
+        mlp_w = S.modern_cohort_weights(
+            np.asarray(modern_tr, dtype=bool), modern_scen_tr, base=mlp_w,
+            target_share=modern_share)
     tiny = S.TinyMLP().fit(Xtr, p_tr, sample_weight=mlp_w)
     m["tiny_mlp_float"] = tiny  # float reference for the int8 diagnostic
     m["tiny_mlp_int8"] = tiny.quantize()
@@ -461,11 +477,19 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     sw = balance_weights(ytr, wtr, fam=d["fam"][tr])
     teacher = TT.Teacher().fit(Xtr, ytr, sw).calibrate(Xcal, ycal)
     p_tr = teacher.predict_proba(Xtr)
-    # Benign modern hard negatives (train_pool only): the mask drives the
-    # Tier-0.5/MTD/TinyMLP upweight and the tau calibration set. The
-    # heldout_eval count is reported but never used by any student.
+    # Modern cohort (train_pool only, benign hard negatives AND attacks):
+    # the masks drive the Tier-0.5/MTD/TinyMLP weighting, while the tau set
+    # EXCLUDES the cohort (its benign FPR is reported separately).
+    # heldout_eval is split 3 and is never used by any student.
     modern_hn = modern_hard_negative_mask(d)
     modern_hn_heldout = modern_hard_negative_mask(d, heldout=True)
+    # Whole modern cohort (benign AND attacks), train_pool only: heldout_eval
+    # is split 3 and can never enter the weighting or the tau set.
+    modern_code = (d["dataset_names"].index(H.MODERN_DATASET_ID)
+                   if H.MODERN_DATASET_ID in d["dataset_names"] else -1)
+    modern_pool = ((d["did"] == modern_code) & (d["split"] != 3)
+                   if modern_code >= 0
+                   else np.zeros(len(d["y"]), dtype=bool))
     models = build_models(Xtr, p_tr, ytr, Xcal, ycal,
                           stage_tr=d["stage"][tr], fam_tr=d["fam"][tr],
                           w_tr=d["w"][tr], stage_cal=d["stage"][ca],
@@ -476,7 +500,11 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
                               if H.MODERN_DATASET_ID in d["dataset_names"]
                               else None),
                           hard_neg_tr=modern_hn[tr],
-                          hard_neg_cal=modern_hn[ca])
+                          hard_neg_cal=modern_hn[ca],
+                          modern_tr=modern_pool[tr],
+                          modern_scen_tr=d["sub_code"][tr],
+                          modern_share=None,
+                          modern_cal=modern_pool[ca])
     dte = subset(d, te)
     scores = score_all(models, dte["X"])
     receipt = {"abi_sha256": schema_v2.ABI_SHA256,
@@ -497,12 +525,16 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
                    "students": ["tier0_5", "expert_0", "expert_1",
                                 "expert_2", "tiny_mlp_int8"],
                    "train_rows": int((modern_hn & tr).sum()),
-                   "cal_rows_in_tau": int((modern_hn & ca).sum()),
+                   "cal_hard_neg_rows": int((modern_hn & ca).sum()),
+                   "cal_rows_excluded_from_tau": int(
+                       (modern_pool & ca).sum()),
                    "heldout_eval_rows_never_used": int(
                        modern_hn_heldout.sum()),
-                   "tau_calibration": "cal benign INCLUDING modern cal hard "
-                                      "negatives (stage filter widened, "
-                                      "never heldout_eval)"}}
+                   "tau_calibration": "clean public cal quantiles: "
+                                      "og_modern_cia excluded (never "
+                                      "heldout_eval); modern benign FPR is "
+                                      "reported separately by the modern "
+                                      "scorecard"}}
     # pillar 1: per-dataset temporal holdout + macro over two-class datasets
     per_ds = {}
     for code in np.unique(dte["did"]):
@@ -713,8 +745,8 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
 
     dcal = subset(d, ca)
     scores_cal = score_all(models, dcal["X"])
-    eot_idx, eot_meta = EB.balanced_eot_sample(dcal, dte)
-    d_eot = subset(dte, eot_idx)
+    eot_tagged, eot_meta = EB.balanced_eot_sample(dcal, dte)
+    d_eot = EB.eot_sample_arrays(dcal, dte, eot_tagged)
     key_models = ("og_v2_gbdt_mtd", "og_v2_gbdt_mtd30", "og_v2_nomtd",
                   "static_gbdt", "vanilla", "advtrain", "tiny_mlp_int8")
     s_eot = score_all({k: models[k] for k in key_models}, d_eot["X"])
@@ -746,17 +778,19 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
         dte, scores, p_teacher)
     receipt["phase2c_stage34_deep_flow"] = EB.stage34_scorecard(
         dte, scores, p_teacher, models)
-    # tau calibration stays on cal benign and now INCLUDES the modern cal
-    # hard negatives (never heldout_eval, which is in the test split).
+    # tau calibration on CLEAN public cal benign only: the modern cohort is
+    # excluded so a hard-negative outlier can never yank tau (its FPR is
+    # reported separately by the modern scorecard).
     hn_ca = modern_hn[ca]
-    ben34 = (np.asarray(dcal["y"]) == 0) & (np.isin(dcal["stage"], (3, 4))
-                                            | hn_ca)
+    mod_ca = modern_pool[ca]
+    ben34 = ((np.asarray(dcal["y"]) == 0) & ~mod_ca
+             & (np.isin(dcal["stage"], (3, 4)) | hn_ca))
     if int(ben34.sum()) < 20:
-        ben34 = np.asarray(dcal["y"]) == 0
-    ben12 = (np.asarray(dcal["y"]) == 0) & (np.isin(dcal["stage"], (1, 2))
-                                            | hn_ca)
+        ben34 = (np.asarray(dcal["y"]) == 0) & ~mod_ca
+    ben12 = ((np.asarray(dcal["y"]) == 0) & ~mod_ca
+             & (np.isin(dcal["stage"], (1, 2)) | hn_ca))
     if int(ben12.sum()) < 20:
-        ben12 = np.asarray(dcal["y"]) == 0
+        ben12 = (np.asarray(dcal["y"]) == 0) & ~mod_ca
     tau2, tau2_fpr = S.calibrate_tau(scores_cal["og_v2_gbdt_mtd"], ben34)
     tau_sum, sum_scale, tau_sum_fpr = EB.fused_threshold(
         scores_cal, "og_v2_gbdt_mtd", ben12, S.TARGET_FPR)

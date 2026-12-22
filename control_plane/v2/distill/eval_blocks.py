@@ -96,7 +96,7 @@ def _flow_rows_order(dte):
 def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
                   mtd_thr_short=None, tier2_model="og_v2_gbdt_mtd",
                   sum_thr=None, sum_scale=None, tie_thr=None,
-                  strict_tier2=False):
+                  strict_tier2=True):
     """Exact Phase 3-style causal cascade at the flow level.
 
     Tau-0.5 comes from the calibrated Tier-0.5 view (or an explicit
@@ -105,12 +105,13 @@ def flow_cascade(dte, scores, models, t05_thr=None, mtd_thr=0,
     short flows fall back to BOTH calibrated heads instead of silently
     defaulting to benign.
 
-    strict_tier2=True makes early-only flows (no deep snapshot) a pure
-    function of the SHARED stages: the Tier-0.5 alarm (tau_05, no
+    strict_tier2 (default True) makes early-only flows (no deep snapshot)
+    a pure function of the SHARED stages: the Tier-0.5 alarm (tau_05, no
     tie-break) and the Tier-1 leaf classes only. No Tier-2 score, fused
     threshold or tie-break enters those decisions, so swapping the Tier-2
     scorer cannot move short-flow predictions - only genuinely escalated
-    deep flows can differ between Tier-2 candidates.
+    deep flows can differ between Tier-2 candidates. It is the default so
+    the headline cascade is strict everywhere (Table 4 included).
     """
     from control_plane.v2.distill import evaluator as EV
 
@@ -322,29 +323,40 @@ def flow_operating_curve(dcal, dte, scores_cal, scores_test, models,
     """4-point FPR operating curve for the end-to-end cascade.
 
     Both heads are recalibrated on the calibration split at every target
-    benign FPR (Tier-0.5 on stage 1/2 benign, Tier-2 on stage 3/4 benign)
-    and the cascade is replayed for each Tier-2 scorer.
+    benign FPR (Tier-0.5 on stage 1/2 benign, Tier-2 on stage 3/4 benign,
+    both from the clean public cohort: og_modern_cia is excluded) and the
+    cascade is replayed for each Tier-2 scorer.
 
     strict_tier2=True (default) replays with flow_cascade(strict_tier2=True):
     early-only flows are decided by the shared Tier-0.5 + Tier-1 stages, so
     the 3 Tier-2 candidates see the exact same short-flow decisions at each
     FPR target and only genuinely escalated deep flows vary.
     """
+    from control_plane.v2.dataset_hygiene import MODERN_DATASET_ID
+    from control_plane.v2.distill import evaluator as EV
     from control_plane.v2.distill import students as S
 
     cal_y = np.asarray(dcal["y"])
     cal_stage = np.asarray(dcal["stage"])
-    ben12 = (cal_y == 0) & np.isin(cal_stage, (1, 2))
-    ben34 = (cal_y == 0) & np.isin(cal_stage, (3, 4))
+    # tau calibration uses clean public cal quantiles only: the modern
+    # cohort has its own holdout FPR card and must never set these taus.
+    modern = EV.dataset_mask(dcal, MODERN_DATASET_ID)
+    clean_ben = (cal_y == 0) & ~modern
+    ben12 = clean_ben & np.isin(cal_stage, (1, 2))
+    ben34 = clean_ben & np.isin(cal_stage, (3, 4))
     if int(ben12.sum()) < 20:
-        ben12 = cal_y == 0
+        ben12 = clean_ben
     if int(ben34.sum()) < 20:
-        ben34 = cal_y == 0
+        ben34 = clean_ben
     out = {}
     for tgt in targets:
         tau05, fpr05 = S.calibrate_tau(scores_cal["tier0_5"], ben12, tgt)
         row = {"target_cal_fpr": tgt, "tau_05": tau05,
                "tau_05_cal_fpr": fpr05, "strict_tier2": bool(strict_tier2),
+               "tau_calibration_cohort": "clean public "
+                                         "(og_modern_cia excluded)",
+               "n_clean_cal_benign": {"stage12": int(ben12.sum()),
+                                      "stage34": int(ben34.sum())},
                "models": {}}
         for name in tier2_models:
             if name not in scores_cal or name not in scores_test:
@@ -581,14 +593,47 @@ def _salt_perm_scores_nd(es):
     return _salt_perm_scores(es.reshape(-1, 3)).reshape(es.shape)
 
 
+EOT_SRC_TEST, EOT_SRC_CAL = 0, 1
+
+
+def eot_sample_arrays(dcal, dte, tagged):
+    """Materialize source-tagged EoT indices into per-row arrays.
+
+    ``tagged`` holds ``[source, index]`` rows: source EOT_SRC_TEST indexes
+    dte, source EOT_SRC_CAL indexes dcal. Returns the concatenated
+    ``X``/``y``/``fam``/``uid`` arrays in sample order.
+    """
+    tagged = np.asarray(tagged, dtype=np.int64).reshape(-1, 2)
+    src, pos = tagged[:, 0], tagged[:, 1]
+    out = {}
+    for key in ("X", "y", "fam", "uid"):
+        a_te = np.asarray(dte[key])
+        cat = np.concatenate([a_te, np.asarray(dcal[key])])
+        # dcal positions are offset past dte; the row order of `tagged` is
+        # preserved exactly (the benign cal fill must stay in its slot)
+        out[key] = cat[pos + (src == EOT_SRC_CAL) * len(a_te)]
+    return out
+
+
 def balanced_eot_sample(dcal, dte, n_ben=1500, n_atk=1500):
-    """Guaranteed 2-class EoT sample: clean test benign + C-I-A stratified attacks."""
-    ben = np.where(dte["y"] == 0)[0]
+    """Guaranteed 2-class EoT sample: clean test benign + C-I-A stratified attacks.
+
+    Every row is source-tagged: ``[0, i]`` indexes dte, ``[1, j]`` indexes
+    dcal. Benign rows come from dte first and are filled from dcal only when
+    dte is short, so a cal position is never used to index dte. Each sampled
+    benign row is asserted to be truly benign in its own source view;
+    materialize the sample with eot_sample_arrays().
+    """
+    ben = [(EOT_SRC_TEST, int(i)) for i in np.where(dte["y"] == 0)[0]]
     ben_src = "test"
     if len(ben) < n_ben:
-        ben = np.concatenate([ben, np.where(dcal["y"] == 0)[0]])
+        ben += [(EOT_SRC_CAL, int(i)) for i in np.where(dcal["y"] == 0)[0]]
         ben_src = "test+cal_fill"
     ben = ben[:n_ben]
+    for code, i in ben:
+        view = dte if code == EOT_SRC_TEST else dcal
+        assert int(view["y"][i]) == 0, (
+            "sampled benign row %d of source %d is not benign" % (i, code))
     pools = [np.where((dte["y"] == 1) & (dte["fam"] == f))[0] for f in (1, 2, 3)]
     atk, cursor = [], [0, 0, 0]
     while len(atk) < n_atk and any(cursor[k] < len(pools[k]) for k in range(3)):
@@ -600,21 +645,28 @@ def balanced_eot_sample(dcal, dte, n_ben=1500, n_atk=1500):
         used = set(atk)
         atk += [int(i) for i in np.where(dte["y"] == 1)[0]
                 if int(i) not in used][:n_atk - len(atk)]
-    idx = np.concatenate([ben, np.array(atk, dtype=int)]).astype(int)
-    y = dte["y"][idx]
+    tagged = np.array(ben + [(EOT_SRC_TEST, i) for i in atk],
+                      dtype=np.int64).reshape(-1, 2)
+    sample = eot_sample_arrays(dcal, dte, tagged)
+    y = sample["y"]
     if len(np.unique(y)) < 2:
         raise RuntimeError("EoT sample must contain both classes")
-    return idx, {"n_benign": int((y == 0).sum()),
-                 "n_attack": int((y == 1).sum()),
-                 "benign_source": ben_src,
-                 "attack_per_family": {
-                     str(f): int(((y == 1) & (dte["fam"][idx] == f)).sum())
-                     for f in (1, 2, 3)}}
+    return tagged, {"n_benign": int((y == 0).sum()),
+                    "n_attack": int((y == 1).sum()),
+                    "benign_source": ben_src,
+                    "n_benign_from_test": sum(1 for c, _ in ben
+                                              if c == EOT_SRC_TEST),
+                    "n_benign_from_cal": sum(1 for c, _ in ben
+                                             if c == EOT_SRC_CAL),
+                    "attack_per_family": {
+                        str(f): int(((y == 1)
+                                     & (sample["fam"] == f)).sum())
+                        for f in (1, 2, 3)}}
 
 
-def _eot_sample_assert(dte, idx, meta):
+def _eot_sample_assert(sample, meta):
     """The EoT sample must be 2-class and C-I-A stratified (hard contract)."""
-    y = dte["y"][idx]
+    y = sample["y"]
     assert len(np.unique(y)) == 2, "EoT sample must be 2-class: %s" % meta
     assert meta["n_benign"] > 0 and meta["n_attack"] > 0, meta
     missing = [k for k in ("1", "2", "3")
@@ -646,10 +698,11 @@ def eot_salt_aware(models, dcal, dte, seed=7, n_ben=1500, n_atk=1500,
     from control_plane.v2.distill.students import calibrate_tau
 
     rng = np.random.RandomState(seed)
-    idx, sample_meta = balanced_eot_sample(dcal, dte, n_ben, n_atk)
-    _eot_sample_assert(dte, idx, sample_meta)
-    X, y = dte["X"][idx], dte["y"][idx]
-    salt = flow_salt(dte["uid"][idx])
+    tagged, sample_meta = balanced_eot_sample(dcal, dte, n_ben, n_atk)
+    sample = eot_sample_arrays(dcal, dte, tagged)
+    _eot_sample_assert(sample, sample_meta)
+    X, y = sample["X"], sample["y"]
+    salt = flow_salt(sample["uid"])
     rows = np.arange(len(X))
     static = {"static_gbdt": models["static_gbdt"],
               "vanilla": models["vanilla"], "advtrain": models["advtrain"]}

@@ -1,0 +1,18 @@
+OrthoGuard-XDP v2 - Phase 4A-2 independent C-parity gate
+
+method: og_eval_v2 (C) vs a fresh Python reader of the flat OGM2 layout on
+        the run's saved 20,000-row real holdout CSV, all 10 exported models.
+
+parity_csv=parity_rows.csv rows=20000 models=10
+advtrain           rows=20000 mismatches=0
+expert_0           rows=20000 mismatches=0
+expert_1           rows=20000 mismatches=0
+expert_2           rows=20000 mismatches=0
+static_gbdt        rows=20000 mismatches=0
+tier0_5            rows=20000 mismatches=0
+tier1_eps0         rows=20000 mismatches=0
+tier1_eps05        rows=20000 mismatches=0
+tiny_mlp_int8      rows=20000 mismatches=0
+vanilla            rows=20000 mismatches=0
+TOTAL comparisons=200000 mismatches=0
+C_PARITY: PASS

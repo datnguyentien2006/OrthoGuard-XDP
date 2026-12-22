@@ -318,7 +318,8 @@ class _FrozenTree:
         return out
 
 
-def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None):
+def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
+                     modern_cal=None):
     """Use the exported operating point or, without specs, recalibrate it.
 
     When og_models_v2_specs.json supplied the threshold/views they are used
@@ -345,14 +346,17 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None):
         fpr05 = tier05.views.get("cal_fpr_at_tau")
         n_ben = tier05.views.get("n_cal_benign")
         n_hn = (tier05.views.get("hard_neg_upweight") or {}).get(
-            "n_cal_benign_rows_in_tau")
+            "n_cal_hard_neg_rows")
         tau_source = "spec"
     else:
         hn_cal = (np.zeros(len(cal_y), dtype=bool) if hard_neg_cal is None
                   else np.asarray(hard_neg_cal, dtype=bool))
-        ben12 = (cal_y == 0) & (np.isin(cal_stage, (1, 2)) | hn_cal)
+        mod_cal = (np.zeros(len(cal_y), dtype=bool) if modern_cal is None
+                   else np.asarray(modern_cal, dtype=bool))
+        ben12 = ((cal_y == 0) & (np.isin(cal_stage, (1, 2)) | hn_cal)
+                 & ~mod_cal)
         if int(ben12.sum()) < 20:
-            ben12 = cal_y == 0
+            ben12 = (cal_y == 0) & ~mod_cal
         scores_cal = S.predict_many(tier05, d["X"][ca])
         thr05, fpr05 = S.calibrate_tau(scores_cal, ben12, S.TARGET_FPR)
         tier05.threshold = thr05
@@ -361,7 +365,7 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None):
                         "target_fpr": S.TARGET_FPR,
                         "cal_fpr_at_tau": fpr05,
                         "n_cal_benign": n_ben,
-                        "n_cal_benign_modern_hard_neg": n_hn,
+                        "n_cal_hard_neg_rows": n_hn,
                         "recomputed_from_frozen_tree": True}
         tau_source = "recalibrated"
     if ((tier1.views or {}).get("leaf_class")
@@ -393,7 +397,7 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None):
             "tier1_views_source": t1_source,
             "tau_05": int(thr05), "tau_05_cal_fpr": fpr05,
             "n_cal_benign_stage12": n_ben,
-            "n_cal_benign_modern_hard_neg": n_hn,
+            "n_cal_hard_neg_rows": n_hn,
             "tier1_views": {k: tier1.views.get(k) for k in
                             ("offload_benign", "attack_escape",
                              "clear_attack_benign_fpr",
@@ -416,19 +420,23 @@ def tier1_codes(tier1, X):
 # --------------------------------------------------------------------------
 # Table 4 / 6 / 7
 # --------------------------------------------------------------------------
-def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None):
+def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
+                   modern_cal=None):
     cal_y = np.asarray(dcal["y"])
     cal_stage = np.asarray(dcal["stage"])
     hn = (np.zeros(len(cal_y), dtype=bool) if hn_cal is None
           else np.asarray(hn_cal, dtype=bool))
-    # tau calibration stays on cal benign and INCLUDES the modern cal hard
-    # negatives (never heldout_eval, which is in the test split).
-    ben12 = (cal_y == 0) & (np.isin(cal_stage, (1, 2)) | hn)
-    ben34 = (cal_y == 0) & (np.isin(cal_stage, (3, 4)) | hn)
+    mod = (np.zeros(len(cal_y), dtype=bool) if modern_cal is None
+           else np.asarray(modern_cal, dtype=bool))
+    # Tau calibration on CLEAN public cal benign only, exactly like
+    # evaluator.run (~modern_pool[ca]): the og_modern_cia cohort is
+    # excluded and heldout_eval (split 3) is in the test split anyway.
+    ben12 = (cal_y == 0) & ~mod & (np.isin(cal_stage, (1, 2)) | hn)
+    ben34 = (cal_y == 0) & ~mod & (np.isin(cal_stage, (3, 4)) | hn)
     if int(ben12.sum()) < 20:
-        ben12 = cal_y == 0
+        ben12 = (cal_y == 0) & ~mod
     if int(ben34.sum()) < 20:
-        ben34 = cal_y == 0
+        ben34 = (cal_y == 0) & ~mod
     thr05 = int(models["tier0_5"].threshold)
     tau2, fpr2 = S.calibrate_tau(scores_cal["og_v2_gbdt_mtd"], ben34,
                                 S.TARGET_FPR)
@@ -444,7 +452,9 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None):
         "cal_fpr_at_tau": fpr2, "n_cal_benign_stage34": int(ben34.sum()),
         "tau_sum": tau_sum, "tau_sum_cal_fpr": fpr_sum,
         "sum_scale": [round(v, 6) for v in sum_scale],
-        "tau_tie": tau_tie, "n_cal_benign_stage12": int(ben12.sum())}
+        "tau_tie": tau_tie, "n_cal_benign_stage12": int(ben12.sum()),
+        "n_cal_benign_excluded_modern": int((mod & (cal_y == 0)).sum()),
+        "tau_calibration_cohort": "clean public (og_modern_cia excluded)"}
     curve = EB.flow_operating_curve(dcal, dte, scores_cal, scores_test,
                                    models, strict_tier2=True)
     return {"headline_cascade": cascade,
@@ -659,8 +669,10 @@ def main(argv=None):
                   else Path(a.models_dir) / "og_models_v2_specs.json")
     specs_attach = attach_specs(models, specs_path)
     modern_hn_cal = EV.modern_hard_negative_mask(d)[ca]
+    modern_pool_cal = EV.dataset_mask(d, H.MODERN_DATASET_ID)[ca]
     thr = calibrate_frozen(models["tier0_5"], models["tier1_eps05"],
-                          d, tr, ca, hard_neg_cal=modern_hn_cal)
+                          d, tr, ca, hard_neg_cal=modern_hn_cal,
+                          modern_cal=modern_pool_cal)
     print("tau_05=%d tier1_offload=%s (%.1fs)"
           % (thr["tau_05"], thr["tier1_views"]["offload_benign"],
              time.time() - t0), flush=True)
@@ -679,7 +691,8 @@ def main(argv=None):
                       "rows_per_model": min(64, len(dte["y"])),
                       "c_evaluator": str(OG_EVAL)}
     table4 = compute_table4(dcal, dte, scores_cal, scores_test, models,
-                            hn_cal=modern_hn_cal)
+                            hn_cal=modern_hn_cal,
+                            modern_cal=modern_pool_cal)
     print("table4 done (%.1fs)" % (time.time() - t0), flush=True)
     tau2 = table4["headline_cascade"]["tau_2_calibration"]["tau_2"]
     table6 = compute_table6(dte, scores_test, models, tau2, thr["tau_05"])
@@ -763,8 +776,8 @@ def main(argv=None):
              "after": "og_models_v2_specs.json is written via export."
                       "write_specs (views included) and the rescore uses "
                       "the spec threshold/views VERBATIM (threshold_source="
-                      "spec); recalibration on cal benign INCLUDING modern "
-                      "cal hard negatives remains only the no-specs "
+                      "spec); recalibration on clean public cal quantiles "
+                      "(og_modern_cia excluded) remains only the no-specs "
                       "fallback"}],
         "table4_flow_cascade_and_operating_curve": table4,
         "table6_modern_scorecard": table6,
@@ -774,9 +787,8 @@ def main(argv=None):
             table4, table6, thr, smoke_tag, models=models),
         "honesty_list": {
             "verified": [
-                "OGM2 .bin GBDT models parsed and re-serialized "
-                "byte-exactly; the MLP container is verified structurally "
-                "(full-file parse against common/og_model_v2_abi.h)",
+                "OGM2 .bin GBDT and int8 MLP models parsed and "
+                "re-serialized byte-exactly",
                 "all reported rates/metrics are computed by this script from "
                 "the frozen models on the real corpus shards"]
             + (["C-reference integer parity of every loaded .bin model"]
@@ -794,9 +806,9 @@ def main(argv=None):
                    e["name"] for e in specs_attach.get("attached", [])
                    if "views" in e.get("attached", [])} else
                ["Tier-0.5 threshold is recalibrated from the frozen scores "
-                "on cal benign INCLUDING modern cal hard negatives (the .bin "
-                "stores weights only), using the same deterministic routines "
-                "as training",
+                "on clean public cal quantiles (og_modern_cia excluded; the "
+                ".bin stores weights only), using the same deterministic "
+                "routines as training",
                 "Tier-1 leaf views replayed from the frozen tree (no specs "
                 "views available: offload may differ from the live value)"]),
             "not_done_or_blocked": [

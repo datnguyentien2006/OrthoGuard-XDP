@@ -467,7 +467,7 @@ def case_tier05_hard_neg_cal(tmp):
         S.TARGET_FPR)
     assert patched.threshold == thr
     assert patched.views["hard_neg_upweight"][
-        "n_cal_benign_rows_in_tau"] == len(cand)
+        "n_cal_hard_neg_rows"] == len(cand)
 
 
 def case_specs_attach_threshold_source(tmp):
@@ -523,10 +523,136 @@ def case_balanced_eot_sample(tmp):
     from control_plane.v2.distill import eval_blocks as EB
 
     view = _synth_view()
-    idx, meta = EB.balanced_eot_sample(view, view, n_ben=300, n_atk=300)
+    tagged, meta = EB.balanced_eot_sample(view, view, n_ben=300, n_atk=300)
+    sample = EB.eot_sample_arrays(view, view, tagged)
     assert meta["n_benign"] == 300 and meta["n_attack"] == 300
-    assert len(np.unique(view["y"][idx])) == 2
+    assert len(np.unique(sample["y"])) == 2
     assert all(meta["attack_per_family"][k] > 0 for k in ("1", "2", "3"))
+
+
+def _eot_view(n_ben, n_atk, seed=0):
+    from control_plane.v2.distill import data_loader as DL
+
+    rng = np.random.RandomState(seed)
+    fam = np.array([0] * n_ben + [1, 2, 3] * n_atk, dtype=np.int8)
+    n = len(fam)
+    return EV.typed_view(DL.TypedCorpus(
+        X=rng.randint(0, 1000, (n, 30)).astype(np.int32),
+        y_bin=(fam > 0).astype(np.int8), y_family=fam,
+        eval_stage=np.ones(n, np.int8), is_short_flow=np.ones(n, np.int8),
+        split_code=np.zeros(n, np.int8), dataset_code=np.zeros(n, np.int16),
+        subtype_code=np.zeros(n, np.int16),
+        flow_snap_weight=np.ones(n, np.float32),
+        flow_uid_hash=np.arange(n, dtype=np.uint64),
+        datasets=["ds"], subtypes=["s"], splits=["train"]))
+
+
+def case_eot_cal_fill(tmp):
+    """Cal-fill indices are source-tagged and the filled rows are benign."""
+    from control_plane.v2.distill import eval_blocks as EB
+
+    dte = _eot_view(3, 2, seed=1)   # only 3 benign -> fill from dcal
+    dcal = _eot_view(50, 1, seed=2)
+    tagged, meta = EB.balanced_eot_sample(dcal, dte, n_ben=10, n_atk=6)
+    sample = EB.eot_sample_arrays(dcal, dte, tagged)
+    assert meta["benign_source"] == "test+cal_fill", meta
+    assert meta["n_benign_from_test"] == 3, meta
+    assert meta["n_benign_from_cal"] == 7, meta
+    assert (sample["y"][:10] == 0).all(), "cal fill produced non-benign rows"
+    assert (sample["y"][10:] == 1).all()
+    for code, i in tagged:
+        view = dte if code == EB.EOT_SRC_TEST else dcal
+        assert 0 <= i < len(view["y"])
+
+
+def case_modern_cohort_weights(tmp):
+    """Scenario-normalized weighting hits the target share exactly."""
+    n = 1000
+    is_mod = np.zeros(n, dtype=bool)
+    is_mod[:100] = True
+    scen = np.zeros(n, dtype=np.int64)
+    scen[:100] = np.repeat(np.arange(5), [40, 25, 15, 10, 10])
+    base = np.ones(n)
+    w = S.modern_cohort_weights(is_mod, scen, base=base, target_share=0.10)
+    assert abs(w[is_mod].sum() / w.sum() - 0.10) < 1e-9
+    totals = [w[is_mod & (scen == k)].sum() for k in range(5)]
+    assert max(totals) - min(totals) < 1e-9, totals
+    assert np.array_equal(w[~is_mod], base[~is_mod])
+    # a chatty scenario gets less per row than a rare one
+    assert w[is_mod & (scen == 0)].mean() < w[is_mod & (scen == 4)].mean()
+    # clamped to the documented band
+    w2 = S.modern_cohort_weights(is_mod, scen, base=base, target_share=0.9)
+    assert abs(w2[is_mod].sum() / w2.sum() - 0.12) < 1e-9
+    # no modern rows -> base unchanged
+    w3 = S.modern_cohort_weights(np.zeros(n, dtype=bool), scen, base=base)
+    assert np.array_equal(w3, base)
+
+
+def case_modern_tau_exclusion(tmp):
+    """The modern cohort never sets tau_05 (stage filter and fallback)."""
+    rng = np.random.RandomState(0)
+    n_tr, n_ca = 300, 400
+    Xtr = rng.randint(0, 5000, (n_tr, 30)).astype(np.int64)
+    Xca = rng.randint(0, 5000, (n_ca, 30)).astype(np.int64)
+    p_tr = rng.rand(n_tr)
+    yca = (rng.rand(n_ca) < 0.4).astype(np.int64)
+    stage_ca = rng.choice([1, 2, 3, 4], n_ca).astype(np.int8)
+    modern = np.zeros(n_ca, dtype=bool)
+    modern[::4] = True
+    m = S.tier05_model(Xtr, p_tr, Xca, yca, stage_cal=stage_ca,
+                       modern_cal=modern)
+    expected = (yca == 0) & np.isin(stage_ca, (1, 2)) & ~modern
+    assert m.views["n_cal_benign"] == int(expected.sum())
+    thr, _ = S.calibrate_tau(S.predict_many(m, Xca), expected, S.TARGET_FPR)
+    assert m.threshold == thr
+    assert m.views["modern_cohort_upweight"]["tau_cohort"] == \
+        "clean_public_excluding_modern"
+    # <20 fallback still excludes the modern cohort
+    stage_deep = np.full(n_ca, 3, dtype=np.int8)
+    stage_deep[:10] = 1
+    m2 = S.tier05_model(Xtr, p_tr, Xca, yca, stage_cal=stage_deep,
+                        modern_cal=modern)
+    assert m2.views["cal_fallback_used"] is True
+    assert m2.views["n_cal_benign"] == int(((yca == 0) & ~modern).sum())
+
+
+def case_quantize_floor_matches_sklearn(tmp):
+    """Exported integer thresholds use floor, matching sklearn's <=."""
+    from sklearn.tree import DecisionTreeRegressor
+
+    rng = np.random.RandomState(0)
+    X = rng.randint(0, 50, (800, 6)).astype(np.int64)
+    z = (X[:, 0] * 0.37 - X[:, 1] * 1.21 + X[:, 2] * 0.05
+         + rng.rand(800) * 0.1)
+    dt = DecisionTreeRegressor(max_depth=4, random_state=0).fit(X, z)
+    nodes = S.quantize_tree(dt)
+    for nd, th in zip(nodes, dt.tree_.threshold):
+        if nd["feature"] >= 0:
+            assert nd["threshold"] == int(np.floor(float(th))), (nd, th)
+
+    def exported_leaf(x):
+        i = 0
+        while nodes[i]["feature"] >= 0:
+            nd = nodes[i]
+            i = (nd["left"] if x[nd["feature"]] <= nd["threshold"]
+                 else nd["right"])
+        return i
+
+    ref = dt.apply(X)
+    got = np.array([exported_leaf(x) for x in X])
+    assert np.array_equal(got, ref), int((got != ref).sum())
+
+
+def case_flow_cascade_strict_default(tmp):
+    """The headline cascade is strict by default."""
+    import inspect
+
+    from control_plane.v2.distill import eval_blocks as EB
+
+    assert inspect.signature(
+        EB.flow_cascade).parameters["strict_tier2"].default is True
+    assert inspect.signature(
+        EB.flow_operating_curve).parameters["strict_tier2"].default is True
 
 
 def case_operating_curve(tmp):
@@ -586,6 +712,11 @@ CASES = {
     "tier05_hard_neg_cal": case_tier05_hard_neg_cal,
     "specs_attach_threshold_source": case_specs_attach_threshold_source,
     "balanced_eot_sample": case_balanced_eot_sample,
+    "eot_cal_fill": case_eot_cal_fill,
+    "modern_cohort_weights": case_modern_cohort_weights,
+    "modern_tau_exclusion": case_modern_tau_exclusion,
+    "quantize_floor": case_quantize_floor_matches_sklearn,
+    "flow_cascade_strict_default": case_flow_cascade_strict_default,
     "operating_curve": case_operating_curve,
     "modern_split_routing": case_modern_split_routing,
     "tier1_multileaf": case_tier1_multileaf,
