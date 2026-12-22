@@ -2281,6 +2281,41 @@ static int populate_progs(void)
 	return 0;
 }
 
+static void print_stats(void)
+{
+	struct og_v2_stats st;
+	og_u32 zero = 0;
+
+	if (percpu_lookup(bpf_map__fd(g_map_stats), &zero, &st, sizeof(st)))
+		return;
+	printf("\n== og_stats_map (CPU %d) ==\n", sched_getcpu());
+	printf("  pkts_seen=%llu pkts_parsed=%llu malformed=%llu flows=%llu\n",
+	       (unsigned long long)st.pkts_seen,
+	       (unsigned long long)st.pkts_parsed,
+	       (unsigned long long)st.pkts_malformed,
+	       (unsigned long long)st.flows_created);
+	printf("  stages t05=%llu t1=%llu t2g=%llu t2m=%llu\n",
+	       (unsigned long long)st.stage_tier05,
+	       (unsigned long long)st.stage_tier1,
+	       (unsigned long long)st.stage_tier2_gbdt,
+	       (unsigned long long)st.stage_tier2_mlp);
+	printf("  verdict_block=%llu verdict_pass=%llu cache_hits=%llu "
+	       "tailcall_fail=%llu (t05=%llu t1=%llu t2=%llu)\n",
+	       (unsigned long long)st.verdict_block,
+	       (unsigned long long)st.verdict_pass,
+	       (unsigned long long)st.cache_hits,
+	       (unsigned long long)st.tailcall_fail,
+	       (unsigned long long)st.tailcall_fail_t05,
+	       (unsigned long long)st.tailcall_fail_t1,
+	       (unsigned long long)st.tailcall_fail_t2);
+	printf("  egress pkts=%llu bytes=%llu\n",
+	       (unsigned long long)st.egress_pkts,
+	       (unsigned long long)st.egress_bytes);
+	check(st.verdict_pass > 0,
+	      "stats: verdict_pass is zero after the run");
+	check(st.pkts_seen > 0, "stats: pkts_seen is zero after the run");
+}
+
 int main(int argc, char **argv)
 {
 	int i;
@@ -2386,6 +2421,7 @@ int main(int argc, char **argv)
 	test_hot_swap();
 	if (!g_no_bench)
 		bench_all();
+	print_stats();
 
 	printf("\n== summary: %d checks, %d failures ==\n", g_checks,
 	       g_failures);

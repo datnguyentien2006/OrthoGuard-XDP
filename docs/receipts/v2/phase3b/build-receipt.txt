@@ -1,0 +1,15 @@
+OrthoGuard-XDP v2 - Phase 3B build receipt (WSL2 Ubuntu-24.04)
+
+environment: clang 18.1.3, gcc 13.x, libbpf 1.3.0, kernel 6.18.58.1-microsoft-standard-WSL2
+
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu \
+      -I common -I data_plane/v2 -Wall -Wextra -Werror \
+      -c data_plane/v2/og_xdp_v2.bpf.c -o <tmp>/og_xdp_v2.bpf.o
+  rc=0
+clang ... -c data_plane/v2/og_tc_egress_v2.bpf.c -o <tmp>/og_tc_egress_v2.bpf.o
+  rc=0
+gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 \
+    tools/og_v2_dataplane/og_v2_ctl.c -o <tmp>/og_v2_ctl -lbpf -lelf -lz
+  rc=0   (CTL_RC=0)
+
+verdict: PASS

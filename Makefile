@@ -60,5 +60,11 @@ data_plane/c_tree_eval: data_plane/c_tree_eval.c data_plane/common_defs.h
 data_plane/c_og_eval: data_plane/c_og_eval.c data_plane/og_common.h
 	$(CC) $(CFLAGS) $< -o $@
 
+# v2 data-plane control CLI (attach / rotate-salt / stats / detach).
+# Standalone target, not part of `all`: the default build keeps its
+# existing toolchain requirements.
+tools/og_v2_dataplane/og_v2_ctl: tools/og_v2_dataplane/og_v2_ctl.c data_plane/v2/og_maps_v2.h common/og_abi_v2.h common/og_model_v2_abi.h common/og_models_v2_exported.h
+	$(CC) $(CFLAGS) -std=gnu11 $(LIBBPF_CFLAGS) -I common -I data_plane/v2 $< -o $@ $(LIBBPF_LIBS) -lelf -lz
+
 clean:
-	rm -f $(BPF_OBJECTS) $(USER_BINARIES)
+	rm -f $(BPF_OBJECTS) $(USER_BINARIES) tools/og_v2_dataplane/og_v2_ctl

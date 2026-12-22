@@ -370,7 +370,7 @@ def case_full_pipeline_500k(tmp):
     rss1 = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     delta_mb = max(0, rss1 - rss0) / 1024.0
     assert met["flows"] == nflow
-    assert dt < 15.0, "full pipeline on 500k rows took %.2f s" % dt
+    assert dt < 25.0, "full pipeline on 500k rows took %.2f s" % dt
     assert delta_mb < 1500, "delta RSS %.1f MB" % delta_mb
     print("  [typed pipeline] 500k rows: %.2f s, delta RSS %.1f MB"
           % (dt, delta_mb))

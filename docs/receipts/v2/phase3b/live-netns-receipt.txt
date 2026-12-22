@@ -1,0 +1,196 @@
+OrthoGuard-XDP v2 - Phase 3B live NetNS veth test receipt
+
+environment: WSL2 Ubuntu-24.04 on Windows, kernel 6.18.58.1-microsoft-standard-WSL2
+mode: Linux NetNS veth pair, generic XDP + clsact TC egress (WSL2) -
+      NOT native NIC, no line-rate/Mpps claim (Rule 9)
+command (root):
+  wsl -d Ubuntu-24.04 -u root -- bash -lc "cd /mnt/c/OrthoGuard-XDP && \
+    (mountpoint -q /sys/fs/bpf || mount -t bpf bpf /sys/fs/bpf) && \
+    OG_V2_CTL=<tmp>/og_v2_ctl timeout 600s \
+    /home/usertiendat/.venvs/orthoguard/bin/python -B \
+    tests/v2/test_phase3b_live_netns.py"
+
+verbatim output:
+TEST test_bpf_attr_layout                           PASS
+TEST test_daemon_signal_detach_fake_ctl             PASS
+TEST test_ip_netns_argv                             PASS
+{
+  "s1": {
+    "bundle": {
+      "after": {
+        "tau_05": 2147483647,
+        "tau_2": 2147483647,
+        "tau_2_mlp": 2147483647
+      },
+      "before": {
+        "tau_05": 512,
+        "tau_2": 256,
+        "tau_2_mlp": 64
+      }
+    },
+    "client": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 3.084,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "requests_failed": 0,
+      "requests_ok": 30
+    },
+    "flows_created_delta": 1,
+    "pkts_parsed_delta": 64,
+    "pkts_seen_delta": 66,
+    "scenario": "s1_benign_keepalive",
+    "stage_tier05_delta": 1,
+    "stage_tier1_delta": 2,
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 0,
+    "verdict_pass_delta": 66
+  },
+  "s2": {
+    "bundle": {
+      "after": {
+        "tau_05": -2147483648
+      },
+      "before": {
+        "tau_05": 512
+      }
+    },
+    "cache_hits_delta": 117,
+    "client": {
+      "_rc": 0,
+      "_stderr": "",
+      "elapsed_s": 0.012,
+      "mode": "flood",
+      "tcp_attempts": 30,
+      "tcp_fail": 0,
+      "tcp_ok": 30,
+      "udp_sent": 30
+    },
+    "engine_swaps": 0,
+    "rotations": 0,
+    "scenario": "s2_short_flow_flood",
+    "stage_tier05_delta": 31,
+    "tailcall_fail_delta": 0,
+    "tau_05_after_traffic": -2147483648,
+    "verdict_block_delta": 148,
+    "verdict_pass_delta": 32
+  },
+  "s3": {
+    "phase_a": {
+      "client": {
+        "_rc": 0,
+        "_stderr": "",
+        "elapsed_s": 2.006,
+        "mode": "udp_batch",
+        "replies_received": 8,
+        "reply_sample": [
+          "ER000xxxxxxxxxxx",
+          "ER001xxxxxxxxxxx",
+          "ER002xxxxxxxxxxx",
+          "ER003xxxxxxxxxxx"
+        ],
+        "sent": 8
+      },
+      "dump_egress": null,
+      "egress_bytes_delta": 520,
+      "egress_pkts_delta": 8,
+      "verdict_block_delta": 0
+    },
+    "phase_b": {
+      "block_observed_at": 1797946776.1471949,
+      "client": {
+        "_rc": 0,
+        "_stderr": "",
+        "elapsed_s": 2.054,
+        "mode": "udp_batch",
+        "replies_received": 0,
+        "reply_sample": [],
+        "sent": 8
+      },
+      "egress_pkts_delta": 5,
+      "server_flush": {
+        "buffered": 5,
+        "event": "udp_flush",
+        "peer_port": 48325,
+        "replies": 5,
+        "seq": 3,
+        "ts": 1797946776.7293732
+      },
+      "tailcall_fail_delta": 0,
+      "tc_action_dropped": null,
+      "verdict_block_delta": 3
+    },
+    "scenario": "s3_bidirectional_tc_shot"
+  },
+  "s4": {
+    "attach_calls_mid_stream": 1,
+    "client": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 8.032,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "requests_failed": 0,
+      "requests_ok": 77
+    },
+    "daemon_errors": [],
+    "detach_ok": true,
+    "engine_history": [
+      {
+        "applied_slot": 3,
+        "engine": "mlp",
+        "previous": "gbdt",
+        "reload": false,
+        "slot": 3,
+        "ts": 1797946780.1446815
+      },
+      {
+        "applied_slot": 2,
+        "engine": "gbdt",
+        "previous": "mlp",
+        "reload": false,
+        "slot": 2,
+        "ts": 1797946780.2144365
+      }
+    ],
+    "engine_swaps": 2,
+    "pkts_seen_delta": 23,
+    "reloads": 0,
+    "rotations": 2,
+    "salt_echo": null,
+    "salt_history": [
+      {
+        "applied": "0x3c6ef372",
+        "epoch": 1,
+        "reload": false,
+        "salt": "0x3c6ef372",
+        "ts": 1797946780.0825195
+      },
+      {
+        "applied": "0xdaa66d2b",
+        "epoch": 2,
+        "reload": false,
+        "salt": "0xdaa66d2b",
+        "ts": 1797946780.2018936
+      }
+    ],
+    "scenario": "s4_rotation_and_swap",
+    "slot_echo": null,
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 0
+  },
+  "s5": {
+    "bpffs_dirs": [],
+    "bpffs_files": [],
+    "clean": true,
+    "detach_errors": [],
+    "netns_remaining": [],
+    "scenario": "s5_teardown",
+    "teardown_errors": []
+  }
+}
+TEST test_phase3b_live_netns                        PASS
+SUMMARY: 4 passed, 0 skipped, 0 failed

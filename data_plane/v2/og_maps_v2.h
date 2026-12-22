@@ -248,6 +248,9 @@ struct og_v2_stats {
 	og_u64 verdict_pass;
 	og_u64 cache_hits;
 	og_u64 tailcall_fail;
+	og_u64 tailcall_fail_t05; /* entry -> SLOT_TIER05 */
+	og_u64 tailcall_fail_t1;  /* entry -> SLOT_TIER1 */
+	og_u64 tailcall_fail_t2;  /* tier1 -> active tier-2 slot */
 	og_u64 egress_pkts;
 	og_u64 egress_bytes;
 };
@@ -679,6 +682,20 @@ _Static_assert((1u << (OG_V2_T1_MAX_DEPTH + 1)) - 1u <=
 _Static_assert((1u << (OG_V2_EXP_MAX_DEPTH + 1)) - 1u <=
 		       OG_V2_EXP_MAX_NODES_PER_TREE,
 	       "expert node capacity covers a full tree");
+_Static_assert(OG_V2_SLOT_TIER05 < OG_V2_PROGS_MAP_MAX &&
+		       OG_V2_SLOT_TIER1 < OG_V2_PROGS_MAP_MAX &&
+		       OG_V2_SLOT_TIER2_GBDT_MTD < OG_V2_PROGS_MAP_MAX &&
+		       OG_V2_SLOT_TIER2_TINYMLP < OG_V2_PROGS_MAP_MAX,
+	       "every tail-call slot fits og_progs_map");
+_Static_assert(OG_V2_SLOT_TIER05 != OG_V2_SLOT_TIER1 &&
+		       OG_V2_SLOT_TIER05 != OG_V2_SLOT_TIER2_GBDT_MTD &&
+		       OG_V2_SLOT_TIER05 != OG_V2_SLOT_TIER2_TINYMLP &&
+		       OG_V2_SLOT_TIER1 != OG_V2_SLOT_TIER2_GBDT_MTD &&
+		       OG_V2_SLOT_TIER1 != OG_V2_SLOT_TIER2_TINYMLP &&
+		       OG_V2_SLOT_TIER2_GBDT_MTD != OG_V2_SLOT_TIER2_TINYMLP,
+	       "tail-call slots must be distinct");
+_Static_assert(OG_V2_DEFAULT_TIER2_ACTIVE_SLOT == OG_V2_SLOT_TIER2_GBDT_MTD,
+	       "default tier2_active_slot must be the GBDT-MTD slot");
 #endif
 
 #endif /* OG_MAPS_V2_H */

@@ -43,6 +43,21 @@
 
 char _license[] SEC("license") = "GPL";
 
+/*
+ * Single pass-exit accounting helper: verdict_pass counts every packet
+ * the XDP cascade lets through (cached pass, tier-0.5 pass, tier-1
+ * fast-pass, escalate-pass on tail-call failure, tier-2 pass, and the
+ * malformed / out-of-scope pass-throughs), so
+ * verdict_pass + verdict_block == packets that left the pipeline with
+ * an action. Malformed and gated packets are still tracked separately
+ * (pkts_malformed) and are passed unchanged.
+ */
+OG_V2_INLINE void og_v2_stat_pass(struct og_v2_stats *stats)
+{
+	if (stats)
+		stats->verdict_pass++;
+}
+
 /* Verifier-safe bounded walkers (bounded loop, no data-dependent exit). */
 OG_V2_DEFINE_TREE_WALK(og_v2_walk_t05, OG_V2_T05_MAX_NODES_PER_TREE,
 		      OG_V2_T05_MAX_DEPTH)
@@ -79,35 +94,36 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 	og_u32 pkt_dir;
 	int periodic;
 
+	stats = bpf_map_lookup_elem(&og_stats_map, &zero);
+	if (stats)
+		stats->pkts_seen++;
+
 	pi.valid = 0;
 	if (og_v2_parse_packet(data, end, &pi, &sx, &dx) != 0) {
-		og_u32 z = OG_V2_SCRATCH_EVAL;
-		struct og_v2_stats *s = bpf_map_lookup_elem(&og_stats_map, &z);
-
-		if (s) {
-			s->pkts_seen++;
-			s->pkts_malformed++;
-		}
+		if (stats)
+			stats->pkts_malformed++;
+		og_v2_stat_pass(stats);
 		return XDP_PASS;
 	}
 	og_v2_pkt_payload(data, end, &pi);
-	sc = bpf_map_lookup_elem(&og_scratch_map, &zero);
-	if (!sc)
-		return XDP_PASS;
-
-	stats = bpf_map_lookup_elem(&og_stats_map, &zero);
-	if (stats) {
-		stats->pkts_seen++;
+	if (stats)
 		stats->pkts_parsed++;
-	}
 
 	/* Extractor parity: ICMP/other protocols are counted but never
 	 * enter the flow table (og_extract_v2.c: "ICMP/other: counted,
 	 * no flow"). The parser above still understands ICMP; the
 	 * cascade intentionally gates it exactly like the training
 	 * extractor instead of inventing an out-of-distribution path. */
-	if (pi.proto != 6 && pi.proto != 17)
+	if (pi.proto != 6 && pi.proto != 17) {
+		og_v2_stat_pass(stats);
 		return XDP_PASS;
+	}
+
+	sc = bpf_map_lookup_elem(&og_scratch_map, &zero);
+	if (!sc) {
+		og_v2_stat_pass(stats);
+		return XDP_PASS;
+	}
 
 	/* Harness-only deterministic clock for BPF_PROG_TEST_RUN parity;
 	 * zero in production, where the real monotonic clock is used. */
@@ -126,8 +142,10 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 		long upd;
 
 		mb = bpf_map_lookup_elem(&og_models_map, &zero);
-		if (!init || !mb)
+		if (!init || !mb) {
+			og_v2_stat_pass(stats);
 			return XDP_PASS;
+		}
 		__builtin_memset(init, 0, sizeof(*init));
 		initial = og_v2_initial_client_is_a(is_a, pi.proto,
 						   pi.tcp_flags);
@@ -140,8 +158,10 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 				  OG_V2_MAX_EXPERTS;
 		upd = bpf_map_update_elem(&og_flow_map, &key, init, BPF_NOEXIST);
 		rec = bpf_map_lookup_elem(&og_flow_map, &key);
-		if (!rec)
+		if (!rec) {
+			og_v2_stat_pass(stats);
 			return XDP_PASS;
+		}
 		/* Only the winner of the insert may account the source. */
 		if (upd == 0) {
 			og_u32 cip = initial ? key.a.ip[0] : key.b.ip[0];
@@ -245,10 +265,13 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 	if (rec->verdict == OG_VERDICT_CLEAR_BENIGN && !periodic) {
 		if (stats)
 			stats->cache_hits++;
+		og_v2_stat_pass(stats);
 		return XDP_PASS;
 	}
-	if (!pkt_dir)
+	if (!pkt_dir) {
+		og_v2_stat_pass(stats);
 		return XDP_PASS;
+	}
 
 	/* f26/f27: this CPU's per-source window of the CLIENT endpoint,
 	 * read only when its epoch matches the flow's last-seen second
@@ -313,6 +336,7 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 		if (stats)
 			stats->stage_tier1++;
 	} else {
+		og_v2_stat_pass(stats);
 		return XDP_PASS;
 	}
 	if (sc->stage == OG_STAGE_EARLY_PKT1)
@@ -324,10 +348,24 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 	else
 		rec->st.stage_emitted |= OG_V2_STAGE_BIT_WINDOW_FIRST;
 
+	/*
+	 * On success bpf_tail_call transfers control and never returns, so
+	 * reaching this instruction IS the failure case (empty slot / bad
+	 * index); the verifier forbids reading R0 after the helper. This
+	 * is never counted for a packet that is simply not due for a
+	 * stage: the call above is only reached after stage selection.
+	 */
 	bpf_tail_call(ctx, &og_progs_map, slot);
-	/* Tail call failed (empty slot): fail open, never fail closed. */
-	if (stats)
+	if (stats) {
+		/* Attribute the fall-through to the site that was called:
+		 * slot is 0 (tier-0.5) or 1 (tier-1) here. */
 		stats->tailcall_fail++;
+		if (slot == OG_V2_SLOT_TIER05)
+			stats->tailcall_fail_t05++;
+		else
+			stats->tailcall_fail_t1++;
+	}
+	og_v2_stat_pass(stats);
 	return XDP_PASS;
 }
 
@@ -348,9 +386,11 @@ int xdp_og_v2_t05(struct xdp_md *ctx)
 	int t;
 
 	(void)ctx;
-	if (!sc || !mb)
-		return XDP_PASS;
 	stats = bpf_map_lookup_elem(&og_stats_map, &zero);
+	if (!sc || !mb) {
+		og_v2_stat_pass(stats);
+		return XDP_PASS;
+	}
 	sc->prog_id = OG_V2_PROG_T05;
 	OG_V2_UNROLL
 	for (t = 0; t < OG_V2_T05_MAX_TREES; t++)
@@ -373,8 +413,7 @@ int xdp_og_v2_t05(struct xdp_md *ctx)
 			stats->verdict_block++;
 		return XDP_DROP;
 	}
-	if (stats)
-		stats->verdict_pass++;
+	og_v2_stat_pass(stats);
 	return XDP_PASS;
 }
 
@@ -398,9 +437,11 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 	og_s64 lo;
 	og_u32 slot;
 
-	if (!sc || !mb)
-		return XDP_PASS;
 	stats = bpf_map_lookup_elem(&og_stats_map, &zero);
+	if (!sc || !mb) {
+		og_v2_stat_pass(stats);
+		return XDP_PASS;
+	}
 	rec = bpf_map_lookup_elem(&og_flow_map, &sc->key);
 	sc->prog_id = OG_V2_PROG_TIER1;
 	score = og_v2_walk_t1(mb->tier1.trees[0].nodes,
@@ -429,8 +470,7 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 			rec->last_eval_pkt = sc->pkt_idx;
 		}
 		sc->verdict = OG_VERDICT_CLEAR_BENIGN;
-		if (stats)
-			stats->verdict_pass++;
+		og_v2_stat_pass(stats);
 		return XDP_PASS;
 	}
 	/* Gray band: escalate. Slot is re-read every time so the control
@@ -441,9 +481,13 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 	slot = mb->tier2_active_slot;
 	if (slot > OG_V2_SLOT_TIER2_TINYMLP)
 		slot = OG_V2_SLOT_TIER2_GBDT_MTD;
+	/* Fall-through after the helper is the failure case (see entry). */
 	bpf_tail_call(ctx, &og_progs_map, slot);
-	if (stats)
+	if (stats) {
 		stats->tailcall_fail++;
+		stats->tailcall_fail_t2++;
+	}
+	og_v2_stat_pass(stats);
 	return XDP_PASS;
 }
 
@@ -483,11 +527,15 @@ int xdp_og_v2_gbdt(struct xdp_md *ctx)
 	og_u32 primary;
 
 	(void)ctx;
-	if (!sc || !mb)
-		return XDP_PASS;
 	stats = bpf_map_lookup_elem(&og_stats_map, &zero);
+	if (!sc || !mb) {
+		og_v2_stat_pass(stats);
+		return XDP_PASS;
+	}
 	rec = bpf_map_lookup_elem(&og_flow_map, &sc->key);
 	sc->prog_id = OG_V2_PROG_T2_GBDT;
+	if (stats)
+		stats->stage_tier2_gbdt++;
 	s0 = og_v2_expert_score(&mb->expert[0], sc->fv.f);
 	s1 = og_v2_expert_score(&mb->expert[1], sc->fv.f);
 	s2 = og_v2_expert_score(&mb->expert[2], sc->fv.f);
@@ -506,8 +554,7 @@ int xdp_og_v2_gbdt(struct xdp_md *ctx)
 			stats->verdict_block++;
 		return XDP_DROP;
 	}
-	if (stats)
-		stats->verdict_pass++;
+	og_v2_stat_pass(stats);
 	return XDP_PASS;
 }
 
@@ -528,11 +575,15 @@ int xdp_og_v2_mlp(struct xdp_md *ctx)
 	og_s32 score;
 
 	(void)ctx;
-	if (!sc || !mb)
-		return XDP_PASS;
 	stats = bpf_map_lookup_elem(&og_stats_map, &zero);
+	if (!sc || !mb) {
+		og_v2_stat_pass(stats);
+		return XDP_PASS;
+	}
 	rec = bpf_map_lookup_elem(&og_flow_map, &sc->key);
 	sc->prog_id = OG_V2_PROG_T2_MLP;
+	if (stats)
+		stats->stage_tier2_mlp++;
 	score = og_v2_mlp_forward(&mb->tiny_mlp, sc->fv.f, sc->mlp_act,
 				 sc->mlp_next);
 	sc->scores[3] = score;
@@ -548,7 +599,6 @@ int xdp_og_v2_mlp(struct xdp_md *ctx)
 			stats->verdict_block++;
 		return XDP_DROP;
 	}
-	if (stats)
-		stats->verdict_pass++;
+	og_v2_stat_pass(stats);
 	return XDP_PASS;
 }
