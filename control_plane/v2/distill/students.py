@@ -29,6 +29,49 @@ VIEWS = {
 }
 MTD_WEIGHTS = [24, 13, 13]
 MTD_WEIGHTS_30 = [30, 10, 10]
+TARGET_FPR = 0.015
+
+# Problem-space mutable ingress features (shared with eval_blocks EoT).
+PS_MUTABLE = [0, 1, 4, 8, 11, 7, 18, 19, 20]
+PS_BUDGETS = {2: (0.15, 2), 4: (0.35, 6)}
+
+
+def constrain_features(xp):
+    """Physical constraints: min <= ewma <= max, span = max-min."""
+    xp = np.asarray(xp, dtype=np.int64).copy()
+    xp[1] = min(max(xp[1], xp[2]), xp[3])
+    xp[4] = max(0, xp[3] - xp[2])
+    return xp
+
+
+def problem_space_perturb(x, eps_frac, chaff, rng):
+    """Bounded functional perturbation (same operator for AdvTrain and EoT)."""
+    xp = np.asarray(x, dtype=np.int64).copy()
+    for f in PS_MUTABLE:
+        span = max(1, int(abs(xp[f]) * eps_frac))
+        xp[f] = max(0, xp[f] + rng.randint(-span, span))
+    for f in (5, 6, 12):
+        xp[f] += rng.randint(0, chaff + 1)
+    return constrain_features(xp)
+
+
+def calibrate_tau(scores, benign_mask, target_fpr=TARGET_FPR):
+    """Tie-safe (1 - target_fpr) quantile threshold on benign scores.
+
+    Index method (not interpolation) so the realized benign FPR can never
+    exceed the target by construction.
+    """
+    ben = np.sort(np.asarray(scores)[np.asarray(benign_mask, dtype=bool)])
+    if not len(ben):
+        return 0, None
+    # literal (1 - target) quantile; the strict-alarm rule is score > thr,
+    # so floor the interpolated quantile to the integer grid
+    thr = int(np.floor(float(np.quantile(ben, 1.0 - target_fpr))))
+    if float(np.mean(ben > thr)) > target_fpr:
+        # tie block would overspend the FPR budget: step to the safe index
+        k = int(len(ben) * target_fpr)  # floor: k/n can never exceed target
+        thr = int(ben[max(0, len(ben) - 1 - k)])
+    return thr, round(float(np.mean(ben > thr)), 6)
 
 
 def logit(p, eps=1e-6):
@@ -78,8 +121,13 @@ def predict_many(model, X):
 
 
 def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
-                 fam_tr=None, w_tr=None, stage_cal=None):
-    """Stage-1/2-exact, family-balanced, quantile-calibrated Tier-0.5."""
+                 fam_tr=None, w_tr=None, stage_cal=None, ybin_tr=None,
+                 target_fpr=TARGET_FPR):
+    """Stage-1/2-exact, balanced, quantile-calibrated Tier-0.5.
+
+    Weights are inverse-frequency balanced on (y_bin, y_family); the
+    threshold is the tie-safe (1 - target_fpr) benign quantile.
+    """
     mask = np.ones(len(p_tr), dtype=bool)
     fallback = False
     if stage_tr is not None:
@@ -96,6 +144,11 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
             for f in np.unique(fams):
                 cnt = max(1, int((fams == f).sum()))
                 sw[fams == f] *= 1.0 / cnt
+        if ybin_tr is not None:
+            ybs = np.asarray(ybin_tr)
+            for v in np.unique(ybs):
+                cnt = max(1, int((ybs == v).sum()))
+                sw[ybs == v] *= 1.0 / cnt
         sw = sw * 4.0 / max(1e-9, sw.mean())  # average weight kept at 4
     X = Xtr[mask][:, TIER05_FEATS]
     m = to_model("tier0_5",
@@ -106,22 +159,23 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
     cmask = np.ones(len(ycal), dtype=bool)
     if stage_cal is not None:
         cmask = np.isin(stage_cal, (1, 2))
-    ben = np.sort(scores[cmask & (ycal == 0)])
+    ben_mask = cmask & (ycal == 0)
     cal_fallback = False
-    if len(ben) < 20:
+    if int(ben_mask.sum()) < 20:
         cal_fallback = True
-        ben = np.sort(scores[ycal == 0])
-    if len(ben):
-        # tie-safe FPR calibration at a 1.5% benign target (unfiltered MAWI
-        # carries ~1-2% real background scanners)
-        k = int(len(ben) * 0.015)
-        m.threshold = int(ben[max(0, len(ben) - 1 - k)])
-    else:
+        ben_mask = ycal == 0
+    m.threshold, cal_fpr = calibrate_tau(scores, ben_mask, target_fpr)
+    if cal_fpr is None:
         m.threshold, cal_fallback = 0, True
     m.views = {"stage_filter_fallback": fallback,
                "cal_fallback_used": cal_fallback,
-               "n_cal_benign": int(len(ben)),
-               "threshold": m.threshold}
+               "n_cal_benign": int(ben_mask.sum()),
+               "threshold": m.threshold,
+               "tau_05": m.threshold,
+               "target_fpr": target_fpr,
+               "cal_percentile": round(100.0 * (1.0 - target_fpr), 1),
+               "cal_fpr_at_tau": cal_fpr,
+               "balanced_on": ["y_bin", "y_family"]}
     return m
 
 
@@ -308,11 +362,31 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
     return m
 
 
-def candidate_a(Xtr, p_tr, weights=None):
+def candidate_a(Xtr, p_tr, weights=None, adv_distill=False,
+                 adv_max_rows=200000, seed=1234):
+    """3 disjoint C-I-A experts with optional adversarial distillation.
+
+    Adversarial distillation appends bounded B2/B4 problem-space perturbed
+    copies of attack flows (teacher target retained), so the MTD experts
+    keep their detection margin under the EoT attacker.
+    """
     z = logit(p_tr)
+    Xs, Zs = [Xtr], [z]
+    if adv_distill:
+        rng = np.random.RandomState(seed)
+        atk = np.where(np.asarray(p_tr) >= 0.5)[0]
+        if len(atk) > adv_max_rows:
+            atk = atk[::int(np.ceil(len(atk) / float(adv_max_rows)))]
+        for _budget, (eps, chaff) in sorted(PS_BUDGETS.items()):
+            Xp = np.array([problem_space_perturb(Xtr[i], eps, chaff, rng)
+                           for i in atk], dtype=Xtr.dtype)
+            Xs.append(Xp)
+            Zs.append(z[atk])
+    Xa = np.vstack(Xs)
+    za = np.concatenate(Zs)
     experts = []
     for vid, feats in VIEWS.items():
-        dts = fit_logit_gbdt(Xtr[:, feats], z, 6, 4, seed=vid)
+        dts = fit_logit_gbdt(Xa[:, feats], za, 6, 4, seed=vid)
         experts.append(to_model("expert_%d" % vid, dts, feats=feats))
     return experts, (weights or MTD_WEIGHTS)
 
@@ -342,15 +416,24 @@ def static_gbdt(Xtr, p_tr, n_trees=12, depth=4):
 
 
 class TinyMLP:
-    """30->16->8->1 MLP; trains in float, exports int8 fixed-point."""
+    """30->16->8->1 MLP; trains in float, exports int8 fixed-point.
 
-    def __init__(self, hidden=(16, 8), seed=0, lr=0.02, epochs=120):
+    Normalization is integer-exact end to end: training consumes the same
+    `clamp(((ilog2_q4(x) - mean_q4) * inv_std_q8) >> 8, -127, 127)` values
+    the C evaluator computes, so there is no train/serve skew. The std
+    floor is 1.0 (inv_std_q8 <= 256) instead of the degenerate 4.0.
+    """
+
+    def __init__(self, hidden=(16, 8), seed=0, lr=0.02, epochs=300,
+                 momentum=0.9):
         self.hidden = hidden
         self.seed = seed
         self.lr = lr
         self.epochs = epochs
+        self.momentum = momentum
         self.params = None
-        self.xmax = None
+        self._act_max = None
+        self._q = None
 
     def _init(self, n_in):
         rng = np.random.RandomState(self.seed)
@@ -372,67 +455,114 @@ class TinyMLP:
             acts.append(h)
         return acts
 
+    def _norm_int(self, L):
+        """Exactly the C fixed-point input normalization."""
+        q = ((np.asarray(L, dtype=np.int64) - self._mean_q4)
+             * self._inv_std_q8) >> 8
+        return np.clip(q, -127, 127)
+
     def _transform(self, X):
         from control_plane.v2.distill.export import ilog2_q4
 
         L = np.vectorize(ilog2_q4)(np.maximum(np.asarray(X), 0))
-        return (L - self._mean_q4) / self._std_q4
+        return self._norm_int(L)
 
-    def fit(self, X, z, sample_weight=None):
+    def fit(self, X, p, sample_weight=None):
+        """Soft-target (Teacher KL) training on integer-normalized inputs."""
         from control_plane.v2.distill.export import ilog2_q4
 
         X = np.asarray(X, dtype=np.float64)
         L = np.vectorize(ilog2_q4)(np.maximum(X, 0))
-        self._mean_q4 = L.mean(axis=0)
-        # std floor 4.0 keeps inv_std_q8 = 256/std <= 64 (no int8 saturation)
-        self._std_q4 = np.maximum(L.std(axis=0), 4.0)
-        Xn = (L - self._mean_q4) / self._std_q4
-        z = np.asarray(z, dtype=np.float64)
+        self._mean_q4 = np.round(L.mean(axis=0)).astype(np.int64)
+        # std floor 1.0: inv_std_q8 = 256/std <= 256, standardized inputs
+        # stay inside the int8 range instead of collapsing to [-1, 4].
+        self._std_q4 = np.maximum(L.std(axis=0), 1.0)
+        self._inv_std_q8 = np.clip(
+            np.round(256.0 / self._std_q4), 1, 256).astype(np.int64)
+        Xn = self._norm_int(L).astype(np.float64)
+        p = np.clip(np.asarray(p, dtype=np.float64), 1e-6, 1.0 - 1e-6)
+        if sample_weight is not None:
+            sw = np.asarray(sample_weight, dtype=np.float64)
+            sw = sw / max(1e-9, sw.mean())
+        else:
+            sw = np.ones(len(p))
         self._init(X.shape[1])
-        n = len(X)
+        n = max(1, len(X))
+        vel = [[np.zeros_like(w), np.zeros_like(b)]
+               for w, b in self.params]
         for _ in range(self.epochs):
             acts = self._forward(Xn)
-            d = ((acts[-1][:, 0] - z) / n)[:, None]
+            out = 1.0 / (1.0 + np.exp(-acts[-1][:, 0]))
+            d = (((out - p) * sw) / n)[:, None]
             for i in reversed(range(len(self.params))):
                 w, b = self.params[i]
                 d_pre = d if i == len(self.params) - 1 \
                     else d * (acts[i + 1] > 0)
                 gw = acts[i].T @ d_pre
                 gb = d_pre.sum(axis=0)
+                vel[i][0] = self.momentum * vel[i][0] + gw
+                vel[i][1] = self.momentum * vel[i][1] + gb
                 self.params[i][0] = np.clip(
-                    self.params[i][0] - self.lr * np.clip(gw, -1, 1), -5, 5)
+                    self.params[i][0]
+                    - self.lr * np.clip(vel[i][0], -1, 1), -5, 5)
                 self.params[i][1] = np.clip(
-                    self.params[i][1] - self.lr * np.clip(gb, -1, 1), -5, 5)
+                    self.params[i][1]
+                    - self.lr * np.clip(vel[i][1], -1, 1), -5, 5)
                 if i > 0:
                     d = d_pre @ w.T
+        acts = self._forward(Xn)
+        self._act_max = [float(np.abs(a).max()) for a in acts[1:]]
+        self._q = None
         return self
 
     def predict(self, X):
-        return self._forward(self._transform(X))[-1][:, 0]
+        return 1.0 / (1.0 + np.exp(
+            -self._forward(self._transform(X))[-1][:, 0]))
 
     def quantize(self):
-        """Fixed-point int8 export with exact shared input normalization."""
+        """Fixed-point int8 export with calibrated per-layer activation scale."""
         layers = []
-        act_scale = np.full(len(self._mean_q4), 1.0)
+        s_in = 1.0
+        last = len(self.params) - 1
         for i, (w, b) in enumerate(self.params):
             w = np.nan_to_num(w, nan=0.0, posinf=5.0, neginf=-5.0)
             b = np.nan_to_num(b, nan=0.0, posinf=5.0, neginf=-5.0)
-            s_in = float(np.mean(act_scale))
             s_w = float(np.max(np.abs(w))) / 127.0 or 1e-9
             wq = np.clip(np.round(w / s_w), -127, 127).astype(int)
-            y_scale = 1.0 if i == len(self.params) - 1 else s_w * 127.0
-            shift = int(round(np.log2(max(1e-9, y_scale / (s_w * s_in)))))
+            raw = s_w * s_in
+            bq = np.round(b / raw).astype(np.int64)
+            act_max = self._act_max[i] if self._act_max else 0.0
+            # Hidden layers target ~2x the observed activation range in
+            # int8 units; the final layer keeps ~10 bits of logit resolution.
+            target = (act_max / 8.0 if i == last else 2.0 * act_max) / 127.0
+            target = max(target, 1e-6)
+            shift = int(round(np.log2(target / raw))) if target > raw else 0
             shift = max(0, min(30, shift))
-            bq = np.round(b / (s_w * s_in)).astype(int)
             layers.append({"in": w.shape[0], "out": w.shape[1],
                            "shift": shift, "weights": wq.T.tolist(),
-                           "bias": bq.tolist()})
-            act_scale = np.full(w.shape[1], s_w * s_in * (2 ** shift))
-        mean_q4 = [int(round(v)) for v in self._mean_q4]
-        inv_std_q8 = [int(round(256.0 / v)) for v in self._std_q4]
-        return MLPModel("tinymlp_int8", layers, mean_q4=mean_q4,
-                        inv_std_q8=inv_std_q8)
+                           "bias": [int(v) for v in bq]})
+            s_in = raw * (2 ** shift)
+        return MLPModel("tinymlp_int8", layers,
+                        mean_q4=[int(v) for v in self._mean_q4],
+                        inv_std_q8=[int(v) for v in self._inv_std_q8])
 
     def predict_int(self, X):
-        m = self.quantize()
-        return np.array([m.predict_int(row) for row in X], dtype=np.int64)
+        if self._q is None:
+            self._q = self.quantize()
+        return self._q.predict_int_many(X)
+
+    def activation_bounds(self, X):
+        """Diagnostic: int32 accumulator min/max per layer of the int path."""
+        q = self.quantize()
+        act = np.array([q.quantize_input(x) for x in X], dtype=np.int64)
+        bounds = []
+        for k, ly in enumerate(q.layers):
+            acc = (act @ np.array(ly["weights"], dtype=np.int64).T
+                   + np.array(ly["bias"], dtype=np.int64))
+            bounds.append({"layer": k, "acc_min": int(acc.min()),
+                           "acc_max": int(acc.max()),
+                           "shift": int(ly["shift"])})
+            act = acc >> ly["shift"]
+            if k != len(q.layers) - 1:
+                act = np.maximum(act, 0)
+        return bounds

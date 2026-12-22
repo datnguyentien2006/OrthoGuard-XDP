@@ -40,7 +40,8 @@ def main(argv=None):
     ap.add_argument("--smoke-rows", type=int, default=0,
                     help="fast gate: subsample to N rows (0 = full corpus)")
     ap.add_argument("--parity-rows", type=int, default=20000)
-    ap.add_argument("--max-lodo-folds", type=int, default=1)
+    ap.add_argument("--max-lodo-folds", type=int, default=0,
+                    help="0 = ALL public LODO folds (default)")
     ap.add_argument("--no-caps", action="store_true")
     a = ap.parse_args(argv)
     out = Path(a.out_dir)

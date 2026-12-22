@@ -59,12 +59,11 @@ def case_tier05(tmp):
     assert len(m.trees) == 8
     assert all(len(t) <= 15 for t in m.trees)
     ben_cal = S.predict_many(m, X[400:][y[400:] == 0])
-    # contract: at most floor(n * 0.5%) calibration benign rows above it
-    ben_sorted = np.sort(ben_cal)
-    k = int(len(ben_sorted) * 0.005)
-    assert m.threshold == int(ben_sorted[max(0, len(ben_sorted) - 1 - k)]), \
-        m.threshold
-    assert float(np.mean(ben_cal > m.threshold)) <= 0.005
+    # contract: ~(1 - 1.5%) quantile threshold -> benign FPR <= 1.5%
+    assert m.threshold >= int(np.median(ben_cal)), m.threshold
+    assert float(np.mean(ben_cal > m.threshold)) <= 0.015
+    assert m.views["tau_05"] == m.threshold
+    assert m.views["target_fpr"] == 0.015
     s = S.predict_many(m, X[400:])
     assert np.isfinite(s).all()
 
@@ -94,7 +93,7 @@ def case_tier1_multileaf(tmp):
     assert set(m0.views["leaf_class"].values()) <= {
         "CLEAR_BENIGN", "CLEAR_ATTACK", "ESCALATE"}
     for s in m.views["leaf_stats"].values():
-        assert s["wilson_attack_cal"] >= 0.0
+        assert s["balanced_prior_attack"] >= 0.0
         assert "eps_perturbed_attack_rate" in s
 
 
@@ -133,12 +132,19 @@ def case_candidate_a(tmp):
 
 def case_mlp_int8(tmp):
     X, y, p = _data()
-    mlp = S.TinyMLP().fit(X[:400], S.logit(p[:400]))
+    mlp = S.TinyMLP().fit(X[:400], p[:400])
     q = mlp.quantize()
     s = q.predict_int_many(X[400:])
     assert s.shape == (200,)
     for ly in q.layers:
         assert all(-127 <= w <= 127 for row in ly["weights"] for w in row)
+    # std floor 1.0 (<= 256), int8 input clamp identical to the C evaluator
+    assert max(q.inv_std_q8) <= 256 and min(q.inv_std_q8) >= 1
+    qs = np.array([q.quantize_input(x) for x in X[400:]])
+    assert qs.min() >= -127 and qs.max() <= 127
+    bounds = mlp.activation_bounds(X[400:])
+    assert all(b["acc_min"] >= -2 ** 31 and b["acc_max"] < 2 ** 31
+               for b in bounds)
 
 
 def case_parity_c(tmp):
@@ -329,17 +335,25 @@ def case_full_pipeline_500k(tmp):
     ps = rng.rand(len(idx))
     m05 = S.tier05_model(xs, ps, xs[:2000], ys[:2000])
     m1 = S.tier1_model(xs, ps, ys, xs[:2000], ys[:2000], eps_frac=0.05)
-    experts, w = S.candidate_a(xs, ps)
+    experts, w = S.candidate_a(xs, ps, adv_distill=True, adv_max_rows=500)
     models = {"tier0_5": m05, "tier1_eps05": m1,
               "expert_0": experts[0], "expert_1": experts[1],
               "expert_2": experts[2],
-              "tiny_mlp_int8": S.TinyMLP(epochs=30).fit(xs, S.logit(ps)).quantize(),
+              "tiny_mlp_int8": S.TinyMLP(epochs=30).fit(xs, ps).quantize(),
               "vanilla": S.vanilla_model(xs, ps),
               "advtrain": S.advtrain_model(xs, ps, EV.augment),
               "static_gbdt": S.static_gbdt(xs, ps)}
     scores = {"og_v2_gbdt_mtd": mtd, "tier0_5": t05}
-    EB.modern_scorecard(view, scores, models)
-    EB.eot_salt_aware(models, scores, view, max_rows=400)
+    sc = EB.modern_scorecard(view, scores, models)
+    assert "populated_scenarios" in sc
+    salt = EB.eot_salt_aware(models, view, view, n_ben=100, n_atk=100)
+    for b in ("B2", "B4"):
+        mt = salt[b]["models"]["og_v2_gbdt_mtd"]
+        for k in ("salt_unaware", "salt_known"):
+            assert mt[k]["roc_auc_adv"] is not None
+            assert mt[k]["det_rate_adv_at_thr"] is not None
+            assert mt[k]["threshold_cal_1p5"] is not None
+        assert salt[b]["models"]["og_v2_nomtd"]["roc_auc_adv"] is not None
     # public LODO fold structure with quarantine (training skipped for speed)
     yb = {}
     for code in np.unique(view["did"]):
@@ -362,9 +376,113 @@ def case_full_pipeline_500k(tmp):
           % (dt, delta_mb))
 
 
+def case_calibrate_tau(tmp):
+    rng = np.random.RandomState(0)
+    ben = rng.randint(-100, 100, 2000)
+    ones = np.ones(2000, dtype=bool)
+    thr, fpr = S.calibrate_tau(ben, ones, 0.015)
+    assert fpr is not None and fpr <= 0.015
+    assert float(np.mean(ben > thr)) <= 0.015
+    thr2, _ = S.calibrate_tau(ben, ones, 0.05)
+    assert thr2 <= thr
+
+
+def case_problem_space_operator(tmp):
+    from control_plane.v2.distill import eval_blocks as EB
+
+    rng = np.random.RandomState(0)
+    x = rng.randint(0, 1000, 30).astype(np.int64)
+    x[2], x[3] = 10, 500
+    a = S.problem_space_perturb(x, 0.15, 2, np.random.RandomState(1))
+    b = EB.perturb(x, 0.15, 2, np.random.RandomState(1))
+    assert np.array_equal(a, b), "AdvTrain and EoT must share one operator"
+    assert a[2] <= a[1] <= a[3] and a[4] == a[3] - a[2]
+    assert (a >= 0).all() and len(a) == 30
+
+
+def _synth_view(n=5000, seed=0):
+    from control_plane.v2.distill import data_loader as DL
+
+    rng = np.random.RandomState(seed)
+    fam = rng.choice([0, 1, 2, 3], n).astype(np.int8)
+    return EV.typed_view(DL.TypedCorpus(
+        X=rng.randint(0, 1000, (n, 30)).astype(np.int32),
+        y_bin=(fam > 0).astype(np.int8), y_family=fam,
+        eval_stage=rng.choice([1, 2, 3, 4], n).astype(np.int8),
+        is_short_flow=rng.randint(0, 2, n).astype(np.int8),
+        split_code=np.zeros(n, np.int8), dataset_code=np.zeros(n, np.int16),
+        subtype_code=np.zeros(n, np.int16),
+        flow_snap_weight=np.ones(n, np.float32),
+        flow_uid_hash=np.repeat(np.arange(n // 4), 4).astype(np.uint64),
+        datasets=["ds"], subtypes=["s"], splits=["train"]))
+
+
+def case_balanced_eot_sample(tmp):
+    from control_plane.v2.distill import eval_blocks as EB
+
+    view = _synth_view()
+    idx, meta = EB.balanced_eot_sample(view, view, n_ben=300, n_atk=300)
+    assert meta["n_benign"] == 300 and meta["n_attack"] == 300
+    assert len(np.unique(view["y"][idx])) == 2
+    assert all(meta["attack_per_family"][k] > 0 for k in ("1", "2", "3"))
+
+
+def case_operating_curve(tmp):
+    from control_plane.v2.distill import eval_blocks as EB
+
+    view = _synth_view(8000, seed=3)
+    rng = np.random.RandomState(5)
+    t05 = rng.randint(-2000, 2000, len(view["y"])).astype(np.int64)
+    mtd = rng.randint(-100, 100, len(view["y"])).astype(np.int64)
+    ps = 0.05 + 0.9 * view["y"].astype(np.float64)
+    models = {"tier0_5": S.tier05_model(view["X"], ps, view["X"], view["y"]),
+              "tier1_eps05": S.tier1_model(view["X"], ps, view["y"],
+                                          view["X"], view["y"], eps_frac=0.05)}
+    scores = {"tier0_5": t05, "og_v2_gbdt_mtd": mtd, "og_v2_nomtd": mtd,
+              "tiny_mlp_int8": mtd}
+    curve = EB.flow_operating_curve(view, view, scores, scores, models,
+                                    targets=(0.015,))
+    row = curve["target_1.5pct"]["models"]["og_v2_gbdt_mtd"]
+    for k in ("recall", "f1", "short_flow_recall", "per_cia_family_recall",
+              "overall_fpr", "clean_non_mawi_fpr", "decision_tiers"):
+        assert k in row
+
+
+def case_modern_split_routing(tmp):
+    from control_plane.v2.distill import data_loader as DL
+
+    out = Path(tmp) / "d"
+    for role, rows in (("train_pool", 300), ("heldout_eval", 120)):
+        w = parquet_io.ShardWriter(out, "og_modern_cia", role + ".pcap",
+                                   chunk_rows=50)
+        for i in range(rows):
+            row = _row("og_modern_cia", i)
+            row["flow_uid"] = "og_modern_cia:%s:%d" % (role, i // 2)
+            w.write(row)
+        w.close()
+    c = DL.load_shards(sorted(str(p) for p in out.rglob("*.parquet")))
+    assert set(np.unique(c.split_code.tolist())) <= {0, 1, 3}
+    cache = {}
+    held = [DL._uid_hash("og_modern_cia:heldout_eval:%d" % i, cache)
+            for i in range(60)]
+    pool = [DL._uid_hash("og_modern_cia:train_pool:%d" % i, cache)
+            for i in range(150)]
+    assert (c.split_code[np.isin(c.flow_uid_hash, held)] == 3).all()
+    assert not np.isin(c.split_code[np.isin(c.flow_uid_hash, held)],
+                       (0, 1)).any()
+    pool_sc = c.split_code[np.isin(c.flow_uid_hash, pool)]
+    assert set(np.unique(pool_sc).tolist()) <= {0, 1}
+    assert abs(float(np.mean(pool_sc == 1)) - 0.2) < 0.12
+
+
 CASES = {
     "teacher": case_teacher,
     "tier05": case_tier05,
+    "calibrate_tau": case_calibrate_tau,
+    "problem_space_operator": case_problem_space_operator,
+    "balanced_eot_sample": case_balanced_eot_sample,
+    "operating_curve": case_operating_curve,
+    "modern_split_routing": case_modern_split_routing,
     "tier1_multileaf": case_tier1_multileaf,
     "ilog2_q4": case_ilog2_q4,
     "data_loader": case_data_loader,

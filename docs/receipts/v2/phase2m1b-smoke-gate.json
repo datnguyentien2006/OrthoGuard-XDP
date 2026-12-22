@@ -1,0 +1,506 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "bpf_compile": {
+    "command": "clang -O2 -g -target bpf -Wall -Wextra -Werror -I common -I <smoke models> -c og_model_probe.c",
+    "verdict": "PASS"
+  },
+  "c_parity": {
+    "mismatches": 0,
+    "models": 10,
+    "note": "og_eval_v2 ELF reference evaluator on every smoke-exported model",
+    "rows_per_model": 11836
+  },
+  "command": "timeout 300s python3 scripts/v2_run_phase2_local.py --shards-dir datasets/v2_shards/ingest_v3 --out-dir <temp>/og_v2_phase2m1b_smoke --smoke-rows 80000",
+  "environment": {
+    "clang": "Ubuntu clang 18.1.3 (bpf target)",
+    "lightgbm": "4.7.0",
+    "numpy": "2.5.5",
+    "platform": "WSL2 Ubuntu-24.04 on Windows (not bare metal)",
+    "pyarrow": "26.0.1",
+    "python": "3.12.3",
+    "scikit-learn": "1.10.0",
+    "xgboost": "unavailable (teacher falls back to lightgbm + sklearn histgb)"
+  },
+  "gate2_detail": {
+    "clean_non_mawi_fpr": 0.052553,
+    "decision_tiers": {
+      "fallback_any": 0.0083,
+      "no_decision": 0.0361,
+      "tier05": 0.3263,
+      "tier05_short": 0.5036,
+      "tier1_fastpass": 0.0067,
+      "tier2": 0.1189
+    },
+    "f1": 0.780973,
+    "operating_curve_recall_by_target": {
+      "target_0.5pct": {
+        "og_v2_gbdt_mtd": 0.613288,
+        "og_v2_nomtd": 0.614224,
+        "tiny_mlp_int8": 0.60241
+      },
+      "target_1.0pct": {
+        "og_v2_gbdt_mtd": 0.647912,
+        "og_v2_nomtd": 0.615978,
+        "tiny_mlp_int8": 0.60241
+      },
+      "target_1.5pct": {
+        "og_v2_gbdt_mtd": 0.648146,
+        "og_v2_nomtd": 0.627208,
+        "tiny_mlp_int8": 0.60241
+      },
+      "target_2.0pct": {
+        "og_v2_gbdt_mtd": 0.658089,
+        "og_v2_nomtd": 0.640777,
+        "tiny_mlp_int8": 0.602761
+      }
+    },
+    "overall_fpr": 0.046751,
+    "per_cia_family_recall": {
+      "1": {
+        "attacks": 2316,
+        "n": 2316,
+        "recall": 0.94171
+      },
+      "2": {
+        "attacks": 4365,
+        "n": 4365,
+        "recall": 0.397709
+      },
+      "3": {
+        "attacks": 1868,
+        "n": 1868,
+        "recall": 0.869379
+      }
+    },
+    "per_dataset_recall": {
+      "ctu13_full": {
+        "attacks": 794,
+        "caught": 368,
+        "flows": 794,
+        "mtd_margin_median": -1277.0,
+        "mtd_margin_p90": 2193.0,
+        "recall": 0.463476,
+        "t05_margin_median": -1723.0,
+        "t05_margin_p90": 1866.0
+      },
+      "iot23_stratosphere": {
+        "attacks": 2073,
+        "caught": 1853,
+        "flows": 2073,
+        "mtd_margin_median": -371.0,
+        "mtd_margin_p90": -371.0,
+        "recall": 0.893874,
+        "t05_margin_median": 2782.0,
+        "t05_margin_p90": 2782.0
+      },
+      "kaggle_attack_scenarios": {
+        "attacks": 953,
+        "caught": 68,
+        "flows": 953,
+        "mtd_margin_median": -1153.0,
+        "mtd_margin_p90": -1153.0,
+        "recall": 0.071354,
+        "t05_margin_median": -3682.0,
+        "t05_margin_p90": -3682.0
+      },
+      "kaggle_dns_tunneling": {
+        "attacks": 0,
+        "caught": 0,
+        "flows": 163,
+        "recall": null
+      },
+      "kaggle_dos_pcaps": {
+        "attacks": 290,
+        "caught": 257,
+        "flows": 813,
+        "mtd_margin_median": 2997.0,
+        "mtd_margin_p90": 3432.0,
+        "recall": 0.886207,
+        "t05_margin_median": -4751.0,
+        "t05_margin_p90": -4751.0
+      },
+      "kaggle_kitsune": {
+        "attacks": 1337,
+        "caught": 239,
+        "flows": 1337,
+        "mtd_margin_median": -2794.0,
+        "mtd_margin_p90": 249.0,
+        "recall": 0.178758,
+        "t05_margin_median": -3682.0,
+        "t05_margin_p90": 1866.0
+      },
+      "kaggle_tii_ssrc_23": {
+        "attacks": 1399,
+        "caught": 1222,
+        "flows": 1399,
+        "mtd_margin_median": 1530.0,
+        "mtd_margin_p90": 3996.0,
+        "recall": 0.873481,
+        "t05_margin_median": 1866.0,
+        "t05_margin_p90": 6358.0
+      },
+      "mawi_benign": {
+        "attacks": 0,
+        "caught": 0,
+        "flows": 807,
+        "recall": null
+      },
+      "og_modern_cia": {
+        "attacks": 1703,
+        "caught": 1534,
+        "flows": 2349,
+        "mtd_margin_median": 1976.0,
+        "mtd_margin_p90": 3053.0,
+        "recall": 0.900763,
+        "t05_margin_median": 910.0,
+        "t05_margin_p90": 4999.0
+      }
+    },
+    "recall": 0.648146,
+    "short_flow_recall": 0.607354,
+    "target": 0.65,
+    "tau_2_calibration": {
+      "cal_fpr_at_tau": 0.008403,
+      "n_cal_benign_stage12": 1081,
+      "n_cal_benign_stage34": 119,
+      "sum_scale": [
+        4184.096198,
+        2984.621026
+      ],
+      "target_fpr": 0.015,
+      "tau_2": -1254,
+      "tau_sum": 0,
+      "tau_sum_cal_fpr": 0.0,
+      "tau_tie": -2467
+    },
+    "thresholds": {
+      "tau_05": -841,
+      "tau_2": -1254,
+      "tau_2_short": -1254,
+      "tier2_model": "og_v2_gbdt_mtd"
+    }
+  },
+  "gate3_detail": {
+    "balanced_diagnostic": {
+      "abs_auc_delta": 0.012498,
+      "float32_auc": 0.933201,
+      "int8_auc": 0.920703
+    },
+    "input_norm": {
+      "inv_std_q8_max": 131,
+      "inv_std_q8_min": 2,
+      "mean_q4_max": 136,
+      "mean_q4_min": 0
+    },
+    "kaggle_dos_pcaps": {
+      "abs_auc_delta": 2.6e-05,
+      "float32_auc": 0.991156,
+      "int8_auc": 0.991182
+    },
+    "root_cause": "std_q4 floor 4.0 compressed ilog2-normalized inputs to [-1,4] (score range 1..3); floor 1.0 + exact integer normalization shared with C restores the int8 path"
+  },
+  "gate4_detail": {
+    "folds": {
+      "fold_0": {
+        "lodo_test": [
+          "ctu13_full"
+        ],
+        "mawi_pairing": {
+          "dataset_id": "mawi_benign",
+          "flow_overlap_train_test": 0,
+          "mawi_test_flows": 1269,
+          "mawi_train_flows": 2959,
+          "native_test_benign": 0,
+          "policy": "last 30% of flows by first_ts_us held out; first 70% in lodo_train"
+        },
+        "n_attack_test": 3999,
+        "n_benign_test": 1292,
+        "teacher_fpr_at_op": 0.017028,
+        "teacher_pr_auc": 0.98703,
+        "teacher_recall_at_op": 0.489622,
+        "teacher_roc_auc": 0.964577
+      },
+      "fold_1": {
+        "lodo_test": [
+          "iot23_stratosphere"
+        ],
+        "mawi_pairing": {
+          "dataset_id": "mawi_benign",
+          "flow_overlap_train_test": 0,
+          "mawi_test_flows": 1269,
+          "mawi_train_flows": 2959,
+          "native_test_benign": 0,
+          "policy": "last 30% of flows by first_ts_us held out; first 70% in lodo_train"
+        },
+        "n_attack_test": 10425,
+        "n_benign_test": 1292,
+        "teacher_fpr_at_op": 0.036378,
+        "teacher_pr_auc": 0.999843,
+        "teacher_recall_at_op": 0.984844,
+        "teacher_roc_auc": 0.998716
+      },
+      "fold_2": {
+        "lodo_test": [
+          "kaggle_attack_scenarios"
+        ],
+        "mawi_pairing": {
+          "dataset_id": "mawi_benign",
+          "flow_overlap_train_test": 0,
+          "mawi_test_flows": 1269,
+          "mawi_train_flows": 2959,
+          "native_test_benign": 0,
+          "policy": "last 30% of flows by first_ts_us held out; first 70% in lodo_train"
+        },
+        "n_attack_test": 4999,
+        "n_benign_test": 1292,
+        "teacher_fpr_at_op": 0.030186,
+        "teacher_pr_auc": 0.970476,
+        "teacher_recall_at_op": 0.254651,
+        "teacher_roc_auc": 0.926576
+      },
+      "fold_3": {
+        "lodo_test": [
+          "kaggle_dos_pcaps"
+        ],
+        "mawi_pairing": null,
+        "n_attack_test": 3046,
+        "n_benign_test": 1066,
+        "teacher_fpr_at_op": 0.015009,
+        "teacher_pr_auc": 0.885492,
+        "teacher_recall_at_op": 0.594222,
+        "teacher_roc_auc": 0.62704
+      },
+      "fold_4": {
+        "lodo_test": [
+          "kaggle_kitsune"
+        ],
+        "mawi_pairing": {
+          "dataset_id": "mawi_benign",
+          "flow_overlap_train_test": 0,
+          "mawi_test_flows": 1269,
+          "mawi_train_flows": 2959,
+          "native_test_benign": 0,
+          "policy": "last 30% of flows by first_ts_us held out; first 70% in lodo_train"
+        },
+        "n_attack_test": 7278,
+        "n_benign_test": 1292,
+        "teacher_fpr_at_op": 0.01548,
+        "teacher_pr_auc": 0.986313,
+        "teacher_recall_at_op": 0.633553,
+        "teacher_roc_auc": 0.934504
+      },
+      "fold_5": {
+        "lodo_test": [
+          "kaggle_tii_ssrc_23"
+        ],
+        "mawi_pairing": null,
+        "n_attack_test": 6719,
+        "n_benign_test": 1922,
+        "teacher_fpr_at_op": 0.015088,
+        "teacher_pr_auc": 0.816722,
+        "teacher_recall_at_op": 0.030957,
+        "teacher_roc_auc": 0.539086
+      }
+    },
+    "macro_pr_auc_teacher": 0.940979,
+    "macro_roc_auc_teacher": 0.83175,
+    "mawi_time_disjoint_split": {
+      "dataset_id": "mawi_benign",
+      "eval_frac": 0.3,
+      "flow_overlap_train_test": 0,
+      "policy": "first 70% of flows by first_ts_us in lodo_train, last 30% held out for folds with < 200 native test benign flows",
+      "train_frac": 0.7
+    },
+    "n_folds": 6,
+    "n_folds_nonnull": 6
+  },
+  "gate5_detail": {
+    "populated_scenarios": 22,
+    "routing": {
+      "dataset_id": "og_modern_cia",
+      "heldout_eval_test_flows": 2349,
+      "policy": "shard filename role: *train_pool* -> train/cal 80/20 by flow hash; *heldout_eval* -> test (stress_holdout only)",
+      "seed_overlap_train_test": 0,
+      "split_flow_overlap": {
+        "cal__test": 0,
+        "train__cal": 0,
+        "train__test": 0
+      },
+      "train_pool_cal_flows": 672,
+      "train_pool_train_flows": 2625,
+      "unrouted_flows_sent_to_train": 0
+    },
+    "scorecard": {
+      "bulk_exfil_vs_chunked_upload": {
+        "chunked_upload_e2e_fpr": 0.0,
+        "exfil_e2e_rate": 0.0
+      },
+      "compound": {
+        "any_modern_attack_rate": 0.685962,
+        "any_modern_benign_fpr": 0.0
+      },
+      "compound_and_modern_dos": {
+        "http2_rapid_reset": 0.0,
+        "https_c2_beacon": 0.0,
+        "keepalive_mimicry": 0.0,
+        "rudy": 0.0,
+        "slowloris": 0.320513,
+        "slowread": 0.0
+      },
+      "dns_tunnel_vs_cdn": {
+        "cdn_dns_e2e_fpr": 0.0,
+        "cdn_dns_tier05_fpr": 0.131868,
+        "normal_dns_tier05_fpr": 0.0,
+        "tunnel_e2e_rate": 0.845411,
+        "tunnel_tier05_rate": 0.94686
+      },
+      "extra_regimes": {
+        "cred_stuffing_api": 0.0,
+        "http_sqli_abuse": 0.0,
+        "reverse_shell_dump": 0.0,
+        "syn_ack_udp_flood": 0.821586
+      },
+      "keepalive_survival": 1.0,
+      "populated_scenarios": 22,
+      "portscan_regimes": {
+        "fast_recall": 1.0,
+        "stealth_recall": 0.0
+      }
+    }
+  },
+  "gate6_detail": {
+    "B2": {
+      "mtd_salt_known": {
+        "det_rate_adv_at_thr": 0.799333,
+        "det_rate_clean_at_thr": 0.794,
+        "fpr_clean_at_thr": 0.011333,
+        "roc_auc_adv": 0.981344,
+        "roc_auc_clean": 0.977496,
+        "threshold_cal_1p5": -1759
+      },
+      "mtd_salt_unaware": {
+        "det_rate_adv_at_thr": 0.814,
+        "det_rate_clean_at_thr": 0.813333,
+        "fpr_clean_at_thr": 0.009333,
+        "roc_auc_adv": 0.982132,
+        "roc_auc_clean": 0.98182,
+        "threshold_cal_1p5": -1186
+      }
+    },
+    "B4": {
+      "mtd_salt_known": {
+        "det_rate_adv_at_thr": 0.801333,
+        "det_rate_clean_at_thr": 0.794,
+        "fpr_clean_at_thr": 0.011333,
+        "roc_auc_adv": 0.979257,
+        "roc_auc_clean": 0.977496,
+        "threshold_cal_1p5": -1759
+      },
+      "mtd_salt_unaware": {
+        "det_rate_adv_at_thr": 0.812667,
+        "det_rate_clean_at_thr": 0.813333,
+        "fpr_clean_at_thr": 0.009333,
+        "roc_auc_adv": 0.977987,
+        "roc_auc_clean": 0.98182,
+        "threshold_cal_1p5": -1186
+      }
+    },
+    "null_cells": 0,
+    "sample": {
+      "attack_per_family": {
+        "1": 500,
+        "2": 500,
+        "3": 500
+      },
+      "benign_source": "test",
+      "n_attack": 1500,
+      "n_benign": 1500
+    }
+  },
+  "gates_passed": 5,
+  "gates_total": 6,
+  "honesty_list": {
+    "not_done_or_blocked": [
+      "Full-corpus zero-edit run (Phase 2M-2) deliberately deferred",
+      "Gate 2 may need more Tier-0.5 capacity (8x depth-3 cap) or more real kitsune-style signal; kitsune attack flows sit ~3682 score units below the Tier-0.5 threshold"
+    ],
+    "unverified_or_mock": [
+      "Gate 2 cascade recall 0.6481-0.6492 < 0.65 target (near miss); the 2.0% point of the emitted curve reaches 0.658",
+      "Smoke corpus is a stratified 80k subsample of the real local corpus (WSL2), not the full 13.44M-flow run"
+    ],
+    "verified": [
+      "Gate 1 Tier-1: offload 0.3585, escape 0.0, clear-attack FPR 0.0 at eps 0 and 0.05 (receipt-backed)",
+      "Gate 3 TinyMLP-int8: balanced AUC 0.9207, kaggle_dos_pcaps 0.9912, float-vs-int8 |delta| 0.0125, 0 C-parity mismatches",
+      "Gate 4: 6/6 public LODO folds non-null (macro teacher ROC-AUC 0.8318)",
+      "Gate 5: og_modern_cia routed by shard filename role (0 seed overlap), 22 populated scorecard scenarios",
+      "Gate 6: 0 null EoT cells; GBDT-MTD B4 salt-unaware det 0.8127 / salt-known 0.8013 (was 0.201)",
+      "C parity 0 mismatches on 11836 real rows x 10 exported models",
+      "clang -target bpf -Wall -Wextra -Werror compile of the exported model header",
+      "ABI hash unchanged 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c"
+    ]
+  },
+  "non_regression": {
+    "abi_hash_check": "PASS (47c3eec...)",
+    "abi_py_check": "PASS (47c3eec...)",
+    "cross_layer_audit": "10/10 PASS",
+    "test_phase0_parity": "9/9 PASS (0 mismatches)",
+    "test_phase1_pipeline": "19/19 PASS",
+    "test_phase2_distill": "18/18 PASS"
+  },
+  "phase": {
+    "base_commit": "b87f697",
+    "branch": "v2-next",
+    "name": "phase2m1b-smoke-gate",
+    "status": "smoke_5_of_6_gates_pass_gate2_near_miss"
+  },
+  "smoke_gates": {
+    "gate1_tier1": {
+      "attack_escape_rate": 0.0,
+      "offload_rate": 0.3585,
+      "verdict": "PASS"
+    },
+    "gate2_cascade_recall": {
+      "f1": 0.780973,
+      "recall": 0.648146,
+      "short_flow_recall": 0.607354,
+      "target": 0.65,
+      "verdict": "FAIL"
+    },
+    "gate3_tinymlp": {
+      "balanced_auc": 0.920703,
+      "float32_vs_int8_abs_auc_delta": 0.012498,
+      "kaggle_dos_pcaps_auc": 0.991182,
+      "parity_mismatches": 0,
+      "verdict": "PASS"
+    },
+    "gate4_public_lodo": {
+      "folds_nonnull": 6,
+      "macro_roc_auc_teacher": 0.83175,
+      "target": 6,
+      "verdict": "PASS"
+    },
+    "gate5_modern_scorecard": {
+      "populated_scenarios": 22,
+      "target": 12,
+      "verdict": "PASS"
+    },
+    "gate6_eot": {
+      "mtd_b4_salt_known_det": 0.801333,
+      "mtd_b4_salt_unaware_det": 0.812667,
+      "null_cells": 0,
+      "prior_det": 0.201,
+      "verdict": "PASS"
+    }
+  },
+  "smoke_run": {
+    "cal_rows": 5263,
+    "parity_mismatches": 0,
+    "parity_models": 10,
+    "parity_rows_per_model": 11836,
+    "peak_rss_mb": 1125.4,
+    "rows": 52633,
+    "test_rows": 11836,
+    "train_rows": 35154,
+    "wall_s": 74.4
+  }
+}

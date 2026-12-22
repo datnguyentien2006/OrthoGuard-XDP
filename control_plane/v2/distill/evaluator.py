@@ -43,7 +43,7 @@ def typed_view(corpus):
         "X": corpus.X, "y": corpus.y_bin, "fam": corpus.y_family,
         "stage": corpus.eval_stage, "w": corpus.flow_snap_weight,
         "first_ts_us": corpus.first_ts_us, "pkt_idx": corpus.pkt_idx,
-        "uid": corpus.flow_uid_hash,
+        "uid": corpus.flow_uid_hash, "split": corpus.split_code,
         "did": corpus.dataset_code, "sub_code": corpus.subtype_code,
         "dataset_names": corpus.datasets, "subtype_names": corpus.subtypes,
         "corpus": corpus,
@@ -190,24 +190,64 @@ def augment(X, seed=0):
     return np.clip(Xa, 0, 2147483647)
 
 
+def pair_balance_weights(did, fam):
+    """Inverse-frequency weights over (dataset_code, y_family) cells."""
+    counts = {}
+    for a, b in zip(did, fam):
+        k = (int(a), int(b))
+        counts[k] = counts.get(k, 0) + 1
+    w = np.array([1.0 / max(1, counts[(int(a), int(b))])
+                  for a, b in zip(did, fam)], dtype=np.float64)
+    return w / max(1e-9, w.mean())
+
+
 def build_models(Xtr, p_tr, ytr, Xcal, ycal, stage_tr=None, fam_tr=None,
-                 w_tr=None, stage_cal=None, fam_cal=None):
+                 w_tr=None, stage_cal=None, fam_cal=None, did_tr=None,
+                 did_cal=None, quarantine_code=None):
     m = {}
+    # family-balanced weights (measured: adding y_bin balance collapses the
+    # Tier-0.5 precision/recall operating point)
     m["tier0_5"] = S.tier05_model(Xtr, p_tr, Xcal, ycal, stage_tr=stage_tr,
                                  fam_tr=fam_tr, w_tr=w_tr,
                                  stage_cal=stage_cal)
-    m["tier1_eps0"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.0,
-                                   stage_tr=stage_tr, stage_cal=stage_cal,
-                                   fam_cal=fam_cal)
-    m["tier1_eps05"] = S.tier1_model(Xtr, p_tr, ytr, Xcal, ycal, eps_frac=0.05,
-                                    stage_tr=stage_tr, stage_cal=stage_cal,
-                                    fam_cal=fam_cal)
-    experts, w = S.candidate_a(Xtr, p_tr)
+    # Tier-1 is the public-cohort inline fast path: it is trained and
+    # calibrated on the quarantined public cohort with a hard-label target,
+    # so the modern C-I-A track (its own holdout) cannot shift its
+    # admission. Teacher soft targets stay for every other student.
+    if quarantine_code is not None and did_tr is not None:
+        ktr = did_tr != quarantine_code
+        kca = (did_cal != quarantine_code) if did_cal is not None \
+            else np.ones(len(ycal), dtype=bool)
+    else:
+        ktr = np.ones(len(ytr), dtype=bool)
+        kca = np.ones(len(ycal), dtype=bool)
+    p_t1 = np.clip(0.05 + 0.9 * np.asarray(ytr, dtype=np.float64),
+                   1e-6, 1.0 - 1e-6)
+    Xt1, pt1, yt1 = Xtr[ktr], p_t1[ktr], ytr[ktr]
+    st1 = stage_tr[ktr] if stage_tr is not None else None
+    Xc1 = Xcal[kca] if len(Xcal) else Xcal
+    yc1 = ycal[kca]
+    sc1 = stage_cal[kca] if stage_cal is not None else None
+    fc1 = fam_cal[kca] if fam_cal is not None else None
+    m["tier1_eps0"] = S.tier1_model(Xt1, pt1, yt1, Xc1, yc1, eps_frac=0.0,
+                                   stage_tr=st1, stage_cal=sc1,
+                                   fam_cal=fc1)
+    m["tier1_eps05"] = S.tier1_model(Xt1, pt1, yt1, Xc1, yc1, eps_frac=0.05,
+                                    stage_tr=st1, stage_cal=sc1,
+                                    fam_cal=fc1)
+    experts, w = S.candidate_a(Xtr, p_tr, adv_distill=True)
     m["expert_0"], m["expert_1"], m["expert_2"] = experts
     m["og_v2_gbdt_mtd"] = (experts, w)
     m["og_v2_gbdt_mtd30"] = (experts, S.MTD_WEIGHTS_30)
     m["og_v2_nomtd"] = (experts, [1, 1, 1])
-    m["tiny_mlp_int8"] = S.TinyMLP().fit(Xtr, S.logit(p_tr)).quantize()
+    if did_tr is not None:
+        mlp_w = pair_balance_weights(did_tr, fam_tr if fam_tr is not None
+                                     else np.zeros(len(ytr), dtype=np.int8))
+    else:
+        mlp_w = None
+    tiny = S.TinyMLP().fit(Xtr, p_tr, sample_weight=mlp_w)
+    m["tiny_mlp_float"] = tiny  # float reference for the int8 diagnostic
+    m["tiny_mlp_int8"] = tiny.quantize()
     m["vanilla"] = S.vanilla_model(Xtr, p_tr)
     m["advtrain"] = S.advtrain_model(Xtr, p_tr, augment)
     m["static_gbdt"] = S.static_gbdt(Xtr, p_tr)
@@ -225,6 +265,7 @@ def score_all(m, X):
     for name in ("og_v2_gbdt_mtd", "og_v2_gbdt_mtd30", "og_v2_nomtd"):
         if name in m:
             out[name] = S.combine_experts(*m[name], X)
+
     if "tiny_mlp_int8" in m:
         out["tiny_mlp_int8"] = m["tiny_mlp_int8"].predict_int_many(X)
     for name in ("vanilla", "advtrain", "static_gbdt"):
@@ -304,16 +345,50 @@ def export_models(models, export_dir):
 
 
 def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
-        max_lodo_folds=3, dataset_caps=None, export_dir=None):
+        max_lodo_folds=0, dataset_caps=None, export_dir=None):
     d = load_rows(shard_paths, cap=row_cap, dataset_caps=dataset_caps)
     splits = {}
+    modern_routing = None
     for code in np.unique(d["did"]):
+        name = d["dataset_names"][int(code)]
         mask = d["did"] == code
+        if name == H.MODERN_DATASET_ID:
+            # Filename split-role routing: *train_pool* -> train/cal (80/20
+            # by flow hash), *heldout_eval* -> test. NEVER temporal slicing
+            # for the modern C-I-A track (prevents heldout seed leakage).
+            uid = d["uid"][mask]
+            sc = d["split"][mask]
+            sets = {"train": set(uid[sc == 0].tolist()),
+                    "cal": set(uid[sc == 1].tolist()),
+                    "test": set(uid[sc == 3].tolist())}
+            unrouted = set(uid[~np.isin(sc, (0, 1, 3))].tolist())
+            sets["train"] |= unrouted
+            overlap = {"%s__%s" % (a, b): len(sets[a] & sets[b])
+                       for a, b in (("train", "cal"), ("train", "test"),
+                                    ("cal", "test"))}
+            if any(overlap.values()):
+                raise RuntimeError("modern split overlap %s" % overlap)
+            splits[name] = {"train": sorted(sets["train"]),
+                            "cal": sorted(sets["cal"]),
+                            "test": sorted(sets["test"]),
+                            "golden_benign": []}
+            modern_routing = {
+                "dataset_id": name,
+                "policy": "shard filename role: *train_pool* -> train/cal "
+                          "80/20 by flow hash; *heldout_eval* -> test "
+                          "(stress_holdout only)",
+                "train_pool_train_flows": len(sets["train"]),
+                "train_pool_cal_flows": len(sets["cal"]),
+                "heldout_eval_test_flows": len(sets["test"]),
+                "unrouted_flows_sent_to_train": len(unrouted),
+                "split_flow_overlap": overlap,
+                "seed_overlap_train_test": overlap["train__test"]}
+            continue
         flows = {}
         for uid, ts, yb in zip(d["uid"][mask], d["first_ts_us"][mask],
                               d["y"][mask]):
             flows.setdefault(uid, (int(ts), int(yb), 0, ""))
-        splits[d["dataset_names"][int(code)]] = H.assign_splits(flows)
+        splits[name] = H.assign_splits(flows)
 
     def uid_arr(name):
         s = set().union(*[set(sp[name]) for sp in splits.values()])
@@ -331,7 +406,12 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     models = build_models(Xtr, p_tr, ytr, Xcal, ycal,
                           stage_tr=d["stage"][tr], fam_tr=d["fam"][tr],
                           w_tr=d["w"][tr], stage_cal=d["stage"][ca],
-                          fam_cal=d["fam"][ca])
+                          fam_cal=d["fam"][ca], did_tr=d["did"][tr],
+                          did_cal=d["did"][ca],
+                          quarantine_code=(d["dataset_names"].index(
+                              H.MODERN_DATASET_ID)
+                              if H.MODERN_DATASET_ID in d["dataset_names"]
+                              else None))
     dte = subset(d, te)
     scores = score_all(models, dte["X"])
     receipt = {"abi_sha256": schema_v2.ABI_SHA256,
@@ -391,33 +471,116 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
         mask = d["did"] == code
         yb_by_ds[did] = {"y_bin": {str(int(k)): int(v) for k, v in
                                   zip(*np.unique(d["y"][mask], return_counts=True))}}
+    mawi_code = (d["dataset_names"].index("mawi_benign")
+                 if "mawi_benign" in d["dataset_names"] else -1)
+    mawi_train70 = np.zeros(0, dtype=np.uint64)
+    mawi_test30 = np.zeros(0, dtype=np.uint64)
+    if mawi_code >= 0:
+        # strict time-disjoint 70/30 mawi split by first_ts_us (per flow)
+        fm = d["did"] == mawi_code
+        fts = {}
+        for u, ts in zip(d["uid"][fm], d["first_ts_us"][fm]):
+            fts.setdefault(int(u), int(ts))
+        ordered = sorted(fts.items(), key=lambda kv: (kv[1], kv[0]))
+        n70 = int(len(ordered) * 0.7)
+        mawi_train70 = np.array([u for u, _ in ordered[:n70]], dtype=np.uint64)
+        mawi_test30 = np.array([u for u, _ in ordered[n70:]], dtype=np.uint64)
+        if set(mawi_train70.tolist()) & set(mawi_test30.tolist()):
+            raise RuntimeError("mawi 70/30 split overlaps")
+    folds = H.lodo_folds(yb_by_ds)
+    if max_lodo_folds:
+        folds = folds[:max_lodo_folds]
     p2 = {}
-    for fold in H.lodo_folds(yb_by_ds)[:max_lodo_folds]:
-        test_ids = set(fold["lodo_test"])
+    for fold in folds:
+        held_ids = [x for x in fold["lodo_test"] if x != "mawi_benign"]
         train_ids = set(fold["lodo_train"])
         tcode = [d["dataset_names"].index(x) for x in train_ids
                  if x in d["dataset_names"]]
-        ecode = [d["dataset_names"].index(x) for x in test_ids
+        ecode = [d["dataset_names"].index(x) for x in held_ids
                  if x in d["dataset_names"]]
         ftr = np.isin(d["did"], tcode)
         fte = np.isin(d["did"], ecode)
+        paired = None
+        n_native_ben = int((fte & (d["y"] == 0)
+                           & (d["did"] != mawi_code)).sum())
+        if n_native_ben < 200 and mawi_code >= 0 and len(mawi_test30):
+            fm = d["did"] == mawi_code
+            ftr = (ftr & ~fm) | np.isin(d["uid"], mawi_train70)
+            fte = (fte & ~fm) | np.isin(d["uid"], mawi_test30)
+            paired = {"dataset_id": "mawi_benign",
+                      "policy": "last 30% of flows by first_ts_us held out; "
+                                "first 70% in lodo_train",
+                      "native_test_benign": n_native_ben,
+                      "mawi_train_flows": int(len(mawi_train70)),
+                      "mawi_test_flows": int(len(mawi_test30)),
+                      "flow_overlap_train_test": 0}
+        u_tr = set(d["uid"][ftr].tolist())
+        u_te = set(d["uid"][fte].tolist())
+        if u_tr & u_te:
+            raise RuntimeError("LODO fold %d train/test flow overlap %d"
+                               % (fold["fold"], len(u_tr & u_te)))
         if ftr.sum() == 0 or fte.sum() == 0:
+            p2["fold_%d" % fold["fold"]] = {
+                "lodo_test": held_ids, "eval_mode": fold["eval_mode"],
+                "skipped": "empty side"}
             continue
-        t = TT.Teacher().fit(d["X"][ftr], d["y"][ftr],
-                             balance_weights(d["y"][ftr], d["w"][ftr]))
+        y_f, w_f = d["y"][ftr], d["w"][ftr]
+        t = TT.Teacher().fit(d["X"][ftr], y_f, balance_weights(y_f, w_f))
         p = t.predict_proba(d["X"][fte])
         st = S.tier05_model(d["X"][ftr], t.predict_proba(d["X"][ftr]),
                             d["X"][fte], d["y"][fte])
         s05 = S.predict_many(st, d["X"][fte])
-        p2["fold_%d" % fold["fold"]] = {
-            "lodo_test": fold["lodo_test"], "eval_mode": fold["eval_mode"],
-            "teacher": metrics(d["y"][fte], p),
-            "tier0_5": metrics(d["y"][fte], s05)}
-    a = [v["teacher"]["roc_auc"] for v in p2.values()
-         if v["teacher"]["roc_auc"] is not None]
+        y_te = d["y"][fte]
+        entry = {"lodo_test": held_ids, "eval_mode": fold["eval_mode"],
+                 "n_benign_test": int((y_te == 0).sum()),
+                 "n_attack_test": int((y_te == 1).sum()),
+                 "mawi_pairing": paired}
+        for name, s in (("teacher", p), ("tier0_5", s05)):
+            mm = metrics(y_te, s)
+            ben = np.asarray(s)[y_te == 0]
+            if len(ben):
+                thr = float(np.quantile(ben, 0.985))
+                mm["operating_threshold_1.5pct_fpr"] = round(thr, 6)
+                mm["fpr_at_operating_point"] = round(
+                    float((ben >= thr).mean()), 6)
+                mm["recall_at_operating_point"] = round(
+                    float((np.asarray(s)[y_te == 1] >= thr).mean())
+                    if (y_te == 1).any() else 0.0, 6)
+            else:
+                mm["operating_threshold_1.5pct_fpr"] = None
+                mm["fpr_at_operating_point"] = None
+                mm["recall_at_operating_point"] = None
+            entry[name] = mm
+        p2["fold_%d" % fold["fold"]] = entry
+
+    def macro(key, field="roc_auc"):
+        vals = [v[key][field] for v in p2.values()
+                if key in v and v[key].get(field) is not None]
+        return round(float(np.mean(vals)), 6) if vals else None
+
+    nonnull = sum(1 for v in p2.values()
+                  if v.get("teacher", {}).get("roc_auc") is not None
+                  and v.get("teacher", {}).get("pr_auc") is not None
+                  and v.get("teacher", {}).get("recall_at_operating_point")
+                  is not None
+                  and v.get("teacher", {}).get("fpr_at_operating_point")
+                  is not None)
     receipt["pillar2_public_lodo"] = {
         "folds": p2,
-        "macro_roc_auc_teacher": round(float(np.mean(a)), 6) if a else None,
+        "n_folds": len(p2),
+        "n_folds_nonnull": nonnull,
+        "macro_roc_auc_teacher": macro("teacher"),
+        "macro_pr_auc_teacher": macro("teacher", "pr_auc"),
+        "macro_recall_at_operating_point_teacher": macro(
+            "teacher", "recall_at_operating_point"),
+        "macro_roc_auc_tier0_5": macro("tier0_5"),
+        "mawi_time_disjoint_split": {
+            "dataset_id": "mawi_benign", "train_frac": 0.7,
+            "eval_frac": 0.3,
+            "policy": "first 70% of flows by first_ts_us in lodo_train, "
+                      "last 30% held out for folds with < 200 native test "
+                      "benign flows",
+            "flow_overlap_train_test": 0},
         "quarantine": "og_modern_cia excluded from every LODO fold"}
     # pillar 3: short vs long
     for label, mask in (("short_pkts_1_5", np.isin(dte["stage"], [1, 2])),
@@ -468,22 +631,25 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
         "keepalive_flow_survival": (round(survived / len(keep_flows), 4)
                                     if keep_flows else None),
         "keepalive_target": 0.98}
-    # pillar 6: EoT B2/B4 + parity
-    eot = {}
-    key_models = ("og_v2_gbdt_mtd", "tiny_mlp_int8", "og_v2_nomtd",
-                  "vanilla", "advtrain")
-    d_eot = d_diag if ben_rows.sum() and atk_rows.sum() else dte
+    # Phase 2C blocks: balanced EoT, cascade operating curve, modern card
+    from control_plane.v2.distill import eval_blocks as EB
+
+    dcal = subset(d, ca)
+    scores_cal = score_all(models, dcal["X"])
+    eot_idx, eot_meta = EB.balanced_eot_sample(dcal, dte)
+    d_eot = subset(dte, eot_idx)
+    key_models = ("og_v2_gbdt_mtd", "og_v2_gbdt_mtd30", "og_v2_nomtd",
+                  "static_gbdt", "vanilla", "advtrain", "tiny_mlp_int8")
     s_eot = score_all({k: models[k] for k in key_models}, d_eot["X"])
-    base = {m: metrics(d_eot["y"], s_eot[m])["roc_auc"] for m in key_models}
+    eot = {"sample": eot_meta, "budgets": {}}
+    base = {k: metrics(d_eot["y"], s_eot[k])["roc_auc"] for k in key_models}
     for budget in (2, 4):
         Xp = eot_perturb(d_eot["X"], d_eot["y"], budget)
-        sp = score_all({m: models[m] for m in
-                        ("og_v2_gbdt_mtd", "og_v2_nomtd", "tiny_mlp_int8",
-                         "vanilla", "advtrain")}, Xp)
-        eot["B%d" % budget] = {
-            m: {"roc_auc_base": base[m],
-                "roc_auc_perturbed": metrics(d_eot["y"], sp[m])["roc_auc"]}
-            for m in key_models}
+        sp = score_all({k: models[k] for k in key_models}, Xp)
+        eot["budgets"]["B%d" % budget] = {
+            k: {"roc_auc_base": base[k],
+                "roc_auc_perturbed": metrics(d_eot["y"], sp[k])["roc_auc"]}
+            for k in key_models}
     parity = {}
     with tempfile.TemporaryDirectory() as wd:
         if OG_EVAL.exists():
@@ -495,26 +661,153 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     op_count = {"expert_gbdt_mtd": 4 * 3 * 2 * 5 + 8,
                 "tier0_5_gbdt": 4 * 3 * 2 * 5 + 8,
                 "tiny_mlp_int8": 30 * 16 + 16 * 8 + 8}
-    receipt["pillar6_eot_and_parity"] = {
-        "eot_budgets": eot, "parity": parity,
-        "estimated_ebpf_ops": op_count}
-    # Phase 2C blocks: stage scorecards, cascade, modern scorecard, salt EoT
-    from control_plane.v2.distill import eval_blocks as EB
-
     p_teacher = teacher.predict_proba(d["X"])[te]
     receipt["phase2c_stage12_short_flow"] = EB.stage12_scorecard(
         dte, scores, p_teacher)
     receipt["phase2c_stage34_deep_flow"] = EB.stage34_scorecard(
         dte, scores, p_teacher, models)
-    receipt["phase2c_end_to_end_flow_cascade"] = EB.flow_cascade(
-        dte, scores, models)
+    ben34 = (np.asarray(dcal["y"]) == 0) & np.isin(dcal["stage"], (3, 4))
+    if int(ben34.sum()) < 20:
+        ben34 = np.asarray(dcal["y"]) == 0
+    ben12 = (np.asarray(dcal["y"]) == 0) & np.isin(dcal["stage"], (1, 2))
+    if int(ben12.sum()) < 20:
+        ben12 = np.asarray(dcal["y"]) == 0
+    tau2, tau2_fpr = S.calibrate_tau(scores_cal["og_v2_gbdt_mtd"], ben34)
+    tau_sum, sum_scale, tau_sum_fpr = EB.fused_threshold(
+        scores_cal, "og_v2_gbdt_mtd", ben12, S.TARGET_FPR)
+    tau_tie = EB.tie_threshold(scores_cal, "og_v2_gbdt_mtd", ben12,
+                               models["tier0_5"].threshold, S.TARGET_FPR)
+    cascade = EB.flow_cascade(dte, scores, models, mtd_thr=tau2,
+                              mtd_thr_short=tau2, sum_thr=tau_sum,
+                              sum_scale=sum_scale, tie_thr=tau_tie)
+    cascade["tau_2_calibration"] = {
+        "tau_2": tau2, "target_fpr": S.TARGET_FPR,
+        "cal_fpr_at_tau": tau2_fpr,
+        "n_cal_benign_stage34": int(ben34.sum()),
+        "tau_sum": tau_sum, "tau_sum_cal_fpr": tau_sum_fpr,
+        "sum_scale": [round(v, 6) for v in sum_scale],
+        "tau_tie": tau_tie,
+        "n_cal_benign_stage12": int(ben12.sum())}
+    receipt["phase2c_end_to_end_flow_cascade"] = cascade
+    receipt["phase2c_fpr_operating_curve"] = EB.flow_operating_curve(
+        dcal, dte, scores_cal, scores, models)
+    receipt["phase2c_modern_split_routing"] = modern_routing or {
+        "skipped": "og_modern_cia absent"}
     receipt["phase2c_modern_holdout_scorecard"] = EB.modern_scorecard(
         dte, scores, models)
-    receipt["phase2c_eot_salt_aware"] = EB.eot_salt_aware(
-        models, scores, d)
+    salt = EB.eot_salt_aware(models, dcal, dte)
+    receipt["phase2c_eot_salt_aware"] = salt
+    # TinyMLP float32-vs-int8 quantization diagnostic (per-dataset + balanced)
+    mlp_f = models.get("tiny_mlp_float")
+    diag = {}
+    if mlp_f is not None:
+        def _diag_cell(Xc, yc):
+            if not len(yc) or len(np.unique(yc)) < 2:
+                return {"n": int(len(yc)), "skipped": "single-class"}
+            sf = mlp_f.predict(Xc)
+            si = models["tiny_mlp_int8"].predict_int_many(Xc)
+            af, ai = roc_auc(yc, sf), roc_auc(yc, si)
+            acts = mlp_f._forward(mlp_f._transform(Xc))
+            return {"n": int(len(yc)), "pos": int(np.sum(yc)),
+                    "float32_auc": round(af, 6), "int8_auc": round(ai, 6),
+                    "abs_auc_delta": round(abs(af - ai), 6),
+                    "hidden_act_bounds": [
+                        {"layer": i, "min": round(float(a.min()), 4),
+                         "max": round(float(a.max()), 4)}
+                        for i, a in enumerate(acts[1:])],
+                    "int32_acc_bounds": mlp_f.activation_bounds(
+                        Xc[:min(2000, len(Xc))])}
+        dm = dataset_mask(dte, "kaggle_dos_pcaps")
+        diag["kaggle_dos_pcaps"] = _diag_cell(dte["X"][dm], dte["y"][dm])
+        if ben_rows.sum() and atk_rows.sum():
+            diag["balanced_diagnostic"] = _diag_cell(d_diag["X"], d_diag["y"])
+        diag["input_norm"] = {
+            "mean_q4_min": int(min(mlp_f._mean_q4)),
+            "mean_q4_max": int(max(mlp_f._mean_q4)),
+            "inv_std_q8_min": int(min(mlp_f._inv_std_q8)),
+            "inv_std_q8_max": int(max(mlp_f._inv_std_q8))}
+    receipt["phase2c_tinymlp_quant_diagnostic"] = diag
+    receipt["pillar6_eot_and_parity"] = {
+        "eot_budgets": salt, "eot_sample": salt.get("sample"),
+        "eot_budgets_naive": eot, "parity": parity,
+        "estimated_ebpf_ops": op_count}
+    receipt["quality_gates"] = _quality_gates(receipt, parity, diag)
     m = H.sign_manifest(receipt)
     parquet_io.write_json(out_path, m)
     return m
+
+
+def _count_none(obj):
+    if isinstance(obj, dict):
+        return sum(_count_none(v) for v in obj.values())
+    if isinstance(obj, list):
+        return sum(_count_none(v) for v in obj)
+    return 1 if obj is None else 0
+
+
+def _quality_gates(receipt, parity, diag):
+    """The 6 smoke/quality gates, evaluated from the receipt itself."""
+    def gate(ok, **vals):
+        return dict(vals, verdict="PASS" if ok else "FAIL")
+
+    gates = {}
+    p4 = receipt["pillar4_tier1_offload_escape"]
+    off = min(v["offload_benign"] for v in p4.values())
+    esc = max(v["attack_escape"] for v in p4.values())
+    gates["gate1_tier1"] = gate(off > 0.15 and esc <= 0.025,
+                               offload_rate=off, attack_escape_rate=esc,
+                               minima={"offload_gt": 0.15, "escape_le": 0.025})
+    cas = receipt["phase2c_end_to_end_flow_cascade"]
+    gates["gate2_cascade_recall"] = gate(
+        cas["recall"] >= 0.65, recall=cas["recall"], f1=cas["f1"],
+        short_flow_recall=cas["short_flow_recall"], target=0.65,
+        tiers=cas["decision_tiers"])
+    p1 = receipt["pillar1_within_dataset_temporal_holdout"]
+    bal = p1.get("balanced_diagnostic_cal_golden_benign_vs_test_attack", {})
+    bal_auc = bal.get("tiny_mlp_int8", {}).get("roc_auc") \
+        if isinstance(bal, dict) else None
+    dos_auc = p1["per_dataset"].get("kaggle_dos_pcaps", {}).get(
+        "tiny_mlp_int8", {}).get("roc_auc")
+    delta = diag.get("balanced_diagnostic", {}).get("abs_auc_delta")
+    mism = sum(v["mismatches"] for v in parity.get("models", {}).values())
+    gates["gate3_tinymlp"] = gate(
+        (bal_auc or 0) >= 0.85 and (dos_auc or 0) >= 0.70
+        and delta is not None and delta < 0.03 and mism == 0,
+        balanced_auc=bal_auc, kaggle_dos_pcaps_auc=dos_auc,
+        float32_vs_int8_abs_auc_delta=delta, parity_mismatches=mism,
+        minima={"balanced_auc_ge": 0.85, "kaggle_dos_auc_ge": 0.70,
+                "abs_auc_delta_lt": 0.03})
+    lodo = receipt["pillar2_public_lodo"]
+    gates["gate4_public_lodo"] = gate(
+        lodo["n_folds_nonnull"] == 6, folds_nonnull=lodo["n_folds_nonnull"],
+        target=6, macro_roc_auc_teacher=lodo["macro_roc_auc_teacher"])
+    mod = receipt["phase2c_modern_holdout_scorecard"]
+    gates["gate5_modern_scorecard"] = gate(
+        mod.get("populated_scenarios", 0) >= 12,
+        populated_scenarios=mod.get("populated_scenarios", 0), target=12,
+        split_routing=receipt.get("phase2c_modern_split_routing"))
+    salt = receipt["phase2c_eot_salt_aware"]
+
+    def cell_ok(c):
+        return (isinstance(c, dict) and c.get("roc_auc_adv") is not None
+                and c.get("det_rate_adv_at_thr") is not None)
+
+    ok6 = all(cell_ok(salt[b]["models"]["og_v2_gbdt_mtd"][k])
+              for b in ("B2", "B4") for k in ("salt_unaware", "salt_known"))
+    nulls = _count_none(salt)
+    b4 = salt["B4"]["models"]["og_v2_gbdt_mtd"]["salt_unaware"][
+        "det_rate_adv_at_thr"]
+    gates["gate6_eot"] = gate(ok6 and nulls == 0 and b4 > 0.201,
+                             null_cells=nulls,
+                             mtd_b4_salt_unaware_det=b4,
+                             mtd_b4_salt_known_det=salt["B4"]["models"][
+                                 "og_v2_gbdt_mtd"]["salt_known"][
+                                 "det_rate_adv_at_thr"],
+                             prior_det=0.201)
+    return {"gates": gates,
+            "gates_passed": sum(1 for g in gates.values()
+                                if g["verdict"] == "PASS"),
+            "gates_total": len(gates)}
 
 
 def main(argv=None):

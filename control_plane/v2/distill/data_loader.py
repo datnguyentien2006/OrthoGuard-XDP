@@ -21,10 +21,15 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from control_plane.v2 import schema_v2  # noqa: E402
+from control_plane.v2.dataset_hygiene import MODERN_DATASET_ID  # noqa: E402
 
 FEATS = schema_v2.FEATURE_COLUMNS
 BATCH = 250000
 MIN_STRATUM_KEEP = 1000
+# split_code conventions: -1 = temporal assign_splits (public datasets),
+# 0/1/3 = train/cal/test routed by modern shard filename role.
+SPLIT_UNROUTED = -1
+SPLIT_TRAIN, SPLIT_CAL, SPLIT_TEST = 0, 1, 3
 
 
 def _uid_hash(s, cache):
@@ -152,8 +157,14 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
     meta = {c: [] for c in ("y_bin", "y_family", "eval_stage",
                            "is_short_flow", "dataset_code", "subtype_code",
                            "flow_snap_weight", "flow_uid_hash", "first_ts_us",
-                           "pkt_idx")}
+                           "pkt_idx", "split_code")}
     for p in paths:
+        fname = Path(p).name
+        modern_role = None
+        if MODERN_DATASET_ID in fname:
+            modern_role = (SPLIT_TEST if "heldout_eval" in fname
+                           else ("train_pool" if "train_pool" in fname
+                                 else None))
         for b in _shard_batches(p, cols):
             d = b.to_pydict()
             keep_idx = []
@@ -180,7 +191,7 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
                 meta[c].append(np.asarray(d[c], dtype=np.int8)[keep_idx])
             meta["flow_snap_weight"].append(
                 np.asarray(d["flow_snap_weight"], dtype=np.float32)[keep_idx])
-            hashes, dcode, scode = [], [], []
+            hashes, dcode, scode, splcode = [], [], [], []
             for i in keep_idx:
                 did = d["dataset_id"][i]
                 if did not in ds_id:
@@ -190,12 +201,21 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
                 if sub not in sub_id:
                     sub_id[sub] = len(subtypes)
                     subtypes.append(sub)
-                hashes.append(_uid_hash(d["flow_uid"][i], uid_cache))
+                h = _uid_hash(d["flow_uid"][i], uid_cache)
+                hashes.append(h)
                 dcode.append(ds_id[did])
                 scode.append(sub_id[sub])
+                if did == MODERN_DATASET_ID and modern_role is not None:
+                    if modern_role == SPLIT_TEST:
+                        splcode.append(SPLIT_TEST)
+                    else:  # train_pool: 80/20 train/cal by flow hash
+                        splcode.append(SPLIT_TRAIN if int(h) % 5 else SPLIT_CAL)
+                else:
+                    splcode.append(SPLIT_UNROUTED)
             meta["flow_uid_hash"].append(np.asarray(hashes, dtype=np.uint64))
             meta["dataset_code"].append(np.asarray(dcode, dtype=np.int16))
             meta["subtype_code"].append(np.asarray(scode, dtype=np.int16))
+            meta["split_code"].append(np.asarray(splcode, dtype=np.int8))
             meta["first_ts_us"].append(
                 np.asarray(d["first_ts_us"], dtype=np.int64)[keep_idx])
             meta["pkt_idx"].append(
@@ -209,7 +229,7 @@ def load_shards(paths, max_rows=None, abi_expected=schema_v2.ABI_SHA256,
     corpus = TypedCorpus(
         X, cat["y_bin"], cat["y_family"], cat["eval_stage"],
         cat["is_short_flow"],
-        np.zeros(len(cat["y_bin"]), dtype=np.int8),
+        np.concatenate(meta["split_code"]) if meta["split_code"] else np.zeros(0, np.int8),
         np.concatenate(meta["dataset_code"]) if meta["dataset_code"] else np.zeros(0, np.int16),
         np.concatenate(meta["subtype_code"]) if meta["subtype_code"] else np.zeros(0, np.int16),
         np.concatenate(meta["flow_snap_weight"]) if meta["flow_snap_weight"] else np.zeros(0, np.float32),
