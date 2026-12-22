@@ -1,0 +1,39 @@
+OrthoGuard-XDP v2 - Phase 2M-2 independent C-parity gate
+
+environment: WSL2 Ubuntu-24.04, gcc 13.x (og_eval_v2 rebuilt from source:
+  gcc -O3 -std=c11 -Wall -Wextra -Werror -I../../common og_eval_v2.c -o og_eval_v2
+  rc=0)
+
+inputs:
+  control_plane/v2/models/*.bin   (10 exported real-trained integer models)
+  parity_rows.csv                 (20,000 real test-split rows, written by the run)
+
+method:
+  For every exported model: run tools/og_eval_v2/og_eval_v2 <model.bin> on the
+  CSV (C) and independently re-read the flat OGM2 layout in Python
+  (common/og_model_v2_abi.h) and evaluate the same rows. Compare scores.
+
+python3 parity_replay_bin.py control_plane/v2/models parity_rows.csv
+
+output:
+  parity_csv=parity_rows.csv rows=20000 models=10
+  advtrain           rows=20000 mismatches=0
+  expert_0           rows=20000 mismatches=0
+  expert_1           rows=20000 mismatches=0
+  expert_2           rows=20000 mismatches=0
+  static_gbdt        rows=20000 mismatches=0
+  tier0_5            rows=20000 mismatches=0
+  tier1_eps0         rows=20000 mismatches=0
+  tier1_eps05        rows=20000 mismatches=0
+  tiny_mlp_int8      rows=20000 mismatches=0
+  vanilla            rows=20000 mismatches=0
+  TOTAL comparisons=200000 mismatches=0
+  C_PARITY: PASS
+
+also in-run (docs/receipts/v2/v2-phase2-distillation-eval.json,
+pillar6_eot_and_parity.parity): 10 models x 20000 rows, 0 mismatches after
+hardening parity_check to fail on a C row-count mismatch (the previous
+og_eval_v2 binary in the tree was stale and silently exited on the MLP file;
+rebuilt from source it emits all rows).
+
+verdict: PASS - 0 / 200,000 mismatches, rc=0

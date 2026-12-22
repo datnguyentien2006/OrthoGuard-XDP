@@ -1,0 +1,42 @@
+OrthoGuard-XDP v2 - Phase 2M-2 full local distillation run (854k-class)
+
+command:
+  timeout 1800s python3 scripts/v2_run_phase2_local.py \
+      --shards-dir datasets/v2_shards/ingest_v3 \
+      --out-dir <persistent temp>/og_v2_phase2_final
+
+environment:
+  WSL2 Ubuntu-24.04 on Windows (not bare metal)
+  python 3.12.3, numpy 2.5.5, scikit-learn 1.10.0, pyarrow 26.0.1,
+  lightgbm 4.7.0, xgboost unavailable (teacher = lightgbm + sklearn histgb)
+  single process, no GPU
+
+console output:
+  shards=180 caps={'iot23_stratosphere': 600000, 'kaggle_dns_tunneling': 150000,
+  'kaggle_dos_pcaps': 500000, 'kaggle_kitsune': 500000,
+  'kaggle_tii_ssrc_23': 500000, 'kaggle_attack_scenarios': 500000} rss_mb=123.3
+  teacher: _fit_xgb unavailable (No module named 'xgboost') [x7 folds]
+  DONE wall_s=566.3 rows=1021190 rss_mb=1541.9 parity_mismatches=0
+  parity_rows=20000 models=10
+  RUN_RC=0
+
+result: rc=0
+loaded rows: 1,021,190 snapshots
+  train 706,659 / cal 102,310 / test 205,608
+wall time: 566.3 s
+peak RSS: 1,541.9 MB = 1.51 GB (8 GB WSL2 budget, safe)
+in-run C parity: 10 exported models x 20,000 rows = 0 mismatches
+
+quality gates (from the run receipt):
+  gate1_tier1 PASS (offload 0.2479, escape 0.0)
+  gate2_cascade_recall PASS (recall 0.686626)
+  gate3_tinymlp PASS (balanced AUC 0.940956, DoS AUC 0.882322, delta 0.001518)
+  gate4_public_lodo PASS (6/6 folds non-null, macro teacher AUC 0.821125)
+  gate5_modern_scorecard PASS (22 populated scenarios)
+  gate6_eot PASS (0 null cells, MTD B4 salt-unaware 0.887333 / known 0.886667)
+  => 6/6
+
+notes:
+  - /tmp is not persistent across WSL invocations in this setup, so the run
+    directory lives under the persistent Windows temp mount and is cleaned
+    up after the compact artifacts are materialized.

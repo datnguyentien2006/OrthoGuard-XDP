@@ -274,8 +274,13 @@ def score_all(m, X):
     return out
 
 
-def parity_check(m, d, n, workdir):
-    """Python integer score vs og_eval_v2 C score for every binary model."""
+def parity_check(m, d, n, workdir, csv_keep=None):
+    """Python integer score vs og_eval_v2 C score for every binary model.
+
+    A C evaluator that exits non-zero or emits fewer rows than requested is
+    a hard failure - never a vacuous 0-mismatch PASS from zipping two lists
+    of different lengths.
+    """
     binaries = {"tier0_5": m["tier0_5"], "tier1_eps0": m["tier1_eps0"],
                 "tier1_eps05": m["tier1_eps05"],
                 "expert_0": m["expert_0"], "expert_1": m["expert_1"],
@@ -285,19 +290,22 @@ def parity_check(m, d, n, workdir):
                 "static_gbdt": m["static_gbdt"]}
     csv = Path(workdir) / "parity.csv"
     write_eval_csv(csv, d, n)
+    if csv_keep:
+        Path(csv_keep).write_bytes(csv.read_bytes())
     out = {}
     for name, model in binaries.items():
         bp = Path(workdir) / ("%s.bin" % name)
         E.write_bin(bp, model)
-        res = subprocess.run([str(OG_EVAL), str(bp)], stdin=open(csv, "rb"),
-                             capture_output=True, text=True, timeout=120)
+        with open(csv, "rb") as fh:
+            res = subprocess.run([str(OG_EVAL), str(bp)], stdin=fh,
+                                 capture_output=True, text=True, timeout=120)
         c_scores = [int(ln.split(",")[2]) for ln in res.stdout.splitlines()]
-        py_scores = []
-        for i in range(n):
-            if name == "tiny_mlp_int8":
-                py_scores.append(int(model.predict_int(d["X"][i])))
-            else:
-                py_scores.append(int(model.predict_int(d["X"][i])))
+        py_scores = [int(model.predict_int(d["X"][i])) for i in range(n)]
+        if res.returncode != 0 or len(c_scores) != n:
+            raise RuntimeError(
+                "og_eval_v2 failed for %s: rc=%d c_rows=%d expected=%d %s"
+                % (name, res.returncode, len(c_scores), n,
+                   res.stderr[-300:]))
         mism = sum(1 for a, b in zip(c_scores, py_scores) if a != b)
         out[name] = {"rows": len(py_scores), "mismatches": mism}
     return out
@@ -654,8 +662,11 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     with tempfile.TemporaryDirectory() as wd:
         if OG_EVAL.exists():
             n = min(parity_rows, len(dte["y"]))
-            parity = {"models": parity_check(models, dte, n, wd),
-                      "rows_per_model": n}
+            parity = {"models": parity_check(
+                          models, dte, n, wd,
+                          csv_keep=Path(out_path).parent / "parity_rows.csv"),
+                      "rows_per_model": n,
+                      "c_evaluator": str(OG_EVAL)}
     if export_dir:
         receipt["exported_models"] = export_models(models, export_dir)
     op_count = {"expert_gbdt_mtd": 4 * 3 * 2 * 5 + 8,

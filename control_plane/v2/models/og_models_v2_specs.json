@@ -1,0 +1,107 @@
+{
+  "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+  "models": [
+    {
+      "bytes": 2560,
+      "kind": "gbdt",
+      "n_units": 1,
+      "name": "advtrain",
+      "nodes": 127,
+      "score_shift": 10,
+      "trees": 1
+    },
+    {
+      "bytes": 3760,
+      "kind": "gbdt",
+      "n_units": 6,
+      "name": "expert_0",
+      "nodes": 186,
+      "score_shift": 10,
+      "trees": 6
+    },
+    {
+      "bytes": 3560,
+      "kind": "gbdt",
+      "n_units": 6,
+      "name": "expert_1",
+      "nodes": 176,
+      "score_shift": 10,
+      "trees": 6
+    },
+    {
+      "bytes": 3760,
+      "kind": "gbdt",
+      "n_units": 6,
+      "name": "expert_2",
+      "nodes": 186,
+      "score_shift": 10,
+      "trees": 6
+    },
+    {
+      "bytes": 7464,
+      "kind": "gbdt",
+      "n_units": 12,
+      "name": "static_gbdt",
+      "nodes": 370,
+      "score_shift": 10,
+      "trees": 12
+    },
+    {
+      "bytes": 2448,
+      "kind": "gbdt",
+      "n_units": 8,
+      "name": "tier0_5",
+      "nodes": 120,
+      "score_shift": 10,
+      "trees": 8
+    },
+    {
+      "bytes": 840,
+      "kind": "gbdt",
+      "n_units": 1,
+      "name": "tier1_eps0",
+      "nodes": 41,
+      "score_shift": 10,
+      "trees": 1
+    },
+    {
+      "bytes": 840,
+      "kind": "gbdt",
+      "n_units": 1,
+      "name": "tier1_eps05",
+      "nodes": 41,
+      "score_shift": 10,
+      "trees": 1
+    },
+    {
+      "bytes": 1012,
+      "dims": [
+        30,
+        16,
+        8,
+        1
+      ],
+      "inv_std_q8_range": [
+        2,
+        256
+      ],
+      "kind": "mlp",
+      "mean_q4_range": [
+        0,
+        118
+      ],
+      "n_units": 3,
+      "name": "tiny_mlp_int8",
+      "score_shift": 10
+    },
+    {
+      "bytes": 2400,
+      "kind": "gbdt",
+      "n_units": 1,
+      "name": "vanilla",
+      "nodes": 119,
+      "score_shift": 10,
+      "trees": 1
+    }
+  ]
+}

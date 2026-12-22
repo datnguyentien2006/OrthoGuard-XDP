@@ -1,0 +1,44 @@
+OrthoGuard-XDP v2 - Phase 2M-2 full non-regression gate
+
+environment: WSL2 Ubuntu-24.04 on Windows, python 3.12.3
+
+commands (all sequential, single process):
+  python3 -B tests/v2/test_phase2_distill.py
+  python3 -B tests/v2/test_phase1_pipeline.py
+  python3 -B tests/v2/test_phase0_parity.py
+  python3 scripts/v2_gen_abi_hash.py --check
+  python3 control_plane/v2/abi_v2.py --check
+  python3 scripts/cross_layer_audit.py
+
+output:
+  tests/v2/test_phase2_distill.py
+    SUMMARY: 18 passed, 0 failed
+  tests/v2/test_phase1_pipeline.py
+    SUMMARY: 19 passed, 0 failed
+  tests/v2/test_phase0_parity.py
+    PARITY: rows=507 features_compared=15210 mismatches=0
+    SUMMARY: 9 passed, 0 failed
+  scripts/v2_gen_abi_hash.py --check
+    og_abi_v2_hash.h  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+    abi_v2.py         = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+    ABI_HASH_CHECK: PASS
+  control_plane/v2/abi_v2.py --check
+    ABI_SHA256       = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+    ABI_V2_CHECK: PASS
+  scripts/cross_layer_audit.py
+    [PASS] physics_offload_hygiene      [PASS] single_host_teardown
+    [PASS] seed_split_hygiene           [PASS] feature_disjoint_mtd_parity
+    [PASS] pcap_full_denominator        [PASS] no_hardcoded_port_oracle
+    [PASS] circuit_breaker_live         [PASS] manuscript_receipt_consistency
+    [PASS] figure_provenance            [PASS] workspace_cleanliness
+    OVERALL: PASS (10/10 checks passed)
+
+verdict: PASS
+  - ABI sha256 unchanged (47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c)
+  - 46 unit cases + 0 parity mismatches + 10/10 cross-layer checks
+
+note: the test files are repo-style case runners (main() over case_*),
+so they are executed directly; pytest collects nothing from them by design.
+The cross-layer audit rewrites its own phase7f receipt files on every run;
+those files were restored to their committed content afterwards (standing
+rule: v1 receipts are never modified).
