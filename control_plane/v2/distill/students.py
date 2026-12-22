@@ -30,6 +30,11 @@ VIEWS = {
 MTD_WEIGHTS = [24, 13, 13]
 MTD_WEIGHTS_30 = [30, 10, 10]
 TARGET_FPR = 0.015
+# Benign og_modern_cia hard negatives (chunked upload, CDN DNS, keepalive,
+# compound) are upweighted in every trainable student. The mask is built by
+# evaluator.run from the train_pool cohort only; heldout_eval rows are never
+# in it, so the upweight cannot leak into the report-only holdout.
+MODERN_HN_UPWEIGHT = 1.5
 
 # Problem-space mutable ingress features (shared with eval_blocks EoT).
 PS_MUTABLE = [0, 1, 4, 8, 11, 7, 18, 19, 20]
@@ -122,23 +127,30 @@ def predict_many(model, X):
 
 def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
                  fam_tr=None, w_tr=None, stage_cal=None, ybin_tr=None,
-                 target_fpr=TARGET_FPR):
+                 target_fpr=TARGET_FPR, hard_neg_mask=None, hard_neg_cal=None,
+                 hard_neg_weight=MODERN_HN_UPWEIGHT):
     """Stage-1/2-exact, balanced, quantile-calibrated Tier-0.5.
 
     Weights are inverse-frequency balanced on (y_bin, y_family); the
     threshold is the tie-safe (1 - target_fpr) benign quantile.
+    ``hard_neg_mask`` (train rows) force-includes and upweights the benign
+    og_modern_cia hard negatives; ``hard_neg_cal`` keeps the modern cal hard
+    negatives inside the tau calibration set even when their stage is 3/4.
     """
+    hn = (np.zeros(len(p_tr), dtype=bool) if hard_neg_mask is None
+          else np.asarray(hard_neg_mask, dtype=bool))
     mask = np.ones(len(p_tr), dtype=bool)
     fallback = False
     if stage_tr is not None:
-        m = np.isin(stage_tr, (1, 2))
+        m = np.isin(stage_tr, (1, 2)) | hn
         if m.sum() >= 100:
             mask = m
         else:
             fallback = True
     sw = None
-    if w_tr is not None:
-        sw = np.asarray(w_tr, dtype=np.float64).copy()
+    if w_tr is not None or hn.any():
+        sw = (np.ones(len(p_tr), dtype=np.float64) if w_tr is None
+              else np.asarray(w_tr, dtype=np.float64).copy())
         if fam_tr is not None:
             fams = np.asarray(fam_tr)
             for f in np.unique(fams):
@@ -149,6 +161,7 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
             for v in np.unique(ybs):
                 cnt = max(1, int((ybs == v).sum()))
                 sw[ybs == v] *= 1.0 / cnt
+        sw[hn] *= float(hard_neg_weight)
         sw = sw * 4.0 / max(1e-9, sw.mean())  # average weight kept at 4
     X = Xtr[mask][:, TIER05_FEATS]
     m = to_model("tier0_5",
@@ -156,9 +169,11 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
                                 sample_weight=None if sw is None else sw[mask]),
                  feats=TIER05_FEATS)
     scores = predict_many(m, Xcal)
+    hn_cal = (np.zeros(len(ycal), dtype=bool) if hard_neg_cal is None
+              else np.asarray(hard_neg_cal, dtype=bool))
     cmask = np.ones(len(ycal), dtype=bool)
     if stage_cal is not None:
-        cmask = np.isin(stage_cal, (1, 2))
+        cmask = np.isin(stage_cal, (1, 2)) | hn_cal
     ben_mask = cmask & (ycal == 0)
     cal_fallback = False
     if int(ben_mask.sum()) < 20:
@@ -175,7 +190,12 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
                "target_fpr": target_fpr,
                "cal_percentile": round(100.0 * (1.0 - target_fpr), 1),
                "cal_fpr_at_tau": cal_fpr,
-               "balanced_on": ["y_bin", "y_family"]}
+               "balanced_on": ["y_bin", "y_family"],
+               "hard_neg_upweight": {
+                   "weight": float(hard_neg_weight),
+                   "n_train_rows": int(hn.sum()),
+                   "n_cal_benign_rows_in_tau": int((hn_cal
+                                                   & (ycal == 0)).sum())}}
     return m
 
 
@@ -363,15 +383,22 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
 
 
 def candidate_a(Xtr, p_tr, weights=None, adv_distill=False,
-                 adv_max_rows=200000, seed=1234):
+                 adv_max_rows=200000, seed=1234, hard_neg_mask=None,
+                 hard_neg_weight=MODERN_HN_UPWEIGHT):
     """3 disjoint C-I-A experts with optional adversarial distillation.
 
     Adversarial distillation appends bounded B2/B4 problem-space perturbed
     copies of attack flows (teacher target retained), so the MTD experts
-    keep their detection margin under the EoT attacker.
+    keep their detection margin under the EoT attacker. Benign
+    og_modern_cia hard negatives (``hard_neg_mask``) carry an upweighted
+    sample weight through both the clean and the perturbed rows.
     """
     z = logit(p_tr)
-    Xs, Zs = [Xtr], [z]
+    hn = (np.zeros(len(p_tr), dtype=bool) if hard_neg_mask is None
+          else np.asarray(hard_neg_mask, dtype=bool))
+    sw = np.ones(len(p_tr), dtype=np.float64)
+    sw[hn] = float(hard_neg_weight)
+    Xs, Zs, Ws = [Xtr], [z], [sw]
     if adv_distill:
         rng = np.random.RandomState(seed)
         atk = np.where(np.asarray(p_tr) >= 0.5)[0]
@@ -382,11 +409,14 @@ def candidate_a(Xtr, p_tr, weights=None, adv_distill=False,
                            for i in atk], dtype=Xtr.dtype)
             Xs.append(Xp)
             Zs.append(z[atk])
+            Ws.append(sw[atk])
     Xa = np.vstack(Xs)
     za = np.concatenate(Zs)
+    wa = np.concatenate(Ws)
     experts = []
     for vid, feats in VIEWS.items():
-        dts = fit_logit_gbdt(Xa[:, feats], za, 6, 4, seed=vid)
+        dts = fit_logit_gbdt(Xa[:, feats], za, 6, 4, seed=vid,
+                             sample_weight=(wa if hn.any() else None))
         experts.append(to_model("expert_%d" % vid, dts, feats=feats))
     return experts, (weights or MTD_WEIGHTS)
 

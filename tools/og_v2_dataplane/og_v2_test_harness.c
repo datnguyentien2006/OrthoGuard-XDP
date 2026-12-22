@@ -1267,7 +1267,7 @@ static void ref_xdp(const og_u8 *pkt, og_u32 len, og_u64 ts,
 		out->ev.prog_id = OG_V2_PROG_T05;
 		out->ev.scores[0] = score;
 		out->ev.final_score = score;
-		if (score >= b->tau_05) {
+		if (score > b->tau_05) {
 			rec->verdict = OG_VERDICT_BLOCK;
 			rec->last_score_t05 = score;
 			rec->last_eval_pkt = rec->st.total_pkts;
@@ -1284,14 +1284,14 @@ static void ref_xdp(const og_u8 *pkt, og_u32 len, og_u64 ts,
 		out->ev.prog_id = OG_V2_PROG_TIER1;
 		out->ev.scores[1] = score;
 		out->ev.final_score = score;
-		if ((og_s64)score >= hi) {
+		if ((og_s64)score > hi) {
 			rec->verdict = OG_VERDICT_BLOCK;
 			rec->last_score_t1 = score;
 			rec->last_eval_pkt = rec->st.total_pkts;
 			out->action = XDP_DROP;
 			return;
 		}
-		if ((og_s64)score <= lo) {
+		if ((og_s64)score < lo) {
 			rec->verdict = OG_VERDICT_CLEAR_BENIGN;
 			rec->last_score_t1 = score;
 			rec->last_eval_pkt = rec->st.total_pkts;
@@ -1304,7 +1304,7 @@ static void ref_xdp(const og_u8 *pkt, og_u32 len, og_u64 ts,
 			out->ev.prog_id = OG_V2_PROG_T2_MLP;
 			out->ev.scores[3] = s2;
 			out->ev.final_score = s2;
-			if (s2 >= b->tau_2_mlp) {
+			if (s2 > b->tau_2_mlp) {
 				rec->verdict = OG_VERDICT_BLOCK;
 				rec->last_score_t2 = s2;
 				rec->last_eval_pkt = rec->st.total_pkts;
@@ -1316,7 +1316,7 @@ static void ref_xdp(const og_u8 *pkt, og_u32 len, og_u64 ts,
 			out->ev.prog_id = OG_V2_PROG_T2_GBDT;
 			out->ev.scores[2] = s2;
 			out->ev.final_score = s2;
-			if (s2 >= b->tau_2) {
+			if (s2 > b->tau_2) {
 				rec->verdict = OG_VERDICT_BLOCK;
 				rec->last_score_t2 = s2;
 				rec->last_eval_pkt = rec->st.total_pkts;

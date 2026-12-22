@@ -1,0 +1,10 @@
+OrthoGuard-XDP v2 - Phase 4A zero-retrain errata rescore (frozen models)
+
+command: python3 scripts/v2_rescore_frozen_phase2.py --shards-dir \
+           datasets/v2_shards/ingest_v3 --models-dir control_plane/v2/models \
+           --out docs/receipts/v2/phase4a/phase2-errata-rescore.json
+rows loaded: 1021190
+spec-verbatim thresholds: tau_05 spec -639 = rescore -639
+Tier-1 offload: spec 0.2479 / rescore 0.2479 (frozen Phase-2 receipt 0.2479)
+tau_2: rescore -1757 (frozen receipt 387 - real operating-point change)
+consistency checks: {"table4_short_flow_independent_of_tier2": {"target_0.5pct": {"identical_across_tier2": true, "short_flow_recall": {"og_v2_gbdt_mtd": 0.156291, "og_v2_nomtd": 0.156291, "tiny_mlp_int8": 0.156291}}, "target_1.0pct": {"identical_across_tier2": true, "short_flow_recall": {"og_v2_gbdt_mtd": 0.156291, "og_v2_nomtd": 0.156291, "tiny_mlp_int8": 0.156291}}, "target_1.5pct": {"identical_across_tier2": true, "short_flow_recall": {"og_v2_gbdt_mtd": 0.156403, "og_v2_nomtd": 0.156403, "tiny_mlp_int8": 0.156403}}, "target_2.0pct": {"identical_across_tier2": true, "short_flow_recall": {"og_v2_gbdt_mtd": 0.156403, "og_v2_nomtd": 0.156403, "tiny_mlp_int8": 0.156403}}}, "table6_tunnel_e2e_ge_tier05": true, "table7_salt_unaware_differs_from_nomtd": {"differs": true, "nomtd_roc_auc_adv": 0.974865, "nomtd_roc_auc_clean": 0.978643, "salt_unaware_roc_auc_adv": 0.972972, "salt_unaware_roc_auc_clean": 0.977618}}

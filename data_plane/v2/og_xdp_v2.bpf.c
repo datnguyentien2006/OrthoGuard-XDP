@@ -6,7 +6,7 @@
  *   xdp_og_v2_entry   (SLOT none, entry)  parse -> flow state -> f0..f29
  *                                         -> dispatch
  *   xdp_og_v2_t05     (SLOT_TIER05)      8-tree GBDT on the early/proto
- *                                        features, score >= tau_05 blocks
+ *                                        features, score > tau_05 blocks
  *   xdp_og_v2_tier1   (SLOT_TIER1)        depth-5 ingress tree; clear-benign
  *                                        / clear-attack fast bands, else
  *                                        tail-call to the active tier2
@@ -371,8 +371,10 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 
 /*
  * Tier-0.5: 8-tree integer GBDT over the early/cleartext/cross-flow
- * features (the exported model splits only on f18..f27). A score at or
- * above tau_05 blocks the flow; the verdict is cached in og_flow_map.
+ * features (the exported model splits only on f18..f27). A score
+ * strictly above tau_05 blocks the flow - the same strict `>` predicate
+ * the Python calibration uses (P(benign > thr) <= 1.5%); the verdict is
+ * cached in og_flow_map.
  */
 SEC("xdp")
 int xdp_og_v2_t05(struct xdp_md *ctx)
@@ -399,7 +401,7 @@ int xdp_og_v2_t05(struct xdp_md *ctx)
 					mb->tier0_5.trees[t].root, sc->fv.f);
 	sc->scores[0] = score;
 	sc->final_score = score;
-	if (score >= mb->tau_05) {
+	if (score > mb->tau_05) {
 		struct og_v2_flow_rec *rec =
 			bpf_map_lookup_elem(&og_flow_map, &sc->key);
 
@@ -419,9 +421,11 @@ int xdp_og_v2_t05(struct xdp_md *ctx)
 
 /*
  * Tier-1: one depth-5 integer tree. tau_2 is the shared cascade
- * operating point: score >= tau_2 + margin clears as attack (fast
- * drop), score <= tau_2 - margin clears as benign (fast pass), and the
- * gray band escalates to whichever tier-2 program is active.
+ * operating point: score > tau_2 + margin clears as attack (fast
+ * drop), score < tau_2 - margin clears as benign (fast pass), and the
+ * gray band escalates to whichever tier-2 program is active. Both band
+ * edges are strict so the in-kernel predicate matches the calibrated
+ * Python `>` decisions exactly.
  */
 SEC("xdp")
 int xdp_og_v2_tier1(struct xdp_md *ctx)
@@ -452,7 +456,7 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 	hi = (og_s64)mb->tau_2 + (og_s64)OG_V2_T1_GRAY_MARGIN;
 	lo = (og_s64)mb->tau_2 - (og_s64)OG_V2_T1_GRAY_MARGIN;
 
-	if ((og_s64)score >= hi) {
+	if ((og_s64)score > hi) {
 		if (rec) {
 			rec->verdict = OG_VERDICT_BLOCK;
 			rec->last_score_t1 = score;
@@ -463,7 +467,7 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 			stats->verdict_block++;
 		return XDP_DROP;
 	}
-	if ((og_s64)score <= lo) {
+	if ((og_s64)score < lo) {
 		if (rec) {
 			rec->verdict = OG_VERDICT_CLEAR_BENIGN;
 			rec->last_score_t1 = score;
@@ -543,7 +547,7 @@ int xdp_og_v2_gbdt(struct xdp_md *ctx)
 	score = og_v2_weighted_expert_score(s0, s1, s2, primary);
 	sc->scores[2] = score;
 	sc->final_score = score;
-	if (score >= mb->tau_2) {
+	if (score > mb->tau_2) {
 		if (rec) {
 			rec->verdict = OG_VERDICT_BLOCK;
 			rec->last_score_t2 = score;
@@ -588,7 +592,7 @@ int xdp_og_v2_mlp(struct xdp_md *ctx)
 				 sc->mlp_next);
 	sc->scores[3] = score;
 	sc->final_score = score;
-	if (score >= mb->tau_2_mlp) {
+	if (score > mb->tau_2_mlp) {
 		if (rec) {
 			rec->verdict = OG_VERDICT_BLOCK;
 			rec->last_score_t2 = score;

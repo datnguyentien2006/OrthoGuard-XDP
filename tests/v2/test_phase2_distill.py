@@ -400,6 +400,108 @@ def case_problem_space_operator(tmp):
     assert (a >= 0).all() and len(a) == 30
 
 
+def case_modern_hn_mask_heldout(tmp):
+    """The hard-negative mask never touches heldout_eval rows."""
+    from control_plane.v2.distill import data_loader as DL
+
+    n = 120
+    split = np.zeros(n, dtype=np.int8)
+    split[:20] = DL.SPLIT_TEST
+    split[20:60] = DL.SPLIT_CAL
+    y = np.zeros(n, dtype=np.int8)
+    y[5:8] = 1     # heldout attack rows
+    y[30:33] = 1   # cal attack rows
+    sub_code = np.zeros(n, dtype=np.int16)
+    sub_code[::3] = 0   # chunked upload (hard negative)
+    sub_code[1::3] = 1  # CDN DNS (hard negative)
+    sub_code[2::3] = 2  # http2 TLS (not a hard negative)
+    view = EV.typed_view(DL.TypedCorpus(
+        X=np.zeros((n, 30), dtype=np.int32), y_bin=y,
+        y_family=np.zeros(n, dtype=np.int8), eval_stage=np.ones(n, np.int8),
+        is_short_flow=np.ones(n, np.int8), split_code=split,
+        dataset_code=np.zeros(n, np.int16), subtype_code=sub_code,
+        flow_snap_weight=np.ones(n, np.float32),
+        flow_uid_hash=np.arange(n, dtype=np.uint64),
+        datasets=["og_modern_cia"],
+        subtypes=["modern_benign_chunked_upload",
+                  "modern_benign_dns_cdn_high_entropy",
+                  "modern_benign_http2_tls"],
+        splits=["train", "cal", "golden_benign", "test"]))
+    hn = EV.modern_hard_negative_mask(view)
+    ho = EV.modern_hard_negative_mask(view, heldout=True)
+    is_hn_sub = np.isin(sub_code, (0, 1))
+    assert hn.any() and ho.any()
+    assert (hn == ((split != DL.SPLIT_TEST) & (y == 0) & is_hn_sub)).all()
+    assert (ho == ((split == DL.SPLIT_TEST) & (y == 0) & is_hn_sub)).all()
+    assert not (hn & ho).any(), "train_pool and heldout_eval masks overlap"
+    assert not (hn & (split == DL.SPLIT_TEST)).any(), "heldout leaked into HN"
+
+
+def case_tier05_hard_neg_cal(tmp):
+    """hard_neg_cal widens ONLY the tau calibration set."""
+    rng = np.random.RandomState(0)
+    n_tr, n_ca = 300, 400
+    Xtr = rng.randint(0, 5000, (n_tr, 30)).astype(np.int64)
+    Xca = rng.randint(0, 5000, (n_ca, 30)).astype(np.int64)
+    p_tr = rng.rand(n_tr)
+    yca = (rng.rand(n_ca) < 0.4).astype(np.int64)
+    stage_ca = rng.choice([1, 2, 3, 4], n_ca).astype(np.int8)
+    hn_ca = np.zeros(n_ca, dtype=bool)
+    cand = np.where((yca == 0) & (stage_ca >= 3))[0][:12]
+    assert len(cand) >= 5
+    hn_ca[cand] = True
+    base = S.tier05_model(Xtr, p_tr, Xca, yca, stage_cal=stage_ca)
+    patched = S.tier05_model(Xtr, p_tr, Xca, yca, stage_cal=stage_ca,
+                             hard_neg_cal=hn_ca)
+    # cal-only: identical fitted trees, only calibration changed
+    assert patched.trees == base.trees
+    exp_base = int(((yca == 0) & np.isin(stage_ca, (1, 2))).sum())
+    exp_patched = int(((yca == 0) & (np.isin(stage_ca, (1, 2))
+                                    | hn_ca)).sum())
+    assert base.views["n_cal_benign"] == exp_base
+    assert patched.views["n_cal_benign"] == exp_patched
+    assert exp_patched == exp_base + len(cand)
+    scores = S.predict_many(patched, Xca)
+    thr, _ = S.calibrate_tau(
+        scores, (yca == 0) & (np.isin(stage_ca, (1, 2)) | hn_ca),
+        S.TARGET_FPR)
+    assert patched.threshold == thr
+    assert patched.views["hard_neg_upweight"][
+        "n_cal_benign_rows_in_tau"] == len(cand)
+
+
+def case_specs_attach_threshold_source(tmp):
+    """write_specs -> read_bin -> attach_specs makes calibrate report spec."""
+    from scripts.v2_rescore_frozen_phase2 import (
+        attach_specs, calibrate_frozen, read_bin)
+
+    X, y, p = _data()
+    m05 = S.tier05_model(X[:400], p[:400], X[400:], y[400:])
+    bin_path = Path(tmp) / "tier0_5.bin"
+    E.write_bin(bin_path, m05)
+    specs_path = Path(tmp) / "og_models_v2_specs.json"
+    E.write_specs(specs_path, [m05])
+    frozen = read_bin(bin_path)
+    assert frozen.views is None and frozen.threshold == 0
+    att = attach_specs({"tier0_5": frozen}, specs_path)
+    assert att["found"] and att["attached"], att
+    assert frozen.views["tau_05"] == frozen.threshold
+    m1 = S.tier1_model(X[:400], p[:400], y[:400], X[400:], y[400:],
+                       eps_frac=0.05)
+    d = {"X": X, "y": y, "stage": np.ones(len(y), dtype=np.int8),
+         "fam": np.zeros(len(y), dtype=np.int8)}
+    tr = np.zeros(len(y), dtype=bool)
+    tr[:400] = True
+    ca = ~tr
+    thr = calibrate_frozen(frozen, m1, d, tr, ca)
+    assert thr["threshold_source"] == "spec", thr
+    assert thr["tau_05"] == frozen.views["tau_05"], thr
+    # no specs attached -> the deterministic recalibration fallback
+    plain = read_bin(bin_path)
+    fallback = calibrate_frozen(plain, m1, d, tr, ca)
+    assert fallback["threshold_source"] == "recalibrated", fallback
+
+
 def _synth_view(n=5000, seed=0):
     from control_plane.v2.distill import data_loader as DL
 
@@ -480,6 +582,9 @@ CASES = {
     "tier05": case_tier05,
     "calibrate_tau": case_calibrate_tau,
     "problem_space_operator": case_problem_space_operator,
+    "modern_hn_mask_heldout": case_modern_hn_mask_heldout,
+    "tier05_hard_neg_cal": case_tier05_hard_neg_cal,
+    "specs_attach_threshold_source": case_specs_attach_threshold_source,
     "balanced_eot_sample": case_balanced_eot_sample,
     "operating_curve": case_operating_curve,
     "modern_split_routing": case_modern_split_routing,

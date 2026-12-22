@@ -1,0 +1,285 @@
+OrthoGuard-XDP v2 - Phase 4A live shipped-bundle NetNS test (REAL unpatched bundle)
+
+environment: WSL2 Ubuntu-24.04, kernel 6.18.58.1-microsoft-standard-WSL2
+mode: Linux NetNS veth, generic XDP + clsact TC egress - NOT native NIC,
+      no line-rate/Mpps claim (Rule 9)
+command (root): OG_V2_CTL=<tmp>/og_v2_ctl python -B tests/v2/test_phase4a_shipped_netns.py
+thresholds: the shipped bundle as-is (no test-side patches)
+
+verbatim output (tail):
+lta": 14,
+    "flows_created_delta": 2,
+    "keepalive": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 6.107,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "request_log": [
+        [
+          1797959082.816,
+          1
+        ],
+        [
+          1797959082.917,
+          1
+        ],
+        [
+          1797959083.017,
+          1
+        ],
+        [
+          1797959083.117,
+          1
+        ],
+        [
+          1797959083.217,
+          1
+        ],
+        [
+          1797959083.317,
+          1
+        ],
+        [
+          1797959083.418,
+          1
+        ],
+        [
+          1797959083.518,
+          1
+        ],
+        [
+          1797959083.618,
+          1
+        ],
+        [
+          1797959083.718,
+          1
+        ],
+        [
+          1797959083.819,
+          1
+        ],
+        [
+          1797959083.919,
+          0
+        ]
+      ],
+      "requests_failed": 1,
+      "requests_ok": 11,
+      "timeout_at": "ping"
+    },
+    "pkts_parsed_delta": 43,
+    "pkts_seen_delta": 50,
+    "scenario": "p4a_s1_benign_pass",
+    "tailcall_fail_delta": 0,
+    "upload": {
+      "_rc": 0,
+      "_stderr": "",
+      "chunks_sent": 12,
+      "connects": 1,
+      "elapsed_s": 5.002,
+      "final_ping_ok": false,
+      "mode": "upload",
+      "reconnects": 0,
+      "requests_failed": 1,
+      "requests_ok": 0,
+      "row_bytes": 536,
+      "rows_sent": 96,
+      "timeout_at": "final_ping"
+    },
+    "verdict_block_delta": 16,
+    "verdict_pass_delta": 34
+  },
+  "s2": {
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 512,
+      "tau_2": 256,
+      "tau_2_mlp": 64,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 512,
+      "tau_2": 256,
+      "tau_2_mlp": 64,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 133,
+    "client": {
+      "_rc": 0,
+      "_stderr": "",
+      "elapsed_s": 0.002,
+      "mode": "flood",
+      "tcp_attempts": 64,
+      "tcp_fail": 0,
+      "tcp_ok": 64,
+      "udp_sent": 64
+    },
+    "engine_swaps": 0,
+    "rotations": 0,
+    "scenario": "p4a_s2_short_flow_flood",
+    "stage_tier05_delta": 65,
+    "stage_tier1_delta": 40,
+    "stage_tier2_gbdt_delta": 0,
+    "stage_tier2_mlp_delta": 0,
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 198,
+    "verdict_pass_delta": 146
+  },
+  "s3": {
+    "attach_calls": 1,
+    "benign_drop_windows": {
+      "model_target_row_fpr": 0.015,
+      "note": "same documented FPR budget as S1 (a request fails if any of its packets alarms); windows split at the rotate-salt timestamp; request windows below window_min_requests_for_separate_assertion are folded into the aggregate request budget assertion, packet windows below window_min_packets_for_block_rate_assertion into the aggregate packet block-rate cap (packets_total), rates still recorded",
+      "packets_post_rotation": {
+        "block_rate": 0.666667,
+        "pkts_seen": 9,
+        "verdict_block": 6
+      },
+      "packets_pre_rotation": {
+        "block_rate": 0.065217,
+        "pkts_seen": 46,
+        "verdict_block": 3
+      },
+      "packets_total": {
+        "block_rate": 0.163636,
+        "pkts_seen": 55,
+        "verdict_block": 9
+      },
+      "requests_post_rotation": {
+        "budget": 1,
+        "failed": 1,
+        "failure_rate": 0.5,
+        "requests": 2
+      },
+      "requests_pre_rotation": {
+        "budget": 2,
+        "failed": 0,
+        "failure_rate": 0.0,
+        "requests": 10
+      },
+      "requests_total": {
+        "budget": 2,
+        "failed": 1,
+        "failure_rate": 0.0833,
+        "ok": 11,
+        "requests": 12
+      },
+      "window_min_packets_for_block_rate_assertion": 30,
+      "window_min_requests_for_separate_assertion": 10
+    },
+    "bundle_after": {
+      "mtd_epoch_salt": 1013904242,
+      "tau_05": 512,
+      "tau_2": 256,
+      "tau_2_mlp": 64,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 512,
+      "tau_2": 256,
+      "tau_2_mlp": 64,
+      "tier2_active_slot": 2
+    },
+    "client": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 6.111,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "request_log": [
+        [
+          1797959094.486,
+          1
+        ],
+        [
+          1797959094.587,
+          1
+        ],
+        [
+          1797959094.688,
+          1
+        ],
+        [
+          1797959094.788,
+          1
+        ],
+        [
+          1797959094.889,
+          1
+        ],
+        [
+          1797959094.989,
+          1
+        ],
+        [
+          1797959095.09,
+          1
+        ],
+        [
+          1797959095.19,
+          1
+        ],
+        [
+          1797959095.29,
+          1
+        ],
+        [
+          1797959095.391,
+          1
+        ],
+        [
+          1797959095.491,
+          1
+        ],
+        [
+          1797959095.591,
+          0
+        ]
+      ],
+      "requests_failed": 1,
+      "requests_ok": 11,
+      "timeout_at": "ping"
+    },
+    "daemon_errors": [],
+    "detach_ok": true,
+    "new_salt": "0x3c6ef372",
+    "pkts_seen_delta": 55,
+    "rotated_at": 1797959095.4811573,
+    "rotations": 1,
+    "salt_history": [
+      {
+        "applied": "0x3c6ef372",
+        "epoch": 1,
+        "reload": false,
+        "salt": "0x3c6ef372",
+        "ts": 1797959095.493544
+      }
+    ],
+    "scenario": "p4a_s3_salt_rotation",
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 9
+  },
+  "s4": {
+    "bpffs_dirs": [],
+    "bpffs_files": [],
+    "clean": true,
+    "detach_errors": [],
+    "netns_remaining": [],
+    "scenario": "p4a_s4_teardown",
+    "teardown_errors": []
+  },
+  "shipped_thresholds": {
+    "tau_05": 512,
+    "tau_2": 256,
+    "tau_2_mlp": 64
+  }
+}
+TEST test_phase4a_shipped_live_netns                PASS
+TEST test_shipped_bundle_provenance                 PASS
+SUMMARY: 2 passed, 0 skipped, 0 failed

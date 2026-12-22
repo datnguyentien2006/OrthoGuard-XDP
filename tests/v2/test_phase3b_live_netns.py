@@ -1144,7 +1144,7 @@ def scenario2_short_flow_flood(tb):
         "bundle tau_05 changed during traffic: %s" % result)
     assert result["stage_tier05_delta"] >= 1, result
     # Decisive link: a t05 stage whose tail call executes MUST block with
-    # tau_05=INT32_MIN (og_xdp_v2.bpf.c: score >= tau_05). tailcall_fail
+    # tau_05=INT32_MIN (og_xdp_v2.bpf.c: score > tau_05, strict). tailcall_fail
     # distinguishes "tail call never ran" from "ran against another bundle".
     assert result["tailcall_fail_delta"] == 0, (
         "tier-0.5 tail call did not execute: %s" % result)

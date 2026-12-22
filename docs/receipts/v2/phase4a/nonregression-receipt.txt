@@ -1,0 +1,22 @@
+OrthoGuard-XDP v2 - Phase 4A full non-regression gate
+
+commands: pytest tests/v2/test_phase4a_shipped_netns.py
+          tests/v2/test_phase3b_live_netns.py tests/v2/test_daemon_v2.py
+          pytest tests/v2/test_phase3_bpf.py
+          python3 -B tests/v2/test_phase2_distill.py
+          python3 -B tests/v2/test_phase1_pipeline.py
+          python3 -B tests/v2/test_phase0_parity.py
+          python3 scripts/v2_gen_abi_hash.py --check
+          python3 control_plane/v2/abi_v2.py --check
+          python3 scripts/cross_layer_audit.py
+
+output:
+  16 passed, 2 skipped in 15.22s
+  5 passed, 3 skipped in 16.07s
+  SUMMARY: 21 passed, 0 failed
+  SUMMARY: 19 passed, 0 failed
+  PARITY: rows=507 features_compared=15210 mismatches=0
+  SUMMARY: 9 passed, 0 failed
+  ABI_HASH_CHECK: PASS
+  ABI_V2_CHECK: PASS
+  OVERALL: PASS (10/10 checks passed)

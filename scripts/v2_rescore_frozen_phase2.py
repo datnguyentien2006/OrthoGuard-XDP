@@ -43,7 +43,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from control_plane.v2 import dataset_hygiene as H  # noqa: E402
-from control_plane.v2 import parquet_io  # noqa: E402
+from control_plane.v2 import parquet_io, schema_v2  # noqa: E402
 from control_plane.v2.distill import eval_blocks as EB  # noqa: E402
 from control_plane.v2.distill import evaluator as EV  # noqa: E402
 from control_plane.v2.distill import export as E  # noqa: E402
@@ -128,10 +128,9 @@ def read_bin(path):
 def load_frozen_models(models_dir):
     """Load every frozen .bin and verify the loaded bytes against the file.
 
-    GBDT containers round-trip byte-exactly. The MLP is verified
-    structurally (full-file parse + the ABI single n_in count): the frozen
-    file follows common/og_model_v2_abi.h while export.MLPModel.bin_bytes
-    currently emits a second count, so byte equality is not applicable.
+    Every container - GBDT and the int8 MLP - round-trips byte-exactly
+    through read_bin()/bin_bytes(): both follow the flat OGM2 layout of
+    common/og_model_v2_abi.h, so a silent parse drift is a hard error.
     """
     md = Path(models_dir)
     models = {}
@@ -142,7 +141,7 @@ def load_frozen_models(models_dir):
         if not p.exists():
             raise SystemExit("missing frozen model %s" % p)
         m = read_bin(p)
-        if isinstance(m, E.GBDTModel) and m.bin_bytes() != p.read_bytes():
+        if m.bin_bytes() != p.read_bytes():
             raise RuntimeError("%s: OGM2 round trip is not byte-exact" % p)
         models[name] = m
     experts = [models["expert_0"], models["expert_1"], models["expert_2"]]
@@ -150,6 +149,94 @@ def load_frozen_models(models_dir):
     models["og_v2_gbdt_mtd30"] = (experts, S.MTD_WEIGHTS_30)
     models["og_v2_nomtd"] = (experts, [1, 1, 1])
     return models
+
+
+def _int_keyed(d):
+    return {int(k): v for k, v in d.items()} if isinstance(d, dict) else d
+
+
+# Deterministic order evaluator.export_models writes the .bin/specs entries
+# in; the specs entry NAMES are the model-internal names ("tier1" twice,
+# "tinymlp_int8"), not the .bin stems, so entries are paired by position and
+# every pair is structurally validated.
+SPEC_EXPORT_ORDER = ("tier0_5", "tier1_eps0", "tier1_eps05", "expert_0",
+                     "expert_1", "expert_2", "tiny_mlp_int8", "vanilla",
+                     "advtrain", "static_gbdt")
+
+
+def _spec_describes(m, s):
+    """Structural check that a specs entry describes a loaded model."""
+    kind = s.get("kind")
+    if isinstance(m, E.MLPModel):
+        return (kind == "mlp"
+                and s.get("dims") == [m.layers[0]["in"]]
+                + [ly["out"] for ly in m.layers])
+    if isinstance(m, E.GBDTModel):
+        return (kind == "gbdt"
+                and s.get("n_trees") == len(m.trees)
+                and s.get("n_nodes") == sum(len(t) for t in m.trees))
+    return False
+
+
+def attach_specs(models, specs_path):
+    """Reattach exported thresholds/views onto the frozen weight-only models.
+
+    The OGM2 .bin container stores weights only. og_models_v2_specs.json
+    (written by evaluator.export_models through export.write_specs) carries
+    the Tier-0.5 threshold and the Tier-1 leaf classes/views of the live
+    models, so the frozen replay can use the live operating point instead
+    of re-deriving a different one from the rebuilt cal split. A missing
+    file or missing fields is a no-op.
+    """
+    path = Path(specs_path)
+    if not path.exists():
+        return {"specs": str(path), "found": False, "attached": []}
+    spec = json.loads(path.read_text(encoding="utf-8"))
+    abi = spec.get("abi_sha256")
+    if abi is not None and abi != schema_v2.ABI_SHA256:
+        raise RuntimeError("%s: ABI %s != current %s"
+                           % (path, abi, schema_v2.ABI_SHA256))
+    entries = spec.get("models", [])
+    ordered = [(n, models.get(n)) for n in SPEC_EXPORT_ORDER]
+    pairs, mapping = [], "none"
+    if (len(entries) == len(ordered)
+            and all(m is not None for _, m in ordered)
+            and all(_spec_describes(m, s)
+                    for (_, m), s in zip(ordered, entries))):
+        pairs = [(n, m, s) for (n, m), s in zip(ordered, entries)]
+        mapping = "export_order"
+    else:
+        # conservative fallback: only unambiguous name matches
+        counts = {}
+        for s in entries:
+            counts[s.get("name")] = counts.get(s.get("name"), 0) + 1
+        for n, m in ordered:
+            if m is None:
+                continue
+            cand = [s for s in entries if counts.get(s.get("name")) == 1
+                    and s.get("name") in (n, m.name)]
+            if len(cand) == 1 and _spec_describes(m, cand[0]):
+                pairs.append((n, m, cand[0]))
+        mapping = "unique_name"
+    attached = []
+    for name, m, s in pairs:
+        got = []
+        if s.get("threshold") is not None:
+            m.threshold = int(s["threshold"])
+            got.append("threshold")
+        if isinstance(m, E.GBDTModel) and s.get("views") is not None:
+            views = dict(s["views"])
+            for key in ("leaf_class", "leaf_stats"):
+                if isinstance(views.get(key), dict):
+                    views[key] = _int_keyed(views[key])
+            m.views = views
+            got.append("views")
+        m.spec_fields = frozenset(got)
+        if got:
+            attached.append({"name": name, "attached": got})
+    return {"specs": str(path), "found": True, "mapping": mapping,
+            "abi_sha256": abi, "n_models_in_specs": len(entries),
+            "attached": attached}
 
 
 # --------------------------------------------------------------------------
@@ -231,48 +318,83 @@ class _FrozenTree:
         return out
 
 
-def calibrate_frozen(tier05, tier1, d, tr, ca):
-    """Recalibrate the Tier-0.5 threshold and Tier-1 leaf views.
+def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None):
+    """Use the exported operating point or, without specs, recalibrate it.
 
-    Same deterministic routines as the phase-2 training path
-    (students.calibrate_tau / students._tier1_eval) applied to the FROZEN
-    trees - no tree is fitted here.
+    When og_models_v2_specs.json supplied the threshold/views they are used
+    VERBATIM (threshold_source="spec"): tau_05 and the Tier-1 leaf classes
+    are the live model's operating point, so the frozen rescore reproduces
+    them exactly instead of deriving different values from the rebuilt cal
+    split. Without specs the deterministic phase-2 routines are replayed
+    (threshold_source="recalibrated") - tau_05 on cal benign INCLUDING the
+    og_modern_cia cal hard negatives (never heldout_eval), Tier-1 through
+    students._tier1_eval on the frozen tree. No tree is fitted either way.
     """
     cal_y = np.asarray(d["y"][ca])
     cal_stage = np.asarray(d["stage"][ca])
-    ben12 = (cal_y == 0) & np.isin(cal_stage, (1, 2))
-    if int(ben12.sum()) < 20:
-        ben12 = cal_y == 0
-    scores_cal = S.predict_many(tier05, d["X"][ca])
-    thr05, fpr05 = S.calibrate_tau(scores_cal, ben12, S.TARGET_FPR)
-    tier05.threshold = thr05
-    tier05.views = {"threshold": thr05, "tau_05": thr05,
-                    "target_fpr": S.TARGET_FPR,
-                    "cal_fpr_at_tau": fpr05,
-                    "n_cal_benign": int(ben12.sum()),
-                    "recomputed_from_frozen_tree": True}
-    # Tier-1 leaf classes: deterministic replay of _tier1_eval on the frozen
-    # depth-5 tree (exactly how tier1_model derives its views).
-    adapter = _FrozenTree(tier1.trees[0])
-    stage_tr = np.asarray(d["stage"][tr])
-    m34 = np.isin(stage_tr, (3, 4))
-    mask = m34 if int(m34.sum()) >= 100 else np.ones(int(tr.sum()), bool)
-    Xc, yc, fc = d["X"][ca], cal_y, np.asarray(d["fam"][ca])
-    m34c = np.isin(cal_stage, (3, 4))
-    if int(m34c.sum()) >= 20:
-        Xc, yc, fc = Xc[m34c], yc[m34c], fc[m34c]
-    ev = S._tier1_eval(adapter, d["X"][tr][mask], d["y"][tr][mask], Xc, yc,
-                      0.05, 0, ycal_fam=fc)
-    tier1.views = {"leaf_class": ev["leaf_class"],
-                   "leaf_stats": ev["leaf_stats"], "eps_frac": 0.05,
-                   "offload_benign": round(ev["offload"], 4),
-                   "attack_escape": round(ev["escape"], 4),
-                   "clear_attack_benign_fpr": round(ev["ca_fpr"], 4),
-                   "n_clear_benign_leaves": ev["n_clear_benign"],
-                   "recomputed_from_frozen_tree": True}
-    return {"tau_05": int(thr05), "tau_05_cal_fpr": fpr05,
-            "n_cal_benign_stage12": int(ben12.sum()),
-            "tier1_views": {k: tier1.views[k] for k in
+    spec_tau = (tier05.views or {}).get("tau_05")
+    if ("views" in getattr(tier05, "spec_fields", frozenset())
+            and spec_tau is not None):
+        # Spec operating point, verbatim: threshold and views untouched.
+        if "threshold" in tier05.spec_fields:
+            assert int(spec_tau) == int(tier05.threshold), (
+                "spec views tau_05 %s != spec threshold %s"
+                % (spec_tau, tier05.threshold))
+        thr05 = int(spec_tau)
+        tier05.threshold = thr05
+        fpr05 = tier05.views.get("cal_fpr_at_tau")
+        n_ben = tier05.views.get("n_cal_benign")
+        n_hn = (tier05.views.get("hard_neg_upweight") or {}).get(
+            "n_cal_benign_rows_in_tau")
+        tau_source = "spec"
+    else:
+        hn_cal = (np.zeros(len(cal_y), dtype=bool) if hard_neg_cal is None
+                  else np.asarray(hard_neg_cal, dtype=bool))
+        ben12 = (cal_y == 0) & (np.isin(cal_stage, (1, 2)) | hn_cal)
+        if int(ben12.sum()) < 20:
+            ben12 = cal_y == 0
+        scores_cal = S.predict_many(tier05, d["X"][ca])
+        thr05, fpr05 = S.calibrate_tau(scores_cal, ben12, S.TARGET_FPR)
+        tier05.threshold = thr05
+        n_ben, n_hn = int(ben12.sum()), int((ben12 & hn_cal).sum())
+        tier05.views = {"threshold": thr05, "tau_05": thr05,
+                        "target_fpr": S.TARGET_FPR,
+                        "cal_fpr_at_tau": fpr05,
+                        "n_cal_benign": n_ben,
+                        "n_cal_benign_modern_hard_neg": n_hn,
+                        "recomputed_from_frozen_tree": True}
+        tau_source = "recalibrated"
+    if ((tier1.views or {}).get("leaf_class")
+            and "views" in getattr(tier1, "spec_fields", frozenset())):
+        # Tier-1 spec views verbatim: they ARE the live decision surface.
+        t1_source = "spec"
+    else:
+        # No specs: deterministic replay of _tier1_eval on the frozen
+        # depth-5 tree (exactly how tier1_model derives its views).
+        adapter = _FrozenTree(tier1.trees[0])
+        stage_tr = np.asarray(d["stage"][tr])
+        m34 = np.isin(stage_tr, (3, 4))
+        mask = m34 if int(m34.sum()) >= 100 else np.ones(int(tr.sum()), bool)
+        Xc, yc, fc = d["X"][ca], cal_y, np.asarray(d["fam"][ca])
+        m34c = np.isin(cal_stage, (3, 4))
+        if int(m34c.sum()) >= 20:
+            Xc, yc, fc = Xc[m34c], yc[m34c], fc[m34c]
+        ev = S._tier1_eval(adapter, d["X"][tr][mask], d["y"][tr][mask], Xc, yc,
+                          0.05, 0, ycal_fam=fc)
+        tier1.views = {"leaf_class": ev["leaf_class"],
+                       "leaf_stats": ev["leaf_stats"], "eps_frac": 0.05,
+                       "offload_benign": round(ev["offload"], 4),
+                       "attack_escape": round(ev["escape"], 4),
+                       "clear_attack_benign_fpr": round(ev["ca_fpr"], 4),
+                       "n_clear_benign_leaves": ev["n_clear_benign"],
+                       "recomputed_from_frozen_tree": True}
+        t1_source = "recalibrated"
+    return {"threshold_source": tau_source,
+            "tier1_views_source": t1_source,
+            "tau_05": int(thr05), "tau_05_cal_fpr": fpr05,
+            "n_cal_benign_stage12": n_ben,
+            "n_cal_benign_modern_hard_neg": n_hn,
+            "tier1_views": {k: tier1.views.get(k) for k in
                             ("offload_benign", "attack_escape",
                              "clear_attack_benign_fpr",
                              "n_clear_benign_leaves")}}
@@ -294,11 +416,15 @@ def tier1_codes(tier1, X):
 # --------------------------------------------------------------------------
 # Table 4 / 6 / 7
 # --------------------------------------------------------------------------
-def compute_table4(dcal, dte, scores_cal, scores_test, models):
+def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None):
     cal_y = np.asarray(dcal["y"])
     cal_stage = np.asarray(dcal["stage"])
-    ben12 = (cal_y == 0) & np.isin(cal_stage, (1, 2))
-    ben34 = (cal_y == 0) & np.isin(cal_stage, (3, 4))
+    hn = (np.zeros(len(cal_y), dtype=bool) if hn_cal is None
+          else np.asarray(hn_cal, dtype=bool))
+    # tau calibration stays on cal benign and INCLUDES the modern cal hard
+    # negatives (never heldout_eval, which is in the test split).
+    ben12 = (cal_y == 0) & (np.isin(cal_stage, (1, 2)) | hn)
+    ben34 = (cal_y == 0) & (np.isin(cal_stage, (3, 4)) | hn)
     if int(ben12.sum()) < 20:
         ben12 = cal_y == 0
     if int(ben34.sum()) < 20:
@@ -379,16 +505,39 @@ def consistency_checks(table4, table6, table7):
     return checks
 
 
-def frozen_cross_check(table4, table6, thr, smoke):
-    """Compare against the frozen receipt (exact only on a full run)."""
+def frozen_cross_check(table4, table6, thr, smoke, models=None):
+    """Compare against the frozen receipt and the exported spec.
+
+    The frozen receipt documents the ORIGINAL phase-2 run; the spec carries
+    the CURRENT exported operating point. Only rows tied at a threshold can
+    cross when tau moves by one integer score unit, so a |delta| <= 1 on
+    tau_05 is classified as a rounded-threshold row-crossing delta; anything
+    larger is a real operating-point change and is reported as such.
+    """
     if not FROZEN_RECEIPT.exists():
         return {"skipped": "frozen receipt missing: %s" % FROZEN_RECEIPT}
     old = json.loads(FROZEN_RECEIPT.read_text(encoding="utf-8"))
     oc = old["phase2c_end_to_end_flow_cascade"]
     om = old["phase2c_modern_holdout_scorecard"]["dns_tunnel_vs_cdn"]
     o05row = old["phase2c_fpr_operating_curve"]["target_0.5pct"]["models"]
+    old_off = old["pillar4_tier1_offload_escape"]["tier1_eps05"][
+        "offload_benign"]
+    resc_off = thr["tier1_views"]["offload_benign"]
+    # A value is labeled "spec" only when it really was reattached from the
+    # specs file; otherwise the field stays None instead of echoing a
+    # recalibrated value as if it were the exported one.
+    spec_tau = spec_off = None
+    if models:
+        t05 = models["tier0_5"]
+        if "threshold" in getattr(t05, "spec_fields", frozenset()):
+            spec_tau = int(t05.threshold)
+        t1 = models["tier1_eps05"]
+        if "views" in getattr(t1, "spec_fields", frozenset()):
+            spec_off = (t1.views or {}).get("offload_benign")
+    frozen_tau = oc["thresholds"]["tau_05"]
+    tau_delta = frozen_tau - thr["tau_05"]
     new = {
-        "tau_05": {"frozen": oc["thresholds"]["tau_05"],
+        "tau_05": {"frozen": frozen_tau, "spec": spec_tau,
                    "rescore": thr["tau_05"]},
         "tau_2": {"frozen": oc["thresholds"]["tau_2"],
                   "rescore": table4["headline_cascade"]["thresholds"][
@@ -403,20 +552,40 @@ def frozen_cross_check(table4, table6, thr, smoke):
         "short_flow_recall_at_0.5pct": {
             name: {"frozen": o05row[name]["short_flow_recall"]}
             for name in ("og_v2_gbdt_mtd", "og_v2_nomtd", "tiny_mlp_int8")},
-        "tier1_offload_frozen": old["pillar4_tier1_offload_escape"][
-            "tier1_eps05"]["offload_benign"],
-        "tier1_offload_rescore": thr["tier1_views"]["offload_benign"]}
+        "tier1_offload_frozen": old_off,
+        "tier1_offload_spec": spec_off,
+        "tier1_offload_rescore": resc_off}
     for name, row in table4["operating_curve_strict_tier2"].get(
             "target_0.5pct", {}).get("models", {}).items():
         new["short_flow_recall_at_0.5pct"].get(name, {})[
             "rescore_strict_tier2"] = row["short_flow_recall"]
+    off_delta = (None if old_off is None or resc_off is None
+                 else round(old_off - resc_off, 4))
+    new["deltas"] = {
+        "tau_05_frozen_minus_rescore": tau_delta,
+        "tau_05_frozen_minus_spec": (None if spec_tau is None
+                                     else frozen_tau - spec_tau),
+        "tau_05_spec_minus_rescore": (None if spec_tau is None
+                                      else spec_tau - thr["tau_05"]),
+        "tier1_offload_frozen_minus_rescore": off_delta,
+        "tier1_offload_spec_minus_rescore": (
+            None if spec_off is None else round(spec_off - resc_off, 4))}
+    new["rounded_threshold_row_crossing"] = {
+        "allowed": abs(tau_delta) <= 1,
+        "tau_05_delta": tau_delta,
+        "tier1_offload_delta": off_delta,
+        "note": "a +/-1 score-unit shift moves only rows tied at the cut; "
+                "larger deltas are real operating-point changes"}
     exact = not smoke.get("is_smoke_run", False)
     new["expected_to_match"] = exact
     new["note"] = (
-        "full-corpus rescore must reproduce tau_05/tau_2 exactly; this run "
-        "is a smoke run, so only the direction of the fixes is checked"
-        if not exact else
-        "full-corpus run: tau_05/tau_2 must match the frozen receipt exactly")
+        "this run is a smoke run, so only the direction of the fixes is "
+        "checked" if not exact else
+        "full-corpus run with threshold_source=%s: the rescore reproduces "
+        "the %s operating point; frozen-receipt deltas are reported above"
+        % (thr.get("threshold_source"),
+           "exported spec" if thr.get("threshold_source") == "spec"
+           else "recalibrated values"))
     return new
 
 
@@ -450,6 +619,10 @@ def main(argv=None):
     ap.add_argument("--shards-dir", required=True)
     ap.add_argument("--models-dir", default=str(REPO / "control_plane" / "v2"
                                                / "models"))
+    ap.add_argument("--specs", default=None,
+                    help="og_models_v2_specs.json to reattach thresholds/"
+                         "views (default: "
+                         "<models-dir>/og_models_v2_specs.json)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--smoke-rows", type=int, default=0,
                     help="row cap for a fast check (0 = use --row-cap)")
@@ -482,8 +655,12 @@ def main(argv=None):
           % (len(d["y"]), int(tr.sum()), int(ca.sum()), int(te.sum())),
           flush=True)
     models = load_frozen_models(a.models_dir)
+    specs_path = (Path(a.specs) if a.specs
+                  else Path(a.models_dir) / "og_models_v2_specs.json")
+    specs_attach = attach_specs(models, specs_path)
+    modern_hn_cal = EV.modern_hard_negative_mask(d)[ca]
     thr = calibrate_frozen(models["tier0_5"], models["tier1_eps05"],
-                          d, tr, ca)
+                          d, tr, ca, hard_neg_cal=modern_hn_cal)
     print("tau_05=%d tier1_offload=%s (%.1fs)"
           % (thr["tau_05"], thr["tier1_views"]["offload_benign"],
              time.time() - t0), flush=True)
@@ -501,7 +678,8 @@ def main(argv=None):
                                                 min(64, len(dte["y"])), wd),
                       "rows_per_model": min(64, len(dte["y"])),
                       "c_evaluator": str(OG_EVAL)}
-    table4 = compute_table4(dcal, dte, scores_cal, scores_test, models)
+    table4 = compute_table4(dcal, dte, scores_cal, scores_test, models,
+                            hn_cal=modern_hn_cal)
     print("table4 done (%.1fs)" % (time.time() - t0), flush=True)
     tau2 = table4["headline_cascade"]["tau_2_calibration"]["tau_2"]
     table6 = compute_table6(dte, scores_test, models, tau2, thr["tau_05"])
@@ -528,6 +706,7 @@ def main(argv=None):
         "inputs": {
             "shards_dir": str(Path(a.shards_dir).resolve()),
             "models_dir": str(Path(a.models_dir).resolve()),
+            "specs": str(specs_path),
             "n_shards_available": len(all_paths),
             "n_shards_used": len(paths),
             "shards_used": [str(Path(p).relative_to(Path(a.shards_dir)))
@@ -546,10 +725,9 @@ def main(argv=None):
             "source": "OGM2 .bin weights only (never retrained)",
             "container_verification": {
                 "gbdt": "byte-exact round trip",
-                "mlp": "structural (full-file parse; the frozen container "
-                       "follows common/og_model_v2_abi.h with a single n_in "
-                       "count)"},
+                "mlp": "byte-exact round trip"},
             "recalibrated_not_retrained": thr,
+            "specs_reattach": specs_attach,
             "c_parity": parity},
         "bug_fixes": [
             {"id": "BUG1", "file": "control_plane/v2/distill/eval_blocks.py",
@@ -574,13 +752,26 @@ def main(argv=None):
                       "adversary optimizing the expected (mean) score; ONE "
                       "shared candidate set scored by every model; min-of-N "
                       "for all models with thresholds calibrated on the same "
-                      "min-of-N statistic"}],
+                      "min-of-N statistic"},
+            {"id": "BUG4", "file": "control_plane/v2/distill/evaluator.py",
+             "function": "export_models",
+             "before": "the export wrote .bin files + a C header only; the "
+                       "OGM2 container stores weights but not thresholds/"
+                       "views, so the frozen rescore had to re-derive the "
+                       "Tier-1 leaf classes (a subsampled cal split can "
+                       "admit no leaf and report an offload of 0.0)",
+             "after": "og_models_v2_specs.json is written via export."
+                      "write_specs (views included) and the rescore uses "
+                      "the spec threshold/views VERBATIM (threshold_source="
+                      "spec); recalibration on cal benign INCLUDING modern "
+                      "cal hard negatives remains only the no-specs "
+                      "fallback"}],
         "table4_flow_cascade_and_operating_curve": table4,
         "table6_modern_scorecard": table6,
         "table7_eot_salt_aware": table7,
         "consistency_checks": checks,
         "frozen_receipt_cross_check": frozen_cross_check(
-            table4, table6, thr, smoke_tag),
+            table4, table6, thr, smoke_tag, models=models),
         "honesty_list": {
             "verified": [
                 "OGM2 .bin GBDT models parsed and re-serialized "
@@ -591,12 +782,23 @@ def main(argv=None):
             + (["C-reference integer parity of every loaded .bin model"]
                if OG_EVAL.exists() else []),
             "unverified_or_mock": [
-                "the frozen run's exact split cannot be reproduced from a "
-                "subsampled corpus; tau_05/tau_2 match the frozen receipt "
-                "only on a full-corpus run",
-                "Tier-0.5 threshold and Tier-1 leaf views are recalibrated "
-                "from the frozen scores/tree (the .bin stores weights only), "
-                "using the same deterministic routines as training"],
+                "the frozen receipt documents the ORIGINAL phase-2 run: "
+                "tau_05 is taken from the exported spec and tau_2 is "
+                "recalibrated on the rebuilt cal split, so equality with "
+                "that receipt holds only if the models were not retrained "
+                "(the deltas are reported in frozen_receipt_cross_check)"]
+            + (["Tier-0.5 threshold and Tier-1 views are the exported spec "
+                "values from %s (the .bin stores weights only); they are "
+                "used verbatim, not recomputed" % specs_path]
+               if {"tier0_5", "tier1_eps05"} <= {
+                   e["name"] for e in specs_attach.get("attached", [])
+                   if "views" in e.get("attached", [])} else
+               ["Tier-0.5 threshold is recalibrated from the frozen scores "
+                "on cal benign INCLUDING modern cal hard negatives (the .bin "
+                "stores weights only), using the same deterministic routines "
+                "as training",
+                "Tier-1 leaf views replayed from the frozen tree (no specs "
+                "views available: offload may differ from the live value)"]),
             "not_done_or_blocked": [
                 "kernel/XDP execution (owned by the primary agent; no "
                 "NetNS/XDP mutation is performed by this worker)",

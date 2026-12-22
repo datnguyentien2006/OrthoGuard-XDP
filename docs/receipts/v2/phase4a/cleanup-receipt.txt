@@ -1,0 +1,12 @@
+OrthoGuard-XDP v2 - Phase 4A teardown / leak check
+
+commands (root): ip netns list ; ls -la /sys/fs/bpf/ | grep -i og_v2
+
+verbatim output:
+NETNS_LIST_DONE
+BPF_PIN_CHECK_DONE
+
+(empty lists: no og_v2 NetNS, no og_v2 pins)
+The shipped-bundle test's own S4 block also reports clean=true with
+netns_remaining [], bpffs_files [], bpffs_dirs [], teardown_errors [].
+verdict: PASS
