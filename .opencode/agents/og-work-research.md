@@ -1,7 +1,7 @@
 ---
 description: OrthoGuard-XDP read-only researcher - codebase, kernel/libbpf headers, verifier logs, docs/receipts/
 mode: subagent
-model: opencode/subq-savant-1.4-free#max
+model: tokenharbor3/deepseek-v4.1-flash:free#medium
 permission:
   edit: deny
   read: allow
