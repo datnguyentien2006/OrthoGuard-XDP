@@ -8,17 +8,18 @@
       "n_trees": 8,
       "name": "tier0_5",
       "score_shift": 10,
-      "threshold": 2384,
+      "threshold": -2965,
       "views": {
         "balanced_on": [
           "y_bin",
           "y_family"
         ],
         "cal_fallback_used": false,
-        "cal_fpr_at_tau": 0.002963,
+        "cal_fpr_at_tau": 0.029714,
         "cal_percentile": 98.5,
+        "guard_q": 0.985,
         "hard_neg_upweight": {
-          "n_cal_benign_rows_in_tau": 138,
+          "n_cal_hard_neg_rows": 0,
           "n_train_rows": 603,
           "weight": 1.5
         },
@@ -30,11 +31,66 @@
           "target_share": 0.1,
           "tau_cohort": "clean_public_excluding_modern"
         },
+        "modern_fpr_at_tau": 0.013158,
         "n_cal_benign": 12149,
+        "shipped_operating_point": {
+          "guard_q": 0.985,
+          "rule": "tau = min(calibrate_tau(clean cal benign, target), quantile(modern cal benign, guard_q))",
+          "target_fpr": 0.015,
+          "tau_05": -2965,
+          "tau_2_gbdt": -5971,
+          "tau_2_mlp": 117,
+          "tier0_5": {
+            "clean_fpr_at_tau": 0.029714,
+            "clean_fpr_at_tau_clean": 0.002963,
+            "guard_active": true,
+            "guard_fpr_at_guard": 0.013158,
+            "guard_q": 0.985,
+            "guard_quantile": -2965,
+            "modern_fpr_at_tau": 0.013158,
+            "n_clean_benign": 12149,
+            "n_modern_benign": 304,
+            "target_fpr": 0.015,
+            "target_fpr_scope": "clean cohort, unguarded component only; the modern guard can raise the realized clean FPR",
+            "tau": -2965,
+            "tau_clean": 2384
+          },
+          "tier2_gbdt": {
+            "clean_fpr_at_tau": 0.264957,
+            "clean_fpr_at_tau_clean": 0.008547,
+            "guard_active": true,
+            "guard_fpr_at_guard": 0.006579,
+            "guard_q": 0.985,
+            "guard_quantile": -5971,
+            "modern_fpr_at_tau": 0.006579,
+            "n_clean_benign": 117,
+            "n_modern_benign": 304,
+            "target_fpr": 0.015,
+            "target_fpr_scope": "clean cohort, unguarded component only; the modern guard can raise the realized clean FPR",
+            "tau": -5971,
+            "tau_clean": 558
+          },
+          "tier2_mlp": {
+            "clean_fpr_at_tau": 0.247863,
+            "clean_fpr_at_tau_clean": 0.008547,
+            "guard_active": true,
+            "guard_fpr_at_guard": 0.013158,
+            "guard_q": 0.985,
+            "guard_quantile": 117,
+            "modern_fpr_at_tau": 0.013158,
+            "n_clean_benign": 117,
+            "n_modern_benign": 304,
+            "target_fpr": 0.015,
+            "target_fpr_scope": "clean cohort, unguarded component only; the modern guard can raise the realized clean FPR",
+            "tau": 117,
+            "tau_clean": 599
+          }
+        },
         "stage_filter_fallback": false,
         "target_fpr": 0.015,
-        "tau_05": 2384,
-        "threshold": 2384
+        "target_fpr_scope": "clean cohort, unguarded component only; the modern guard can raise the realized clean FPR",
+        "tau_05": -2965,
+        "threshold": -2965
       }
     },
     {
@@ -42,7 +98,7 @@
       "mtd_weights": null,
       "n_nodes": 41,
       "n_trees": 1,
-      "name": "tier1",
+      "name": "tier1_eps0",
       "score_shift": 10,
       "threshold": 0,
       "views": {
@@ -275,7 +331,7 @@
       "mtd_weights": null,
       "n_nodes": 41,
       "n_trees": 1,
-      "name": "tier1",
+      "name": "tier1_eps05",
       "score_shift": 10,
       "threshold": 0,
       "views": {
@@ -606,8 +662,8 @@
         118
       ],
       "n_layers": 3,
-      "name": "tinymlp_int8",
-      "threshold": 0
+      "name": "tiny_mlp_int8",
+      "threshold": 117
     },
     {
       "kind": "gbdt",

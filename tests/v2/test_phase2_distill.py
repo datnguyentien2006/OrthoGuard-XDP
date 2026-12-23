@@ -385,6 +385,285 @@ def case_calibrate_tau(tmp):
     assert float(np.mean(ben > thr)) <= 0.015
     thr2, _ = S.calibrate_tau(ben, ones, 0.05)
     assert thr2 <= thr
+    # float scores keep the float grid: threshold stays inside the score
+    # range and realizes an FPR near (not degenerate far below) the target
+    fl = np.array([1.2, 1.5, 1.7])
+    thr_f, fpr_f = S.calibrate_tau(fl, np.ones(3, dtype=bool), 0.5)
+    assert fpr_f is not None and fpr_f <= 0.5, fpr_f
+    assert fpr_f == round(float(np.mean(fl > thr_f)), 6), (thr_f, fpr_f)
+    assert 1.2 <= thr_f <= 1.7, thr_f
+    assert 0.2 <= fpr_f <= 0.5, (thr_f, fpr_f)
+    # float scores in (0, 1) must not be forced onto the integer grid
+    fl2 = np.array([0.2, 0.4, 0.6, 0.8])
+    thr2_f, fpr2_f = S.calibrate_tau(fl2, np.ones(4, dtype=bool), 0.5)
+    assert 0.2 <= thr2_f <= 0.8, thr2_f
+    assert fpr2_f == round(float(np.mean(fl2 > thr2_f)), 6), (thr2_f, fpr2_f)
+    assert 0 < fpr2_f <= 0.5, (thr2_f, fpr2_f)
+
+
+def case_calibrate_guarded(tmp):
+    """Guard is tie-safe, bounds tau from above, and records realized FPRs."""
+    from scripts.v2_rescore_frozen_phase2 import calibrate_guarded
+
+    clean = np.arange(0, 10000, dtype=np.int64)
+    clean_mask = np.ones(len(clean), dtype=bool)
+    # modern benign tie block: 30 rows at 50, rest at 0 -> a raw np.quantile
+    # (interpolating inside the 50 block or below it) is unsafe; the
+    # tie-safe guard must keep its own realized FPR <= 1 - guard_q.
+    modern = np.zeros(1000, dtype=np.int64)
+    modern[:30] = 50
+    modern_mask = np.ones(len(modern), dtype=bool)
+    s = np.concatenate([clean, modern])
+    cm = np.concatenate([clean_mask, np.zeros(len(modern), bool)])
+    mm = np.concatenate([np.zeros(len(clean), bool), modern_mask])
+    g = calibrate_guarded(s, cm, mm, target=0.015, guard_q=0.985)
+    assert g["guard_active"] is True, g
+    assert g["tau"] == g["guard_quantile"] == 50, g
+    assert g["guard_fpr_at_guard"] <= 1.0 - 0.985 + 1e-12, g
+    real_modern = float(np.mean(s[mm] > g["tau"]))
+    real_clean = float(np.mean(s[cm] > g["tau"]))
+    assert g["modern_fpr_at_tau"] == round(real_modern, 6), g
+    assert g["clean_fpr_at_tau"] == round(real_clean, 6), g
+    assert g["clean_fpr_at_tau"] > 0.015, g  # active guard raises clean FPR
+    assert "target_fpr_scope" in g and "unguarded" in g["target_fpr_scope"]
+    assert g["n_clean_benign"] == len(clean) and g["n_modern_benign"] == 1000
+    # no modern cohort: the guard is off and tau is the clean component
+    g2 = calibrate_guarded(s, cm, np.zeros(len(s), bool), target=0.015)
+    assert g2["guard_active"] is False and g2["guard_quantile"] is None, g2
+    assert g2["tau"] == g2["tau_clean"], g2
+    # float scores keep their own grid: tau == min(tau_clean, guard)
+    fs = np.array([0.1, 0.2, 0.3, 0.4, 0.2, 0.4, 0.6, 0.8,
+                   0.9, 1.0, 0.95, 1.0])
+    fcm = np.array([1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], dtype=bool)
+    fmm = ~fcm
+    fg = calibrate_guarded(fs, fcm, fmm, target=0.25, guard_q=0.75)
+    assert fg["guard_active"] is False, fg
+    assert fg["tau"] == 0.325, fg
+    assert fg["clean_fpr_at_tau"] == 0.25, fg
+
+
+def case_tier1_holdout_metrics(tmp):
+    """Test-split Tier-1 rates are measured, not the spec echo."""
+    from scripts.v2_rescore_frozen_phase2 import (
+        legacy_placeholders, tier1_holdout_metrics)
+
+    y = np.array([0, 0, 0, 0, 1, 1, 1, 1])
+    stage = np.array([3, 3, 3, 4, 3, 3, 4, 4])
+    code = np.array([1, 0, 2, 0, 1, 0, 2, 0])
+    m = tier1_holdout_metrics({"y": y, "stage": stage}, code)
+    assert m["n_rows"] == 8 and m["n_benign"] == 4 and m["n_attack"] == 4
+    assert m["n_clear_benign_benign"] == 1
+    assert m["n_clear_benign_attack"] == 1
+    assert m["n_clear_attack_benign"] == 1
+    assert m["offload_benign"] == 0.25, m
+    assert m["attack_escape"] == 0.25, m
+    assert m["clear_attack_benign_fpr"] == 0.25, m
+    assert m["clear_attack_tpr"] == 0.25, m
+    s3 = m["by_stage"]["3"]
+    assert s3["n_rows"] == 5 and s3["n_benign"] == 3 and s3["n_attack"] == 2
+    assert s3["offload_benign"] == round(1 / 3, 6), s3
+    assert s3["attack_escape"] == 0.5, s3
+    assert m["gate1_criteria_on_test_split"] == {
+        "offload_gt_0.15": True, "attack_escape_le_0.025": False}, m
+    leg = legacy_placeholders()
+    assert leg["tau_05"] == 512 and leg["tau_2"] == 256
+    assert leg["tau_2_mlp"] == 64, leg
+    assert leg["og_v2_ctl_uses_legacy_default_tau"] is False, leg
+    assert leg["og_v2_ctl_uses_exported_tau"] is True, leg
+    # honesty bullets are generated per model source (no-spec branch too)
+    from scripts.v2_rescore_frozen_phase2 import honesty_spec_sources
+    h00 = honesty_spec_sources(False, False, "specs.json")
+    assert h00["tier05_threshold_source"] == "recalibrated"
+    assert h00["tier1_views_source"] == "recalibrated"
+    assert len(h00["unverified_bullets"]) == 2
+    assert all("is the exported spec value" not in b and
+               "are the exported spec values" not in b
+               for b in h00["unverified_bullets"])
+    assert all("recalibrated" in b or "replayed" in b
+               for b in h00["unverified_bullets"])
+    h11 = honesty_spec_sources(True, True, "specs.json")
+    assert h11["tier05_threshold_source"] == "spec"
+    assert h11["tier1_views_source"] == "spec"
+    assert all("exported spec value" in b
+               for b in h11["unverified_bullets"])
+    h10 = honesty_spec_sources(True, False, "specs.json")
+    assert h10["tier05_threshold_source"] == "spec"
+    assert h10["tier1_views_source"] == "recalibrated"
+    assert "exported spec value" in h10["unverified_bullets"][0]
+    assert "replayed" in h10["unverified_bullets"][1]
+
+
+def case_export_threshold_agreement(tmp):
+    """export_models emits one operating point for header and specs."""
+    class _StubModel:
+        def __init__(self, threshold, kind="gbdt", n_trees=1, n_layers=0):
+            self.threshold = threshold
+            self.kind = kind
+            self.trees = [None] * n_trees
+            self.layers = [None] * n_layers
+
+        def bin_bytes(self):
+            return b"\x01\x02\x03"
+
+        def spec(self):
+            return {"name": "stub_%s" % self.kind, "kind": self.kind,
+                    "threshold": self.threshold, "n_layers": len(self.layers),
+                    "n_trees": len(self.trees)}
+
+    names = ("tier0_5", "tier1_eps0", "tier1_eps05", "expert_0",
+             "expert_1", "expert_2", "tiny_mlp_int8", "vanilla",
+             "advtrain", "static_gbdt")
+    th = {"tau_05": -2965, "tau_2_gbdt": -5971, "tau_2_mlp": 117}
+
+    def make_models():
+        return {n: _StubModel(th["tau_2_mlp"] if n == "tiny_mlp_int8"
+                              else th["tau_05"], kind=("mlp" if n ==
+                                                       "tiny_mlp_int8"
+                                                       else "gbdt"),
+                              n_layers=(2 if n == "tiny_mlp_int8" else 0))
+                for n in names}
+
+    out = Path(tmp) / "exp"
+    hp = Path(tmp) / "hdr" / "og_models_v2_exported.h"
+    exported = EV.export_models(make_models(), str(out), th,
+                                header_path=str(hp))
+    assert exported["header"] == str(hp) and hp.is_file()
+    assert not (out / "og_models_v2_exported.h").exists()
+    text = hp.read_text(encoding="utf-8")
+    import re
+    macros = {k: int(v) for k, v in re.findall(
+        r"#define\s+(OG_EXPORTED_TAU_\w+)\s+(-?\d+)", text)}
+    assert macros == {"OG_EXPORTED_TAU_05": th["tau_05"],
+                      "OG_EXPORTED_TAU_2_GBDT": th["tau_2_gbdt"],
+                      "OG_EXPORTED_TAU_2_MLP": th["tau_2_mlp"]}, macros
+    specs = json.loads((out / "og_models_v2_specs.json").read_text(
+        encoding="utf-8"))
+    by_kind = {s["kind"]: s for s in specs["models"]}
+    assert by_kind["mlp"]["threshold"] == th["tau_2_mlp"], by_kind["mlp"]
+    # default header path = inside export dir
+    out2 = Path(tmp) / "exp2"
+    ev2 = EV.export_models(make_models(), str(out2), th)
+    assert ev2["header"] == str(out2 / "og_models_v2_exported.h")
+    assert (out2 / "og_models_v2_exported.h").is_file()
+    # a model threshold that contradicts the header macros must not export
+    for bad, tag in ((("tau_05", 123), "tier0_5"),
+                     (("tau_2_mlp", -5), "tiny_mlp_int8")):
+        m = make_models()
+        m[tag].threshold = bad[1]
+        try:
+            EV.export_models(m, str(Path(tmp) / ("bad_" + tag)), th)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("export_models accepted mismatched %s" % tag)
+
+
+def case_phase2_parity_skip_exit(tmp):
+    """No C parity maps to exit 2 unless --allow-no-parity (then 0)."""
+    import scripts.v2_run_phase2_local as R2
+
+    shards = Path(tmp) / "shards"
+    shards.mkdir()
+    (shards / "dummy.parquet").write_bytes(b"")
+    out = Path(tmp) / "out"
+
+    def fake_run(*args, **kwargs):
+        return {"pillar6_eot_and_parity": {"parity": {"skipped": "not built"}},
+                "rows_total": 0}
+
+    real = R2.EV.run
+    R2.EV.run = fake_run
+    try:
+        rc_skip = R2.main(["--shards-dir", str(shards),
+                           "--out-dir", str(out)])
+        rc_ok = R2.main(["--shards-dir", str(shards),
+                         "--out-dir", str(out), "--allow-no-parity"])
+    finally:
+        R2.EV.run = real
+    assert rc_skip == 2, rc_skip
+    assert rc_ok == 0, rc_ok
+
+
+def _cohort_view(seed=0):
+    """Cal view mixing clean public rows with a benign modern cohort."""
+    from control_plane.v2 import dataset_hygiene as HH
+    from control_plane.v2.distill import data_loader as DL
+
+    rng = np.random.RandomState(seed)
+    n_clean, n_modern = 240, 60
+    n = n_clean + n_modern
+    did = np.zeros(n, dtype=np.int16)
+    did[n_clean:] = 1
+    stage = np.tile(np.array([1, 2, 3, 4], dtype=np.int8), n // 4 + 1)[:n]
+    y = np.zeros(n, dtype=np.int8)
+    y[:n_clean] = (rng.rand(n_clean) < 0.4).astype(np.int8)
+    fam = np.where(y == 1, rng.randint(1, 4, n), 0).astype(np.int8)
+    X = rng.randint(0, 5000, (n, 30)).astype(np.int32)
+    return EV.typed_view(DL.TypedCorpus(
+        X=X, y_bin=y, y_family=fam, eval_stage=stage,
+        is_short_flow=np.ones(n, np.int8), split_code=np.zeros(n, np.int8),
+        dataset_code=did, subtype_code=np.zeros(n, np.int16),
+        flow_snap_weight=np.ones(n, np.float32),
+        flow_uid_hash=np.repeat(np.arange(n // 2), 2).astype(np.uint64),
+        datasets=["public_cal", HH.MODERN_DATASET_ID],
+        subtypes=["s"], splits=["train"],
+        pkt_idx=np.tile(np.array([1, 6], dtype=np.int32), n // 2)))
+
+
+def case_rescore_modern_exclusion(tmp):
+    """Modern cal rows never enter the ben12/ben34 tau cohorts."""
+    from control_plane.v2 import dataset_hygiene as HH
+    from scripts.v2_rescore_frozen_phase2 import (
+        calibrate_frozen, compute_table4)
+
+    view = _cohort_view()
+    X, y, stage = view["X"], view["y"], view["stage"]
+    modern = EV.dataset_mask(view, HH.MODERN_DATASET_ID)
+    assert modern.any() and (y[modern] == 0).all()
+    clean = ~modern
+    p = 0.1 + 0.8 * y.astype(np.float64)
+    m05 = S.tier05_model(X[clean], p[clean], X, y)
+    m1 = S.tier1_model(X[clean], p[clean], y[clean], X[clean], y[clean],
+                       eps_frac=0.05, sweep=False)
+    rng = np.random.RandomState(1)
+    scores = {"tier0_5": S.predict_many(m05, X),
+              "og_v2_gbdt_mtd": rng.randint(-100, 100, len(X)),
+              "og_v2_nomtd": rng.randint(-100, 100, len(X)),
+              "tiny_mlp_int8": rng.randint(-50, 50, len(X))}
+    models = {"tier0_5": m05, "tier1_eps05": m1}
+    table4 = compute_table4(view, view, scores, scores, models,
+                            modern_cal=modern)
+    cal = table4["headline_cascade"]["tau_2_calibration"]
+    ben12 = (y == 0) & ~modern & np.isin(stage, (1, 2))
+    ben34 = (y == 0) & ~modern & np.isin(stage, (3, 4))
+    assert int(ben12.sum()) >= 20 and int(ben34.sum()) >= 20
+    assert cal["n_cal_benign_stage12"] == int(ben12.sum()), cal
+    assert cal["n_cal_benign_stage34"] == int(ben34.sum()), cal
+    assert cal["n_cal_benign_excluded_modern"] == int((modern & (y == 0)).sum())
+    assert cal["tau_2_guarded"]["og_v2_gbdt_mtd"]["n_clean_benign"] == \
+        int(ben34.sum())
+    # non-vacuous: the modern benign rows would land in both cohorts
+    assert int(((y == 0) & np.isin(stage, (1, 2))).sum()) > int(ben12.sum())
+    assert int(((y == 0) & np.isin(stage, (3, 4))).sum()) > int(ben34.sum())
+
+    # calibrate_frozen: the same exclusion on the Tier-0.5 tau cohort
+    tr = np.zeros(len(y), dtype=bool)
+    tr[:len(y) // 2] = True
+    ca = ~tr
+    d = {"X": X, "y": y, "stage": stage, "fam": view["fam"]}
+    cal_y, cal_stage = y[ca], stage[ca]
+    mod_ca = modern[ca]
+    exp12 = (cal_y == 0) & ~mod_ca & np.isin(cal_stage, (1, 2))
+    assert int(exp12.sum()) >= 20, int(exp12.sum())
+    assert int(((cal_y == 0) & np.isin(cal_stage, (1, 2))).sum()) > \
+        int(exp12.sum())
+    thr = calibrate_frozen(m05, m1, d, tr, ca, modern_cal=mod_ca)
+    assert thr["threshold_source"] == "recalibrated", thr
+    assert thr["n_cal_benign_stage12"] == int(exp12.sum()), thr
+    assert m05.views["n_cal_benign"] == int(exp12.sum()), m05.views
+    exp_thr, _ = S.calibrate_tau(S.predict_many(m05, X[ca]), exp12,
+                                S.TARGET_FPR)
+    assert thr["tau_05"] == exp_thr, thr
 
 
 def case_problem_space_operator(tmp):
@@ -707,6 +986,11 @@ CASES = {
     "teacher": case_teacher,
     "tier05": case_tier05,
     "calibrate_tau": case_calibrate_tau,
+    "calibrate_guarded": case_calibrate_guarded,
+    "tier1_holdout_metrics": case_tier1_holdout_metrics,
+    "export_threshold_agreement": case_export_threshold_agreement,
+    "phase2_parity_skip_exit": case_phase2_parity_skip_exit,
+    "rescore_modern_exclusion": case_rescore_modern_exclusion,
     "problem_space_operator": case_problem_space_operator,
     "modern_hn_mask_heldout": case_modern_hn_mask_heldout,
     "tier05_hard_neg_cal": case_tier05_hard_neg_cal,

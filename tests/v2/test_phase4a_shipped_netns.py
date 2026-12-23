@@ -9,19 +9,21 @@ reuses that module's NetnsTestbed (two NetNS joined by one veth pair,
 XDP ingress + TC egress attached by og_v2_ctl) and daemon helpers, but it
 NEVER patches a threshold. og_v2_ctl compiles in the shipped model arrays
 (common/og_models_v2_exported.h) and the shipped thresholds
-(data_plane/v2/og_maps_v2.h OG_V2_DEFAULT_TAU_*), so every scenario runs
-the real unpatched bundle and asserts the kernel readback still equals
-those shipped defaults before and after traffic.
+(OG_EXPORTED_TAU_* emitted into the same header by the bundle export), so
+every scenario runs the real unpatched bundle and asserts the kernel
+readback still equals those shipped defaults before and after traffic.
 
 Scenarios
 ---------
   S1 benign TCP/HTTP keep-alive plus a chunked-like upload pass through
      XDP+TC egress without mass false blocking: the observed packet- and
      request-level false-positive rates are recorded and the request
-     failures must stay inside a documented FPR budget (a request fails
-     if any of its packets alarms, so demanding exactly zero is unsound
-     for a probabilistic detector). A blocked connection is recorded as a
-     failed request/timeout in the client JSON, never raised.
+     failures must stay inside a documented FPR budget (a request fails if
+     any of its packets alarms, so demanding exactly zero is unsound for a
+     probabilistic detector; the one observed keepalive timeout is a
+     Tier-1 CLEAR_ATTACK leaf hit, not a threshold placeholder). A blocked
+     connection is recorded as a failed request/timeout in the client JSON,
+     never raised.
   S2 a short-flow TCP+UDP flood triggers a genuine drop with the shipped
      thresholds: verdict_block grows, a Tier-0.5 stage ran (tailcall_fail
      flat), and the cached-drop counter grows on the blocked flows.
@@ -67,6 +69,27 @@ BUNDLE_MODELS = ("tier0_5", "tier1_eps0", "tier1_eps05", "expert_0",
                  "expert_1", "expert_2", "tiny_mlp_int8", "vanilla",
                  "advtrain", "static_gbdt")
 SHIPPED_FIELDS = ("tau_05", "tau_2", "tau_2_mlp")
+# The deployed operating point is emitted into the exported bundle header;
+# the legacy OG_V2_DEFAULT_TAU_* macros in data_plane/v2/og_maps_v2.h are
+# pre-Phase-4B placeholders the shipped detector must never run on.
+SHIPPED_DEFINES = {"tau_05": "OG_EXPORTED_TAU_05",
+                   "tau_2": "OG_EXPORTED_TAU_2_GBDT",
+                   "tau_2_mlp": "OG_EXPORTED_TAU_2_MLP"}
+LEGACY_TAU_MACROS = {"tau_05": "OG_V2_DEFAULT_TAU_05",
+                     "tau_2": "OG_V2_DEFAULT_TAU_2",
+                     "tau_2_mlp": "OG_V2_DEFAULT_TAU_2_MLP"}
+
+
+def legacy_placeholder_taus():
+    """Legacy placeholder taus parsed from og_maps_v2.h (single source)."""
+    text = MAPS_H.read_text(encoding="utf-8")
+    out = {}
+    for name, macro in LEGACY_TAU_MACROS.items():
+        m = re.search(r"#define\s+%s\s+\(?\s*(-?\d+)\s*\)?" % macro, text)
+        if m:
+            out[name] = int(m.group(1))
+    assert set(out) == set(SHIPPED_FIELDS), (MAPS_H, out)
+    return out
 BUNDLE_FIELDS = SHIPPED_FIELDS + ("mtd_epoch_salt", "tier2_active_slot")
 # Windows below this many requests are too small for a separate budget
 # assertion; their failures are folded into the aggregate one.
@@ -80,21 +103,40 @@ MIN_WINDOW_PACKETS = 30
 # shipped artifact provenance (no root needed)
 # ---------------------------------------------------------------------------
 def shipped_defaults():
-    """OG_V2_DEFAULT_TAU_* compiled into og_v2_ctl, parsed from the header."""
-    text = MAPS_H.read_text(encoding="utf-8")
+    """OG_EXPORTED_TAU_* compiled into the shipped bundle, parsed from header.
+
+    Parsed ONLY from common/og_models_v2_exported.h - never from the
+    legacy OG_V2_DEFAULT_TAU_* placeholders in data_plane/v2/og_maps_v2.h.
+    A missing define stays missing so the caller can skip or fail instead
+    of silently running on a placeholder.
+    """
+    text = EXPORTED_H.read_text(encoding="utf-8")
     out = {}
     for name in SHIPPED_FIELDS:
-        m = re.search(r"#define\s+OG_V2_DEFAULT_%s\s+(-?\d+)"
-                      % name.upper(), text)
+        m = re.search(r"#define\s+%s\s+(-?\d+)" % SHIPPED_DEFINES[name], text)
         if m:
             out[name] = int(m.group(1))
     return out
 
 
+def require_shipped_defaults(shipped):
+    """Fail (naming the fix) when the shipped header lacks a TAU define."""
+    missing = [SHIPPED_DEFINES[n] for n in SHIPPED_FIELDS if n not in shipped]
+    assert not missing, (
+        "%s lacks %s: re-export the bundle "
+        "(control_plane.v2.distill.export_models) so the shipped "
+        "header carries the calibrated operating point"
+        % (EXPORTED_H, ", ".join(missing)))
+    for name, legacy in legacy_placeholder_taus().items():
+        assert shipped[name] != legacy, (
+            "%s=%d is the legacy placeholder from %s, not the calibrated "
+            "operating point in %s" % (name, legacy, MAPS_H, EXPORTED_H))
+
+
 def exported_header_defines():
     text = EXPORTED_H.read_text(encoding="utf-8")
     return {k: int(v) for k, v in
-            re.findall(r"#define\s+(OG_EXPORTED_\w+)\s+(\d+)", text)}
+            re.findall(r"#define\s+(OG_EXPORTED_\w+)\s+(-?\d+)", text)}
 
 
 def exported_model_arrays():
@@ -119,20 +161,40 @@ def test_shipped_bundle_provenance():
     if missing:
         P3B._skip("missing shipped artifacts: %s" % ", ".join(missing))
     shipped = shipped_defaults()
+    require_shipped_defaults(shipped)
     assert set(shipped) == set(SHIPPED_FIELDS), shipped
     assert all(-(2 ** 31) <= v < 2 ** 31 for v in shipped.values()), shipped
     header = exported_header_defines()
     for key in ("OG_EXPORTED_TIER05_TREES", "OG_EXPORTED_MLP_LAYERS",
                 "OG_EXPORTED_TOTAL_BYTES"):
         assert key in header and header[key] > 0, header
+    # every shipped TAU define (including negative values) must be visible
+    # to the header parser, not silently dropped by the regex
+    for key in SHIPPED_FIELDS:
+        macro = SHIPPED_DEFINES[key]
+        assert header.get(macro) == shipped[key], (macro, header.get(macro),
+                                                   shipped[key])
     specs = json.loads(SPECS.read_text(encoding="utf-8"))
     by_name = {s["name"]: s for s in specs["models"] if s.get("name")}
     t05 = by_name["tier0_5"]
-    mlp = by_name["tinymlp_int8"]
+    # The MLP entry is found structurally: the spec's name field is the
+    # model-internal name, which the export pairs by position (see
+    # SPEC_EXPORT_ORDER in scripts/v2_rescore_frozen_phase2.py), not a
+    # stable lookup key.
+    mlp_entries = [s for s in specs["models"] if s.get("kind") == "mlp"]
+    assert len(mlp_entries) == 1, [s.get("name") for s in mlp_entries]
+    mlp = mlp_entries[0]
     assert t05["n_trees"] == header["OG_EXPORTED_TIER05_TREES"], (
         t05["n_trees"], header["OG_EXPORTED_TIER05_TREES"])
     assert mlp["n_layers"] == header["OG_EXPORTED_MLP_LAYERS"], (
         mlp["n_layers"], header["OG_EXPORTED_MLP_LAYERS"])
+    # The header macros and the specs thresholds are one operating point:
+    # comparing the header only against itself would hide a swapped macro.
+    sop = t05["views"]["shipped_operating_point"]
+    assert shipped == {"tau_05": t05["threshold"],
+                       "tau_2": sop["tau_2_gbdt"],
+                       "tau_2_mlp": sop["tau_2_mlp"]}, (shipped, sop)
+    assert mlp["threshold"] == shipped["tau_2_mlp"], (mlp, shipped)
     total = sum((BIN_DIR / (n + ".bin")).stat().st_size for n in BUNDLE_MODELS)
     assert total == header["OG_EXPORTED_TOTAL_BYTES"], (
         total, header["OG_EXPORTED_TOTAL_BYTES"])
@@ -162,9 +224,10 @@ def assert_shipped_bundle(fields, shipped):
     """The live bundle must be the unpatched shipped one, field by field."""
     for name in SHIPPED_FIELDS:
         assert fields[name] == shipped[name], (
-            "live bundle %s=%s differs from the shipped default %s in %s: "
+            "live bundle %s=%s differs from the shipped %s default %s in %s: "
             "the test must never patch a threshold"
-            % (name, fields[name], shipped[name], MAPS_H))
+            % (name, fields[name], SHIPPED_DEFINES[name], shipped[name],
+               EXPORTED_H))
 
 
 def request_failure_budget(n_requests, frac=0.20):
@@ -375,7 +438,9 @@ def scenario1_benign_pass(tb, shipped):
         "bundle_before": fields_before, "bundle_after": fields_after,
         "keepalive": keepalive, "upload": upload})
     for name in ("pkts_seen", "pkts_parsed", "verdict_pass", "flows_created",
-                 "verdict_block", "cache_hits", "tailcall_fail"):
+                 "verdict_block", "cache_hits", "tailcall_fail",
+                 "stage_tier05", "stage_tier1", "stage_tier2_gbdt",
+                 "stage_tier2_mlp"):
         result[name + "_delta"] = P3B.delta(before, after, name)
     n_ok = sum(int(c.get("requests_ok") or 0) for c in (keepalive, upload))
     n_fail = sum(int(c.get("requests_failed") or 0)
@@ -402,6 +467,17 @@ def scenario1_benign_pass(tb, shipped):
     assert keepalive.get("error") is None, keepalive
     assert keepalive.get("connects") == 1, keepalive
     assert keepalive.get("reconnects") == 0, keepalive
+    # A single benign keep-alive timeout is possible at the shipped 1.5%
+    # row-FPR operating point: the blocking stage is Tier-1 CLEAR_ATTACK
+    # (recorded in the result: stage_tier1_delta > 0 with both
+    # stage_tier2_*_delta == 0; the --tau-05 INT32_MAX diagnostic in
+    # docs/receipts/v2/phase4b1/s1-tau05-never-diagnostic.log reproduced
+    # the same 1/12 timeout), so it is an honest FPR observation, not a
+    # threshold placeholder. Bound it by the documented budget.
+    keep_req = (int(keepalive.get("requests_ok") or 0)
+                + int(keepalive.get("requests_failed") or 0))
+    assert int(keepalive.get("requests_failed") or 0) <= \
+        request_failure_budget(keep_req), keepalive
     assert upload.get("error") is None, upload
     if upload.get("timeout_at") is None:
         # the full upload went through; a mid-stream block may cut it short
@@ -604,6 +680,7 @@ def test_phase4a_shipped_live_netns():
     """Four live scenarios on the real unpatched shipped bundle."""
     P3B._preflight()
     shipped = shipped_defaults()
+    require_shipped_defaults(shipped)
     assert set(shipped) == set(SHIPPED_FIELDS), shipped
     work = Path(tempfile.mkdtemp(prefix="og_p4a_netns_"))
     tb = ShippedTestbed(work)

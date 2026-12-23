@@ -1,0 +1,4 @@
+shards=180/180 row_cap=3200000 effective_cap=3200000 rss_mb=125.8
+rows=1021190 train=706659 cal=102310 test=205608
+tau_05=-2965 tier1_offload=0.2479 (55.5s)
+recalibrated {'tau_05': -2965, 'tau_2_gbdt': -5971, 'tau_2_mlp': 117} (62.6s)

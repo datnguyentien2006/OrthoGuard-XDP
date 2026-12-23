@@ -60,6 +60,14 @@
 #include "og_maps_v2.h"
 #include "og_models_v2_exported.h"
 
+/* The exported header is generated together with the calibrated operating
+ * points. A stale header must fail the build instead of silently keeping
+ * the uncalibrated OG_V2_DEFAULT_TAU_* placeholders. */
+#if !defined(OG_EXPORTED_TAU_05) || !defined(OG_EXPORTED_TAU_2_GBDT) || \
+	!defined(OG_EXPORTED_TAU_2_MLP)
+#error "common/og_models_v2_exported.h lacks OG_EXPORTED_TAU_*; regenerate the exported models header"
+#endif
+
 /* ------------------------------------------------------------------ */
 /* configuration                                                       */
 /* ------------------------------------------------------------------ */
@@ -422,9 +430,9 @@ static int build_bundle(struct og_v2_model_bundle *b)
 	memset(b, 0, sizeof(*b));
 	b->magic = OG_V2_MODEL_BUNDLE_MAGIC;
 	b->abi_version = OG_V2_ABI_VERSION;
-	b->tau_05 = OG_V2_DEFAULT_TAU_05;
-	b->tau_2 = OG_V2_DEFAULT_TAU_2;
-	b->tau_2_mlp = OG_V2_DEFAULT_TAU_2_MLP;
+	b->tau_05 = OG_EXPORTED_TAU_05;
+	b->tau_2 = OG_EXPORTED_TAU_2_GBDT;
+	b->tau_2_mlp = OG_EXPORTED_TAU_2_MLP;
 	b->mtd_epoch_salt = OG_V2_DEFAULT_MTD_EPOCH_SALT;
 	b->tier2_active_slot = OG_V2_DEFAULT_TIER2_ACTIVE_SLOT;
 	if (parse_gbdt_t05(og_model_tier0_5, og_model_tier0_5_len,
@@ -1946,7 +1954,7 @@ static void test_hot_swap(void)
 	memset(&rec, 0, sizeof(rec));
 	g_bundle.tier2_active_slot = OG_V2_SLOT_TIER2_GBDT_MTD;
 	g_bundle.tau_05 = TAU_NEVER;
-	g_bundle.tau_2 = OG_V2_DEFAULT_TAU_2;
+	g_bundle.tau_2 = OG_EXPORTED_TAU_2_GBDT;
 	update_models();
 
 	len = build_tcp(pkt, 0x0A000A01u, 0x0A000A02u, 43001, 443, 0x02, NULL,
@@ -2101,7 +2109,7 @@ static void bench_all(void)
 	printf("\n-- BPF_PROG_TEST_RUN benchmark (generic XDP/TC path under "
 	       "WSL2; NOT native line rate) --\n");
 	g_bundle.tau_05 = TAU_NEVER;
-	g_bundle.tau_2 = OG_V2_DEFAULT_TAU_2;
+	g_bundle.tau_2 = OG_EXPORTED_TAU_2_GBDT;
 	g_bundle.tier2_active_slot = OG_V2_SLOT_TIER2_GBDT_MTD;
 	update_models();
 

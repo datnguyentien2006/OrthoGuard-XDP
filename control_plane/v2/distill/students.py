@@ -125,19 +125,33 @@ def problem_space_perturb(x, eps_frac, chaff, rng):
 def calibrate_tau(scores, benign_mask, target_fpr=TARGET_FPR):
     """Tie-safe (1 - target_fpr) quantile threshold on benign scores.
 
-    Index method (not interpolation) so the realized benign FPR can never
-    exceed the target by construction.
+    Interpolated (1 - target_fpr) quantile with a tie-safe index fallback
+    when the realized benign FPR would exceed the target, so the realized
+    FPR never exceeds it.
     """
     ben = np.sort(np.asarray(scores)[np.asarray(benign_mask, dtype=bool)])
     if not len(ben):
         return 0, None
-    # literal (1 - target) quantile; the strict-alarm rule is score > thr,
-    # so floor the interpolated quantile to the integer grid
-    thr = int(np.floor(float(np.quantile(ben, 1.0 - target_fpr))))
+    is_float = bool(np.issubdtype(ben.dtype, np.floating))
+    q = float(np.quantile(ben, 1.0 - target_fpr))
+    if is_float:
+        # keep the score's own grid: a float threshold is compared directly
+        # against float scores, never rounded onto the integer grid
+        thr = q
+    else:
+        # strict-alarm rule is score > thr, so floor the interpolated
+        # quantile onto the integer grid
+        thr = int(np.floor(q))
     if float(np.mean(ben > thr)) > target_fpr:
         # tie block would overspend the FPR budget: step to the safe index
         k = int(len(ben) * target_fpr)  # floor: k/n can never exceed target
-        thr = int(ben[max(0, len(ben) - 1 - k)])
+        idx = max(0, len(ben) - 1 - k)
+        if is_float:
+            thr = float(ben[idx])
+        else:
+            # ceil, not truncation: rounding a fractional score down onto
+            # the integer grid would admit its whole tie block
+            thr = int(np.ceil(ben[idx]))
     return thr, round(float(np.mean(ben > thr)), 6)
 
 

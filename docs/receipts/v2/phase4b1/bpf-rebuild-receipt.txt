@@ -1,0 +1,60 @@
+OrthoGuard-XDP v2 - Phase 4B-1 BPF rebuild + real verifier + test-run parity
+
+host: WSL2 Ubuntu-24.04 (Linux 6.18.58.1-microsoft-standard-WSL2), clang 18.1.3,
+      gcc 13.x, libbpf 1.3.0
+models header: common/og_models_v2_exported.h
+  OG_EXPORTED_TAU_05=-2965  OG_EXPORTED_TAU_2_GBDT=-5971  OG_EXPORTED_TAU_2_MLP=117
+  OG_EXPORTED_TOTAL_BYTES=28764
+
+builds (all rc=0):
+  clang -O2 -g -target bpf -D__TARGET_ARCH_x86 \
+        -I/usr/include/x86_64-linux-gnu -I common -I data_plane/v2 \
+        -Wall -Wextra -Werror -c data_plane/v2/og_xdp_v2.bpf.c \
+        -o /tmp/og_4b1/og_xdp_v2.bpf.o
+  clang ... -c data_plane/v2/og_tc_egress_v2.bpf.c \
+        -o /tmp/og_4b1/og_tc_egress_v2.bpf.o
+  gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 \
+      tools/og_v2_dataplane/og_v2_test_harness.c \
+      -o /tmp/og_4b1/og_v2_test_harness -lbpf -lelf -lz
+  make tools/og_v2_dataplane/og_v2_ctl
+      gcc -O2 -Wall -Wextra -Werror -std=gnu11 -I common -I data_plane/v2 \
+          tools/og_v2_dataplane/og_v2_ctl.c -o tools/og_v2_dataplane/og_v2_ctl \
+          -lbpf -lelf -lz
+
+run (root, WSL2):
+  /tmp/og_4b1/og_v2_test_harness --xdp /tmp/og_4b1/og_xdp_v2.bpf.o \
+      --tc /tmp/og_4b1/og_tc_egress_v2.bpf.o --bench-repeat 100000
+
+  program[0]: verified insns=38061
+  program[1]: verified insns=1925
+  program[2]: verified insns=422
+  program[3]: verified insns=4614
+  program[4]: verified insns=32361
+  program[5]: verified insns=510
+  xdp: xdp_og_v2_entry      360 bytes
+  xdp: xdp_og_v2_t05        40 bytes
+  xdp: xdp_og_v2_tier1      40 bytes
+  xdp: xdp_og_v2_gbdt       144 bytes
+  xdp: xdp_og_v2_mlp        208 bytes
+  tc : tc_og_v2_egress      144 bytes
+  == summary: 4942 checks, 0 failures ==
+  HARNESS: PASS
+
+  BPF_PROG_TEST_RUN benchmark (generic XDP/TC path under WSL2; NOT native
+  line rate, Rule 9), repeat=100000, ns/pkt:
+    entry_cached_drop            42
+    entry_cached_pass(amortized)  49
+    tier05                       40
+    tier1_clear_benign           24
+    tier1_to_t2_gbdt_mtd        143
+    tier1_to_t2_tinymlp         893
+    tc_egress                    26
+  og_stats_map (CPU 0): pkts_seen=200403 pkts_parsed=200403 malformed=0
+    flows=53 stages t05=50 t1=3140 t2g=100006 t2m=100003
+    verdict_block=100023 verdict_pass=500380 cache_hits=196961
+    tailcall_fail=0 (t05=0 t1=0 t2=0)
+    egress pkts=100037 bytes=2402896
+
+verifier instructions are identical to the Phase 4A-2 receipt (the models
+header feeds the runtime maps, not the BPF object): no data-plane
+regression.

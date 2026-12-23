@@ -1,0 +1,9 @@
+shards=180/180 row_cap=3200000 effective_cap=3200000 rss_mb=125.5
+rows=1021190 train=706659 cal=102310 test=205608
+tau_05=-2965 tier1_offload=0.2479 (49.0s)
+scored (68.4s)
+table4 done (83.5s)
+table6 done (83.6s)
+table7 done (85.2s)
+wrote docs/receipts/v2/phase4b1/phase2-errata-rescore.json (85.4s, rss_mb=1382.0)
+checks: tunnel_e2e>=tier05=True short_invariant=True salt!=nomtd=True

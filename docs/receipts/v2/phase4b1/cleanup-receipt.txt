@@ -1,0 +1,15 @@
+OrthoGuard-XDP v2 - Phase 4B-1 NetNS/BPF cleanup receipt
+
+source: docs/receipts/v2/phase4b1/shipped-netns-receipt.txt (same run)
+command: python3 -B tests/v2/test_phase4a_shipped_netns.py  (root, WSL2)
+
+S4 teardown block (verbatim from the run):
+  "s4": {
+    "bpffs_dirs": [],
+    "bpffs_files": [],
+    "clean": true,
+    "detach_errors": [],
+    "netns_remaining": [],
+    "scenario": "p4a_s4_teardown",
+    "teardown_errors": []
+  }

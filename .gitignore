@@ -9,6 +9,8 @@
 /data_plane/og_loader
 /data_plane/c_tree_eval
 /data_plane/c_og_eval
+/tools/og_v2_dataplane/og_v2_ctl
+/tools/og_v2_dataplane/og_v2_test_harness
 
 # Python
 __pycache__/

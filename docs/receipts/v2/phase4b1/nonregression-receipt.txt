@@ -1,0 +1,49 @@
+OrthoGuard-XDP v2 - Phase 4B-1 full non-regression gate (final tree)
+
+environment: WSL2 Ubuntu-24.04 (Linux 6.18.58.1-microsoft-standard-WSL2).
+pytest: /home/usertiendat/.venvs/orthoguard/bin/pytest with
+        PYTHONPATH=/usr/local/lib/python3.12/dist-packages (the venv has
+        pytest; numpy/pyarrow are installed for the system 3.12).
+plain suites: python3 -B from PATH (phase1/phase0 as root;
+        test_phase2_distill.py as the default WSL user).
+
+commands and results:
+  pytest tests/v2/test_phase4a_shipped_netns.py tests/v2/test_phase3b_live_netns.py \
+         tests/v2/test_daemon_v2.py -q
+      18 passed, 2 warnings in 39.67s
+  pytest tests/v2/test_phase3_bpf.py -q
+      7 passed, 1 skipped in 17.17s
+  python3 -B tests/v2/test_phase2_distill.py
+      CASE calibrate_tau    PASS
+      CASE calibrate_guarded PASS
+      CASE tier1_holdout_metrics PASS
+      CASE export_threshold_agreement PASS
+      CASE phase2_parity_skip_exit PASS
+      CASE rescore_modern_exclusion PASS
+      SUMMARY: 31 passed, 0 failed
+  python3 -B tests/v2/test_phase1_pipeline.py
+      SUMMARY: 19 passed, 0 failed
+  python3 -B tests/v2/test_phase0_parity.py
+      CASE fuzz         PASS
+      SUMMARY: 9 passed, 0 failed
+  python3 scripts/v2_gen_abi_hash.py --check
+      canonical_sha256  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+      og_abi_v2_hash.h  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+      abi_v2.py         = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+      ABI_HASH_CHECK: PASS
+  python3 control_plane/v2/abi_v2.py --check
+      canonical_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+      ABI_SHA256       = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+      header hash      = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+      FEATURE_NAMES    = 30 OK
+      TIER05_INDICES   = OK
+      ABI_V2_CHECK: PASS
+  python3 scripts/cross_layer_audit.py
+      OVERALL: PASS (10/10 checks passed)
+
+notes:
+- cross_layer_audit.py regenerates docs/receipts/phase7f-cross-layer-audit.{json,txt}
+  as a side effect; both were restored to HEAD afterwards (frozen Phase 7F
+  receipts must not change).
+- the Phase 4A-2 receipt recorded a known environment flake in the
+  full_pipeline_500k wall-clock case; it passed in this run.

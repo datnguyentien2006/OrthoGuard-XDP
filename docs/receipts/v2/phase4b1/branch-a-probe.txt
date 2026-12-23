@@ -1,0 +1,78 @@
+OrthoGuard-XDP v2 - Phase 4B-1 Stage 1 branch probe (cal-only)
+
+question: do the 28119bf weights already separate modern benign vs
+attack on the cal split (Branch A, zero retrain), or is a balanced
+retrain required (Branch B)?
+
+command: python3 /mnt/c/Users/USER/AppData/Local/Temp/opencode/probe_auc.py
+         (loads all 180 shards, routes the Phase-2 splits, loads the frozen
+         .bin models, scores the cal split, computes within-og_modern_cia
+         ROC-AUC with evaluator.roc_auc)
+
+decision rule: Branch A if within-modern cal ROC-AUC >= 0.78 for
+Tier-0.5 OR GBDT-MTD.
+
+result: tier0_5 0.970772 | og_v2_gbdt_mtd 0.960463 | og_v2_nomtd 0.965984
+        | tiny_mlp_int8 0.773712 | tier1_eps05 0.334456 (leaf-routing tree,
+        AUC not meaningful)
+=> BRANCH A (zero retrain): the weights separate modern traffic; the
+   Phase 4A-2 collapse was calibration, not representation.
+
+raw probe output follows (cal modern rows 954 = 304 benign + 650 attack).
+
+shards 180
+rows 1021190 cal 102310
+specs_attach {"found": true, "mapping": "export_order", "n_models_in_specs": 10}
+cal modern rows 954 benign 304 attack 650
+{
+ "tier0_5": {
+  "n_modern": 954,
+  "n_modern_pos": 650,
+  "n_modern_ben": 304,
+  "modern_auc": 0.9707717611336032,
+  "public_auc": 0.8924638884090211
+ },
+ "tier1_eps05": {
+  "n_modern": 954,
+  "n_modern_pos": 650,
+  "n_modern_ben": 304,
+  "modern_auc": 0.334455971659919,
+  "public_auc": 0.6999544491170823
+ },
+ "og_v2_gbdt_mtd": {
+  "n_modern": 954,
+  "n_modern_pos": 650,
+  "n_modern_ben": 304,
+  "modern_auc": 0.960463056680162,
+  "public_auc": 0.9916899612742914
+ },
+ "og_v2_nomtd": {
+  "n_modern": 954,
+  "n_modern_pos": 650,
+  "n_modern_ben": 304,
+  "modern_auc": 0.9659843117408907,
+  "public_auc": 0.992301886602872
+ },
+ "tiny_mlp_int8": {
+  "n_modern": 954,
+  "n_modern_pos": 650,
+  "n_modern_ben": 304,
+  "modern_auc": 0.773712044534413,
+  "public_auc": 0.9685752422857291
+ }
+}
+tier0_5 benign 304 q50/90/95/98/99/max [-7684, -7684, -7621, -3335, -2557, 2384]
+tier0_5 attack 650 q001/01/05/10/50 [-11721, -10037, -7621, -7621, 100]
+og_v2_gbdt_mtd benign 304 q50/90/95/98/99/max [-11754, -8737, -6318, -5991, -5971, -4649]
+og_v2_gbdt_mtd attack 650 q001/01/05/10/50 [-12537, -12537, -12537, -6318, -1427]
+tier0_5 threshold 2384 views tau_05 2384
+spec_entry {"name": "tier0_5", "threshold": 2384, "views": {"balanced_on": ["y_bin", "y_family"], "cal_fallback_used": false, "cal_fpr_at_tau": 0.002963, "cal_percentile": 98.5, "hard_neg_upweight": {"n_cal_benign_rows_in_tau": 138, "n_train_rows": 603, "weight": 1.5}, "modern_cohort_upweight": {"achieved_shar
+spec_entry {"name": "tier1", "threshold": 0, "views": {"attack_escape": 0.0, "attack_weight": 0.5, "clear_attack_benign_fpr": 0.0, "eps_frac": 0.0, "leaf_class": {"5": "ESCALATE", "6": "ESCALATE", "7": "ESCALATE", "9": "ESCALATE", "10": "ESCALATE", "14": "ESCALATE", "15": "ESCALATE", "17": "CLEAR_BENIGN", "18"
+spec_entry {"name": "tier1", "threshold": 0, "views": {"attack_escape": 0.0, "attack_weight": 0.5, "clear_attack_benign_fpr": 0.0, "eps_frac": 0.05, "leaf_class": {"5": "ESCALATE", "6": "ESCALATE", "7": "ESCALATE", "9": "ESCALATE", "10": "ESCALATE", "14": "ESCALATE", "15": "ESCALATE", "17": "CLEAR_BENIGN", "18
+spec_entry {"name": "expert_0", "threshold": 0, "views": null}
+spec_entry {"name": "expert_1", "threshold": 0, "views": null}
+spec_entry {"name": "expert_2", "threshold": 0, "views": null}
+spec_entry {"name": "tinymlp_int8", "threshold": 0}
+spec_entry {"name": "vanilla", "threshold": 0, "views": null}
+spec_entry {"name": "advtrain", "threshold": 0, "views": null}
+spec_entry {"name": "static_gbdt", "threshold": 0, "views": null}

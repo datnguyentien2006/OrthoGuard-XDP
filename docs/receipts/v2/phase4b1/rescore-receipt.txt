@@ -1,0 +1,145 @@
+OrthoGuard-XDP v2 - Phase 4B-1 zero-retrain rescore receipt
+
+command (verbatim JSON `command` field):
+/usr/bin/python3 scripts/v2_rescore_frozen_phase2.py --shards-dir datasets/v2_shards/ingest_v3 --models-dir control_plane/v2/models --out docs/receipts/v2/phase4b1/phase2-errata-rescore.json --parity-rows 20000 --parity-csv /mnt/c/Users/USER/AppData/Local/Temp/opencode/parity_rows.csv
+raw receipt: docs/receipts/v2/phase4b1/phase2-errata-rescore.json
+raw run log: docs/receipts/v2/phase4b1/rescore-run.log
+
+run: rows_loaded=1021190  shards=180/180  effective_row_cap=3200000
+     wall_s=85.2 (JSON `run.wall_s`)  rss_mb=1382.0 (rescore-run.log)
+     train=706659 cal=102310 test=205608
+
+shipped operating point (reattached from the exported specs, verbatim):
+  tau_05 = -2965
+    clean component 2384 (clean FPR 0.002963); modern 98.5% guard -2965
+    (guard FPR 0.013158); realized clean FPR at shipped tau 0.029714;
+    realized modern benign FPR 0.013158.
+  n_cal_benign = 12149   n_cal_hard_neg_rows = 0 (modern cohort excluded)
+  Tier-0.5 threshold and Tier-1 views are the exported spec values from
+  control_plane/v2/models/og_models_v2_specs.json (threshold_source=spec,
+  tier1_views_source=spec); they are carried verbatim, NOT recomputed.
+
+Tier-1 measurements:
+  a) carried exported-spec echo (training-time Phase-4A views, UNVERIFIED as
+     holdout evidence): offload_benign 0.2479, attack_escape 0.0,
+     clear_attack_benign_fpr 0.0, n_clear_benign_leaves 1.
+     frozen_receipt_cross_check.tier1_offload_spec_echo = 0.2479
+     (equal to tier1_offload_frozen 0.2479; it is an echo, not a rescore).
+  b) measured on the rescore test split
+     (table6_modern_scorecard.tier1_holdout_metrics, recomputed from
+     tier1_codes): rows 205608 (benign 26524, attack 179084);
+     CLEAR_BENIGN: 43 benign + 1 attack; CLEAR_ATTACK: 12 benign;
+       offload_benign 0.001621 (43/26524)
+       attack_escape 6e-06 (1/179084)
+       clear_attack_benign_fpr 0.000452 (12/26524)
+       clear_attack_tpr 0.104186
+     by stage: stage1 benign 3454 offload 0.0; stage2 benign 22812
+       offload 0.0; stage3 benign 198 offload 0.19697;
+       stage4 benign 60 offload 0.066667; stage3/4 combined 43/258 =
+       0.166667.
+     gate1 criteria on the test split: offload > 0.15 -> FALSE,
+       attack_escape <= 0.025 -> TRUE.
+   => the 0.2479 training-time Tier-1 offload is not met on the evaluated
+   split (0.001621); Tier-1 fast-pass is 0.02% of flows
+   (decision_tiers.tier1_fastpass 0.0002; tier1_fastdrop 0.0374), far
+   below the 80-90% clear-traffic Rule-2 role. The live NetNS
+   keepalive_survival=1.0 scorecard claim also does not hold in the live
+   S1 run (1/12 keepalive request timeout, 2/13 total requests failed,
+   blocked at the Tier-1 CLEAR_ATTACK leaf; shipped-netns-receipt.txt).
+  tau_2 (GBDT-MTD) = -5971
+    clean component 558 (clean FPR 0.008547); guard -5971
+    (guard FPR 0.006579); realized clean FPR at shipped tau 0.264957;
+    realized modern benign FPR 0.006579.
+  tau_2_mlp        = 117
+    clean component 599 (clean FPR 0.008547); guard 117
+    (guard FPR 0.013158); realized clean FPR at shipped tau 0.247863;
+    realized modern benign FPR 0.013158.
+  target_fpr = 0.015, guard_q = 0.985.
+  target_fpr_scope: "clean cohort, unguarded component only; the modern
+  guard can raise the realized clean FPR" (recorded in the specs views).
+
+Table 4 headline (strict_tier2=True, tier2_model=og_v2_gbdt_mtd):
+  flows 200051   recall 0.654156   f1 0.788642   fpr 0.032596
+  short_flow_recall 0.626842   short_flow_fpr 0.02935
+  clean_non_mawi_fpr 0.104354   pr_auc 0.996316
+  per-CIA family recall: A 0.880511  C 0.464821  I 0.611167
+  og_modern_cia test-split flows 2349, attacks 1703, caught 875,
+  recall 0.513799
+  decision_tiers: fallback_any 0.0005, no_decision 0.0019, tier05 0.5139,
+    tier05_short 0.4254, tier1_fastdrop 0.0374, tier1_fastpass 0.0002,
+    tier2 0.0208
+
+Table 6 modern scorecard (og_modern_cia heldout):
+  dns_tunnel_vs_cdn: tunnel_e2e_rate 1.0, tunnel_tier05_rate 0.492754,
+    cdn_dns_e2e_fpr 0.002198, cdn_dns_tier05_fpr 0.002198,
+    normal_dns_tier05_fpr 0.0
+  bulk_exfil_vs_chunked_upload: exfil_e2e_rate 0.347826,
+    chunked_upload_e2e_fpr 0.090909
+  compound: any_modern_attack_rate 0.834549, any_modern_benign_fpr 0.00523
+  compound_and_modern_dos: http2_rapid_reset 0.210526, https_c2_beacon 0.0,
+    keepalive_mimicry 0.047619, rudy 0.5, slowloris 0.410256, slowread 0.0
+  extra_regimes: cred_stuffing_api 0.449438, http_sqli_abuse 0.448276,
+    reverse_shell_dump 0.047619, syn_ack_udp_flood 0.986784
+  portscan_regimes: fast_recall 1.0, stealth_recall 0.333333
+  keepalive_survival 1.0   populated_scenarios 22
+  tier1_code_distribution: 0:186894  1:44  2:18670
+  (0 = no Tier-1 decision/ESCALATE, 1 = CLEAR_BENIGN, 2 = CLEAR_ATTACK)
+
+consistency checks: tunnel_e2e>=tier05 True | short-flow invariant True |
+                    salt_unaware != nomtd True
+
+quality-gate checklist (source of each component stated):
+  gate1 tier1      FAIL  on the evaluated test split: offload 0.001621 is
+                         NOT > 0.15 (measured this run,
+                         table6.tier1_holdout_metrics); attack_escape
+                         6e-06 <= 0.025 (this run). The 0.2479 > 0.15 /
+                         escape 0.0 / clear_attack_fpr 0.0 values are
+                         carried training-time spec views, not holdout
+                         evidence.
+  gate2 cascade    PASS  recall 0.654156 >= 0.65 (this run)
+  gate3 tinymlp    PASS  parity mismatches 0 (this run, 200000 comparisons);
+                         balanced-AUC / delta components carried from the
+                         28119bf Phase 4A-2 receipt (same model bytes)
+  gate4 public LODO PASS carried from the 28119bf Phase 4A-2 receipt (6 folds;
+                         a frozen rescore does not recompute LODO)
+  gate5 modern     PASS  populated_scenarios 22 >= 12 (this run)
+  gate6 EoT        PASS  B4 og_v2_gbdt_mtd salt_unaware
+                         det_rate_adv_at_thr 0.87 (this run) > prior_det
+                         0.201 (carried from the 28119bf Phase 4A-2
+                         receipt quality_gates.gates.gate6_eot.prior_det;
+                         only 0.87 is measured in this run)
+
+scope: every number here is the bidirectional/veth NetNS-relevant offline
+rescore (generic XDP ingress + clsact TC egress); no unidirectional
+end-host RX-only mode comparison was run in this phase (nor in the 28119bf
+Phase 4A-2 receipt, phase4a2-summary.md lines 336-339), so Rule 3 mode
+comparison is not claimed.
+
+honesty notes:
+- gate1 is FAIL on the evaluated split: the carried training-time Tier-1
+  views (offload 0.2479) are not reproduced on holdout (offload 0.001621,
+  43/26524 benign rows; attack_escape 6e-06; clear_attack_benign_fpr
+  0.000452; stage3/4 combined 43/258 = 0.166667). Tier-1 fast-pass is
+  0.02% of flows, far below the Rule-2 80-90% clear-traffic role; this
+  shortfall is disclosed here rather than gated as PASS.
+- the operating point moved far below the 28119bf one (tau_05 2384 -> -2965,
+  tau_2 558 -> -5971): headline FPR is now 0.032596 (was 0.003865) and clean
+  non-MAWI FPR 0.104354. This is the documented cost of the modern-cal
+  guard; gate 2 passes at 0.654156 (margin 0.004156).
+- target_fpr 0.015 bounds only the unguarded clean component: the guard is
+  active on all three heads and the realized clean FPRs at the shipped
+  point are 0.029714 (tier0_5), 0.264957 (tau_2 GBDT) and 0.247863
+  (tau_2 MLP). The clean stage-3/4 cohort is only 117 rows, so its FPR is
+  a coarse estimate; the guard is what sets tau_2.
+- the tunnel_tier05_rate on heldout (0.492754) is much lower than the
+  within-modern cal ROC-AUC would suggest: holdout shift in Tier-0.5
+  scores, measured not tuned.
+- gate6 baseline: only det_rate_adv_at_thr 0.87 is measured in this run;
+  prior_det 0.201 is carried from the 28119bf Phase 4A-2 receipt
+  (docs/receipts/v2/phase4a2/phase2-full-run-eval.json
+  quality_gates.gates.gate6_eot.prior_det), not recomputed here.
+- honesty_list classification in the JSON: "verified" covers model-score-
+  derived metrics computed by this script (including the test-split Tier-1
+  metrics); the spec-carried Tier-0.5 threshold and Tier-1 views are under
+  "unverified_or_mock"; "not_done_or_blocked" lists only work not done
+  (kernel/XDP execution), never "full corpus run performed".

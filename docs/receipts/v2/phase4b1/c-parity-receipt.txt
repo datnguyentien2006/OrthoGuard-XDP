@@ -1,0 +1,25 @@
+OrthoGuard-XDP v2 - Phase 4B-1 independent C-parity gate
+
+method: og_eval_v2 (C) vs the Python integer evaluator
+        (model.predict_int) on a fresh 20,000-row real-holdout CSV
+        written from the test split, all 10 exported models.
+        Driver: scripts/v2_rescore_frozen_phase2.py --parity-rows 20000
+        (evaluator.parity_check); source: docs/receipts/v2/phase4b1/
+        phase2-errata-rescore.json, "frozen_model_load.c_parity".
+
+c_evaluator: tools/og_eval_v2/og_eval_v2
+parity_csv rows=20000 models=10
+
+  advtrain          rows=20000 mismatches=0
+  expert_0          rows=20000 mismatches=0
+  expert_1          rows=20000 mismatches=0
+  expert_2          rows=20000 mismatches=0
+  static_gbdt       rows=20000 mismatches=0
+  tier0_5           rows=20000 mismatches=0
+  tier1_eps0        rows=20000 mismatches=0
+  tier1_eps05       rows=20000 mismatches=0
+  tiny_mlp_int8     rows=20000 mismatches=0
+  vanilla           rows=20000 mismatches=0
+
+TOTAL comparisons=200000 mismatches=0
+C_PARITY: PASS

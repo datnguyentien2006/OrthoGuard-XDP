@@ -12,6 +12,7 @@
  * Subcommands:
  *   attach --iface <ifname> --pin-dir <dir>
  *          [--xdp-mode generic|native|offload] [--xdp <obj>] [--tc <obj>]
+ *          [--tau-05 N] [--tau-2 N] [--tau-2-mlp N]
  *     Root only. Loads both objects, parses the exported models into
  *     og_models_map, fills the og_progs_map tail-call slots, pins
  *     og_flow_map / og_models_map / og_stats_map / og_progs_map, and
@@ -21,6 +22,9 @@
  *     away (commit c9da161c6517), which would silently disable every tail
  *     call. The TC object reuses the XDP object's map instances, so
  *     ingress and egress share one og_flow_map (and one og_stats_map).
+ *     The operating points default to the calibrated OG_EXPORTED_TAU_*
+ *     values from common/og_models_v2_exported.h; the --tau-* flags are
+ *     diagnostic overrides for this attach and are echoed in the JSON.
  *
  *   rotate-salt --pin-dir <dir> --salt <hex> [--tier2 gbdt|mlp]
  *     One read-modify-write of the pinned model bundle: updates
@@ -31,7 +35,8 @@
  *
  *   stats --pin-dir <dir>
  *     Sums every per-CPU og_v2_stats counter and prints compact JSON
- *     (including the per-site tail-call failure counters).
+ *     (including the per-site tail-call failure counters and the effective
+ *     tau_05 / tau_2 / tau_2_mlp read back from the pinned model bundle).
  *
  *   detach --iface <ifname> --pin-dir <dir>
  *     Detaches the XDP entry program and the TC egress filter, destroys
@@ -74,6 +79,14 @@
 
 #include "og_maps_v2.h"
 #include "og_models_v2_exported.h"
+
+/* The exported header is generated together with the calibrated operating
+ * points. A stale header must fail the build instead of silently keeping
+ * the uncalibrated OG_V2_DEFAULT_TAU_* placeholders. */
+#if !defined(OG_EXPORTED_TAU_05) || !defined(OG_EXPORTED_TAU_2_GBDT) || \
+	!defined(OG_EXPORTED_TAU_2_MLP)
+#error "common/og_models_v2_exported.h lacks OG_EXPORTED_TAU_*; regenerate the exported models header"
+#endif
 
 /* XDP attach flags (linux/if_link.h) spelled out like
  * data_plane/og_loader.c so this translation unit does not depend on
@@ -129,7 +142,8 @@ static void og_usage(const char *prog)
 	fprintf(stderr,
 		"usage:\n"
 		"  %s attach --iface <ifname> --pin-dir <dir> "
-		"[--xdp-mode generic|native|offload] [--xdp <obj>] [--tc <obj>]\n"
+		"[--xdp-mode generic|native|offload] [--xdp <obj>] [--tc <obj>] "
+		"[--tau-05 N] [--tau-2 N] [--tau-2-mlp N]\n"
 		"  %s rotate-salt --pin-dir <dir> --salt <hex> "
 		"[--tier2 gbdt|mlp]\n"
 		"  %s stats --pin-dir <dir>\n"
@@ -230,6 +244,24 @@ static int og_parse_u32_hex(const char *text, og_u32 *out)
 	if (v > 0xffffffffULL)
 		return -1;
 	*out = (og_u32)v;
+	return 0;
+}
+
+/* Parse a signed 32-bit decimal value (operating points are s32 scores). */
+static int og_parse_s32_dec(const char *text, og_s32 *out)
+{
+	char *end = NULL;
+	long long v;
+
+	if (!text || text[0] == '\0')
+		return -1;
+	errno = 0;
+	v = strtoll(text, &end, 10);
+	if (errno != 0 || end == text || end == NULL || *end != '\0')
+		return -1;
+	if (v < INT32_MIN || v > INT32_MAX)
+		return -1;
+	*out = (og_s32)v;
 	return 0;
 }
 
@@ -427,19 +459,31 @@ static int og_parse_mlp(const unsigned char *buf, og_u32 len,
 }
 
 /*
+ * Effective operating points of one attach. They start at the calibrated
+ * OG_EXPORTED_TAU_* values and only the diagnostic --tau-* flags of
+ * `attach` can override them for this run.
+ */
+struct og_tau_cfg {
+	og_s32 tau_05;
+	og_s32 tau_2;
+	og_s32 tau_2_mlp;
+};
+
+/*
  * Build the fixed model bundle the data plane reads from og_models_map.
- * Defaults (thresholds, salt, active tier-2 slot) match
- * data_plane/v2/og_maps_v2.h; the control plane can change the salt and
- * slot later through `rotate-salt` without a reload.
+ * The operating points come from the exported model header (never from
+ * the uncalibrated OG_V2_DEFAULT_TAU_* placeholders); salt and active
+ * tier-2 slot defaults match data_plane/v2/og_maps_v2.h and the control
+ * plane can change them later through `rotate-salt` without a reload.
  */
 static int og_build_bundle(struct og_v2_model_bundle *b)
 {
 	memset(b, 0, sizeof(*b));
 	b->magic = OG_V2_MODEL_BUNDLE_MAGIC;
 	b->abi_version = OG_V2_ABI_VERSION;
-	b->tau_05 = OG_V2_DEFAULT_TAU_05;
-	b->tau_2 = OG_V2_DEFAULT_TAU_2;
-	b->tau_2_mlp = OG_V2_DEFAULT_TAU_2_MLP;
+	b->tau_05 = OG_EXPORTED_TAU_05;
+	b->tau_2 = OG_EXPORTED_TAU_2_GBDT;
+	b->tau_2_mlp = OG_EXPORTED_TAU_2_MLP;
 	b->mtd_epoch_salt = OG_V2_DEFAULT_MTD_EPOCH_SALT;
 	b->tier2_active_slot = OG_V2_DEFAULT_TIER2_ACTIVE_SLOT;
 	if (b->tier2_active_slot >= OG_V2_PROGS_MAP_MAX) {
@@ -594,13 +638,17 @@ static int og_pin_map(struct bpf_map *map, const char *pin_dir,
 	return 0;
 }
 
-static int og_update_models(struct bpf_map *models_map)
+static int og_update_models(struct bpf_map *models_map,
+			    const struct og_tau_cfg *tau)
 {
 	static struct og_v2_model_bundle bundle;
 	og_u32 zero = 0;
 
 	if (og_build_bundle(&bundle) != 0)
 		return -1;
+	bundle.tau_05 = tau->tau_05;
+	bundle.tau_2 = tau->tau_2;
+	bundle.tau_2_mlp = tau->tau_2_mlp;
 	if (bpf_map_update_elem(bpf_map__fd(models_map), &zero, &bundle,
 				BPF_ANY) != 0) {
 		og_err("cannot populate og_models_map: %s", strerror(errno));
@@ -739,6 +787,11 @@ static int og_cmd_attach(int argc, char **argv)
 	const char *xdp_path = OG_V2_XDP_OBJ_DEFAULT;
 	const char *tc_path = OG_V2_TC_OBJ_DEFAULT;
 	const char *pinned[4] = {NULL, NULL, NULL, NULL};
+	struct og_tau_cfg tau = {
+		.tau_05 = OG_EXPORTED_TAU_05,
+		.tau_2 = OG_EXPORTED_TAU_2_GBDT,
+		.tau_2_mlp = OG_EXPORTED_TAU_2_MLP,
+	};
 	int npinned = 0;
 	unsigned int ifindex = 0;
 	unsigned int xdp_flags = 0;
@@ -782,6 +835,30 @@ static int og_cmd_attach(int argc, char **argv)
 			if (i + 1 >= argc)
 				return og_usage_error(argv[0]);
 			tc_path = argv[++i];
+		} else if (strcmp(arg, "--tau-05") == 0) {
+			if (i + 1 >= argc)
+				return og_usage_error(argv[0]);
+			if (og_parse_s32_dec(argv[++i], &tau.tau_05) != 0) {
+				og_err("invalid --tau-05 '%s' (signed 32-bit "
+				       "integer)", argv[i]);
+				return 2;
+			}
+		} else if (strcmp(arg, "--tau-2") == 0) {
+			if (i + 1 >= argc)
+				return og_usage_error(argv[0]);
+			if (og_parse_s32_dec(argv[++i], &tau.tau_2) != 0) {
+				og_err("invalid --tau-2 '%s' (signed 32-bit "
+				       "integer)", argv[i]);
+				return 2;
+			}
+		} else if (strcmp(arg, "--tau-2-mlp") == 0) {
+			if (i + 1 >= argc)
+				return og_usage_error(argv[0]);
+			if (og_parse_s32_dec(argv[++i], &tau.tau_2_mlp) != 0) {
+				og_err("invalid --tau-2-mlp '%s' (signed "
+				       "32-bit integer)", argv[i]);
+				return 2;
+			}
 		} else {
 			return og_usage_error(argv[0]);
 		}
@@ -833,7 +910,7 @@ static int og_cmd_attach(int argc, char **argv)
 		goto out;
 	}
 
-	if (og_update_models(map_models) != 0) {
+	if (og_update_models(map_models, &tau) != 0) {
 		retcode = 1;
 		goto out;
 	}
@@ -936,7 +1013,9 @@ static int og_cmd_attach(int argc, char **argv)
 	og_json_string(stdout, pin_dir);
 	printf(",\"xdp_mode\":");
 	og_json_string(stdout, mode);
-	printf(",\"xdp_attached\":true,\"tc_attached\":true,\"pinned\":[");
+	printf(",\"xdp_attached\":true,\"tc_attached\":true,"
+	       "\"tau_05\":%d,\"tau_2\":%d,\"tau_2_mlp\":%d,\"pinned\":[",
+	       (int)tau.tau_05, (int)tau.tau_2, (int)tau.tau_2_mlp);
 	for (i = 0; i < npinned; i++) {
 		if (i)
 			fputc(',', stdout);
@@ -1243,10 +1322,39 @@ static int og_cmd_rotate_salt(int argc, char **argv)
 /* stats                                                              */
 /* ------------------------------------------------------------------ */
 
+/* Effective operating points of the running instance: whatever the
+ * pinned model bundle holds (attach defaults or its --tau-* overrides). */
+static int og_read_tau(const char *pin_dir, struct og_tau_cfg *tau)
+{
+	struct og_v2_model_bundle bundle;
+	og_u32 zero = 0;
+	int fd;
+
+	fd = og_open_pinned(pin_dir, OG_V2_PIN_MODELS);
+	if (fd < 0)
+		return -1;
+	if (og_check_map_fd(fd, OG_V2_PIN_MODELS, sizeof(bundle),
+			    BPF_MAP_TYPE_ARRAY) != 0) {
+		close(fd);
+		return -1;
+	}
+	if (bpf_map_lookup_elem(fd, &zero, &bundle) != 0) {
+		og_err("cannot read %s: %s", OG_V2_PIN_MODELS, strerror(errno));
+		close(fd);
+		return -1;
+	}
+	close(fd);
+	tau->tau_05 = bundle.tau_05;
+	tau->tau_2 = bundle.tau_2;
+	tau->tau_2_mlp = bundle.tau_2_mlp;
+	return 0;
+}
+
 static int og_cmd_stats(int argc, char **argv)
 {
 	const char *pin_dir = NULL;
 	struct og_v2_stats total;
+	struct og_tau_cfg tau;
 	unsigned char *buf;
 	size_t stride = (sizeof(struct og_v2_stats) + 7u) & ~(size_t)7u;
 	size_t vlen;
@@ -1267,6 +1375,9 @@ static int og_cmd_stats(int argc, char **argv)
 	}
 	if (!pin_dir)
 		return og_usage_error(argv[0]);
+
+	if (og_read_tau(pin_dir, &tau) != 0)
+		return 1;
 
 	fd = og_open_pinned(pin_dir, OG_V2_PIN_STATS);
 	if (fd < 0)
@@ -1325,7 +1436,8 @@ static int og_cmd_stats(int argc, char **argv)
 	}
 	free(buf);
 
-	printf("{\"pkts_seen\":%llu,\"pkts_parsed\":%llu,"
+	printf("{\"tau_05\":%d,\"tau_2\":%d,\"tau_2_mlp\":%d,"
+	       "\"pkts_seen\":%llu,\"pkts_parsed\":%llu,"
 	       "\"pkts_malformed\":%llu,\"flows_created\":%llu,"
 	       "\"stage_tier05\":%llu,\"stage_tier1\":%llu,"
 	       "\"stage_tier2_gbdt\":%llu,\"stage_tier2_mlp\":%llu,"
@@ -1334,6 +1446,7 @@ static int og_cmd_stats(int argc, char **argv)
 	       "\"tailcall_fail_t05\":%llu,\"tailcall_fail_t1\":%llu,"
 	       "\"tailcall_fail_t2\":%llu,"
 	       "\"egress_pkts\":%llu,\"egress_bytes\":%llu}\n",
+	       (int)tau.tau_05, (int)tau.tau_2, (int)tau.tau_2_mlp,
 	       (unsigned long long)total.pkts_seen,
 	       (unsigned long long)total.pkts_parsed,
 	       (unsigned long long)total.pkts_malformed,

@@ -1,0 +1,102 @@
+OrthoGuard-XDP v2 - Phase 4B-1 S1 diagnostic: cause of the benign keepalive timeout
+
+purpose: attribute the one benign keepalive request timeout observed in S1.
+The diagnostic attaches the shipped bundle with the Tier-0.5 operating point
+disabled (og_v2_ctl attach --tau-05 2147483647, the documented diagnostic
+override; every other threshold stays shipped) and runs the keepalive client
+only, polling the same og_stats_map counters as S1.
+
+result: requests_ok=11 requests_failed=1 timeout_at=ping (unchanged),
+verdict_block_delta=6, stage_tier05_delta=1, stage_tier1_delta=1,
+stage_tier2_gbdt_delta=0, stage_tier2_mlp_delta=0.
+=> the timeout survives with Tier-0.5 disabled and Tier-2 never evaluated:
+   it is a Tier-1 CLEAR_ATTACK leaf decision, not a threshold artifact.
+
+raw output follows.
+{
+ "shipped": {
+  "tau_05": -2965,
+  "tau_2": -5971,
+  "tau_2_mlp": 117
+ },
+ "fields": {
+  "tau_05": 2147483647,
+  "tau_2": -5971,
+  "tau_2_mlp": 117,
+  "mtd_epoch_salt": 2654435769,
+  "tier2_active_slot": 2
+ },
+ "keepalive": {
+  "connects": 1,
+  "elapsed_s": 6.114,
+  "mode": "keepalive",
+  "reconnects": 0,
+  "request_log": [
+   [
+    1797985946.624,
+    1
+   ],
+   [
+    1797985946.724,
+    1
+   ],
+   [
+    1797985946.825,
+    1
+   ],
+   [
+    1797985946.925,
+    1
+   ],
+   [
+    1797985947.026,
+    1
+   ],
+   [
+    1797985947.127,
+    1
+   ],
+   [
+    1797985947.227,
+    1
+   ],
+   [
+    1797985947.328,
+    1
+   ],
+   [
+    1797985947.428,
+    1
+   ],
+   [
+    1797985947.529,
+    1
+   ],
+   [
+    1797985947.629,
+    1
+   ],
+   [
+    1797985947.729,
+    0
+   ]
+  ],
+  "requests_failed": 1,
+  "requests_ok": 11,
+  "timeout_at": "ping",
+  "_rc": 0,
+  "_stderr": ""
+ },
+ "pkts_seen_delta": 36,
+ "pkts_parsed_delta": 30,
+ "verdict_pass_delta": 30,
+ "verdict_block_delta": 6,
+ "flows_created_delta": 1,
+ "cache_hits_delta": 5,
+ "tailcall_fail_delta": 0,
+ "stage_tier05_delta": 1,
+ "stage_tier1_delta": 1,
+ "stage_tier2_gbdt_delta": 0,
+ "stage_tier2_mlp_delta": 0
+}
+TEARDOWN {"detach_errors": [], "teardown_errors": [], "netns_remaining": [], "bpffs_files": [], "bpffs_dirs": [], "clean": true}

@@ -1,0 +1,61 @@
+OrthoGuard-XDP v2 - Phase 4B-1 recalibration receipt (Branch A, zero retrain)
+
+branch: A - ZERO RETRAIN. Within-og_modern_cia cal ROC-AUC (see
+        docs/receipts/v2/phase4b1/branch-a-probe.txt): Tier-0.5 0.970772,
+        GBDT-MTD 0.960463, both >= 0.78. No model was trained; the OGM2
+        weights are the 28119bf ones (byte-exact round trip verified at
+        load, and the .bin files are unchanged in git status).
+
+command: python3 scripts/v2_rescore_frozen_phase2.py \
+           --shards-dir datasets/v2_shards/ingest_v3 \
+           --models-dir control_plane/v2/models --recalibrate-models \
+           --header-out common/og_models_v2_exported.h \
+           --out docs/receipts/v2/phase4b1/recalibration.json
+
+raw receipt: docs/receipts/v2/phase4b1/recalibration.json
+raw stdout:  docs/receipts/v2/phase4b1/recalibration-run.log
+             (wall 62.6 s, tau_05 computed at 55.5 s after the full
+               180-shard cal load; re-run so exported_models.header is
+               common/og_models_v2_exported.h, which exists on disk)
+
+artifact hashes (`recalibration.json` `artifact_hashes`, recorded by the
+script before and after the export):
+  header common/og_models_v2_exported.h  sha256 before/after
+    9eab22ee58b65f75085504fa4a23535e4dc9eb99b9b00516b0ae1cee40b6f963
+  specs control_plane/v2/models/og_models_v2_specs.json  sha256 before/after
+    cc2ec756f595a822d5f6e9851144c4f13add6d9d533336a3a5c3483aff674049
+  unchanged: true
+
+rule: tau = min(calibrate_tau(clean cal benign, target 0.015),
+                calibrate_tau(modern cal benign, 1 - 0.985))
+      (both components use the tie-safe index quantile; the guard bounds
+       tau from above, tau <= modern q(0.985), with the guard's own
+       realized FPR <= 0.015 - it is not an FPR cap at the final tau;
+       realized clean and modern FPRs at tau are recorded in the receipt)
+cohorts: clean stage1/2 benign 12149, clean stage3/4 benign 117,
+         modern cal benign 304
+shipped operating point (realized FPRs at the final tau):
+  tau_05    = -2965  clean component 2384 (clean FPR 0.002963);
+                     guard -2965 (guard FPR 0.013158);
+                     clean FPR at tau 0.029714, modern FPR 0.013158
+  tau_2_gbdt= -5971  clean component 558 (clean FPR 0.008547);
+                     guard -5971 (guard FPR 0.006579);
+                     clean FPR at tau 0.264957, modern FPR 0.006579
+  tau_2_mlp = 117    clean component 599 (clean FPR 0.008547);
+                     guard 117 (guard FPR 0.013158);
+                     clean FPR at tau 0.247863, modern FPR 0.013158
+  target_fpr 0.015 applies to the unguarded clean component only - the
+  guard is active on every head and raises the realized clean FPR.
+
+exported: common/og_models_v2_exported.h now carries
+  OG_EXPORTED_TAU_05 -2965, OG_EXPORTED_TAU_2_GBDT -5971,
+  OG_EXPORTED_TAU_2_MLP 117
+  (plus the unchanged model byte arrays, total 28764 bytes)
+legacy placeholders (`recalibration.json` `legacy_placeholders`, parsed
+from data_plane/v2/og_maps_v2.h, not hardcoded literals):
+  tau_05 512, tau_2 256, tau_2_mlp 64; og_v2_ctl_uses_legacy_default_tau
+  false, og_v2_ctl_uses_exported_tau true (og_v2_ctl.c uses the
+  OG_EXPORTED_TAU_* macros; see bpf-rebuild-receipt.txt for the compile).
+
+corpus: the same 1021190-row cal split the Phase 4A-2 run used
+(180/180 shards, row cap 3200000).

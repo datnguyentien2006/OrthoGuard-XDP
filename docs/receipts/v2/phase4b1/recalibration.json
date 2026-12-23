@@ -1,0 +1,103 @@
+{
+  "artifact_hashes": {
+    "header_path": "common/og_models_v2_exported.h",
+    "sha256_after": {
+      "header": "9eab22ee58b65f75085504fa4a23535e4dc9eb99b9b00516b0ae1cee40b6f963",
+      "specs": "cc2ec756f595a822d5f6e9851144c4f13add6d9d533336a3a5c3483aff674049"
+    },
+    "sha256_before": {
+      "header": "9eab22ee58b65f75085504fa4a23535e4dc9eb99b9b00516b0ae1cee40b6f963",
+      "specs": "cc2ec756f595a822d5f6e9851144c4f13add6d9d533336a3a5c3483aff674049"
+    },
+    "specs_path": "control_plane/v2/models/og_models_v2_specs.json",
+    "unchanged": true
+  },
+  "cohorts": {
+    "clean_stage12_benign": 12149,
+    "clean_stage34_benign": 117,
+    "modern_cal_benign": 304
+  },
+  "command": "/usr/bin/python3 scripts/v2_rescore_frozen_phase2.py --shards-dir datasets/v2_shards/ingest_v3 --models-dir control_plane/v2/models --recalibrate-models --header-out common/og_models_v2_exported.h --out docs/receipts/v2/phase4b1/recalibration.json",
+  "exported_models": {
+    "dir": "control_plane/v2/models",
+    "header": "common/og_models_v2_exported.h",
+    "models": [
+      "advtrain",
+      "expert_0",
+      "expert_1",
+      "expert_2",
+      "static_gbdt",
+      "tier0_5",
+      "tier1_eps0",
+      "tier1_eps05",
+      "tiny_mlp_int8",
+      "vanilla"
+    ],
+    "specs": "control_plane/v2/models/og_models_v2_specs.json",
+    "total_bytes": 28764
+  },
+  "generated_utc": "2026-12-23T16:33:42Z",
+  "guard_q": 0.985,
+  "header_out": "common/og_models_v2_exported.h",
+  "legacy_placeholders": {
+    "og_v2_ctl_uses_exported_tau": true,
+    "og_v2_ctl_uses_legacy_default_tau": false,
+    "source": "data_plane/v2/og_maps_v2.h",
+    "tau_05": 512,
+    "tau_2": 256,
+    "tau_2_mlp": 64
+  },
+  "schema": "orthoguard-v2-phase4b1-recalibration/1",
+  "target_fpr": 0.015,
+  "thresholds": {
+    "tau_05": -2965,
+    "tau_2_gbdt": -5971,
+    "tau_2_mlp": 117
+  },
+  "tier0_5": {
+    "clean_fpr_at_tau": 0.029714,
+    "clean_fpr_at_tau_clean": 0.002963,
+    "guard_active": true,
+    "guard_fpr_at_guard": 0.013158,
+    "guard_q": 0.985,
+    "guard_quantile": -2965,
+    "modern_fpr_at_tau": 0.013158,
+    "n_clean_benign": 12149,
+    "n_modern_benign": 304,
+    "target_fpr": 0.015,
+    "target_fpr_scope": "clean cohort, unguarded component only; the modern guard can raise the realized clean FPR",
+    "tau": -2965,
+    "tau_clean": 2384
+  },
+  "tier2_gbdt": {
+    "clean_fpr_at_tau": 0.264957,
+    "clean_fpr_at_tau_clean": 0.008547,
+    "guard_active": true,
+    "guard_fpr_at_guard": 0.006579,
+    "guard_q": 0.985,
+    "guard_quantile": -5971,
+    "modern_fpr_at_tau": 0.006579,
+    "n_clean_benign": 117,
+    "n_modern_benign": 304,
+    "target_fpr": 0.015,
+    "target_fpr_scope": "clean cohort, unguarded component only; the modern guard can raise the realized clean FPR",
+    "tau": -5971,
+    "tau_clean": 558
+  },
+  "tier2_mlp": {
+    "clean_fpr_at_tau": 0.247863,
+    "clean_fpr_at_tau_clean": 0.008547,
+    "guard_active": true,
+    "guard_fpr_at_guard": 0.013158,
+    "guard_q": 0.985,
+    "guard_quantile": 117,
+    "modern_fpr_at_tau": 0.013158,
+    "n_clean_benign": 117,
+    "n_modern_benign": 304,
+    "target_fpr": 0.015,
+    "target_fpr_scope": "clean cohort, unguarded component only; the modern guard can raise the realized clean FPR",
+    "tau": 117,
+    "tau_clean": 599
+  },
+  "weights": "untouched OGM2 (byte-exact round trip verified at load)"
+}

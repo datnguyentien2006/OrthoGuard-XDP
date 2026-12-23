@@ -369,16 +369,30 @@ def parity_check(m, d, n, workdir, csv_keep=None):
     return out
 
 
-def export_models(models, export_dir):
+def export_models(models, export_dir, thresholds, header_path=None):
     """Write compact integer models (.bin), their specs, and a C header.
 
     The OGM2 .bin container stores weights only; og_models_v2_specs.json
     (export.write_specs) carries each model's threshold and views - the
     Tier-1 leaf classes in particular - so a frozen replay can reattach
     them instead of re-deriving an offload of 0.0.
+
+    ``thresholds`` is required and holds the deployed operating points
+    (``tau_05`` Tier-0.5, ``tau_2_gbdt`` Tier-2 GBDT head, ``tau_2_mlp``
+    Tier-2 TinyMLP head); they are emitted as OG_EXPORTED_TAU_* macros so
+    the C bundle cannot silently drift from the calibrated values.
     """
     exp = Path(export_dir)
     exp.mkdir(parents=True, exist_ok=True)
+    # One export must not contradict itself: the header macros and the
+    # specs thresholds are written from the same operating point.
+    assert int(models["tier0_5"].threshold) == int(thresholds["tau_05"]), (
+        "tier0_5 threshold %s != header tau_05 %s"
+        % (models["tier0_5"].threshold, thresholds["tau_05"]))
+    assert int(models["tiny_mlp_int8"].threshold) == \
+        int(thresholds["tau_2_mlp"]), (
+            "tiny_mlp threshold %s != header tau_2_mlp %s"
+            % (models["tiny_mlp_int8"].threshold, thresholds["tau_2_mlp"]))
     binaries = {"tier0_5": models["tier0_5"],
                 "tier1_eps0": models["tier1_eps0"],
                 "tier1_eps05": models["tier1_eps05"],
@@ -402,6 +416,9 @@ def export_models(models, export_dir):
         lines.append("static const unsigned int og_model_%s_len = %d;"
                      % (name, len(data)))
     lines += [
+        "#define OG_EXPORTED_TAU_05 %d" % int(thresholds["tau_05"]),
+        "#define OG_EXPORTED_TAU_2_GBDT %d" % int(thresholds["tau_2_gbdt"]),
+        "#define OG_EXPORTED_TAU_2_MLP %d" % int(thresholds["tau_2_mlp"]),
         "#define OG_EXPORTED_TIER05_TREES %d" % len(models["tier0_5"].trees),
         "#define OG_EXPORTED_TIER1_TREES %d" % len(models["tier1_eps0"].trees),
         "#define OG_EXPORTED_EXPERT_TREES %d" % len(models["expert_0"].trees),
@@ -409,7 +426,8 @@ def export_models(models, export_dir):
         "#define OG_EXPORTED_TOTAL_BYTES %d" % total,
         "#endif",
     ]
-    header = exp / "og_models_v2_exported.h"
+    header = Path(header_path) if header_path else exp / "og_models_v2_exported.h"
+    header.parent.mkdir(parents=True, exist_ok=True)
     header.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     specs = exp / "og_models_v2_specs.json"
     E.write_specs(specs, list(binaries.values()))
@@ -768,8 +786,6 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
                           csv_keep=Path(out_path).parent / "parity_rows.csv"),
                       "rows_per_model": n,
                       "c_evaluator": str(OG_EVAL)}
-    if export_dir:
-        receipt["exported_models"] = export_models(models, export_dir)
     op_count = {"expert_gbdt_mtd": 4 * 3 * 2 * 5 + 8,
                 "tier0_5_gbdt": 4 * 3 * 2 * 5 + 8,
                 "tiny_mlp_int8": 30 * 16 + 16 * 8 + 8}
@@ -792,6 +808,13 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
     if int(ben12.sum()) < 20:
         ben12 = (np.asarray(dcal["y"]) == 0) & ~mod_ca
     tau2, tau2_fpr = S.calibrate_tau(scores_cal["og_v2_gbdt_mtd"], ben34)
+    # Tier-2 TinyMLP operating point: same clean stage-3/4 benign cohort and
+    # target FPR as the GBDT head - the MLP is the alternative Tier-2 scorer
+    # (flow_operating_curve calibrates it the same way).
+    tau2_mlp, _ = S.calibrate_tau(scores_cal["tiny_mlp_int8"], ben34)
+    # The header macro and the specs entry for the same export must agree:
+    # write the calibrated operating point onto the model before exporting.
+    models["tiny_mlp_int8"].threshold = tau2_mlp
     tau_sum, sum_scale, tau_sum_fpr = EB.fused_threshold(
         scores_cal, "og_v2_gbdt_mtd", ben12, S.TARGET_FPR)
     tau_tie = EB.tie_threshold(scores_cal, "og_v2_gbdt_mtd", ben12,
@@ -807,6 +830,11 @@ def run(shard_paths, out_path, row_cap=150000, parity_rows=10000,
         "sum_scale": [round(v, 6) for v in sum_scale],
         "tau_tie": tau_tie,
         "n_cal_benign_stage12": int(ben12.sum())}
+    if export_dir:
+        receipt["exported_models"] = export_models(
+            models, export_dir,
+            {"tau_05": models["tier0_5"].threshold,
+             "tau_2_gbdt": tau2, "tau_2_mlp": tau2_mlp})
     receipt["phase2c_end_to_end_flow_cascade"] = cascade
     receipt["phase2c_fpr_operating_curve"] = EB.flow_operating_curve(
         dcal, dte, scores_cal, scores, models)
@@ -888,10 +916,14 @@ def _quality_gates(receipt, parity, diag):
     dos_auc = p1["per_dataset"].get("kaggle_dos_pcaps", {}).get(
         "tiny_mlp_int8", {}).get("roc_auc")
     delta = diag.get("balanced_diagnostic", {}).get("abs_auc_delta")
-    mism = sum(v["mismatches"] for v in parity.get("models", {}).values())
+    pm = parity.get("models")
+    # no parity run (e.g. og_eval_v2 absent) must stay None, never 0: a
+    # missing check can never be a vacuous 0-mismatch PASS
+    mism = sum(v["mismatches"] for v in pm.values()) if pm else None
     gates["gate3_tinymlp"] = gate(
         (bal_auc or 0) >= 0.85 and (dos_auc or 0) >= 0.70
-        and delta is not None and delta < 0.03 and mism == 0,
+        and delta is not None and delta < 0.03 and mism is not None
+        and mism == 0,
         balanced_auc=bal_auc, kaggle_dos_pcaps_auc=dos_auc,
         float32_vs_int8_abs_auc_delta=delta, parity_mismatches=mism,
         minima={"balanced_auc_ge": 0.85, "kaggle_dos_auc_ge": 0.70,

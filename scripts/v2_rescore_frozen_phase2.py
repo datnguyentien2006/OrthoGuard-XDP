@@ -5,10 +5,11 @@ Loads the frozen integer models (control_plane/v2/models/*.bin - NEVER
 retrained), rebuilds the exact Phase-2 train/cal/test routing from the real
 shards, and recomputes the three corrected evaluation blocks:
 
-  * Table 4: end-to-end cascade (standard, non-strict - it matches the
-    frozen Phase-2 receipt) + 4-point operating curve with
-    strict_tier2=True (early-only flows are decided only by the shared
-    Tier-0.5 + Tier-1 stages, so Tier-2 candidates are compared fairly),
+  * Table 4: end-to-end cascade with strict_tier2=True (the flow_cascade
+    default: early-only flows are decided only by the shared Tier-0.5 +
+    Tier-1 stages, so Tier-2 candidates are compared fairly) + 4-point
+    operating curve, also strict; tau_sum/sum_scale/tau_tie are
+    report-only legacy knobs that no longer decide early-only flows,
   * Table 6: modern hard-negative scorecard with the calibrated cascade
     e2e rule (t05 > tau_05 OR mtd > tau_2 OR Tier-1 CLEAR_ATTACK),
   * Table 7: salt-aware EoT with a real per-flow secret salt, one shared
@@ -28,8 +29,10 @@ Usage: python3 scripts/v2_rescore_frozen_phase2.py \
 corpus; both smoke knobs are recorded in the receipt.)
 """
 import argparse
+import hashlib
 import json
 import platform
+import re
 import struct
 import sys
 import tempfile
@@ -63,6 +66,11 @@ DEFAULT_CAPS = {
     "kaggle_tii_ssrc_23": 500000,
     "kaggle_attack_scenarios": 500000,
 }
+# Shipped operating point (Phase 4B-1): a 1.5% FPR budget on the clean cal
+# benign cohort, capped by a modern-cal benign quantile guard so a single
+# modern outlier can never pin the threshold at the distribution maximum.
+SHIPPED_TARGET_FPR = 0.015
+SHIPPED_GUARD_Q = 0.985
 
 
 # --------------------------------------------------------------------------
@@ -327,9 +335,11 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
     are the live model's operating point, so the frozen rescore reproduces
     them exactly instead of deriving different values from the rebuilt cal
     split. Without specs the deterministic phase-2 routines are replayed
-    (threshold_source="recalibrated") - tau_05 on cal benign INCLUDING the
-    og_modern_cia cal hard negatives (never heldout_eval), Tier-1 through
-    students._tier1_eval on the frozen tree. No tree is fitted either way.
+    (threshold_source="recalibrated") - tau_05 on clean public cal benign
+    only (og_modern_cia excluded; a legacy n_cal_benign_rows_in_tau key is
+    accepted only as a backwards-compatibility fallback, never
+    heldout_eval), Tier-1 through students._tier1_eval on the frozen tree.
+    No tree is fitted either way.
     """
     cal_y = np.asarray(d["y"][ca])
     cal_stage = np.asarray(d["stage"][ca])
@@ -345,8 +355,23 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
         tier05.threshold = thr05
         fpr05 = tier05.views.get("cal_fpr_at_tau")
         n_ben = tier05.views.get("n_cal_benign")
-        n_hn = (tier05.views.get("hard_neg_upweight") or {}).get(
-            "n_cal_hard_neg_rows")
+        # Cal hard-neg rows that reach the tau set: current key first, then
+        # the legacy pre-upweight key (accepted only as a backwards-
+        # compatibility fallback; the current specs carry
+        # n_cal_hard_neg_rows). The source is recorded.
+        hnu = tier05.views.get("hard_neg_upweight") or {}
+        if hnu.get("n_cal_hard_neg_rows") is not None:
+            n_hn = hnu["n_cal_hard_neg_rows"]
+            hn_key_source = "hard_neg_upweight.n_cal_hard_neg_rows"
+        elif hnu.get("n_cal_benign_rows_in_tau") is not None:
+            n_hn = hnu["n_cal_benign_rows_in_tau"]
+            hn_key_source = "legacy"
+        elif tier05.views.get("n_cal_benign_rows_in_tau") is not None:
+            n_hn = tier05.views["n_cal_benign_rows_in_tau"]
+            hn_key_source = "legacy"
+        else:
+            n_hn = None
+            hn_key_source = "absent"
         tau_source = "spec"
     else:
         hn_cal = (np.zeros(len(cal_y), dtype=bool) if hard_neg_cal is None
@@ -361,6 +386,7 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
         thr05, fpr05 = S.calibrate_tau(scores_cal, ben12, S.TARGET_FPR)
         tier05.threshold = thr05
         n_ben, n_hn = int(ben12.sum()), int((ben12 & hn_cal).sum())
+        hn_key_source = "recomputed"
         tier05.views = {"threshold": thr05, "tau_05": thr05,
                         "target_fpr": S.TARGET_FPR,
                         "cal_fpr_at_tau": fpr05,
@@ -398,6 +424,7 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
             "tau_05": int(thr05), "tau_05_cal_fpr": fpr05,
             "n_cal_benign_stage12": n_ben,
             "n_cal_hard_neg_rows": n_hn,
+            "n_cal_hard_neg_rows_key_source": hn_key_source,
             "tier1_views": {k: tier1.views.get(k) for k in
                             ("offload_benign", "attack_escape",
                              "clear_attack_benign_fpr",
@@ -420,6 +447,55 @@ def tier1_codes(tier1, X):
 # --------------------------------------------------------------------------
 # Table 4 / 6 / 7
 # --------------------------------------------------------------------------
+def calibrate_guarded(scores, clean_benign, modern_benign, target=0.015,
+                      guard_q=0.985):
+    """Tau on clean benign, capped from above by a modern-benign quantile.
+
+    calibrate_tau() calibrates on the CLEAN public cal benign cohort only
+    (the modern cohort is excluded from the FPR cohort). The guard lowers
+    the threshold to the guard_q quantile of the modern benign scores:
+
+        tau = min(tau_clean, quantile(modern_benign_scores, guard_q))
+
+    This bounds tau from above: tau <= modern q(guard_q), and the guard's
+    own realized modern FPR at that quantile is <= 1 - guard_q (tie-safe
+    index quantile). It is NOT an FPR cap at the final tau: when
+    tau_clean < guard the guard is a no-op and the modern FPR at tau can
+    exceed 1 - guard_q; when the guard is active, lowering tau raises the
+    realized clean FPR above target. Both components and the realized clean
+    and modern FPRs at the final tau are returned so the receipt records
+    the exact outcome.
+    """
+    s = np.asarray(scores)
+    clean = np.asarray(clean_benign, dtype=bool)
+    modern = np.asarray(modern_benign, dtype=bool)
+    tau_clean, fpr_clean = S.calibrate_tau(s, clean, target)
+    # Tie-safe guard: reuse calibrate_tau's index-safe quantile so the
+    # quantile's own realized modern FPR (guard_fpr at `guard`) is <=
+    # 1 - guard_q even inside a tie block (np.quantile interpolates inside
+    # one and can overspend that quantile).
+    guard = guard_fpr = None
+    if int(modern.sum()):
+        guard, guard_fpr = S.calibrate_tau(s, modern, 1.0 - guard_q)
+    tau_raw = tau_clean if guard is None else min(tau_clean, guard)
+    tau = (tau_raw if np.issubdtype(s.dtype, np.floating) else int(tau_raw))
+    return {"tau": tau, "tau_clean": tau_clean,
+            "clean_fpr_at_tau_clean": fpr_clean,
+            "clean_fpr_at_tau": (round(float(np.mean(s[clean] > tau)), 6)
+                                 if int(clean.sum()) else None),
+            "modern_fpr_at_tau": (round(float(np.mean(s[modern] > tau)), 6)
+                                  if int(modern.sum()) else None),
+            "guard_quantile": guard, "guard_fpr_at_guard": guard_fpr,
+            "guard_q": guard_q,
+            "guard_active": guard is not None and guard < tau_clean,
+            "target_fpr": target,
+            "target_fpr_scope": "clean cohort, unguarded component only; "
+                                "the modern guard can raise the realized "
+                                "clean FPR",
+            "n_clean_benign": int(clean.sum()),
+            "n_modern_benign": int(modern.sum())}
+
+
 def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
                    modern_cal=None):
     cal_y = np.asarray(dcal["y"])
@@ -438,8 +514,18 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
     if int(ben34.sum()) < 20:
         ben34 = (cal_y == 0) & ~mod
     thr05 = int(models["tier0_5"].threshold)
-    tau2, fpr2 = S.calibrate_tau(scores_cal["og_v2_gbdt_mtd"], ben34,
-                                S.TARGET_FPR)
+    modern_ben = (cal_y == 0) & mod
+    # Guarded tau_2 for BOTH Tier-2 heads: the clean stage-3/4 cohort sets
+    # the FPR target and the modern benign quantile caps it (see
+    # calibrate_guarded). The GBDT value drives the cascade; the MLP value
+    # is the alternative scorer's operating point and is recorded only.
+    g2 = calibrate_guarded(scores_cal["og_v2_gbdt_mtd"], ben34, modern_ben,
+                           target=SHIPPED_TARGET_FPR,
+                           guard_q=SHIPPED_GUARD_Q)
+    m2 = calibrate_guarded(scores_cal["tiny_mlp_int8"], ben34, modern_ben,
+                           target=SHIPPED_TARGET_FPR,
+                           guard_q=SHIPPED_GUARD_Q)
+    tau2 = g2["tau"]
     tau_sum, sum_scale, fpr_sum = EB.fused_threshold(
         scores_cal, "og_v2_gbdt_mtd", ben12, S.TARGET_FPR)
     tau_tie = EB.tie_threshold(scores_cal, "og_v2_gbdt_mtd", ben12, thr05,
@@ -448,8 +534,11 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
                               mtd_thr_short=tau2, sum_thr=tau_sum,
                               sum_scale=sum_scale, tie_thr=tau_tie)
     cascade["tau_2_calibration"] = {
-        "tau_2": tau2, "target_fpr": S.TARGET_FPR,
-        "cal_fpr_at_tau": fpr2, "n_cal_benign_stage34": int(ben34.sum()),
+        "tau_2": tau2, "tau_2_mlp": m2["tau"], "target_fpr": S.TARGET_FPR,
+        "cal_fpr_at_tau": g2["clean_fpr_at_tau"],
+        "n_cal_benign_stage34": int(ben34.sum()),
+        "tau_2_guarded": {"og_v2_gbdt_mtd": g2, "tiny_mlp_int8": m2},
+        "n_cal_modern_benign_guard": int(modern_ben.sum()),
         "tau_sum": tau_sum, "tau_sum_cal_fpr": fpr_sum,
         "sum_scale": [round(v, 6) for v in sum_scale],
         "tau_tie": tau_tie, "n_cal_benign_stage12": int(ben12.sum()),
@@ -459,6 +548,56 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
                                    models, strict_tier2=True)
     return {"headline_cascade": cascade,
             "operating_curve_strict_tier2": curve}
+
+
+def tier1_holdout_metrics(dte, code):
+    """Tier-1 offload / escape / clear-attack FPR measured on the test split.
+
+    These are computed from the frozen Tier-1 tree's leaf decisions on the
+    rescore's own evaluation split; they are not the training-time spec
+    views (which are carried verbatim elsewhere in the receipt).
+    """
+    y = np.asarray(dte["y"])
+    stage = np.asarray(dte["stage"])
+    ben = y == 0
+    atk = y == 1
+
+    def _rate(mask, denom):
+        return (round(float(mask.sum()) / float(denom.sum()), 6)
+                if int(denom.sum()) else None)
+
+    def block(mask):
+        b = mask & ben
+        a = mask & atk
+        cb = (code == 1) & mask
+        ca = (code == 2) & mask
+        return {
+            "n_rows": int(mask.sum()),
+            "n_benign": int(b.sum()), "n_attack": int(a.sum()),
+            "n_clear_benign_benign": int((cb & b).sum()),
+            "n_clear_benign_attack": int((cb & a).sum()),
+            "n_clear_attack_benign": int((ca & b).sum()),
+            "n_clear_attack_attack": int((ca & a).sum()),
+            "offload_benign": _rate(cb & b, b),
+            "attack_escape": _rate(cb & a, a),
+            "clear_attack_benign_fpr": _rate(ca & b, b),
+            "clear_attack_tpr": _rate(ca & a, a)}
+
+    out = block(np.ones(len(y), dtype=bool))
+    out["source"] = "recomputed on the rescore test split from tier1_codes"
+    out["by_stage"] = {str(s): block(stage == s) for s in (1, 2, 3, 4)}
+    off = out["offload_benign"]
+    esc = out["attack_escape"]
+    out["gate1_criteria_on_test_split"] = {
+        "offload_gt_0.15": (None if off is None else bool(off > 0.15)),
+        "attack_escape_le_0.025": (None if esc is None
+                                   else bool(esc <= 0.025))}
+    out["note"] = (
+        "training-time spec views (offload_benign 0.2479, attack_escape 0.0, "
+        "clear_attack_benign_fpr 0.0) are a carried phase-4A training view, "
+        "NOT a holdout measurement; the test-split values above are the "
+        "evaluated-split Tier-1 numbers")
+    return out
 
 
 def compute_table6(dte, scores_test, models, tau2, thr05):
@@ -471,11 +610,177 @@ def compute_table6(dte, scores_test, models, tau2, thr05):
     card["tier1_code_legend"] = {"0": "no Tier-1 decision (ESCALATE)",
                                  "1": "CLEAR_BENIGN",
                                  "2": "CLEAR_ATTACK"}
+    card["tier1_holdout_metrics"] = tier1_holdout_metrics(dte, code)
     return card
 
 
 def compute_table7(models, dcal, dte, n_ben, n_atk):
     return EB.eot_salt_aware(models, dcal, dte, n_ben=n_ben, n_atk=n_atk)
+
+
+MAPS_H_V2 = REPO / "data_plane" / "v2" / "og_maps_v2.h"
+CTL_C_V2 = REPO / "tools" / "og_v2_dataplane" / "og_v2_ctl.c"
+LEGACY_TAU_MACROS = {"tau_05": "OG_V2_DEFAULT_TAU_05",
+                     "tau_2": "OG_V2_DEFAULT_TAU_2",
+                     "tau_2_mlp": "OG_V2_DEFAULT_TAU_2_MLP"}
+
+
+def _strip_c_comments(text):
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+CTL_TAU_ASSIGNMENTS = {
+    "tau_05": ("b->tau_05", "OG_EXPORTED_TAU_05"),
+    "tau_2": ("b->tau_2", "OG_EXPORTED_TAU_2_GBDT"),
+    "tau_2_mlp": ("b->tau_2_mlp", "OG_EXPORTED_TAU_2_MLP")}
+
+
+def legacy_placeholders():
+    """Read the legacy default tau macros from og_maps_v2.h (not literals),
+    and verify og_v2_ctl.c assigns the exported macros (comments stripped)."""
+    out = {}
+    if MAPS_H_V2.is_file():
+        text = MAPS_H_V2.read_text(encoding="utf-8")
+        for key, macro in LEGACY_TAU_MACROS.items():
+            m = re.search(r"#define\s+%s\s+\(?\s*(-?\d+)\s*\)?" % macro,
+                          text)
+            if not m:
+                raise RuntimeError("%s: cannot parse %s" % (MAPS_H_V2,
+                                                            macro))
+            out[key] = int(m.group(1))
+        out["source"] = str(MAPS_H_V2.relative_to(REPO))
+    else:
+        out["source"] = None
+    raw_ctl = (CTL_C_V2.read_text(encoding="utf-8") if CTL_C_V2.is_file()
+               else "")
+    ctl = _strip_c_comments(raw_ctl)
+    lines = ctl.splitlines()
+    assign_lines = [ln for ln in lines
+                    if re.search(r"\bb->(?:tau_05|tau_2|tau_2_mlp)\s*=", ln)]
+    out["og_v2_ctl_uses_exported_tau"] = all(
+        re.search(r"\b%s\s*=\s*%s\s*;" % (re.escape(lhs), rhs), ctl)
+        for lhs, rhs in CTL_TAU_ASSIGNMENTS.values())
+    out["og_v2_ctl_uses_legacy_default_tau"] = any(
+        macro in ln for ln in assign_lines
+        for macro in LEGACY_TAU_MACROS.values())
+    return out
+
+
+def honesty_spec_sources(t05_spec, t1_spec, specs_path):
+    """Per-model unverified bullets for spec-attached vs recomputed values."""
+    bullets = []
+    if t05_spec:
+        bullets.append(
+            "Tier-0.5 threshold is the exported spec value from %s (the "
+            ".bin stores weights only); used verbatim, not recomputed"
+            % specs_path)
+    else:
+        bullets.append(
+            "Tier-0.5 threshold is recalibrated from the frozen scores on "
+            "clean public cal quantiles (og_modern_cia excluded; the .bin "
+            "stores weights only), using the same deterministic routines "
+            "as training (no exported spec threshold attached)")
+    if t1_spec:
+        bullets.append(
+            "Tier-1 views (leaf classes/stats) are the exported spec values "
+            "from %s (the .bin stores weights only); used verbatim, not "
+            "recomputed" % specs_path)
+    else:
+        bullets.append(
+            "Tier-1 leaf views replayed from the frozen tree (no exported "
+            "spec views attached: offload may differ from the live value)")
+    return {"tier05_threshold_source": "spec" if t05_spec else "recalibrated",
+            "tier1_views_source": "spec" if t1_spec else "recalibrated",
+            "unverified_bullets": bullets}
+
+
+def _sha256(path):
+    p = Path(path)
+    return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+
+
+def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
+                           out_path, target=SHIPPED_TARGET_FPR,
+                           guard_q=SHIPPED_GUARD_Q):
+    """Recalibrate the shipped operating point on cal and re-export.
+
+    The OGM2 weights are untouched (load_frozen_models already asserted the
+    byte-exact round trip), so this is a threshold/views re-export, never a
+    retrain. The same guarded rule feeds Table 4's headline, so the shipped
+    header and the rescore receipt cannot drift apart.
+    """
+    cal_y = np.asarray(dcal["y"])
+    cal_stage = np.asarray(dcal["stage"])
+    mod = EV.dataset_mask(dcal, H.MODERN_DATASET_ID)
+    ben12 = (cal_y == 0) & ~mod & np.isin(cal_stage, (1, 2))
+    ben34 = (cal_y == 0) & ~mod & np.isin(cal_stage, (3, 4))
+    modern_ben = (cal_y == 0) & mod
+    if int(ben12.sum()) < 20 or int(ben34.sum()) < 20:
+        raise SystemExit("calibration cohorts too small: ben12=%d ben34=%d"
+                         % (int(ben12.sum()), int(ben34.sum())))
+    g05 = calibrate_guarded(scores_cal["tier0_5"], ben12, modern_ben,
+                            target, guard_q)
+    g2 = calibrate_guarded(scores_cal["og_v2_gbdt_mtd"], ben34, modern_ben,
+                           target, guard_q)
+    m2 = calibrate_guarded(scores_cal["tiny_mlp_int8"], ben34, modern_ben,
+                           target, guard_q)
+    t05 = models["tier0_5"]
+    views = dict(t05.views or {})
+    hn = dict(views.get("hard_neg_upweight") or {})
+    hn["n_cal_hard_neg_rows"] = 0  # modern cohort never sets tau
+    hn.pop("n_cal_benign_rows_in_tau", None)
+    views.update({
+        "threshold": g05["tau"], "tau_05": g05["tau"],
+        "target_fpr": target, "guard_q": guard_q,
+        "target_fpr_scope": g05["target_fpr_scope"],
+        "cal_fpr_at_tau": g05["clean_fpr_at_tau"],
+        "modern_fpr_at_tau": g05["modern_fpr_at_tau"],
+        "n_cal_benign": g05["n_clean_benign"],
+        "hard_neg_upweight": hn,
+        "shipped_operating_point": {
+            "tau_05": g05["tau"], "tau_2_gbdt": g2["tau"],
+            "tau_2_mlp": m2["tau"], "target_fpr": target,
+            "guard_q": guard_q,
+            "rule": "tau = min(calibrate_tau(clean cal benign, target), "
+                    "quantile(modern cal benign, guard_q))",
+            "tier0_5": g05, "tier2_gbdt": g2, "tier2_mlp": m2}})
+    t05.views = views
+    t05.threshold = g05["tau"]
+    models["tiny_mlp_int8"].threshold = m2["tau"]
+    thresholds = {"tau_05": g05["tau"], "tau_2_gbdt": g2["tau"],
+                  "tau_2_mlp": m2["tau"]}
+    specs_path = Path(models_dir) / "og_models_v2_specs.json"
+    header_path = (Path(header_out) if header_out
+                   else Path(models_dir) / "og_models_v2_exported.h")
+    before = {"header": _sha256(header_path), "specs": _sha256(specs_path)}
+    exported = EV.export_models(models, models_dir, thresholds,
+                                header_path=header_path)
+    after = {"header": _sha256(header_path), "specs": _sha256(specs_path)}
+    artifact_hashes = {
+        "header_path": str(header_path), "specs_path": str(specs_path),
+        "sha256_before": before, "sha256_after": after,
+        "unchanged": before == after}
+    receipt = {
+        "schema": "orthoguard-v2-phase4b1-recalibration/1",
+        "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "command": " ".join([sys.executable] + sys.argv),
+        "weights": "untouched OGM2 (byte-exact round trip verified at load)",
+        "thresholds": thresholds,
+        "target_fpr": target, "guard_q": guard_q,
+        "cohorts": {"clean_stage12_benign": int(ben12.sum()),
+                    "clean_stage34_benign": int(ben34.sum()),
+                    "modern_cal_benign": int(modern_ben.sum())},
+        "tier0_5": g05, "tier2_gbdt": g2, "tier2_mlp": m2,
+        "legacy_placeholders": legacy_placeholders(),
+        "artifact_hashes": artifact_hashes,
+        "exported_models": exported,
+        "header_out": str(header_out) if header_out else None}
+    op = Path(out_path)
+    op.parent.mkdir(parents=True, exist_ok=True)
+    op.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n",
+                  encoding="utf-8")
+    return receipt
 
 
 # --------------------------------------------------------------------------
@@ -532,7 +837,9 @@ def frozen_cross_check(table4, table6, thr, smoke, models=None):
     o05row = old["phase2c_fpr_operating_curve"]["target_0.5pct"]["models"]
     old_off = old["pillar4_tier1_offload_escape"]["tier1_eps05"][
         "offload_benign"]
-    resc_off = thr["tier1_views"]["offload_benign"]
+    # thr["tier1_views"] is the exported-spec echo (threshold_source="spec");
+    # it is NOT a rescore measurement. The measured test-split Tier-1
+    # numbers live in table6_modern_scorecard.tier1_holdout_metrics.
     # A value is labeled "spec" only when it really was reattached from the
     # specs file; otherwise the field stays None instead of echoing a
     # recalibrated value as if it were the exported one.
@@ -563,27 +870,25 @@ def frozen_cross_check(table4, table6, thr, smoke, models=None):
             name: {"frozen": o05row[name]["short_flow_recall"]}
             for name in ("og_v2_gbdt_mtd", "og_v2_nomtd", "tiny_mlp_int8")},
         "tier1_offload_frozen": old_off,
-        "tier1_offload_spec": spec_off,
-        "tier1_offload_rescore": resc_off}
+        "tier1_offload_spec_echo": spec_off,
+        "tier1_holdout_source": ("table6_modern_scorecard."
+                                 "tier1_holdout_metrics")}
     for name, row in table4["operating_curve_strict_tier2"].get(
             "target_0.5pct", {}).get("models", {}).items():
         new["short_flow_recall_at_0.5pct"].get(name, {})[
             "rescore_strict_tier2"] = row["short_flow_recall"]
-    off_delta = (None if old_off is None or resc_off is None
-                 else round(old_off - resc_off, 4))
+    off_delta = (None if old_off is None or spec_off is None
+                 else round(old_off - spec_off, 4))
     new["deltas"] = {
         "tau_05_frozen_minus_rescore": tau_delta,
         "tau_05_frozen_minus_spec": (None if spec_tau is None
                                      else frozen_tau - spec_tau),
         "tau_05_spec_minus_rescore": (None if spec_tau is None
                                       else spec_tau - thr["tau_05"]),
-        "tier1_offload_frozen_minus_rescore": off_delta,
-        "tier1_offload_spec_minus_rescore": (
-            None if spec_off is None else round(spec_off - resc_off, 4))}
+        "tier1_offload_frozen_minus_spec_echo": off_delta}
     new["rounded_threshold_row_crossing"] = {
         "allowed": abs(tau_delta) <= 1,
         "tau_05_delta": tau_delta,
-        "tier1_offload_delta": off_delta,
         "note": "a +/-1 score-unit shift moves only rows tied at the cut; "
                 "larger deltas are real operating-point changes"}
     exact = not smoke.get("is_smoke_run", False)
@@ -647,6 +952,16 @@ def main(argv=None):
     ap.add_argument("--eot-ben", type=int, default=600)
     ap.add_argument("--eot-atk", type=int, default=600)
     ap.add_argument("--no-caps", action="store_true")
+    ap.add_argument("--recalibrate-models", action="store_true",
+                    help="recalibrate the shipped operating point on cal and "
+                         "re-export .bin/specs/header (no retrain)")
+    ap.add_argument("--header-out", default=None,
+                    help="also write the generated header here (e.g. "
+                         "common/og_models_v2_exported.h)")
+    ap.add_argument("--parity-rows", type=int, default=64,
+                    help="rows per model for the C-parity block (0 skips)")
+    ap.add_argument("--parity-csv", default=None,
+                    help="keep the parity rows CSV at this path")
     a = ap.parse_args(argv)
     t0 = time.time()
     all_paths = sorted(str(p) for p in Path(a.shards_dir).rglob("*.parquet"))
@@ -681,14 +996,23 @@ def main(argv=None):
                      "og_v2_nomtd", "tiny_mlp_int8", "vanilla", "advtrain",
                      "static_gbdt")}
     scores_cal = EV.score_all(score_models, dcal["X"])
+    if a.recalibrate_models:
+        rec = recalibrate_and_export(
+            models, scores_cal, dcal, Path(a.models_dir), a.header_out, a.out)
+        print("recalibrated %s (%.1fs)"
+              % (rec["thresholds"], time.time() - t0), flush=True)
+        return 0
     scores_test = EV.score_all(score_models, dte["X"])
     print("scored (%.1fs)" % (time.time() - t0), flush=True)
     parity = {"skipped": "C evaluator not built"}
-    if OG_EVAL.exists():
+    if OG_EVAL.exists() and a.parity_rows:
+        n_par = min(a.parity_rows, len(dte["y"]))
         with tempfile.TemporaryDirectory(prefix="og_rescore_parity_") as wd:
-            parity = {"models": EV.parity_check(models, dte,
-                                                min(64, len(dte["y"])), wd),
-                      "rows_per_model": min(64, len(dte["y"])),
+            parity = {"models": EV.parity_check(
+                          models, dte, n_par, wd,
+                          csv_keep=(Path(a.parity_csv)
+                                    if a.parity_csv else None)),
+                      "rows_per_model": n_par,
                       "c_evaluator": str(OG_EVAL)}
     table4 = compute_table4(dcal, dte, scores_cal, scores_test, models,
                             hn_cal=modern_hn_cal,
@@ -789,8 +1113,13 @@ def main(argv=None):
             "verified": [
                 "OGM2 .bin GBDT and int8 MLP models parsed and "
                 "re-serialized byte-exactly",
-                "all reported rates/metrics are computed by this script from "
-                "the frozen models on the real corpus shards"]
+                "all model-score-derived rates/metrics are computed by this "
+                "script from the frozen models on the real corpus shards; "
+                "spec-attached threshold/views are used verbatim where "
+                "attached (the source of each is recorded in "
+                "frozen_model_load.recalibrated_not_retrained and listed "
+                "under unverified_or_mock); test-split Tier-1 offload/"
+                "escape/FPR are recomputed in table6.tier1_holdout_metrics"]
             + (["C-reference integer parity of every loaded .bin model"]
                if OG_EVAL.exists() else []),
             "unverified_or_mock": [
@@ -799,24 +1128,15 @@ def main(argv=None):
                 "recalibrated on the rebuilt cal split, so equality with "
                 "that receipt holds only if the models were not retrained "
                 "(the deltas are reported in frozen_receipt_cross_check)"]
-            + (["Tier-0.5 threshold and Tier-1 views are the exported spec "
-                "values from %s (the .bin stores weights only); they are "
-                "used verbatim, not recomputed" % specs_path]
-               if {"tier0_5", "tier1_eps05"} <= {
-                   e["name"] for e in specs_attach.get("attached", [])
-                   if "views" in e.get("attached", [])} else
-               ["Tier-0.5 threshold is recalibrated from the frozen scores "
-                "on clean public cal quantiles (og_modern_cia excluded; the "
-                ".bin stores weights only), using the same deterministic "
-                "routines as training",
-                "Tier-1 leaf views replayed from the frozen tree (no specs "
-                "views available: offload may differ from the live value)"]),
+            + honesty_spec_sources(
+                thr.get("threshold_source") == "spec",
+                thr.get("tier1_views_source") == "spec",
+                specs_path)["unverified_bullets"],
             "not_done_or_blocked": [
                 "kernel/XDP execution (owned by the primary agent; no "
-                "NetNS/XDP mutation is performed by this worker)",
-                "full 1.02M-row corpus rescore (smoke run only, by dispatch "
-                "instruction)" if (a.smoke_rows or a.smoke_shards) else
-                "full corpus run performed"]
+                "NetNS/XDP mutation is performed by this worker)"]
+            + (["full 1.02M-row corpus rescore (smoke run only, by dispatch "
+                "instruction)"] if (a.smoke_rows or a.smoke_shards) else [])
             + ([] if OG_EVAL.exists() else [
                 "C-reference integer parity not run (og_eval_v2 not "
                 "built)"])},
