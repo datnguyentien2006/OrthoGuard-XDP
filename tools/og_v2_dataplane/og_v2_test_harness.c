@@ -423,6 +423,10 @@ static int parse_mlp(const unsigned char *buf, og_u32 len,
 	return r.off == r.len ? 0 : -1;
 }
 
+/* Shipped tier-1 leaf classes as parsed from the exported sidecar,
+ * saved so per-scenario forcing can restore them. */
+static og_u8 g_shipped_tier1_leaf_class[OG_V2_T1_MAX_NODES_PER_TREE];
+
 static struct og_v2_model_bundle g_bundle;
 
 static int build_bundle(struct og_v2_model_bundle *b)
@@ -441,6 +445,27 @@ static int build_bundle(struct og_v2_model_bundle *b)
 	if (parse_gbdt_t1(og_model_tier1_eps05, og_model_tier1_eps05_len,
 			  &b->tier1))
 		return -1;
+	/* Tier-1 exact leaf classes (sidecar in the exported header):
+	 * copy defensively -- at most the fixed node capacity, unknown
+	 * codes collapse to 0 (ESCALATE), and every node the sidecar
+	 * does not cover keeps the memset 0 default. */
+	{
+		og_u32 i;
+		og_u32 n = (og_u32)(sizeof(og_exported_tier1_leaf_class) /
+				    sizeof(og_exported_tier1_leaf_class[0]));
+
+		if (n > (og_u32)OG_V2_T1_MAX_NODES_PER_TREE)
+			n = OG_V2_T1_MAX_NODES_PER_TREE;
+		for (i = 0; i < n; i++) {
+			og_u8 c = (og_u8)og_exported_tier1_leaf_class[i];
+
+			b->tier1_leaf_class[i] =
+				c <= OG_V2_T1_LEAF_CLEAR_ATTACK ? c
+				: (og_u8)OG_V2_T1_LEAF_ESCALATE;
+		}
+		memcpy(g_shipped_tier1_leaf_class, b->tier1_leaf_class,
+		       sizeof(g_shipped_tier1_leaf_class));
+	}
 	if (parse_gbdt_exp(og_model_expert_0, og_model_expert_0_len,
 			   &b->expert[0]))
 		return -1;
@@ -781,6 +806,55 @@ static og_s32 ref_t1(const struct og_v2_gbdt_t1 *g, const og_s32 *f)
 	return s;
 }
 
+/* Leaf-returning mirror of ref_tree: same traversal, but reports the
+ * leaf node index that produced the score. The sentinel
+ * OG_V2_T1_MAX_NODES_PER_TREE means no leaf was reached (out-of-range
+ * index, invalid feature, or guard exhaustion), exactly like the
+ * kernel leaf walker. */
+static og_s32 ref_tree_leaf(const struct og_v2_tree_node *nodes,
+			    og_u32 n_nodes, og_u32 root, const og_s32 *f,
+			    og_u32 *leaf_idx_out)
+{
+	og_u32 idx = root;
+	int guard;
+
+	*leaf_idx_out = OG_V2_T1_MAX_NODES_PER_TREE;
+	for (guard = 0; guard < 128; guard++) {
+		if (idx >= OG_V2_T1_MAX_NODES_PER_TREE || idx >= n_nodes)
+			return 0;
+		if (nodes[idx].feature < 0) {
+			*leaf_idx_out = idx;
+			return nodes[idx].leaf_score;
+		}
+		if ((og_u32)nodes[idx].feature >= OG_V2_FEAT_PAD)
+			return 0;
+		idx = f[(og_u32)nodes[idx].feature] <= nodes[idx].threshold
+			      ? (og_u32)nodes[idx].left
+			      : (og_u32)nodes[idx].right;
+	}
+	return 0;
+}
+
+/* Tier-1 score + exact leaf class, mirroring xdp_og_v2_tier1: the
+ * class table is read only for a leaf index proven inside both the
+ * fixed capacity and the runtime node count; anything else (and any
+ * code other than 1/2) is ESCALATE (0). The single tier-1 tree is
+ * trees[0], the same tree ref_t1 sums over (OG_V2_T1_MAX_TREES == 1). */
+static og_s32 ref_t1_leaf_class(const struct og_v2_model_bundle *b,
+				const og_s32 *f, og_u8 *class_out)
+{
+	const struct og_v2_tree_t1 *tr = &b->tier1.trees[0];
+	og_u32 leaf_idx;
+	og_s32 score = ref_tree_leaf(tr->nodes, tr->n_nodes, tr->root, f,
+				     &leaf_idx);
+
+	*class_out = OG_V2_T1_LEAF_ESCALATE;
+	if (leaf_idx < (og_u32)OG_V2_T1_MAX_NODES_PER_TREE &&
+	    leaf_idx < tr->n_nodes)
+		*class_out = b->tier1_leaf_class[leaf_idx];
+	return score;
+}
+
 static og_s32 ref_exp(const struct og_v2_gbdt_expert *g, const og_s32 *f)
 {
 	og_s32 s = 0;
@@ -871,6 +945,8 @@ OG_V2_DEFINE_TREE_WALK(og_v2_walk_t05_u, OG_V2_T05_MAX_NODES_PER_TREE,
 		      OG_V2_T05_MAX_DEPTH)
 OG_V2_DEFINE_TREE_WALK(og_v2_walk_t1_u, OG_V2_T1_MAX_NODES_PER_TREE,
 		      OG_V2_T1_MAX_DEPTH)
+OG_V2_DEFINE_TREE_WALK_LEAF(og_v2_walk_t1_leaf_u, OG_V2_T1_MAX_NODES_PER_TREE,
+		      OG_V2_T1_MAX_DEPTH)
 OG_V2_DEFINE_TREE_WALK(og_v2_walk_exp_u, OG_V2_EXP_MAX_NODES_PER_TREE,
 		      OG_V2_EXP_MAX_DEPTH)
 
@@ -911,9 +987,22 @@ static void crosscheck_unit(void)
 			og_s32 a = og_v2_walk_t1_u(tr->nodes, tr->n_nodes,
 						  tr->root, f);
 			og_s32 c = ref_tree(tr->nodes, tr->n_nodes, tr->root, f);
+			og_u32 leaf_a = 9999u, leaf_c = 9999u;
+			og_s32 al = og_v2_walk_t1_leaf_u(tr->nodes, tr->n_nodes,
+							 tr->root, f,
+							 &leaf_a);
+			og_s32 cl = ref_tree_leaf(tr->nodes, tr->n_nodes,
+						  tr->root, f, &leaf_c);
 
 			check(a == c, "unit: t1 walker tree %d vec %d: %d != %d",
 			      t, v, a, c);
+			check(al == cl && leaf_a == leaf_c,
+			      "unit: t1 leaf walker tree %d vec %d: "
+			      "score %d/%d leaf %u/%u",
+			      t, v, al, cl, leaf_a, leaf_c);
+			/* Single-tree tier-1: summed score == leaf score. */
+			check(ref_t1(&b->tier1, f) == al,
+			      "unit: t1 summed score != leaf score vec %d", v);
 		}
 		for (t = 0; t < OG_V2_EXP_MAX_TREES; t++) {
 			const struct og_v2_tree_exp *tr = &b->expert[0].trees[t];
@@ -960,6 +1049,35 @@ static void crosscheck_unit(void)
 		nodes[0].right = 0;
 		check(og_v2_walk_t05_u(nodes, 4, 0, ff) == 0,
 		      "unit: out-of-range feature must score 0");
+		{
+			og_u32 leaf = 9999u;
+
+			/* No leaf reached -> sentinel, never a bogus leaf:
+			 * tier-1 routing must fail safe to ESCALATE. */
+			check(og_v2_walk_t1_leaf_u(nodes, 0, 0, ff, &leaf) ==
+				      0 &&
+				      leaf == OG_V2_T1_MAX_NODES_PER_TREE,
+			      "unit: empty t1 tree leaf must be sentinel");
+			leaf = 9999u;
+			check(og_v2_walk_t1_leaf_u(nodes, 4, 9999, ff,
+						   &leaf) == 0 &&
+				      leaf == OG_V2_T1_MAX_NODES_PER_TREE,
+			      "unit: out-of-range t1 root leaf must be "
+			      "sentinel");
+			leaf = 9999u;
+			check(og_v2_walk_t1_leaf_u(nodes, 4, 0, ff, &leaf) ==
+				      0 &&
+				      leaf == OG_V2_T1_MAX_NODES_PER_TREE,
+			      "unit: invalid-feature t1 leaf must be sentinel");
+			memset(nodes, 0, sizeof(nodes));
+			nodes[0].feature = -1;
+			nodes[0].leaf_score = 777;
+			leaf = 9999u;
+			check(og_v2_walk_t1_leaf_u(nodes, 4, 0, ff, &leaf) ==
+				      777 &&
+				      leaf == 0,
+			      "unit: root leaf must report leaf 0");
+		}
 	}
 	printf("unit cross-check: %d checks so far, %d failures\n", g_checks,
 	       g_failures);
@@ -1284,27 +1402,27 @@ static void ref_xdp(const og_u8 *pkt, og_u32 len, og_u64 ts,
 		return;
 	}
 	{
-		og_s32 score = ref_t1(&b->tier1, fv.f);
-		og_s64 hi = (og_s64)b->tau_2 + OG_V2_T1_GRAY_MARGIN;
-		og_s64 lo = (og_s64)b->tau_2 - OG_V2_T1_GRAY_MARGIN;
+		og_u8 leaf_class;
+		og_s32 score = ref_t1_leaf_class(b, fv.f, &leaf_class);
 
 		R_last_t1_score = score;
 		out->ev.prog_id = OG_V2_PROG_TIER1;
 		out->ev.scores[1] = score;
 		out->ev.final_score = score;
-		if ((og_s64)score > hi) {
+		if (leaf_class == OG_V2_T1_LEAF_CLEAR_ATTACK) {
 			rec->verdict = OG_VERDICT_BLOCK;
 			rec->last_score_t1 = score;
 			rec->last_eval_pkt = rec->st.total_pkts;
 			out->action = XDP_DROP;
 			return;
 		}
-		if ((og_s64)score < lo) {
+		if (leaf_class == OG_V2_T1_LEAF_CLEAR_BENIGN) {
 			rec->verdict = OG_VERDICT_CLEAR_BENIGN;
 			rec->last_score_t1 = score;
 			rec->last_eval_pkt = rec->st.total_pkts;
 			return;
 		}
+		/* Any other leaf class escalates to the active tier-2. */
 		rec->tier_hits++;
 		if (b->tier2_active_slot == OG_V2_SLOT_TIER2_TINYMLP) {
 			og_s32 s2 = ref_mlp(&b->tiny_mlp, fv.f);
@@ -1415,6 +1533,9 @@ struct scenario {
 	int n_steps;
 	int steer_at; /* step index whose tier-1 score sets tau_2; -1 = none */
 	int steer_off;
+	/* Force every tier-1 leaf to this class for the scenario
+	 * (0=ESCALATE, 1=CLEAR_BENIGN, 2=CLEAR_ATTACK); -1 = shipped. */
+	int leaf_force;
 	og_s32 tau_05;
 	og_u32 slot;
 };
@@ -1596,6 +1717,7 @@ static struct scenario *scen_init(const char *name, int s, int steer_at,
 	sc->bundle = &g_bundle;
 	sc->steer_at = steer_at;
 	sc->steer_off = steer_off;
+	sc->leaf_force = -1;
 	sc->tau_05 = tau05;
 	sc->slot = slot;
 	g_ts_base = 1000000000ULL + (og_u64)(s + 1) * 1000000000ULL;
@@ -1671,6 +1793,8 @@ static void set_eg_tcp(struct step *st, og_u32 sip, og_u32 dip, og_u16 sp,
 static void scenario_tls(const char *name, int s, og_u32 slot)
 {
 	struct scenario *sc = scen_init(name, s, 5, 0, TAU_NEVER, slot);
+
+	sc->leaf_force = OG_V2_T1_LEAF_ESCALATE; /* tier-2 coverage */
 	og_u8 tls[256];
 	og_u32 tls_len = build_tls_ch(tls, "og.test.local");
 	og_u32 cip = scen_client_ip(s);
@@ -1725,6 +1849,8 @@ static void scenario_tier1_benign(void)
 	struct scenario *sc =
 		scen_init("tier1_clear_benign", 3, 5, 1000, TAU_NEVER,
 			  OG_V2_SLOT_TIER2_GBDT_MTD);
+
+	sc->leaf_force = OG_V2_T1_LEAF_CLEAR_BENIGN;
 	og_u32 cip = scen_client_ip(3);
 	og_u32 sip = scen_server_ip(3);
 	const og_u8 pl[] = "hello-orthoguard";
@@ -1740,6 +1866,8 @@ static void scenario_dns(void)
 	struct scenario *sc =
 		scen_init("udp_dns", 4, 5, 0, TAU_NEVER,
 			  OG_V2_SLOT_TIER2_GBDT_MTD);
+
+	sc->leaf_force = OG_V2_T1_LEAF_ESCALATE;
 	og_u8 dns[128];
 	og_u32 dns_len = build_dns_query(dns, "a.very.long.subdomain.example.org");
 	og_u32 cip = scen_client_ip(4);
@@ -1755,6 +1883,8 @@ static void scenario_flood(void)
 	struct scenario *sc =
 		scen_init("tcp_small_flood", 5, 5, 0, TAU_NEVER,
 			  OG_V2_SLOT_TIER2_GBDT_MTD);
+
+	sc->leaf_force = OG_V2_T1_LEAF_ESCALATE;
 	og_u32 cip = scen_client_ip(5);
 	og_u32 sip = scen_server_ip(5);
 	og_u8 pl[96];
@@ -1772,6 +1902,8 @@ static void scenario_keepalive(void)
 	struct scenario *sc =
 		scen_init("tcp_keepalive", 6, 5, 1000, TAU_NEVER,
 			  OG_V2_SLOT_TIER2_GBDT_MTD);
+
+	sc->leaf_force = OG_V2_T1_LEAF_CLEAR_BENIGN;
 	og_u32 cip = scen_client_ip(6);
 	og_u32 sip = scen_server_ip(6);
 	int i;
@@ -1806,6 +1938,8 @@ static void scenario_clear_attack(void)
 	struct scenario *sc =
 		scen_init("tier1_clear_attack", 8, 5, -1000, TAU_NEVER,
 			  OG_V2_SLOT_TIER2_GBDT_MTD);
+
+	sc->leaf_force = OG_V2_T1_LEAF_CLEAR_ATTACK;
 	og_u32 cip = scen_client_ip(8);
 	og_u32 sip = scen_server_ip(8);
 	const og_u8 pl[] = "attack-ish payload";
@@ -1821,6 +1955,8 @@ static void scenario_server_first(void)
 	struct scenario *sc =
 		scen_init("server_first_then_client", 9, 5, 0, TAU_NEVER,
 			  OG_V2_SLOT_TIER2_GBDT_MTD);
+
+	sc->leaf_force = OG_V2_T1_LEAF_ESCALATE;
 	og_u32 cip = scen_client_ip(9);
 	og_u32 sip = scen_server_ip(9);
 	og_u8 pl[64];
@@ -1852,6 +1988,15 @@ static void run_scenario(struct scenario *sc)
 
 	g_bundle.tau_05 = sc->tau_05;
 	g_bundle.tier2_active_slot = sc->slot;
+	/* Restore the shipped leaf classes, then apply any per-scenario
+	 * forcing. Steering tau_2 no longer routes tier-1 (exact leaf
+	 * classes do); tau_2 steering below only centers the tier-2
+	 * GBDT threshold for escalated flows, as before. */
+	memcpy(g_bundle.tier1_leaf_class, g_shipped_tier1_leaf_class,
+	       sizeof(g_bundle.tier1_leaf_class));
+	if (sc->leaf_force >= 0)
+		memset(g_bundle.tier1_leaf_class, (og_u8)sc->leaf_force,
+		       sizeof(g_bundle.tier1_leaf_class));
 	if (sc->steer_at >= 0) {
 		ref_reset();
 		for (i = 0; i <= sc->steer_at; i++) {
@@ -1916,7 +2061,9 @@ static int key_of_pkt(const og_u8 *pkt, og_u32 len, struct og_v2_flow_key *key)
 }
 
 /* Reference-only replay of the 6 packets that force a tier-1 evaluation
- * and return its score, so the caller can center tau_2 on the gray band. */
+ * and return its score, so the caller can center the tier-2 tau_2 on
+ * it. Tier-1 routing itself is by leaf class, so callers that need an
+ * escalation force every leaf class to ESCALATE first. */
 static og_s32 peek_escalation_score(og_u32 cip, og_u32 sip, og_u16 sport,
 				    og_u64 ts)
 {
@@ -2002,7 +2149,10 @@ static void test_hot_swap(void)
 	      "hot swap: existing flow assignment changed on salt rotation "
 	      "(Rule 5 violation)");
 
-	/* Slot switch: force the gray band, then read the executed program. */
+	/* Slot switch: force ESCALATE leaves, then read the executed
+	 * program. */
+	memset(g_bundle.tier1_leaf_class, OG_V2_T1_LEAF_ESCALATE,
+	       sizeof(g_bundle.tier1_leaf_class));
 	g_bundle.tier2_active_slot = OG_V2_SLOT_TIER2_GBDT_MTD;
 	update_models();
 	{
@@ -2033,6 +2183,8 @@ static void test_hot_swap(void)
 		      "hot swap: expected GBDT-MTD, got prog_id %u",
 		      ksc.prog_id);
 	}
+	memset(g_bundle.tier1_leaf_class, OG_V2_T1_LEAF_ESCALATE,
+	       sizeof(g_bundle.tier1_leaf_class));
 	g_bundle.tier2_active_slot = OG_V2_SLOT_TIER2_TINYMLP;
 	update_models();
 	{
@@ -2134,8 +2286,11 @@ static void bench_all(void)
 	bench_one("entry_cached_drop", bpf_program__fd(g_prog_entry), pkt,
 		  len, 0);
 
-	/* cached pass (amortized: periodic re-eval every 32 packets; tau_2
-	 * is kept at TAU_NEVER so the periodic tier-1 re-eval stays benign) */
+	/* cached pass (amortized: periodic re-eval every 32 packets;
+	 * leaf classes are forced CLEAR_BENIGN so the periodic tier-1
+	 * re-eval stays on the cached-pass path) */
+	memset(g_bundle.tier1_leaf_class, OG_V2_T1_LEAF_CLEAR_BENIGN,
+	       sizeof(g_bundle.tier1_leaf_class));
 	g_bundle.tau_2 = TAU_NEVER;
 	update_models();
 	flow_get(&key, &rec);
@@ -2147,20 +2302,25 @@ static void bench_all(void)
 	/* tier-0.5 in isolation */
 	bench_one("tier05", bpf_program__fd(g_prog_t05), pkt, len, 0);
 
-	/* tier-1 clear-benign */
+	/* tier-1 clear-benign (leaf classes forced CLEAR_BENIGN; the
+	 * tau_2 value no longer routes tier-1) */
+	memset(g_bundle.tier1_leaf_class, OG_V2_T1_LEAF_CLEAR_BENIGN,
+	       sizeof(g_bundle.tier1_leaf_class));
 	g_bundle.tau_2 = ksc.scores[1] + 1000;
 	update_models();
 	bench_one("tier1_clear_benign", bpf_program__fd(g_prog_tier1), pkt,
 		  len, 0);
 
-	/* tier-1 -> tier-2 GBDT-MTD (gray band) */
+	/* tier-1 -> tier-2 GBDT-MTD (ESCALATE leaves) */
+	memset(g_bundle.tier1_leaf_class, OG_V2_T1_LEAF_ESCALATE,
+	       sizeof(g_bundle.tier1_leaf_class));
 	g_bundle.tau_2 = ksc.scores[1];
 	g_bundle.tier2_active_slot = OG_V2_SLOT_TIER2_GBDT_MTD;
 	update_models();
 	bench_one("tier1_to_t2_gbdt_mtd", bpf_program__fd(g_prog_tier1), pkt,
 		  len, 0);
 
-	/* tier-1 -> tier-2 TinyMLP (gray band) */
+	/* tier-1 -> tier-2 TinyMLP (ESCALATE leaves still in force) */
 	g_bundle.tier2_active_slot = OG_V2_SLOT_TIER2_TINYMLP;
 	update_models();
 	bench_one("tier1_to_t2_tinymlp", bpf_program__fd(g_prog_tier1), pkt,

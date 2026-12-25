@@ -381,6 +381,13 @@ def export_models(models, export_dir, thresholds, header_path=None):
     (``tau_05`` Tier-0.5, ``tau_2_gbdt`` Tier-2 GBDT head, ``tau_2_mlp``
     Tier-2 TinyMLP head); they are emitted as OG_EXPORTED_TAU_* macros so
     the C bundle cannot silently drift from the calibrated values.
+
+    The header also carries the Tier-1 leaf-class sidecar
+    ``og_exported_tier1_leaf_class[64]`` (node-indexed codes built from the
+    tier1_eps05 views ``leaf_class``: 0=ESCALATE default, 1=CLEAR_BENIGN,
+    2=CLEAR_ATTACK; unknown/missing nodes are 0). It is a sidecar, not a
+    model payload: it is NOT counted in ``OG_EXPORTED_TOTAL_BYTES`` (which
+    totals the OGM2 .bin arrays only).
     """
     exp = Path(export_dir)
     exp.mkdir(parents=True, exist_ok=True)
@@ -415,6 +422,22 @@ def export_models(models, export_dir, thresholds, header_path=None):
                      % (name, ",".join(str(b) for b in data)))
         lines.append("static const unsigned int og_model_%s_len = %d;"
                      % (name, len(data)))
+    # Tier-1 leaf-class sidecar (NOT counted in OG_EXPORTED_TOTAL_BYTES,
+    # which totals the OGM2 .bin payloads above only): node-indexed
+    # [64], 0=ESCALATE default, 1=CLEAR_BENIGN, 2=CLEAR_ATTACK, taken from
+    # the tier1_eps05 views leaf_class (int keys live, str keys from a
+    # JSON specs round-trip both accepted; unknown codes collapse to 0).
+    _t1_views = getattr(models["tier1_eps05"], "views", None) or {}
+    _leaf_class = _t1_views.get("leaf_class") or {}
+    _leaf_codes = {"ESCALATE": 0, "CLEAR_BENIGN": 1, "CLEAR_ATTACK": 2}
+    _sidecar = []
+    for _node in range(64):
+        _cls = _leaf_class.get(_node, _leaf_class.get(str(_node)))
+        _sidecar.append(str(_leaf_codes.get(str(_cls), 0))
+                        if _cls is not None else "0")
+    lines.append(
+        "static const unsigned char og_exported_tier1_leaf_class[64] = "
+        "{%s};" % ",".join(_sidecar))
     lines += [
         "#define OG_EXPORTED_TAU_05 %d" % int(thresholds["tau_05"]),
         "#define OG_EXPORTED_TAU_2_GBDT %d" % int(thresholds["tau_2_gbdt"]),

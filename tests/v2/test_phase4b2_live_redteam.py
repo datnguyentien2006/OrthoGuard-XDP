@@ -24,15 +24,16 @@ made (project-memory Rules 7 and 9). This is a functional live red-team /
 plumbing suite, not a detection-quality measurement.
 
 Tier-2 reachability honesty: the kernel Tier-1 program
-(data_plane/v2/og_xdp_v2.bpf.c) blocks directly when the tree score
-exceeds tau_2 + OG_V2_T1_GRAY_MARGIN and passes below tau_2 - margin;
-only scores inside that gray band tail-call the active Tier-2 engine.
-The suite parses the shipped tier1_eps05.bin, computes the band around
-the shipped tau_2, and asserts the Tier-2 stage counters accordingly.
-With the current shipped tree no leaf score lies inside the band, so the
-Tier-2 engines cannot run live at the shipped operating point - that is
-recorded as a measured structural fact, never masked by forcing a
-threshold.
+(data_plane/v2/og_xdp_v2.bpf.c) routes on the exact 3-state leaf class
+exported in the ``og_exported_tier1_leaf_class`` sidecar of
+``common/og_models_v2_exported.h`` (loaded into the pinned bundle's
+``tier1_leaf_class[]``): CLEAR_ATTACK (2) blocks directly, CLEAR_BENIGN
+(1) passes (cached), and ESCALATE (0) tail-calls the active Tier-2
+engine. There is no tau_2 +/- margin gray band. The provenance test
+below asserts the sidecar (length 64, values in {0,1,2}) matches the
+shipped tier1_eps05 specs views leaf_class exactly, and R5/R6 assert
+STRICT positive Tier-2 stage-counter deltas at the real unpatched
+shipped operating point (never masked by forcing a threshold).
 
 Scenarios
 ---------
@@ -75,7 +76,6 @@ import os
 import platform
 import re
 import shutil
-import struct
 import sys
 import tempfile
 import time
@@ -95,27 +95,20 @@ SPECS = REPO / "control_plane" / "v2" / "models" / "og_models_v2_specs.json"
 # data_plane/v2/og_maps_v2.h tail-call slots (live engine-swap readback)
 OG_V2_SLOT_TIER2_GBDT_MTD = 2
 OG_V2_SLOT_TIER2_TINYMLP = 3
-# data_plane/v2/og_maps_v2.h: Tier-1 gray-band half-width around tau_2
-MAPS_H = REPO / "data_plane" / "v2" / "og_maps_v2.h"
-OG_V2_T1_GRAY_MARGIN = 128
-
-
-def _gray_margin_from_header():
-    """OG_V2_T1_GRAY_MARGIN parsed from og_maps_v2.h (single source)."""
-    try:
-        text = MAPS_H.read_text(encoding="utf-8")
-    except OSError:
-        return None
-    m = re.search(r"#define\s+OG_V2_T1_GRAY_MARGIN\s+\(?\s*(-?\d+)\s*\)?",
-                  text)
-    return int(m.group(1)) if m else None
+# Exact 3-state Tier-1 leaf-class routing codes, mirrored from
+# og_exported_tier1_leaf_class in common/og_models_v2_exported.h
+# (0=ESCALATE tail-calls Tier-2, 1=CLEAR_BENIGN pass, 2=CLEAR_ATTACK
+# direct block; data_plane/v2/og_maps_v2.h OG_V2_T1_LEAF_*).
+LEAF_CLASS_CODES = {"ESCALATE": 0, "CLEAR_BENIGN": 1, "CLEAR_ATTACK": 2}
+TIER1_LEAF_CLASS_LEN = 64
 
 # Reuse the Phase-4A shipped-default readers/assertions verbatim: one source
 # of truth for OG_EXPORTED_TAU_* and the live kernel readback check.
 shipped_defaults = P4A.shipped_defaults
 require_shipped_defaults = P4A.require_shipped_defaults
 read_bundle_fields = P4A.read_bundle_fields
-assert_shipped_bundle = P4A.assert_shipped_bundle
+# assert_shipped_bundle is wrapped below (after the leaf-class provenance
+# helper) to also read back the live pinned tier1_leaf_class table.
 request_failure_budget = P4A.request_failure_budget
 
 # Counters mirrored per scenario for R7 (tailcall_fail must stay flat).
@@ -173,80 +166,149 @@ def _assert_tier1_clear_attack_benign_free(tier1_views):
         assert tier1_views["clear_attack_benign_fpr"] == 0.0, tier1_views
 
 
-def _tier1_escalation_band(tau_2):
-    """Kernel gray band around tau_2 vs the shipped Tier-1 leaf scores.
+def _exported_leaf_class_provenance():
+    """Strict provenance for the exported Tier-1 leaf-class sidecar.
 
-    data_plane/v2/og_xdp_v2.bpf.c blocks directly when the Tier-1 score
-    exceeds tau_2 + OG_V2_T1_GRAY_MARGIN (og_maps_v2.h) and passes below
-    tau_2 - margin; only scores inside [tau_2 - margin, tau_2 + margin]
-    tail-call the active Tier-2 engine. The margin is parsed from
-    og_maps_v2.h and asserted equal to the mirrored constant so a header
-    change cannot silently desynchronize this check. Tier-1 is one frozen
-    tree whose C parser roots the walk at node 0 (og_v2_ctl.c parse_gbdt:
-    ``root = 0``), so only leaves reachable from node 0 through
-    left/right child indices count. Scores are read from the same shipped
-    tier1_eps05.bin the provenance test byte-checks
-    (common/og_model_v2_abi.h wire layout: 16-byte header, u32 n_nodes,
-    then 20-byte nodes; feature < 0 marks a leaf). Returns None when the
-    bin cannot be parsed; callers then skip the reachability assertion.
+    Parses ``og_exported_tier1_leaf_class[64]`` from the shipped
+    ``common/og_models_v2_exported.h`` (P4A.EXPORTED_H) and asserts,
+    failing loudly on any drift:
+
+    * the array exists in the exported header and is declared with
+      length 64 (TIER1_LEAF_CLASS_LEN);
+    * every value is in {0, 1, 2} (0=ESCALATE, 1=CLEAR_BENIGN,
+      2=CLEAR_ATTACK);
+    * the full 64-entry vector equals the node-indexed codes derived
+      from the shipped tier1_eps05 specs views ``leaf_class``
+      (unknown/missing nodes default to 0=ESCALATE, exactly as the
+      export does);
+    * the CLEAR_ATTACK (2) indices equal the specs CLEAR_ATTACK leaf
+      set, with zero benign calibration collisions on those leaves
+      (via _tier1_clear_attack_views, the same check R1 uses); and
+    * the CLEAR_BENIGN (1) indices equal the specs CLEAR_BENIGN set.
+
+    Returns a JSON-serializable provenance dict for the results record.
     """
-    margin = _gray_margin_from_header()
-    assert margin is not None, (
-        "cannot parse OG_V2_T1_GRAY_MARGIN from %s; refusing to fall back "
-        "to the mirrored constant (the kernel band source is the header)"
-        % MAPS_H)
-    assert margin == OG_V2_T1_GRAY_MARGIN, (
-        "OG_V2_T1_GRAY_MARGIN in %s is %d, the mirrored constant here "
-        "is %d: update one of them; the kernel band must not drift "
-        "from this check" % (MAPS_H, margin, OG_V2_T1_GRAY_MARGIN))
-    path = P4A.BIN_DIR / "tier1_eps05.bin"
     try:
-        raw = path.read_bytes()
-        n_nodes = struct.unpack_from("<I", raw, 16)[0]
-        if n_nodes == 0 or n_nodes > 127 or len(raw) < 20 + 20 * n_nodes:
-            return None
-        nodes = []
-        off = 20
-        for _ in range(n_nodes):
-            nodes.append(struct.unpack_from("<iiiii", raw, off))
-            off += 20
-    except (OSError, struct.error):
-        return None
-    # Reachable-from-root walk (root = node 0, as in the C parser); the
-    # visited set bounds the walk even on a malformed cyclic tree.
-    seen = set()
-    stack = [0]
-    scores = []
-    while stack:
-        idx = stack.pop()
-        if idx in seen or idx < 0 or idx >= n_nodes:
-            continue
-        seen.add(idx)
-        feature, _thr, left, right, leaf = nodes[idx]
-        if feature < 0:
-            scores.append(leaf)
-        else:
-            stack.append(left)
-            stack.append(right)
-    if not scores:
-        return None
-    lo = tau_2 - margin
-    hi = tau_2 + margin
-    in_band = sorted(s for s in scores if lo <= s <= hi)
+        text = P4A.EXPORTED_H.read_text(encoding="utf-8")
+    except OSError:
+        text = ""
+    m = re.search(
+        r"og_exported_tier1_leaf_class\s*\[\s*(\d+)\s*\]\s*=\s*\{(.*?)\}\s*;",
+        text, re.S)
+    assert m is not None, (
+        "og_exported_tier1_leaf_class sidecar missing from the shipped "
+        "exported header %s; the kernel Tier-1 exact-class routing "
+        "cannot be proven without it - regenerate the export"
+        % P4A.EXPORTED_H)
+    declared = int(m.group(1))
+    assert declared == TIER1_LEAF_CLASS_LEN, (
+        "og_exported_tier1_leaf_class declared length %d != %d in %s"
+        % (declared, TIER1_LEAF_CLASS_LEN, P4A.EXPORTED_H))
+    tokens = [tok.strip() for tok in m.group(2).split(",") if tok.strip()]
+    try:
+        values = [int(tok, 0) for tok in tokens]
+    except ValueError:
+        raise AssertionError(
+            "og_exported_tier1_leaf_class in %s has non-integer entries: %r"
+            % (P4A.EXPORTED_H, tokens))
+    assert len(values) == TIER1_LEAF_CLASS_LEN, values
+    assert set(values) <= {0, 1, 2}, (
+        "og_exported_tier1_leaf_class values outside {0,1,2}: %r" % values)
+    try:
+        specs = json.loads(SPECS.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise AssertionError(
+            "cannot load shipped specs %s for leaf-class provenance: %s"
+            % (SPECS, exc))
+    entry = next((mm for mm in specs.get("models", [])
+                  if mm.get("name") == "tier1_eps05"), None)
+    assert entry is not None, (
+        "no tier1_eps05 model in shipped specs %s" % SPECS)
+    classes = (entry.get("views") or {}).get("leaf_class") or {}
+    expected = []
+    for node in range(TIER1_LEAF_CLASS_LEN):
+        cls = classes.get(str(node), classes.get(node))
+        expected.append(LEAF_CLASS_CODES.get(str(cls), 0)
+                        if cls is not None else 0)
+    assert values == expected, (
+        "og_exported_tier1_leaf_class in %s does not match the shipped "
+        "tier1_eps05 specs views leaf_class: mismatching node indices %s"
+        % (P4A.EXPORTED_H,
+           [i for i in range(TIER1_LEAF_CLASS_LEN)
+            if values[i] != expected[i]]))
+    sidecar_clear_attack = [i for i, v in enumerate(values) if v == 2]
+    specs_clear_attack = sorted(int(k) for k, v in classes.items()
+                                if v == "CLEAR_ATTACK")
+    assert sidecar_clear_attack == specs_clear_attack, (
+        "sidecar CLEAR_ATTACK indices %s != specs CLEAR_ATTACK leaves %s"
+        % (sidecar_clear_attack, specs_clear_attack))
+    sidecar_clear_benign = [i for i, v in enumerate(values) if v == 1]
+    specs_clear_benign = sorted(int(k) for k, v in classes.items()
+                                if v == "CLEAR_BENIGN")
+    assert sidecar_clear_benign == specs_clear_benign, (
+        "sidecar CLEAR_BENIGN indices %s != specs CLEAR_BENIGN leaves %s"
+        % (sidecar_clear_benign, specs_clear_benign))
+    tier1_views = _tier1_clear_attack_views()
+    assert tier1_views is not None, SPECS
+    _assert_tier1_clear_attack_benign_free(tier1_views)
+    assert [int(x) for x in tier1_views["clear_attack_leaves"]] == \
+        sidecar_clear_attack, tier1_views
+    assert tier1_views["clear_attack_benign_collision_leaves"] == [], (
+        "CLEAR_ATTACK leaves with benign calibration collisions: %s"
+        % tier1_views)
     return {
-        "tau_2": tau_2,
-        "gray_margin": margin,
-        "gray_margin_source": str(MAPS_H),
-        "band": [lo, hi],
-        "leaf_scores": sorted(set(scores)),
-        "leaf_scores_in_band": in_band,
-        "tier2_reachable": bool(in_band),
-        "source": str(path),
-        "kernel_rule": "score > tau_2 + margin: direct Tier-1 XDP_DROP; "
-                       "score < tau_2 - margin: CLEAR_BENIGN pass; "
-                       "inside the band: tail-call the active Tier-2 "
-                       "engine (stage_tier2_* counters)",
+        "source": str(P4A.EXPORTED_H),
+        "declared_length": declared,
+        "length": len(values),
+        "values": values,
+        "clear_attack_indices": sidecar_clear_attack,
+        "clear_benign_indices": sidecar_clear_benign,
+        "escalate_indices": [i for i, v in enumerate(values) if v == 0],
+        "clear_attack_benign_collision_leaves":
+            tier1_views["clear_attack_benign_collision_leaves"],
+        "kernel_routing": "exact 3-state leaf class: 2=CLEAR_ATTACK "
+                          "direct block, 1=CLEAR_BENIGN pass, "
+                          "0=ESCALATE tail-call active Tier-2 engine "
+                          "(no tau_2 gray band)",
     }
+
+
+_LEAF_CLASS_BYTES = None
+
+
+def _expected_leaf_class_bytes():
+    """Exported sidecar as bytes (parsed once, provenance-asserted)."""
+    global _LEAF_CLASS_BYTES
+    if _LEAF_CLASS_BYTES is None:
+        _LEAF_CLASS_BYTES = bytes(
+            _exported_leaf_class_provenance()["values"])
+    return _LEAF_CLASS_BYTES
+
+
+def assert_shipped_bundle(fields, shipped):
+    """Shipped taus AND the live pinned tier1_leaf_class table (4B-3 QA).
+
+    Overrides the Phase-4A alias: the exported-header sidecar alone does
+    not prove the kernel bundle carries the same table (a ctl/loader bug
+    could truncate or stale-load it while provenance still passes), so
+    every before/after scenario check also reads the pinned
+    tier1_leaf_class[64] back read-only and asserts byte-equality with
+    the exported sidecar. Read-only: never patches (phase-3B steering
+    harness only).
+    """
+    P4A.assert_shipped_bundle(fields, shipped)
+    models = P3B.PinnedModelsMap(P3B.MODELS_PIN)
+    try:
+        got = models.read_leaf_classes()
+    finally:
+        models.close()
+    expected = _expected_leaf_class_bytes()
+    assert got == expected, (
+        "live pinned tier1_leaf_class differs from the exported sidecar "
+        "og_exported_tier1_leaf_class in %s: mismatching node indices %s"
+        % (P4A.EXPORTED_H,
+           [i for i in range(TIER1_LEAF_CLASS_LEN)
+            if got[i] != expected[i]]))
 
 
 REDTEAM_CLIENT_SRC = r'''
@@ -519,9 +581,18 @@ def run_portscan(a, out):
                 opened += 1
                 open_list.append(port)
                 if port == a.tcp_port:
+                    # Keep the open flow active inside the same 1s epoch
+                    # as the scan burst: a rapid bulk send on the open
+                    # port drives the flow through its pkt3/window/
+                    # periodic Tier-0.5 evaluations with the per-source
+                    # f26/f27 state populated (scanner immediately
+                    # exploiting the open port), instead of a single
+                    # ping evaluated before the epoch settles.
                     try:
-                        s.settimeout(1.0)
-                        s.sendall(b"ping 777\n")
+                        s.settimeout(2.0)
+                        s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                        for k in range(300):
+                            s.sendall(b"u%03d" % k + b"x" * 60 + b"\n")
                     except OSError:
                         pass
             elif rc in (111, 61):
@@ -532,9 +603,25 @@ def run_portscan(a, out):
             timeouts += 1
         finally:
             close_quietly(s)
+    # UDP probe burst from the same scanner source inside the same epoch:
+    # a fresh UDP flow whose first packet carries payload, evaluated at
+    # the window stage with the scan's f26/f27 per-source state populated
+    # (multi-protocol scan follow-up on the open UDP port).
+    udp_sent = 0
+    if a.udp_port:
+        u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            for k in range(40):
+                u.sendto(b"probe%03d" % k + b"y" * 200, (a.host, a.udp_port))
+                udp_sent += 1
+        except OSError:
+            pass
+        finally:
+            close_quietly(u)
     out.update({"ports_scanned": len(ports), "attempts": attempts,
                 "open": opened, "open_ports": open_list,
                 "refused": refused, "other_or_timeout": timeouts,
+                "udp_probe_sent": udp_sent,
                 "server_port": a.tcp_port,
                 "elapsed_s": round(time.time() - t0, 3)})
 
@@ -1054,8 +1141,6 @@ def scenario5_perturbation_rotation(tb, shipped):
         "rotated_window": {"packets": rot_pkt, "stages": rot_stage},
     })
     result.update(_deltas(before, after))
-    band = _tier1_escalation_band(shipped["tau_2"])
-    result["tier2_escalation_band"] = band
     n_ok = int(client.get("requests_ok") or 0)
     n_fail = int(client.get("requests_failed") or 0)
     n_req = n_ok + n_fail
@@ -1082,24 +1167,24 @@ def scenario5_perturbation_rotation(tb, shipped):
     assert result["pkts_seen_delta"] >= 1, result
     assert result["stage_tier1_delta"] >= 1, result
     assert result["tailcall_fail_delta"] == 0, result
-    if band is not None and band["tier2_reachable"]:
-        # A reachable leaf inside the band makes Tier-2 POSSIBLE, not
-        # guaranteed: this scenario's traffic may never reach that leaf,
-        # so a zero count is recorded as a warning, never a hard failure.
-        result["tier2_positive_band_warning"] = (
-            "reachable Tier-1 leaf score(s) %s lie inside the kernel gray "
-            "band %s, so Tier-2 GBDT-MTD runs are possible but not "
-            "guaranteed for this traffic; stage_tier2_gbdt_delta=%s "
-            "recorded as-is"
-            % (band["leaf_scores_in_band"], band["band"],
-               result["stage_tier2_gbdt_delta"]))
-    elif band is not None:
-        assert result["stage_tier2_gbdt_delta"] == 0 and \
-            result["stage_tier2_mlp_delta"] == 0, (
-                "no shipped Tier-1 leaf score lies inside the kernel gray "
-                "band %s, so Tier-2 cannot run live at this operating "
-                "point, yet a Tier-2 stage counter moved: %s"
-                % (band["band"], result))
+    # STRICT positive reachability at the real unpatched shipped point:
+    # kernel Tier-1 routes on the exact 3-state leaf class, so ESCALATE
+    # leaves tail-call the active Tier-2 GBDT-MTD engine (the shipped
+    # default). Asserted PER WINDOW (static-salt and rotated-salt alike):
+    # a scenario total > 0 with one dead window is a failure (4B-3 QA).
+    assert result["stage_tier2_gbdt_delta"] > 0, (
+        "Tier-2 GBDT-MTD never ran live at the shipped operating point "
+        "(stage_tier2_gbdt_delta must be > 0 under exact-class "
+        "ESCALATE routing): %s" % result)
+    assert static_stage["stage_tier2_gbdt"] > 0, (
+        "Tier-2 GBDT-MTD never ran in the static-salt window: %s" % result)
+    assert rot_stage["stage_tier2_gbdt"] > 0, (
+        "Tier-2 GBDT-MTD never ran in the rotated-salt window: %s"
+        % result)
+    assert static_stage["stage_tier2_mlp"] == 0 and \
+        rot_stage["stage_tier2_mlp"] == 0, (
+            "TinyMLP ran without an engine swap (cross-engine leak): %s"
+            % result)
     assert daemon.detach_ok is True, result
     assert not daemon.errors, daemon.errors
     return result
@@ -1142,7 +1227,6 @@ def scenario6_engine_swap(tb, shipped):
         warnings = list(daemon.warnings)
     finally:
         daemon.detach()
-    band = _tier1_escalation_band(shipped["tau_2"])
     result.update({
         "bundle_before": fields_before, "bundle_after": fields_after,
         "gbdt_window_1_client": c_gbdt1, "mlp_window_client": c_mlp,
@@ -1170,7 +1254,6 @@ def scenario6_engine_swap(tb, shipped):
                              "native-XDP claim",
         "slot_after_mlp_swap": slot_after_mlp,
         "slot_after_gbdt_swap_back": slot_back_gbdt,
-        "tier2_escalation_band": band,
     })
     result.update(_deltas(before, after))
     for label in ("gbdt_window_1_client", "mlp_window_client",
@@ -1189,25 +1272,30 @@ def scenario6_engine_swap(tb, shipped):
     assert slot_back_gbdt == OG_V2_SLOT_TIER2_GBDT_MTD, result
     assert fields_after["tier2_active_slot"] == \
         OG_V2_SLOT_TIER2_GBDT_MTD, result
-    if band is not None and band["tier2_reachable"]:
-        # Positive band reachability is necessary but not sufficient: the
-        # perturbation traffic may never reach an in-band leaf, so zero
-        # Tier-2 counts are recorded as a warning, never a hard failure.
-        result["tier2_positive_band_warning"] = (
-            "reachable Tier-1 leaf score(s) %s lie inside the kernel gray "
-            "band %s, so Tier-2 runs are possible but not guaranteed for "
-            "this traffic; stage_tier2_gbdt_delta=%s, "
-            "stage_tier2_mlp_delta=%s recorded as-is"
-            % (band["leaf_scores_in_band"], band["band"],
-               result["stage_tier2_gbdt_delta"],
-               result["stage_tier2_mlp_delta"]))
-    elif band is not None:
-        assert result["stage_tier2_gbdt_delta"] == 0 and \
-            result["stage_tier2_mlp_delta"] == 0, (
-                "no shipped Tier-1 leaf score lies inside the kernel gray "
-                "band %s, so neither Tier-2 engine can run live at this "
-                "operating point, yet a Tier-2 stage counter moved: %s"
-                % (band["band"], result))
+    # STRICT positive reachability at the real unpatched shipped point:
+    # under exact 3-state leaf-class routing both Tier-2 engines must
+    # actually run live across the zero-reload swap (GBDT-MTD before /
+    # after, TinyMLP-int8 in between). Zero counts are hard failures,
+    # never warnings.
+    assert result["stage_tier2_gbdt_delta"] > 0, (
+        "Tier-2 GBDT-MTD never ran live at the shipped operating point "
+        "(stage_tier2_gbdt_delta must be > 0 under exact-class "
+        "ESCALATE routing): %s" % result)
+    assert result["stage_tier2_mlp_delta"] > 0, (
+        "Tier-2 TinyMLP-int8 never ran live after the zero-reload swap "
+        "(stage_tier2_mlp_delta must be > 0): %s" % result)
+    # Per-window strictness (4B-3 QA): each engine must run in its own
+    # windows only - GBDT in windows 1+2, MLP in the middle window, with
+    # zero cross-engine leakage in any window.
+    w1, wm, w2 = (result["gbdt_window_1_stages"],
+                  result["mlp_window_stages"], result["gbdt_window_2_stages"])
+    assert w1["stage_tier2_gbdt"] > 0 and w1["stage_tier2_mlp"] == 0, (
+        "GBDT window 1 wrong engine counts: %s" % result)
+    assert wm["stage_tier2_mlp"] > 0 and wm["stage_tier2_gbdt"] == 0, (
+        "MLP window wrong engine counts (swap not effective live): %s"
+        % result)
+    assert w2["stage_tier2_gbdt"] > 0 and w2["stage_tier2_mlp"] == 0, (
+        "GBDT window 2 wrong engine counts: %s" % result)
     assert daemon.detach_ok is True, result
     assert not daemon.errors, daemon.errors
     return result
@@ -1263,12 +1351,17 @@ def test_phase4b2_live_redteam():
         "run the live suite without the CLEAR_ATTACK benign-collision "
         "evidence" % SPECS)
     _assert_tier1_clear_attack_benign_free(tier1_views)
+    # Exact-class routing provenance: the exported sidecar must exist
+    # and match the shipped specs views before any live scenario runs
+    # (the R5/R6 strict-positive Tier-2 assertions key off this).
+    leaf_class_provenance = _exported_leaf_class_provenance()
     work = Path(tempfile.mkdtemp(prefix="og_p4b2_netns_"))
     tb = RedTeamTestbed(work)
     results = {
         "shipped_thresholds": shipped,
         "shipped_thresholds_source": str(P4A.EXPORTED_H),
         "tier1_clear_attack_views": tier1_views,
+        "tier1_leaf_class_provenance": leaf_class_provenance,
         "environment": {
             "platform": platform.platform(),
             "release": platform.release(),
@@ -1332,7 +1425,14 @@ def test_phase4b2_live_redteam():
 
 
 def test_phase4b2_provenance():
-    """Shipped thresholds + benign-free CLEAR_ATTACK views (no root)."""
+    """Shipped thresholds + exported leaf-class sidecar (no root).
+
+    Asserts the ``og_exported_tier1_leaf_class`` sidecar exists in the
+    shipped exported header with length 64 and values in {0,1,2}, that
+    its CLEAR_ATTACK indices match the tier1_eps05 specs views
+    leaf_class with zero benign collisions, and that its CLEAR_BENIGN
+    set matches specs (exact 3-state routing, no gray band).
+    """
     missing = [str(p) for p in (P4A.EXPORTED_H, SPECS) if not p.is_file()]
     if missing:
         P3B._skip("missing shipped artifacts: %s" % ", ".join(missing))
@@ -1342,12 +1442,13 @@ def test_phase4b2_provenance():
     views = _tier1_clear_attack_views()
     assert views is not None, SPECS
     _assert_tier1_clear_attack_benign_free(views)
-    # Gray-band reachability is recomputed from the shipped bin + the
-    # header-parsed margin (no root): the R5/R6 assertions key off it.
-    band = _tier1_escalation_band(shipped["tau_2"])
-    assert band is not None, P4A.BIN_DIR / "tier1_eps05.bin"
-    assert band["gray_margin"] == _gray_margin_from_header(), band
-    assert band["tier2_reachable"] == bool(band["leaf_scores_in_band"]), band
+    provenance = _exported_leaf_class_provenance()
+    assert provenance["declared_length"] == TIER1_LEAF_CLASS_LEN, provenance
+    assert provenance["length"] == TIER1_LEAF_CLASS_LEN, provenance
+    assert set(provenance["values"]) <= {0, 1, 2}, provenance
+    assert provenance["clear_attack_indices"], provenance
+    assert provenance["clear_attack_benign_collision_leaves"] == [], \
+        provenance
 
 
 # --------------------------------------------------------------------------

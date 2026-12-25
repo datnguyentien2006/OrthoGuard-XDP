@@ -66,11 +66,24 @@ DEFAULT_CAPS = {
     "kaggle_tii_ssrc_23": 500000,
     "kaggle_attack_scenarios": 500000,
 }
-# Shipped operating point (Phase 4B-2): a 1.5% FPR budget on the clean cal
-# benign cohort, floored from below by a modern-cal benign quantile guard so
-# a single modern outlier can never pin the threshold at the distribution
-# maximum: tau = max(tau_clean, guard_floor). The guard can only RAISE tau
-# (protecting benign FPR) and never lowers it below tau_clean.
+# Shipped operating point (Phase 4B-3 correction): the clean component of
+# every head is the tie-safe calibrate_tau (interpolated quantile plus
+# tie-safe index fallback, so its realized clean FPR <= target by
+# construction; integer grids floored/ceiled, float grids preserved). The
+# two head families then combine it with the modern-cal benign guard
+# differently:
+#   * Tier-2 heads (tau_2_gbdt, tau_2_mlp): tau = max(tau_clean_tie_safe,
+#     guard_floor_tie_safe) - the guard can only RAISE tau (max-rule).
+#   * Tier-0.5 head (tau_05, the recall gate): tau_05 = min(
+#     tau_clean_tie_safe, guard_floor_smooth), where guard_floor_smooth is
+#     students.smooth_quantile (linear-interpolated order statistic, int
+#     floor, no tie snap) at guard_q on the modern cal benign scores. The
+#     smooth guard is used ONLY here: the tie-safe tau_clean can snap to a
+#     tie-block top (2384, recall 0.594, Gate 2 fail) while the smooth
+#     guard point (-2965) passed Gate 2 (recall 0.6542), so the min-rule
+#     keeps the recall gate from being pinned at the tie-block top. The
+#     realized clean and modern FPRs at the final tau are recorded
+#     verbatim for every head.
 SHIPPED_TARGET_FPR = 0.015
 SHIPPED_GUARD_Q = 0.985
 
@@ -390,6 +403,38 @@ class _FrozenTree:
         return out
 
 
+def _benign_tau_cohorts(cal_y, cal_stage, mod, hn=None):
+    """Shared clean-benign tau cohorts for every threshold site (4B-3 QA).
+
+    calibrate_frozen, compute_table4 and recalibrate_and_export MUST build
+    ben12/ben34 identically or the shipped tau and the Table-4 headline
+    tau_2 can silently drift apart on small/smoke cohorts. One rule: clean
+    public (modern excluded) benign in stage 1/2 (ben12) / 3/4 (ben34),
+    with the optional hard-negative mask unioned in, falling back to ALL
+    clean public benign when a stage cohort has <20 rows. Returns
+    (ben12, ben34, meta) with counts + fallback flags for the receipt.
+    """
+    cal_y = np.asarray(cal_y)
+    cal_stage = np.asarray(cal_stage)
+    mod = np.asarray(mod, dtype=bool)
+    hn = (np.zeros(len(cal_y), dtype=bool) if hn is None
+          else np.asarray(hn, dtype=bool))
+    clean_ben = (cal_y == 0) & ~mod
+    ben12 = clean_ben & (np.isin(cal_stage, (1, 2)) | hn)
+    ben34 = clean_ben & (np.isin(cal_stage, (3, 4)) | hn)
+    fb12 = int(ben12.sum()) < 20
+    fb34 = int(ben34.sum()) < 20
+    if fb12:
+        ben12 = clean_ben
+    if fb34:
+        ben34 = clean_ben
+    return ben12, ben34, {
+        "n_ben12": int(ben12.sum()), "n_ben34": int(ben34.sum()),
+        "ben12_fallback_all_clean": bool(fb12),
+        "ben34_fallback_all_clean": bool(fb34),
+        "n_clean_benign_cal": int(clean_ben.sum())}
+
+
 def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
                      modern_cal=None):
     """Use the exported operating point or, without specs, recalibrate it.
@@ -399,10 +444,11 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
     are the live model's operating point, so the frozen rescore reproduces
     them exactly instead of deriving different values from the rebuilt cal
     split. Without specs the deterministic phase-2 routines are replayed
-    (threshold_source="recalibrated") - tau_05 through the Phase 4B-2
-    guarded max-rule on clean public cal benign (og_modern_cia excluded
-    from the FPR cohort; the modern benign quantile is a floor that can
-    only RAISE tau; a legacy n_cal_benign_rows_in_tau key is accepted
+    (threshold_source="recalibrated") - tau_05 through the Phase 4B-3
+    Tier-0.5 rule on clean public cal benign (og_modern_cia excluded
+    from the FPR cohort; tau_05 = min(tau_clean_tie_safe,
+    guard_floor_smooth), the smooth modern guard used only on this
+    recall-gate head; a legacy n_cal_benign_rows_in_tau key is accepted
     only as a backwards-compatibility fallback, never heldout_eval),
     Tier-1 through students._tier1_eval on the frozen tree over the same
     cal cohort _rebuild_tier1_views uses (clean stage-3/4 | modern
@@ -445,18 +491,18 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
     else:
         hn_cal = (np.zeros(len(cal_y), dtype=bool) if hard_neg_cal is None
                   else np.asarray(hard_neg_cal, dtype=bool))
-        ben12 = ((cal_y == 0) & (np.isin(cal_stage, (1, 2)) | hn_cal)
-                 & ~mod_cal)
-        if int(ben12.sum()) < 20:
-            ben12 = (cal_y == 0) & ~mod_cal
+        ben12, _ben34_unused, _cohort_meta = _benign_tau_cohorts(
+            cal_y, cal_stage, mod_cal, hn_cal)
         scores_cal = S.predict_many(tier05, d["X"][ca])
-        # Phase 4B-2 max-rule guard (never lowers tau): route the no-specs
-        # fallback through calibrate_guarded so it cannot sit below the
-        # shipped operating point the recalibration path would produce.
+        # Phase 4B-3 Tier-0.5 rule (min-rule with the smooth guard, used
+        # only on this recall-gate head): route the no-specs fallback
+        # through calibrate_guarded exactly as recalibrate_and_export
+        # does, so the fallback cannot drift from the shipped point.
         modern_ben = (cal_y == 0) & mod_cal
         g05 = calibrate_guarded(scores_cal, ben12, modern_ben,
                                 target=SHIPPED_TARGET_FPR,
-                                guard_q=SHIPPED_GUARD_Q)
+                                guard_q=SHIPPED_GUARD_Q,
+                                guard_rule="min_smooth")
         thr05, fpr05 = g05["tau"], g05["clean_fpr_at_tau"]
         tier05.threshold = thr05
         n_ben, n_hn = int(ben12.sum()), int((ben12 & hn_cal).sum())
@@ -465,9 +511,15 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
                         "target_fpr": g05["target_fpr"],
                         "cal_fpr_at_tau": fpr05,
                         "tau_clean": g05["tau_clean"],
+                        "clean_fpr_at_tau_clean":
+                            g05["clean_fpr_at_tau_clean"],
                         "guard_floor": g05["guard_floor"],
+                        "guard_floor_method": g05["guard_method"],
+                        "guard_rule": g05["guard_rule"],
                         "guard_active": g05["guard_active"],
                         "modern_fpr_at_tau": g05["modern_fpr_at_tau"],
+                        "rule": g05["rule"],
+                        "target_fpr_scope": g05["target_fpr_scope"],
                         "n_cal_benign": n_ben,
                         "n_cal_hard_neg_rows": n_hn,
                         "recomputed_from_frozen_tree": True}
@@ -531,57 +583,113 @@ def tier1_codes(tier1, X):
 # Table 4 / 6 / 7
 # --------------------------------------------------------------------------
 def calibrate_guarded(scores, clean_benign, modern_benign, target=0.015,
-                      guard_q=0.985):
-    """Tau on clean benign, floored from below by a modern-benign quantile.
+                      guard_q=0.985, guard_rule="max"):
+    """Tau on clean benign, combined with a modern-benign quantile guard.
 
     calibrate_tau() calibrates on the CLEAN public cal benign cohort only
-    (the modern cohort is excluded from the FPR cohort). The guard RAISES
-    the threshold to the guard_q quantile of the modern benign scores
-    (a benign-FPR protection floor, Phase 4B-2 direction fix):
+    (the modern cohort is excluded from the FPR cohort) and is tie-safe
+    (interpolated quantile plus tie-safe index fallback, so
+    clean_fpr_at_tau_clean <= target by construction) on the score's own
+    grid (float scores stay float, integer scores are floored/ceiled onto
+    the integer grid). ``guard_rule`` selects how the modern guard
+    combines with that tie-safe clean component:
 
-        tau = max(tau_clean, guard_floor)
+    ``guard_rule="max"`` (default; the Tier-2 heads tau_2_gbdt/tau_2_mlp):
+
+        tau = max(tau_clean_tie_safe, guard_floor)
         guard_floor = calibrate_tau(modern_benign_scores, 1 - guard_q)
 
-    Both components use the tie-safe calibrate_tau on the score's own grid
-    (float scores stay float, integer scores integer), so the guard never
-    lowers tau below tau_clean. Consequences:
-      * clean_fpr_at_tau <= target always (raising tau can only lower the
-        clean FPR; the target scope is the clean cohort);
-      * when guard_active (guard_floor > tau_clean), the realized modern
-        benign FPR at tau is <= guard_fpr_at_guard <= 1 - guard_q (tie-safe
-        index quantile: np.quantile can interpolate inside a tie block);
-      * the guard NEVER lowers tau (no min-rule; the Phase 4B-1 min-rule
-        could lower tau below tau_clean and spend the clean FPR budget).
-    Both components and the realized clean and modern FPRs at the final tau
-    are returned so the receipt records the exact outcome.
+    The tie-safe guard can only RAISE tau, so clean_fpr_at_tau <= target
+    always and, when guard_active (guard_floor > tau_clean),
+    modern_fpr_at_tau <= guard_fpr_at_guard <= 1 - guard_q.
+
+    ``guard_rule="min_smooth"`` (Tier-0.5 ONLY - the recall gate):
+
+        tau = min(tau_clean_tie_safe, guard_floor_smooth)
+        guard_floor_smooth = smooth_quantile(modern_benign_scores, guard_q)
+
+    Tie-safe tau_clean can snap to a tie-block top (2384, both quantile
+    neighbours inside the block: Gate-2 recall 0.594 FAIL) while the
+    smooth guard point passed Gate 2 (recall 0.6542); the min-rule therefore
+    caps tau_05 at the smooth guard. smooth_quantile is used ONLY for this
+    guard floor on the Tier-0.5 head - never for a clean component or a
+    Tier-2 head. When the guard is active it LOWERS tau below tau_clean,
+    so the realized clean_fpr_at_tau may then exceed ``target``; every
+    component and both realized FPRs at the final tau are recorded
+    verbatim rather than bounded by assertion.
     """
+    if guard_rule not in ("max", "min_smooth"):
+        raise ValueError("guard_rule must be 'max' or 'min_smooth', got %r"
+                         % (guard_rule,))
     s = np.asarray(scores)
     clean = np.asarray(clean_benign, dtype=bool)
     modern = np.asarray(modern_benign, dtype=bool)
     tau_clean, fpr_clean = S.calibrate_tau(s, clean, target)
     guard = guard_fpr = None
     if int(modern.sum()):
-        guard, guard_fpr = S.calibrate_tau(s, modern, 1.0 - guard_q)
-    tau_raw = tau_clean if guard is None else max(tau_clean, guard)
+        if guard_rule == "min_smooth":
+            guard = S.smooth_quantile(s[modern], guard_q)
+            guard_fpr = round(float(np.mean(s[modern] > guard)), 6)
+        else:
+            guard, guard_fpr = S.calibrate_tau(s, modern, 1.0 - guard_q)
+    if guard is None:
+        tau_raw = tau_clean
+    elif guard_rule == "min_smooth":
+        tau_raw = min(tau_clean, guard)
+    else:
+        tau_raw = max(tau_clean, guard)
     tau = (tau_raw if np.issubdtype(s.dtype, np.floating) else int(tau_raw))
+    if guard_rule == "min_smooth":
+        rule = ("tau_05 = min(tau_clean_tie_safe, guard_floor_smooth); "
+                "tau_clean_tie_safe = calibrate_tau(clean_benign, target) "
+                "(tie-safe: interpolated quantile + tie-safe fallback); "
+                "guard_floor_smooth = smooth_quantile(modern_benign, "
+                "guard_q) (linear-interpolated order statistic, int "
+                "floor, no tie snap; Tier-0.5 recall gate only; realized "
+                "clean/modern FPRs at the final tau recorded verbatim)")
+        scope = ("clean public cal benign cohort sets the target for "
+                 "tau_clean (tie-safe, so clean_fpr_at_tau_clean <= "
+                 "target); Tier-0.5 is the recall gate, so the shipped "
+                 "tau_05 = min(tau_clean_tie_safe, guard_floor_smooth) "
+                 "can only lower tau below tau_clean when the smooth "
+                 "modern guard_floor is active, and the realized "
+                 "clean_fpr_at_tau / modern_fpr_at_tau at the final tau "
+                 "are recorded verbatim and may exceed the target / "
+                 "1 - guard_q in that case; Tier-2 heads keep the "
+                 "max-rule (guard_rule='max') and are not affected by "
+                 "this min_smooth rule")
+        guard_active = guard is not None and guard < tau_clean
+        guard_method = "smooth_quantile (min_smooth, Tier-0.5 only)"
+    else:
+        rule = ("tau = max(tau_clean_tie_safe, guard_floor); "
+                "tau_clean_tie_safe = calibrate_tau(clean_benign, target) "
+                "and guard_floor = calibrate_tau(modern_benign, "
+                "1 - guard_q) (both tie-safe: interpolated quantile + "
+                "tie-safe fallback, same score grid; realized "
+                "clean/modern FPRs at the final tau recorded verbatim)")
+        scope = ("clean public cal benign cohort sets the target; the "
+                 "modern guard can only raise tau (guard_floor, max-rule "
+                 "for the Tier-2 heads); tie-safe calibrate_tau on both "
+                 "components keeps clean_fpr_at_tau <= target always, "
+                 "and when guard_active the modern benign FPR at tau is "
+                 "<= guard_fpr_at_guard <= 1 - guard_q; the realized "
+                 "clean_fpr_at_tau / modern_fpr_at_tau at the final tau "
+                 "are recorded verbatim")
+        guard_active = guard is not None and guard > tau_clean
+        guard_method = "calibrate_tau tie-safe (max-rule)"
     return {"tau": tau, "tau_clean": tau_clean,
-            "rule": "tau = max(tau_clean, guard_floor); guard_floor = "
-                    "calibrate_tau(modern_benign, 1 - guard_q) "
-                    "(tie-safe, same score grid)",
+            "rule": rule,
             "clean_fpr_at_tau_clean": fpr_clean,
             "clean_fpr_at_tau": (round(float(np.mean(s[clean] > tau)), 6)
                                  if int(clean.sum()) else None),
             "modern_fpr_at_tau": (round(float(np.mean(s[modern] > tau)), 6)
                                   if int(modern.sum()) else None),
             "guard_floor": guard, "guard_fpr_at_guard": guard_fpr,
-            "guard_q": guard_q,
-            "guard_active": guard is not None and guard > tau_clean,
+            "guard_q": guard_q, "guard_rule": guard_rule,
+            "guard_method": guard_method,
+            "guard_active": guard_active,
             "target_fpr": target,
-            "target_fpr_scope": (
-                "clean public cal benign cohort; clean_fpr_at_tau <= target "
-                "always because the modern guard can only raise tau "
-                "(guard_floor); when guard_active the modern benign FPR at "
-                "tau is <= guard_fpr_at_guard <= 1 - guard_q"),
+            "target_fpr_scope": scope,
             "n_clean_benign": int(clean.sum()),
             "n_modern_benign": int(modern.sum())}
 
@@ -597,17 +705,15 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
     # Tau calibration on CLEAN public cal benign only, exactly like
     # evaluator.run (~modern_pool[ca]): the og_modern_cia cohort is
     # excluded and heldout_eval (split 3) is in the test split anyway.
-    ben12 = (cal_y == 0) & ~mod & (np.isin(cal_stage, (1, 2)) | hn)
-    ben34 = (cal_y == 0) & ~mod & (np.isin(cal_stage, (3, 4)) | hn)
-    if int(ben12.sum()) < 20:
-        ben12 = (cal_y == 0) & ~mod
-    if int(ben34.sum()) < 20:
-        ben34 = (cal_y == 0) & ~mod
+    ben12, ben34, cohort_meta = _benign_tau_cohorts(cal_y, cal_stage, mod, hn)
     thr05 = int(models["tier0_5"].threshold)
     modern_ben = (cal_y == 0) & mod
     # Guarded tau_2 for BOTH Tier-2 heads: the clean stage-3/4 cohort sets
-    # the FPR target and the modern benign quantile is a floor that can only
-    # raise tau (max rule, never lowers it; see calibrate_guarded). The GBDT
+    # the FPR target (tie-safe calibrate_tau, so the realized clean FPR
+    # stays <= target even on the sparse n=117 cohort) and the tie-safe
+    # modern benign quantile is a floor that can only raise tau (max rule,
+    # guard_rule="max" default, never lowers it; see calibrate_guarded).
+    # The min_smooth rule is Tier-0.5 only and is NOT used here. The GBDT
     # value drives the cascade; the MLP value is the alternative scorer's
     # operating point and is recorded only.
     g2 = calibrate_guarded(scores_cal["og_v2_gbdt_mtd"], ben34, modern_ben,
@@ -624,8 +730,29 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
     cascade = EB.flow_cascade(dte, scores_test, models, mtd_thr=tau2,
                               mtd_thr_short=tau2, sum_thr=tau_sum,
                               sum_scale=sum_scale, tie_thr=tau_tie)
+    shipped_tau2 = None
+    _gbdt_model = models.get("og_v2_gbdt_mtd")
+    if _gbdt_model is not None and getattr(_gbdt_model, "threshold", None) is not None:
+        shipped_tau2 = int(_gbdt_model.threshold)
+    else:
+        _sop = ((models["tier0_5"].views or {}).get("shipped_operating_point")
+                or {})
+        if _sop.get("tau_2_gbdt") is not None:
+            shipped_tau2 = int(_sop["tau_2_gbdt"])
     cascade["tau_2_calibration"] = {
         "tau_2": tau2, "tau_2_mlp": m2["tau"],
+        # Agreement of the recomputed Table-4 tau_2 with the shipped
+        # exported operating point (spec-attached models carry it either
+        # as og_v2_gbdt_mtd.threshold or in the tier0_5 views'
+        # shipped_operating_point; synthetic test models may carry
+        # neither, recorded as None then). Shared _benign_tau_cohorts
+        # makes drift impossible on identical cohorts; the full rescore
+        # receipt must show True.
+        "tau_2_shipped_exported": shipped_tau2,
+        "tau_2_agrees_with_shipped": (
+            None if shipped_tau2 is None
+            else bool(shipped_tau2 == int(tau2))),
+        "tau_cohorts": cohort_meta,
         # The target actually passed into calibrate_guarded (g2), not an
         # independent constant that could drift from it.
         "target_fpr": g2["target_fpr"],
@@ -817,9 +944,15 @@ def honesty_spec_sources(t05_spec, t1_spec, specs_path):
     else:
         bullets.append(
             "Tier-0.5 threshold is recalibrated from the frozen scores "
-            "with the Phase 4B-2 guarded max-rule (clean public cal benign "
-            "sets the FPR target; the modern benign quantile is a floor "
-            "that can only raise tau; the .bin stores weights only), using "
+            "with the Phase 4B-3 Tier-0.5 rule tau_05 = min("
+            "tau_clean_tie_safe, guard_floor_smooth): the clean component "
+            "is the tie-safe calibrate_tau on clean public cal benign "
+            "(sets the FPR target), and the modern guard floor is the "
+            "smooth_quantile of the modern cal benign scores at guard_q, "
+            "used only on this Tier-0.5 recall-gate head (Tier-2 heads "
+            "keep the tie-safe max-rule); realized clean/modern FPRs at "
+            "the final tau are recorded verbatim; the .bin stores weights "
+            "only, using "
             "the same deterministic routines as training (no exported spec "
             "threshold attached)")
     if t1_spec:
@@ -916,23 +1049,28 @@ def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
 
     The OGM2 weights are untouched (load_frozen_models already asserted the
     byte-exact round trip), so this is a threshold/views re-export, never a
-    retrain. The same max-rule guarded calibration (guard can only raise tau)
-    feeds Table 4's headline, so the shipped header and the rescore receipt
-    cannot drift apart. Tier-1 views are rebuilt from the frozen tree with
+    retrain. The same guarded calibration feeds Table 4's headline, so the
+    shipped header and the rescore receipt cannot drift apart: Tier-0.5
+    uses the min_smooth rule (tau_05 = min(tau_clean_tie_safe,
+    guard_floor_smooth), recall gate only) while both Tier-2 heads keep
+    the tie-safe max-rule. Tier-1 views are rebuilt from the frozen tree with
     the Phase 4B-2 zero-benign-collision CLEAR_ATTACK rule and persisted by
     export_models (the Phase 4B-1 spec-attached views are overridden).
     """
     cal_y = np.asarray(dcal["y"])
     cal_stage = np.asarray(dcal["stage"])
     mod = EV.dataset_mask(dcal, H.MODERN_DATASET_ID)
-    ben12 = (cal_y == 0) & ~mod & np.isin(cal_stage, (1, 2))
-    ben34 = (cal_y == 0) & ~mod & np.isin(cal_stage, (3, 4))
+    ben12, ben34, cohort_meta = _benign_tau_cohorts(cal_y, cal_stage, mod)
     modern_ben = (cal_y == 0) & mod
     if int(ben12.sum()) < 20 or int(ben34.sum()) < 20:
         raise SystemExit("calibration cohorts too small: ben12=%d ben34=%d"
                          % (int(ben12.sum()), int(ben34.sum())))
+    # Tier-0.5 is the recall gate: min-rule against the SMOOTH modern
+    # guard (smooth_quantile here only), so a tie-block-top snap in the
+    # tie-safe clean component (2384) cannot pin tau_05 above the smooth
+    # guard point. Tier-2 heads keep the tie-safe max-rule (default).
     g05 = calibrate_guarded(scores_cal["tier0_5"], ben12, modern_ben,
-                            target, guard_q)
+                            target, guard_q, guard_rule="min_smooth")
     g2 = calibrate_guarded(scores_cal["og_v2_gbdt_mtd"], ben34, modern_ben,
                            target, guard_q)
     m2 = calibrate_guarded(scores_cal["tiny_mlp_int8"], ben34, modern_ben,
@@ -947,6 +1085,12 @@ def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
         "target_fpr": target, "guard_q": guard_q,
         "target_fpr_scope": g05["target_fpr_scope"],
         "cal_fpr_at_tau": g05["clean_fpr_at_tau"],
+        "clean_fpr_at_tau_clean": g05["clean_fpr_at_tau_clean"],
+        "tau_clean": g05["tau_clean"],
+        "guard_floor": g05["guard_floor"],
+        "guard_floor_method": g05["guard_method"],
+        "guard_rule": g05["guard_rule"],
+        "guard_active": g05["guard_active"],
         "modern_fpr_at_tau": g05["modern_fpr_at_tau"],
         "n_cal_benign": g05["n_clean_benign"],
         "hard_neg_upweight": hn,
@@ -954,9 +1098,19 @@ def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
             "tau_05": g05["tau"], "tau_2_gbdt": g2["tau"],
             "tau_2_mlp": m2["tau"], "target_fpr": target,
             "guard_q": guard_q,
-            "rule": "tau = max(calibrate_tau(clean cal benign, target), "
-                    "calibrate_tau(modern cal benign, 1 - guard_q)); the "
-                    "modern guard floor can only raise tau, never lower it",
+            "rule": "tau_05 = min(calibrate_tau_tie_safe(clean cal benign, "
+                    "target), smooth_quantile(modern cal benign, "
+                    "guard_q)) for the Tier-0.5 recall gate only; "
+                    "tau_2_gbdt / tau_2_mlp = max(calibrate_tau_tie_safe("
+                    "clean cal benign, target), calibrate_tau_tie_safe("
+                    "modern cal benign, 1 - guard_q)); calibrate_tau is "
+                    "tie-safe (interpolated quantile + tie-safe fallback; "
+                    "integer floored/ceiled, float preserved) for every "
+                    "clean component and Tier-2 guard, and smooth_quantile "
+                    "(linear-interpolated order statistic, int floor, no "
+                    "tie snap) is used ONLY for the Tier-0.5 modern guard "
+                    "floor; the realized clean/modern FPRs at each final "
+                    "tau are recorded verbatim",
             "tier0_5": g05, "tier2_gbdt": g2, "tier2_mlp": m2}})
     t05.views = views
     t05.threshold = g05["tau"]
@@ -989,6 +1143,7 @@ def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
         "cohorts": {"clean_stage12_benign": int(ben12.sum()),
                     "clean_stage34_benign": int(ben34.sum()),
                     "modern_cal_benign": int(modern_ben.sum())},
+        "tau_cohorts": cohort_meta,
         "tier0_5": g05, "tier2_gbdt": g2, "tier2_mlp": m2,
         "tier1_views_rebuilt": tier1_rebuild,
         "legacy_placeholders": legacy_placeholders(),

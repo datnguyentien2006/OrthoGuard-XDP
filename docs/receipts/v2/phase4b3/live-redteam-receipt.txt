@@ -1,0 +1,1022 @@
+{
+  "environment": {
+    "honesty": "Linux NetNS veth, generic XDP ingress + clsact TC egress under WSL2; functional red-team/plumbing suite only, no native-XDP, Mpps or latency claim (project-memory Rules 7 and 9)",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "release": "6.18.58.1-microsoft-standard-WSL2"
+  },
+  "metrics_json_path": "/mnt/c/OrthoGuard-XDP/docs/receipts/v2/phase4b3/live-redteam-metrics.json",
+  "r1": {
+    "attach_argv": [
+      "attach",
+      "--iface",
+      "veth_s",
+      "--pin-dir",
+      "/sys/fs/bpf/og_v2",
+      "--xdp",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+      "--tc",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+      "--xdp-mode",
+      "generic"
+    ],
+    "benign_hard_negative_budget": {
+      "keepalive_requests": 12,
+      "model_target_row_fpr": 0.015,
+      "note": "a request fails if any of its packets alarms; the 1.5% row target compounds per request, so a failed request is budgeted rather than asserted impossible; genuine CLEAR_ATTACK-leaf benign collisions must be zero",
+      "packet_block_rate": 0.075949,
+      "packets_blocked": 6,
+      "packets_seen": 79,
+      "request_failure_budget": 2,
+      "request_failure_rate": 0.0769,
+      "requests": 13,
+      "requests_failed": 1,
+      "requests_ok": 12
+    },
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 5,
+    "cdn_dns": {
+      "_rc": 0,
+      "_stderr": "",
+      "elapsed_s": 0.49,
+      "mode": "dns_batch",
+      "queries_sent": 24,
+      "sample_queries": [
+        {
+          "qname": "d44c90fc682.cloudfront.net",
+          "wire_bytes": 44
+        },
+        {
+          "qname": "db4be2f5c5e.cloudfront.net",
+          "wire_bytes": 44
+        },
+        {
+          "qname": "d4d44f6dc7d.cloudfront.net",
+          "wire_bytes": 44
+        }
+      ],
+      "send_errors": 0,
+      "style": "cdn"
+    },
+    "daemon_errors": [],
+    "detach_ok": true,
+    "dns_packet_block_rate": 0.0,
+    "dns_packets_blocked": 0,
+    "dns_packets_seen": 24,
+    "egress_bytes_delta": 0,
+    "egress_pkts_delta": 29,
+    "flows_created_delta": 26,
+    "keepalive": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 6.124,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "request_log": [
+        [
+          1798206375.223,
+          1
+        ],
+        [
+          1798206375.324,
+          1
+        ],
+        [
+          1798206375.426,
+          1
+        ],
+        [
+          1798206375.527,
+          1
+        ],
+        [
+          1798206375.629,
+          1
+        ],
+        [
+          1798206375.73,
+          1
+        ],
+        [
+          1798206375.831,
+          1
+        ],
+        [
+          1798206375.933,
+          1
+        ],
+        [
+          1798206376.034,
+          1
+        ],
+        [
+          1798206376.135,
+          1
+        ],
+        [
+          1798206376.236,
+          1
+        ],
+        [
+          1798206376.336,
+          0
+        ]
+      ],
+      "requests_failed": 1,
+      "requests_ok": 11,
+      "timeout_at": "ping"
+    },
+    "pkts_parsed_delta": 72,
+    "pkts_seen_delta": 79,
+    "scenario": "p42_r1_benign_hard_negatives",
+    "stage_tier05_delta": 26,
+    "stage_tier1_delta": 2,
+    "stage_tier2_gbdt_delta": 1,
+    "stage_tier2_mlp_delta": 0,
+    "tailcall_fail_delta": 0,
+    "tier1_clear_attack_views": {
+      "clear_attack_benign_collision_leaves": [],
+      "clear_attack_benign_fpr": 0.0,
+      "clear_attack_leaves": [
+        "23",
+        "29",
+        "39"
+      ],
+      "clear_attack_rule": "CLEAR_ATTACK requires zero benign collisions in BOTH clean public cal benign (all snapshot stages) and modern cal benign; any colliding CLEAR_ATTACK leaf is demoted to ESCALATE (code 0) so its flows escalate to Tier-2",
+      "n_clear_attack_leaves": 3
+    },
+    "upload": {
+      "_rc": 0,
+      "_stderr": "",
+      "chunks_sent": 12,
+      "connects": 1,
+      "elapsed_s": 0.002,
+      "final_ping_ok": true,
+      "mode": "upload",
+      "reconnects": 0,
+      "requests_failed": 0,
+      "requests_ok": 1,
+      "row_bytes": 536,
+      "rows_sent": 96,
+      "timeout_at": null
+    },
+    "verdict_block_delta": 6,
+    "verdict_pass_delta": 73
+  },
+  "r2": {
+    "attach_argv": [
+      "attach",
+      "--iface",
+      "veth_s",
+      "--pin-dir",
+      "/sys/fs/bpf/og_v2",
+      "--xdp",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+      "--tc",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+      "--xdp-mode",
+      "generic"
+    ],
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 0,
+    "daemon_errors": [],
+    "detach_ok": true,
+    "egress_bytes_delta": 0,
+    "egress_pkts_delta": 268,
+    "flows_created_delta": 70,
+    "liveness": {
+      "_rc": 0,
+      "_stderr": "",
+      "mode": "liveness",
+      "server_alive": true,
+      "timeout_at": null
+    },
+    "pkts_parsed_delta": 534,
+    "pkts_seen_delta": 534,
+    "scenario": "p42_r2_availability",
+    "server_process_alive": true,
+    "short_conn_burst": {
+      "_rc": 0,
+      "_stderr": "",
+      "elapsed_s": 0.004,
+      "mode": "synburst",
+      "tcp_attempts": 64,
+      "tcp_fail": 0,
+      "tcp_ok": 64
+    },
+    "slowloris": {
+      "_rc": 0,
+      "_stderr": "",
+      "conns_opened": 4,
+      "drips_sent": 64,
+      "elapsed_s": 0.498,
+      "errors": 0,
+      "mode": "slowloris"
+    },
+    "stage_tier05_delta": 70,
+    "stage_tier1_delta": 76,
+    "stage_tier2_gbdt_delta": 76,
+    "stage_tier2_mlp_delta": 0,
+    "tailcall_fail_delta": 0,
+    "udp_flood": {
+      "_rc": 0,
+      "_stderr": "",
+      "elapsed_s": 0.001,
+      "mode": "udp_flood",
+      "udp_sent": 128
+    },
+    "verdict_block_delta": 0,
+    "verdict_pass_delta": 534,
+    "xdp_drop_verdict_block_delta": 0
+  },
+  "r3": {
+    "attach_argv_bidir": [
+      "attach",
+      "--iface",
+      "veth_s",
+      "--pin-dir",
+      "/sys/fs/bpf/og_v2",
+      "--xdp",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+      "--tc",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+      "--xdp-mode",
+      "generic"
+    ],
+    "attach_argv_rx_only": [
+      "attach",
+      "--iface",
+      "veth_s",
+      "--pin-dir",
+      "/sys/fs/bpf/og_v2",
+      "--xdp",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+      "--tc",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+      "--xdp-mode",
+      "generic",
+      "--no-tc-egress"
+    ],
+    "bidir_cache_hits_delta": 0,
+    "bidir_egress_bytes_delta": 0,
+    "bidir_egress_pkts_delta": 66,
+    "bidir_exfil": {
+      "client": {
+        "_rc": 0,
+        "_stderr": "",
+        "bytes_sent": 17014,
+        "elapsed_s": 0.006,
+        "mode": "exfil",
+        "payload_bytes": 256,
+        "rows_attempted": 64,
+        "rows_sent": 64,
+        "stop_reason": null
+      },
+      "flows_f28_f29_dump": null,
+      "tc_action_dropped_after": null,
+      "tc_action_dropped_before": null,
+      "tc_action_dropped_delta": null
+    },
+    "bidir_flows_created_delta": 49,
+    "bidir_pkts_parsed_delta": 116,
+    "bidir_pkts_seen_delta": 116,
+    "bidir_stage_tier05_delta": 49,
+    "bidir_stage_tier1_delta": 5,
+    "bidir_stage_tier2_gbdt_delta": 5,
+    "bidir_stage_tier2_mlp_delta": 0,
+    "bidir_tailcall_fail_delta": 0,
+    "bidir_verdict_block_delta": 0,
+    "bidir_verdict_pass_delta": 116,
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "daemon_errors_bidir": [],
+    "daemon_errors_rx_only": [],
+    "detach_ok_bidir": true,
+    "detach_ok_rx_only": true,
+    "dns_tunnel_vs_cdn": {
+      "block_rate_difference_tunnel_minus_cdn": 0.0,
+      "cdn": {
+        "block_rate": 0.0,
+        "client": {
+          "_rc": 0,
+          "_stderr": "",
+          "elapsed_s": 0.492,
+          "mode": "dns_batch",
+          "queries_sent": 24,
+          "sample_queries": [
+            {
+              "qname": "d44c90fc682.cloudfront.net",
+              "wire_bytes": 44
+            },
+            {
+              "qname": "db4be2f5c5e.cloudfront.net",
+              "wire_bytes": 44
+            },
+            {
+              "qname": "d4d44f6dc7d.cloudfront.net",
+              "wire_bytes": 44
+            }
+          ],
+          "send_errors": 0,
+          "style": "cdn"
+        },
+        "packets_blocked": 0,
+        "packets_seen": 24
+      },
+      "tunnel": {
+        "block_rate": 0.0,
+        "client": {
+          "_rc": 0,
+          "_stderr": "",
+          "elapsed_s": 0.492,
+          "mode": "dns_batch",
+          "queries_sent": 24,
+          "sample_queries": [
+            {
+              "qname": "BOHVZJ3GZNMPYBWD.ADYBRV57JYMYRPKH.B34Y5J2P2YBMBRML",
+              "wire_bytes": 68
+            },
+            {
+              "qname": "3JWEQRJNZGKBME7G.N4LOWRTIK2EQHBGL.RXMH5GAILUAAMBQB",
+              "wire_bytes": 68
+            },
+            {
+              "qname": "VQVEHKNB6JGOEFOH.K3ZZSCR56VNOSNG5.EEO6S6CIKQFS2MNM",
+              "wire_bytes": 68
+            }
+          ],
+          "send_errors": 0,
+          "style": "tunnel"
+        },
+        "packets_blocked": 0,
+        "packets_seen": 24
+      }
+    },
+    "rule3_ablation_difference": {
+      "bidir_bytes_sent": 17014,
+      "bidir_egress_pkts_delta": 66,
+      "bidir_rows_sent": 64,
+      "bidir_verdict_block_delta": 0,
+      "note": "same deterministic exfil generator; egress_pkts/bytes are fed only by the TC egress companion, which is absent with --no-tc-egress; f28/f29 dump is null when the ctl has no dump-flows",
+      "rx_only_bytes_sent": 17014,
+      "rx_only_egress_pkts_delta": 0,
+      "rx_only_rows_sent": 64,
+      "rx_only_verdict_block_delta": 0
+    },
+    "rx_only_bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "rx_only_bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "rx_only_cache_hits_delta": 0,
+    "rx_only_egress_bytes_delta": 0,
+    "rx_only_egress_pkts_delta": 0,
+    "rx_only_exfil": {
+      "client": {
+        "_rc": 0,
+        "_stderr": "",
+        "bytes_sent": 17014,
+        "elapsed_s": 0.006,
+        "mode": "exfil",
+        "payload_bytes": 256,
+        "rows_attempted": 64,
+        "rows_sent": 64,
+        "stop_reason": null
+      },
+      "flows_f28_f29_dump": null,
+      "tc_action_dropped_after": null,
+      "tc_action_dropped_before": null
+    },
+    "rx_only_flows_created_delta": 1,
+    "rx_only_pkts_parsed_delta": 68,
+    "rx_only_pkts_seen_delta": 68,
+    "rx_only_stage_tier05_delta": 1,
+    "rx_only_stage_tier1_delta": 2,
+    "rx_only_stage_tier2_gbdt_delta": 2,
+    "rx_only_stage_tier2_mlp_delta": 0,
+    "rx_only_tailcall_fail_delta": 0,
+    "rx_only_verdict_block_delta": 0,
+    "rx_only_verdict_pass_delta": 68,
+    "scenario": "p42_r3_confidentiality"
+  },
+  "r4": {
+    "attach_argv": [
+      "attach",
+      "--iface",
+      "veth_s",
+      "--pin-dir",
+      "/sys/fs/bpf/og_v2",
+      "--xdp",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+      "--tc",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+      "--xdp-mode",
+      "generic"
+    ],
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 37,
+    "daemon_errors": [],
+    "detach_ok": true,
+    "egress_bytes_delta": 0,
+    "egress_pkts_delta": 73,
+    "f27_evidence": "og_src_rate_map is not pinned by og_v2_ctl, so fanout is not read directly; the scan creates 40 distinct-dport flows inside one 1s epoch before the open-port flow reaches its Tier-0.5 pkt3 evaluation, and the live Tier-0.5/drop deltas below are the observable evidence",
+    "flows_created_delta": 42,
+    "pkts_parsed_delta": 206,
+    "pkts_seen_delta": 206,
+    "portscan": {
+      "_rc": 0,
+      "_stderr": "",
+      "attempts": 41,
+      "elapsed_s": 0.002,
+      "mode": "portscan",
+      "open": 1,
+      "open_ports": [
+        42467
+      ],
+      "other_or_timeout": 0,
+      "ports_scanned": 41,
+      "refused": 40,
+      "server_port": 42467,
+      "udp_probe_sent": 40
+    },
+    "scenario": "p42_r4_portscan",
+    "stage_tier05_delta": 2,
+    "stage_tier1_delta": 5,
+    "stage_tier2_gbdt_delta": 5,
+    "stage_tier2_mlp_delta": 0,
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 38,
+    "verdict_pass_delta": 168
+  },
+  "r5": {
+    "attach_calls": 1,
+    "benign_keepalive_during_rotation": {
+      "budget": 4,
+      "failed": 1,
+      "ok": 22,
+      "request_failure_rate": 0.0435,
+      "requests": 23
+    },
+    "bundle_after": {
+      "mtd_epoch_salt": 1013904242,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 22,
+    "daemon_errors": [],
+    "daemon_warnings": [],
+    "detach_ok": true,
+    "egress_bytes_delta": 1016,
+    "egress_pkts_delta": 140,
+    "flows_created_delta": 5,
+    "keepalive": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 8.375,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "request_log": [
+        [
+          1798206385.377,
+          1
+        ],
+        [
+          1798206385.53,
+          1
+        ],
+        [
+          1798206385.685,
+          1
+        ],
+        [
+          1798206385.84,
+          1
+        ],
+        [
+          1798206385.995,
+          1
+        ],
+        [
+          1798206386.149,
+          1
+        ],
+        [
+          1798206386.303,
+          1
+        ],
+        [
+          1798206386.458,
+          1
+        ],
+        [
+          1798206386.612,
+          1
+        ],
+        [
+          1798206386.764,
+          1
+        ],
+        [
+          1798206386.919,
+          1
+        ],
+        [
+          1798206387.073,
+          1
+        ],
+        [
+          1798206387.225,
+          1
+        ],
+        [
+          1798206387.377,
+          1
+        ],
+        [
+          1798206387.529,
+          1
+        ],
+        [
+          1798206387.68,
+          1
+        ],
+        [
+          1798206387.832,
+          1
+        ],
+        [
+          1798206387.984,
+          1
+        ],
+        [
+          1798206388.135,
+          1
+        ],
+        [
+          1798206388.286,
+          1
+        ],
+        [
+          1798206388.437,
+          1
+        ],
+        [
+          1798206388.587,
+          1
+        ],
+        [
+          1798206388.738,
+          0
+        ]
+      ],
+      "requests_failed": 1,
+      "requests_ok": 22,
+      "timeout_at": "ping"
+    },
+    "new_salt": "0x3c6ef372",
+    "perturb_rotated": {
+      "_rc": 0,
+      "_stderr": "",
+      "bytes_sent": 4420,
+      "chaff_sent": 48,
+      "elapsed_s": 4.962,
+      "final_ping_ok": false,
+      "mode": "perturb",
+      "rows_sent": 24,
+      "timeout_at": "final_ping"
+    },
+    "perturb_static": {
+      "_rc": 0,
+      "_stderr": "",
+      "bytes_sent": 4420,
+      "chaff_sent": 48,
+      "elapsed_s": 5.339,
+      "final_ping_ok": false,
+      "mode": "perturb",
+      "rows_sent": 24,
+      "timeout_at": "final_ping"
+    },
+    "perturbation": {
+      "chaff": "2 UDP datagrams per row to the server UDP port",
+      "padding": "row payload 128 bytes + (i*37)%97 bytes",
+      "timing_jitter": "0.01s sleep, doubled every third row"
+    },
+    "pkts_parsed_delta": 174,
+    "pkts_seen_delta": 175,
+    "reloads": 0,
+    "rotated_window": {
+      "packets": {
+        "block_rate": 0.177419,
+        "pkts_seen": 62,
+        "verdict_block": 11
+      },
+      "stages": {
+        "stage_tier05": 2,
+        "stage_tier1": 3,
+        "stage_tier2_gbdt": 2,
+        "stage_tier2_mlp": 0,
+        "tailcall_fail": 0
+      }
+    },
+    "rotations": 1,
+    "salt_history": [
+      {
+        "applied": "0x3c6ef372",
+        "epoch": 1,
+        "reload": false,
+        "salt": "0x3c6ef372",
+        "ts": 1798206391.191211
+      }
+    ],
+    "scenario": "p42_r5_perturbation_rotation",
+    "stage_tier05_delta": 5,
+    "stage_tier1_delta": 8,
+    "stage_tier2_gbdt_delta": 5,
+    "stage_tier2_mlp_delta": 0,
+    "static_window": {
+      "packets": {
+        "block_rate": 0.123894,
+        "pkts_seen": 113,
+        "verdict_block": 14
+      },
+      "stages": {
+        "stage_tier05": 3,
+        "stage_tier1": 5,
+        "stage_tier2_gbdt": 3,
+        "stage_tier2_mlp": 0,
+        "tailcall_fail": 0
+      }
+    },
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 25,
+    "verdict_pass_delta": 150
+  },
+  "r6": {
+    "attach_calls": 1,
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": -2965,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 24,
+    "daemon_errors": [],
+    "daemon_warnings": [],
+    "detach_ok": true,
+    "egress_bytes_delta": 1524,
+    "egress_pkts_delta": 163,
+    "engine_history": [
+      {
+        "applied_slot": 3,
+        "engine": "mlp",
+        "previous": "gbdt",
+        "reload": false,
+        "slot": 3,
+        "ts": 1798206401.5667477
+      },
+      {
+        "applied_slot": 2,
+        "engine": "gbdt",
+        "previous": "mlp",
+        "reload": false,
+        "slot": 2,
+        "ts": 1798206406.9849079
+      }
+    ],
+    "engine_swaps": 2,
+    "flows_created_delta": 9,
+    "gbdt_window_1_client": {
+      "_rc": 0,
+      "_stderr": "",
+      "bytes_sent": 5956,
+      "chaff_sent": 48,
+      "elapsed_s": 5.337,
+      "final_ping_ok": false,
+      "mode": "perturb",
+      "rows_sent": 24,
+      "timeout_at": "final_ping"
+    },
+    "gbdt_window_1_stages": {
+      "stage_tier2_gbdt": 2,
+      "stage_tier2_mlp": 0
+    },
+    "gbdt_window_2_client": {
+      "_rc": 0,
+      "_stderr": "",
+      "bytes_sent": 5956,
+      "chaff_sent": 48,
+      "elapsed_s": 5.345,
+      "final_ping_ok": false,
+      "mode": "perturb",
+      "rows_sent": 24,
+      "timeout_at": "final_ping"
+    },
+    "gbdt_window_2_stages": {
+      "stage_tier2_gbdt": 2,
+      "stage_tier2_mlp": 0
+    },
+    "mlp_window_client": {
+      "_rc": 0,
+      "_stderr": "",
+      "bytes_sent": 5956,
+      "chaff_sent": 48,
+      "elapsed_s": 5.335,
+      "final_ping_ok": false,
+      "mode": "perturb",
+      "rows_sent": 24,
+      "timeout_at": "final_ping"
+    },
+    "mlp_window_stages": {
+      "stage_tier2_gbdt": 0,
+      "stage_tier2_mlp": 2
+    },
+    "pkts_parsed_delta": 194,
+    "pkts_seen_delta": 195,
+    "reloads": 0,
+    "scenario": "p42_r6_engine_swap",
+    "slot_after_gbdt_swap_back": 2,
+    "slot_after_mlp_swap": 3,
+    "stage_tier05_delta": 9,
+    "stage_tier1_delta": 9,
+    "stage_tier2_gbdt_delta": 4,
+    "stage_tier2_mlp_delta": 2,
+    "tailcall_fail_delta": 0,
+    "telemetry_honesty": "WSL2 veth generic-XDP + clsact TC telemetry; functional stage counters only, no Mpps or native-XDP claim",
+    "verdict_block_delta": 27,
+    "verdict_pass_delta": 168
+  },
+  "r7": {
+    "bpffs_dirs": [],
+    "bpffs_files": [],
+    "bpffs_og_entries_after": [],
+    "clean": true,
+    "detach_errors": [],
+    "netns_names_after": [],
+    "netns_remaining": [],
+    "scenario": "p42_r7_teardown",
+    "tailcall_fail_by_scenario": {
+      "r1": {
+        "tailcall_fail_delta": 0
+      },
+      "r2": {
+        "tailcall_fail_delta": 0
+      },
+      "r3": {
+        "bidir_tailcall_fail_delta": 0,
+        "rx_only_tailcall_fail_delta": 0
+      },
+      "r4": {
+        "tailcall_fail_delta": 0
+      },
+      "r5": {
+        "tailcall_fail_delta": 0
+      },
+      "r6": {
+        "tailcall_fail_delta": 0
+      }
+    },
+    "teardown_errors": []
+  },
+  "shipped_thresholds": {
+    "tau_05": -2965,
+    "tau_2": 558,
+    "tau_2_mlp": 599
+  },
+  "shipped_thresholds_source": "/mnt/c/OrthoGuard-XDP/common/og_models_v2_exported.h",
+  "tier1_clear_attack_views": {
+    "clear_attack_benign_collision_leaves": [],
+    "clear_attack_benign_fpr": 0.0,
+    "clear_attack_leaves": [
+      "23",
+      "29",
+      "39"
+    ],
+    "clear_attack_rule": "CLEAR_ATTACK requires zero benign collisions in BOTH clean public cal benign (all snapshot stages) and modern cal benign; any colliding CLEAR_ATTACK leaf is demoted to ESCALATE (code 0) so its flows escalate to Tier-2",
+    "n_clear_attack_leaves": 3
+  },
+  "tier1_leaf_class_provenance": {
+    "clear_attack_benign_collision_leaves": [],
+    "clear_attack_indices": [
+      23,
+      29,
+      39
+    ],
+    "clear_benign_indices": [
+      17
+    ],
+    "declared_length": 64,
+    "escalate_indices": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      18,
+      19,
+      20,
+      21,
+      22,
+      24,
+      25,
+      26,
+      27,
+      28,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63
+    ],
+    "kernel_routing": "exact 3-state leaf class: 2=CLEAR_ATTACK direct block, 1=CLEAR_BENIGN pass, 0=ESCALATE tail-call active Tier-2 engine (no tau_2 gray band)",
+    "length": 64,
+    "source": "/mnt/c/OrthoGuard-XDP/common/og_models_v2_exported.h",
+    "values": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}
+TEST test_phase4b2_live_redteam                     PASS
+TEST test_phase4b2_provenance                       PASS
+SUMMARY: 2 passed, 0 skipped, 0 failed

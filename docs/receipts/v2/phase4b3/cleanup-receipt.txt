@@ -1,0 +1,10 @@
+OrthoGuard-XDP v2 Phase 4B-3 cleanup verification
+date_utc:
+2026-12-25T13:47:15Z
+ip netns list:
+netns og_v2 entries:
+(none)
+/sys/fs/bpf og_v2 entries:
+(none)
+leftover og_p4b2 work dirs in /tmp:
+(none)

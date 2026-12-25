@@ -7,9 +7,10 @@
  *                                         -> dispatch
  *   xdp_og_v2_t05     (SLOT_TIER05)      8-tree GBDT on the early/proto
  *                                        features, score > tau_05 blocks
- *   xdp_og_v2_tier1   (SLOT_TIER1)        depth-5 ingress tree; clear-benign
- *                                        / clear-attack fast bands, else
- *                                        tail-call to the active tier2
+ *   xdp_og_v2_tier1   (SLOT_TIER1)        depth-5 ingress tree; exact
+ *                                        per-leaf class routing
+ *                                        (clear-benign / clear-attack,
+ *                                        else tail-call to active tier2)
  *   xdp_og_v2_gbdt (SLOT_TIER2_GBDT_MTD) 3 disjoint experts, sticky
  *                                        primary salt, (24:13:13)/50
  *   xdp_og_v2_mlp  (SLOT_TIER2_TINYMLP) 30->16->8->1 int8 MLP
@@ -61,7 +62,7 @@ OG_V2_INLINE void og_v2_stat_pass(struct og_v2_stats *stats)
 /* Verifier-safe bounded walkers (bounded loop, no data-dependent exit). */
 OG_V2_DEFINE_TREE_WALK(og_v2_walk_t05, OG_V2_T05_MAX_NODES_PER_TREE,
 		      OG_V2_T05_MAX_DEPTH)
-OG_V2_DEFINE_TREE_WALK(og_v2_walk_t1, OG_V2_T1_MAX_NODES_PER_TREE,
+OG_V2_DEFINE_TREE_WALK_LEAF(og_v2_walk_t1_leaf, OG_V2_T1_MAX_NODES_PER_TREE,
 		      OG_V2_T1_MAX_DEPTH)
 OG_V2_DEFINE_TREE_WALK(og_v2_walk_exp, OG_V2_EXP_MAX_NODES_PER_TREE,
 		      OG_V2_EXP_MAX_DEPTH)
@@ -420,12 +421,13 @@ int xdp_og_v2_t05(struct xdp_md *ctx)
 }
 
 /*
- * Tier-1: one depth-5 integer tree. tau_2 is the shared cascade
- * operating point: score > tau_2 + margin clears as attack (fast
- * drop), score < tau_2 - margin clears as benign (fast pass), and the
- * gray band escalates to whichever tier-2 program is active. Both band
- * edges are strict so the in-kernel predicate matches the calibrated
- * Python `>` decisions exactly.
+ * Tier-1: one depth-5 integer tree with EXACT per-leaf class routing
+ * (no tau_2 gray band): the leaf the walk lands on carries a class in
+ * mb->tier1_leaf_class[leaf] -- 1 clears benign (cached fast pass),
+ * 2 clears attack (cached fast drop), and anything else (0, an unknown
+ * code, or no leaf reached) escalates to whichever tier-2 program is
+ * active. The leaf score is still recorded in scores[1]. tau_2 remains
+ * the tier-2 GBDT operating point; it no longer routes tier-1.
  */
 SEC("xdp")
 int xdp_og_v2_tier1(struct xdp_md *ctx)
@@ -437,8 +439,8 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 	struct og_v2_stats *stats;
 	struct og_v2_flow_rec *rec;
 	og_s32 score;
-	og_s64 hi;
-	og_s64 lo;
+	og_u32 leaf_idx;
+	og_u8 leaf_class = OG_V2_T1_LEAF_ESCALATE;
 	og_u32 slot;
 
 	stats = bpf_map_lookup_elem(&og_stats_map, &zero);
@@ -448,15 +450,21 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 	}
 	rec = bpf_map_lookup_elem(&og_flow_map, &sc->key);
 	sc->prog_id = OG_V2_PROG_TIER1;
-	score = og_v2_walk_t1(mb->tier1.trees[0].nodes,
-			      mb->tier1.trees[0].n_nodes,
-			      mb->tier1.trees[0].root, sc->fv.f);
+	score = og_v2_walk_t1_leaf(mb->tier1.trees[0].nodes,
+				   mb->tier1.trees[0].n_nodes,
+				   mb->tier1.trees[0].root, sc->fv.f,
+				   &leaf_idx);
 	sc->scores[1] = score;
 	sc->final_score = score;
-	hi = (og_s64)mb->tau_2 + (og_s64)OG_V2_T1_GRAY_MARGIN;
-	lo = (og_s64)mb->tau_2 - (og_s64)OG_V2_T1_GRAY_MARGIN;
+	/* Fail-safe ESCALATE: only a leaf index proven inside BOTH the
+	 * fixed array capacity and the runtime node count may be used
+	 * to read the class table; the sentinel (no leaf reached) and
+	 * any out-of-range index keep the ESCALATE default. */
+	if (leaf_idx < (og_u32)OG_V2_T1_MAX_NODES_PER_TREE &&
+	    leaf_idx < mb->tier1.trees[0].n_nodes)
+		leaf_class = mb->tier1_leaf_class[leaf_idx];
 
-	if ((og_s64)score > hi) {
+	if (leaf_class == OG_V2_T1_LEAF_CLEAR_ATTACK) {
 		if (rec) {
 			rec->verdict = OG_VERDICT_BLOCK;
 			rec->last_score_t1 = score;
@@ -467,7 +475,7 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 			stats->verdict_block++;
 		return XDP_DROP;
 	}
-	if ((og_s64)score < lo) {
+	if (leaf_class == OG_V2_T1_LEAF_CLEAR_BENIGN) {
 		if (rec) {
 			rec->verdict = OG_VERDICT_CLEAR_BENIGN;
 			rec->last_score_t1 = score;
@@ -477,13 +485,14 @@ int xdp_og_v2_tier1(struct xdp_md *ctx)
 		og_v2_stat_pass(stats);
 		return XDP_PASS;
 	}
-	/* Gray band: escalate. Slot is re-read every time so the control
-	 * plane can hot-swap the tier-2 program without a reload. */
+	/* ESCALATE leaf (or no leaf reached): tail-call the active
+	 * tier-2. Slot is re-read every time so the control plane can
+	 * hot-swap the tier-2 program without a reload. */
 	sc->verdict = OG_VERDICT_ESCALATE;
 	if (rec)
 		rec->tier_hits++;
 	slot = mb->tier2_active_slot;
-	if (slot > OG_V2_SLOT_TIER2_TINYMLP)
+	if (slot < OG_V2_SLOT_TIER2_GBDT_MTD || slot > OG_V2_SLOT_TIER2_TINYMLP)
 		slot = OG_V2_SLOT_TIER2_GBDT_MTD;
 	/* Fall-through after the helper is the failure case (see entry). */
 	bpf_tail_call(ctx, &og_progs_map, slot);

@@ -1,0 +1,137 @@
+{
+  "artifact_hashes": {
+    "header_path": "common/og_models_v2_exported.h",
+    "sha256_after": {
+      "header": "3d45a4f7d3ef04a82588d5092947b4abb5673e701c1ffa1a983ee68d75be8fa2",
+      "specs": "9a454bcc9774305e7cc57b2d6602fd5f6097547cb71f480bb98efd01b13bccef"
+    },
+    "sha256_before": {
+      "header": "4df1abdd0d924295bd40f0235363c4ffb5af75b5c920bd6eca4de4371e9910aa",
+      "specs": "8a8814a14b5a146b942005f39a6c0617e97ff9f06d05a685ce0ac6fc1dedacbd"
+    },
+    "specs_path": "control_plane/v2/models/og_models_v2_specs.json",
+    "unchanged": false
+  },
+  "cohorts": {
+    "clean_stage12_benign": 12149,
+    "clean_stage34_benign": 117,
+    "modern_cal_benign": 304
+  },
+  "command": "/usr/bin/python3 scripts/v2_rescore_frozen_phase2.py --shards-dir datasets/v2_shards/ingest_v3 --models-dir control_plane/v2/models --recalibrate-models --header-out common/og_models_v2_exported.h --out docs/receipts/v2/phase4b3/recalibration.json",
+  "exported_models": {
+    "dir": "control_plane/v2/models",
+    "header": "common/og_models_v2_exported.h",
+    "models": [
+      "advtrain",
+      "expert_0",
+      "expert_1",
+      "expert_2",
+      "static_gbdt",
+      "tier0_5",
+      "tier1_eps0",
+      "tier1_eps05",
+      "tiny_mlp_int8",
+      "vanilla"
+    ],
+    "specs": "control_plane/v2/models/og_models_v2_specs.json",
+    "total_bytes": 28764
+  },
+  "generated_utc": "2026-12-25T13:16:05Z",
+  "guard_q": 0.985,
+  "header_out": "common/og_models_v2_exported.h",
+  "legacy_placeholders": {
+    "og_v2_ctl_uses_exported_tau": true,
+    "og_v2_ctl_uses_legacy_default_tau": false,
+    "source": "data_plane/v2/og_maps_v2.h",
+    "tau_05": 512,
+    "tau_2": 256,
+    "tau_2_mlp": 64
+  },
+  "schema": "orthoguard-v2-phase4b1-recalibration/1",
+  "target_fpr": 0.015,
+  "thresholds": {
+    "tau_05": -2965,
+    "tau_2_gbdt": 558,
+    "tau_2_mlp": 599
+  },
+  "tier0_5": {
+    "clean_fpr_at_tau": 0.029714,
+    "clean_fpr_at_tau_clean": 0.002963,
+    "guard_active": true,
+    "guard_floor": -2965,
+    "guard_fpr_at_guard": 0.013158,
+    "guard_method": "smooth_quantile (min_smooth, Tier-0.5 only)",
+    "guard_q": 0.985,
+    "guard_rule": "min_smooth",
+    "modern_fpr_at_tau": 0.013158,
+    "n_clean_benign": 12149,
+    "n_modern_benign": 304,
+    "rule": "tau_05 = min(tau_clean_tie_safe, guard_floor_smooth); tau_clean_tie_safe = calibrate_tau(clean_benign, target) (tie-safe: interpolated quantile + tie-safe fallback); guard_floor_smooth = smooth_quantile(modern_benign, guard_q) (linear-interpolated order statistic, int floor, no tie snap; Tier-0.5 recall gate only; realized clean/modern FPRs at the final tau recorded verbatim)",
+    "target_fpr": 0.015,
+    "target_fpr_scope": "clean public cal benign cohort sets the target for tau_clean (tie-safe, so clean_fpr_at_tau_clean <= target); Tier-0.5 is the recall gate, so the shipped tau_05 = min(tau_clean_tie_safe, guard_floor_smooth) can only lower tau below tau_clean when the smooth modern guard_floor is active, and the realized clean_fpr_at_tau / modern_fpr_at_tau at the final tau are recorded verbatim and may exceed the target / 1 - guard_q in that case; Tier-2 heads keep the max-rule (guard_rule='max') and are not affected by this min_smooth rule",
+    "tau": -2965,
+    "tau_clean": 2384
+  },
+  "tier1_views_rebuilt": {
+    "cal_cohort": "clean_public_stage34 + modern_cal_benign (CLEAR_ATTACK collision evidence also includes clean public stage-1/2 benign snapshots)",
+    "clear_attack_rule": "CLEAR_ATTACK requires zero benign collisions in BOTH clean public cal benign (all snapshot stages) and modern cal benign; any colliding CLEAR_ATTACK leaf is demoted to ESCALATE (code 0) so its flows escalate to Tier-2",
+    "n_tier1_cal_clean_public_stage34_rows": 10735,
+    "n_tier1_cal_modern_benign_rows": 304,
+    "n_tier1_cal_rows": 11039,
+    "n_tier1_extra_clean_benign_collision_rows": 12149,
+    "train_support_basis": "train_split",
+    "views": {
+      "attack_escape": 0.0,
+      "clear_attack_benign_collision_rows": 16,
+      "clear_attack_benign_fpr": 0.0,
+      "clear_attack_clean_benign_collision_rows": 16,
+      "clear_attack_modern_benign_collision_rows": 0,
+      "n_clean_public_benign_collision_cal": 12266,
+      "n_clean_public_cal_benign": 117,
+      "n_clear_attack_leaves_after": 3,
+      "n_clear_attack_leaves_before": 4,
+      "n_clear_attack_leaves_demoted": 1,
+      "n_clear_benign_leaves": 1,
+      "n_extra_clean_public_benign_collision_rows": 12149,
+      "n_modern_cal_benign": 304,
+      "offload_benign": 0.2479
+    }
+  },
+  "tier2_gbdt": {
+    "clean_fpr_at_tau": 0.008547,
+    "clean_fpr_at_tau_clean": 0.008547,
+    "guard_active": false,
+    "guard_floor": -5971,
+    "guard_fpr_at_guard": 0.006579,
+    "guard_method": "calibrate_tau tie-safe (max-rule)",
+    "guard_q": 0.985,
+    "guard_rule": "max",
+    "modern_fpr_at_tau": 0.0,
+    "n_clean_benign": 117,
+    "n_modern_benign": 304,
+    "rule": "tau = max(tau_clean_tie_safe, guard_floor); tau_clean_tie_safe = calibrate_tau(clean_benign, target) and guard_floor = calibrate_tau(modern_benign, 1 - guard_q) (both tie-safe: interpolated quantile + tie-safe fallback, same score grid; realized clean/modern FPRs at the final tau recorded verbatim)",
+    "target_fpr": 0.015,
+    "target_fpr_scope": "clean public cal benign cohort sets the target; the modern guard can only raise tau (guard_floor, max-rule for the Tier-2 heads); tie-safe calibrate_tau on both components keeps clean_fpr_at_tau <= target always, and when guard_active the modern benign FPR at tau is <= guard_fpr_at_guard <= 1 - guard_q; the realized clean_fpr_at_tau / modern_fpr_at_tau at the final tau are recorded verbatim",
+    "tau": 558,
+    "tau_clean": 558
+  },
+  "tier2_mlp": {
+    "clean_fpr_at_tau": 0.008547,
+    "clean_fpr_at_tau_clean": 0.008547,
+    "guard_active": false,
+    "guard_floor": 117,
+    "guard_fpr_at_guard": 0.013158,
+    "guard_method": "calibrate_tau tie-safe (max-rule)",
+    "guard_q": 0.985,
+    "guard_rule": "max",
+    "modern_fpr_at_tau": 0.0,
+    "n_clean_benign": 117,
+    "n_modern_benign": 304,
+    "rule": "tau = max(tau_clean_tie_safe, guard_floor); tau_clean_tie_safe = calibrate_tau(clean_benign, target) and guard_floor = calibrate_tau(modern_benign, 1 - guard_q) (both tie-safe: interpolated quantile + tie-safe fallback, same score grid; realized clean/modern FPRs at the final tau recorded verbatim)",
+    "target_fpr": 0.015,
+    "target_fpr_scope": "clean public cal benign cohort sets the target; the modern guard can only raise tau (guard_floor, max-rule for the Tier-2 heads); tie-safe calibrate_tau on both components keeps clean_fpr_at_tau <= target always, and when guard_active the modern benign FPR at tau is <= guard_fpr_at_guard <= 1 - guard_q; the realized clean_fpr_at_tau / modern_fpr_at_tau at the final tau are recorded verbatim",
+    "tau": 599,
+    "tau_clean": 599
+  },
+  "weights": "untouched OGM2 (byte-exact round trip verified at load)"
+}

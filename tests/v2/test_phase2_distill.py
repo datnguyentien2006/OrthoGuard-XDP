@@ -401,8 +401,32 @@ def case_calibrate_tau(tmp):
     assert 0 < fpr2_f <= 0.5, (thr2_f, fpr2_f)
 
 
+def case_smooth_quantile(tmp):
+    """smooth_quantile: linear interpolation, int floor, float preserved."""
+    fl = np.array([30.0, 0.0, 20.0, 10.0])  # unsorted: sorted internally
+    assert abs(S.smooth_quantile(fl, 0.5) - 15.0) < 1e-12
+    assert abs(S.smooth_quantile(fl, 0.25) - 7.5) < 1e-12
+    # no tie snap: neighbours straddling a tie block land in the gap
+    # below it (pos 1.5 between 0 and 50), both inside it give its value
+    assert S.smooth_quantile(np.array([0, 0, 50, 50]), 0.5) == 25
+    assert S.smooth_quantile(np.array([0, 0, 50, 50]), 0.75) == 50
+    # integer grids floor the interpolated value (not truncation/ceil):
+    # pos 2.4 -> 2.4 -> 2; negative pos 0.5 -> -2.5 -> -3
+    v = S.smooth_quantile(np.array([0, 1, 2, 3]), 0.8)
+    assert v == 2 and isinstance(v, int), v
+    neg = S.smooth_quantile(np.array([-3, -2]), 0.5)
+    assert neg == -3 and isinstance(neg, int), neg
+    # float grids preserve the interpolated value unchanged
+    fv = S.smooth_quantile(np.array([0.0, 1.0, 2.0, 3.0]), 0.8)
+    assert abs(fv - 2.4) < 1e-12 and isinstance(fv, float), fv
+    # endpoints and the empty cohort
+    assert S.smooth_quantile(np.array([5, 9]), 0.0) == 5
+    assert S.smooth_quantile(np.array([5, 9]), 1.0) == 9
+    assert S.smooth_quantile(np.array([]), 0.5) is None
+
+
 def case_calibrate_guarded(tmp):
-    """Guard is a tie-safe floor: tau = max(tau_clean, guard_floor)."""
+    """Branch semantics: max-rule (Tier-2) floors, min_smooth (Tier-0.5) caps."""
     from scripts.v2_rescore_frozen_phase2 import calibrate_guarded
 
     clean = np.arange(0, 10000, dtype=np.int64)
@@ -463,6 +487,67 @@ def case_calibrate_guarded(tmp):
     assert fg_hi["tau"] == 12.25, fg_hi
     assert isinstance(fg_hi["tau"], (float, np.floating)), fg_hi
     assert fg_hi["clean_fpr_at_tau"] <= 0.25, fg_hi
+    # --- min_smooth branch (Tier-0.5 only): tau = min(tau_clean_tie_safe,
+    # guard_floor_smooth); the smooth guard can only LOWER tau, so the
+    # realized clean FPR at tau may exceed target when it is active.
+    assert fg["guard_rule"] == "max" and fg_hi["guard_rule"] == "max", fg
+    # int/tie: the same modern tie block that floors at 50 under the max
+    # rule caps tau_05 at the smooth 50 under min_smooth (both neighbours
+    # inside the block), far below the tie-safe tau_clean 9849
+    gi = calibrate_guarded(s, cm, mm, target=0.015, guard_q=0.985,
+                           guard_rule="min_smooth")
+    assert gi["guard_rule"] == "min_smooth", gi
+    assert gi["guard_method"] == "smooth_quantile (min_smooth, Tier-0.5 only)", gi
+    assert gi["tau_clean"] == 9849 and gi["guard_floor"] == 50, gi
+    assert gi["tau"] == min(gi["tau_clean"], gi["guard_floor"]) == 50, gi
+    assert isinstance(gi["tau"], int), gi
+    assert gi["guard_active"] is True, gi
+    assert gi["clean_fpr_at_tau"] == round(float(np.mean(s[cm] > gi["tau"])),
+                                           6) == 0.9949, gi
+    assert gi["clean_fpr_at_tau"] > 0.015, gi  # recorded verbatim, not bounded
+    assert gi["modern_fpr_at_tau"] == 0.0 and gi["guard_fpr_at_guard"] == 0.0, gi
+    # int, guard above tau_clean: min keeps tau_clean, guard inactive
+    gi_hi = calibrate_guarded(s_hi, cm, mm, target=0.015, guard_q=0.985,
+                              guard_rule="min_smooth")
+    assert gi_hi["guard_floor"] == 50000 and gi_hi["tau"] == 9849, gi_hi
+    assert gi_hi["guard_active"] is False, gi_hi
+    assert gi_hi["clean_fpr_at_tau"] <= 0.015, gi_hi
+    assert gi_hi["modern_fpr_at_tau"] == 1.0, gi_hi
+    assert gi_hi["guard_fpr_at_guard"] == 0.0, gi_hi
+    # no modern cohort under min_smooth: guard off, tau is tau_clean
+    g2_min = calibrate_guarded(s, cm, np.zeros(len(s), bool), target=0.015,
+                               guard_rule="min_smooth")
+    assert g2_min["guard_active"] is False and g2_min["guard_floor"] is None, g2_min
+    assert g2_min["tau"] == g2_min["tau_clean"] == 9849, g2_min
+    # float, guard below tau_clean: smooth interpolation lowers tau and
+    # the float grid is preserved (0.325, not floored/snapped)
+    fg_min = calibrate_guarded(fs, fcm, fmm, target=0.25, guard_q=0.75,
+                               guard_rule="min_smooth")
+    assert fg_min["tau_clean"] == 0.8, fg_min
+    assert abs(fg_min["guard_floor"] - 0.325) < 1e-12, fg_min
+    assert abs(fg_min["tau"] - 0.325) < 1e-12, fg_min
+    assert isinstance(fg_min["tau"], (float, np.floating)), fg_min
+    assert fg_min["guard_active"] is True, fg_min
+    assert fg_min["clean_fpr_at_tau"] == 0.7 > 0.25, fg_min
+    assert fg_min["modern_fpr_at_tau"] == 0.25, fg_min
+    assert fg_min["guard_fpr_at_guard"] == 0.25, fg_min
+    # float, guard above tau_clean: min keeps the float tau_clean 0.8
+    fg_min_hi = calibrate_guarded(fs_hi, fcm, fmm, target=0.25, guard_q=0.75,
+                                  guard_rule="min_smooth")
+    assert fg_min_hi["guard_floor"] == 12.25, fg_min_hi
+    assert fg_min_hi["tau"] == 0.8, fg_min_hi
+    assert isinstance(fg_min_hi["tau"], (float, np.floating)), fg_min_hi
+    assert fg_min_hi["guard_active"] is False, fg_min_hi
+    assert fg_min_hi["clean_fpr_at_tau"] <= 0.25, fg_min_hi
+    assert fg_min_hi["modern_fpr_at_tau"] == 1.0, fg_min_hi
+    assert fg_min_hi["guard_fpr_at_guard"] == 0.25, fg_min_hi
+    # unknown rules are rejected, never silently treated as a branch
+    try:
+        calibrate_guarded(s, cm, mm, guard_rule="bogus")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("guard_rule='bogus' not rejected")
 
 
 def case_tier1_holdout_metrics(tmp):
@@ -802,21 +887,33 @@ def case_rescore_modern_exclusion(tmp):
     assert thr["threshold_source"] == "recalibrated", thr
     assert thr["n_cal_benign_stage12"] == int(exp12.sum()), thr
     assert m05.views["n_cal_benign"] == int(exp12.sum()), m05.views
-    exp_thr, _ = S.calibrate_tau(S.predict_many(m05, X[ca]), exp12,
-                                S.TARGET_FPR)
-    # Phase 4B-2 round-2 QA fix: the no-specs fallback now routes through
-    # the guarded max-rule, so tau_05 is the clean quantile FLOORED by the
-    # modern-benign guard quantile (can only raise tau, never lower it).
+    scores_ca = S.predict_many(m05, X[ca])
+    exp_thr, _ = S.calibrate_tau(scores_ca, exp12, S.TARGET_FPR)
+    # Phase 4B-3: the no-specs fallback routes tau_05 (Tier-0.5 recall
+    # gate only) through the guarded min_smooth rule, so tau_05 = min(
+    # tau_clean_tie_safe, smooth_quantile(modern cal benign, guard_q)) -
+    # the smooth modern guard can only LOWER tau below tau_clean, never
+    # raise it. Tier-2 heads keep the max-rule (see compute_table4).
     from scripts.v2_rescore_frozen_phase2 import (
         SHIPPED_GUARD_Q, SHIPPED_TARGET_FPR, calibrate_guarded)
     modern_ben_ca = (cal_y == 0) & mod_ca
-    exp_g = calibrate_guarded(S.predict_many(m05, X[ca]), exp12,
-                              modern_ben_ca, target=SHIPPED_TARGET_FPR,
-                              guard_q=SHIPPED_GUARD_Q)
-    assert thr["tau_05"] == exp_g["tau"], (thr, exp_g)
-    assert thr["tau_05"] >= exp_thr, (thr, exp_thr)
-    assert m05.views["guard_floor"] == exp_g["guard_floor"], m05.views
+    assert int(modern_ben_ca.sum()) > 0
+    exp_g = calibrate_guarded(scores_ca, exp12, modern_ben_ca,
+                              target=SHIPPED_TARGET_FPR,
+                              guard_q=SHIPPED_GUARD_Q,
+                              guard_rule="min_smooth")
+    exp_smooth = S.smooth_quantile(scores_ca[modern_ben_ca],
+                                   SHIPPED_GUARD_Q)
+    exp_tau05 = min(exp_thr, exp_smooth)
+    assert exp_g["tau_clean"] == exp_thr, exp_g
+    assert exp_g["guard_floor"] == exp_smooth, exp_g
+    assert thr["tau_05"] == exp_tau05 == exp_g["tau"], (thr, exp_g, exp_tau05)
+    assert thr["tau_05"] <= exp_thr, (thr, exp_thr)
+    assert m05.views["guard_floor"] == exp_smooth, m05.views
     assert m05.views["tau_clean"] == exp_thr, m05.views
+    assert m05.views["guard_rule"] == "min_smooth", m05.views
+    assert m05.views["guard_floor_method"] == exp_g["guard_method"], m05.views
+    assert m05.views["guard_active"] == exp_g["guard_active"], m05.views
 
 
 def case_problem_space_operator(tmp):
@@ -1139,6 +1236,7 @@ CASES = {
     "teacher": case_teacher,
     "tier05": case_tier05,
     "calibrate_tau": case_calibrate_tau,
+    "smooth_quantile": case_smooth_quantile,
     "calibrate_guarded": case_calibrate_guarded,
     "tier1_holdout_metrics": case_tier1_holdout_metrics,
     "tier1_zero_benign_collision": case_tier1_zero_benign_collision,

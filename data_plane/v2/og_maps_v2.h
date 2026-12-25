@@ -96,6 +96,15 @@
 
 #define OG_V2_MODEL_BUNDLE_MAGIC 0x324D4F47u /* "GOM2" */
 
+/* ---- tier-1 leaf classes ------------------------------------------- */
+/* Per-node routing class of the single tier-1 tree, stored in
+ * og_v2_model_bundle.tier1_leaf_class[] indexed by node id. These codes
+ * are NOT og_v2_verdict values: 0 is the default/fail-safe code and any
+ * value other than 1 or 2 escalates to tier-2. */
+#define OG_V2_T1_LEAF_ESCALATE 0u        /* default: escalate to tier-2 */
+#define OG_V2_T1_LEAF_CLEAR_BENIGN 1u    /* cached CLEAR_BENIGN verdict */
+#define OG_V2_T1_LEAF_CLEAR_ATTACK 2u    /* cached BLOCK verdict */
+
 /* ---- verdicts ------------------------------------------------------ */
 /* BLOCK and CLEAR_BENIGN are the only cacheable verdicts; CLEAR_ATTACK is
  * folded into BLOCK (fast drop) and PASS/ESCALATE are never cached. */
@@ -181,6 +190,10 @@ struct og_v2_model_bundle {
 	og_u32 pad0;
 	struct og_v2_gbdt_t05 tier0_5;
 	struct og_v2_gbdt_t1 tier1;
+	/* Tier-1 leaf routing class per node id (OG_V2_T1_LEAF_* codes);
+	 * only leaf node ids are meaningful, everything else stays 0
+	 * (ESCALATE, the fail-safe default). */
+	og_u8 tier1_leaf_class[OG_V2_T1_MAX_NODES_PER_TREE];
 	struct og_v2_gbdt_expert expert[OG_V2_MAX_EXPERTS];
 	struct og_v2_mlp tiny_mlp;
 };
@@ -410,6 +423,58 @@ OG_V2_INLINE og_u32 og_v2_hash_key(const struct og_v2_flow_key *k, og_u32 salt)
 				}                                              \
 			}                                                      \
 		}                                                              \
+		return total;                                                  \
+	}
+
+/*
+ * Leaf-returning variant of the tree walk above: identical traversal
+ * and verifier discipline (the node index is bounded by max_nodes and
+ * then by n_nodes BEFORE any nodes[idx] read, the feature index is
+ * bounded by OG_V2_FEAT_PAD before the feature read, and there is no
+ * early return), but it also reports the index of the leaf node that
+ * produced the score through leaf_idx_out (caller must pass a valid
+ * pointer). When no leaf is reached -- out-of-range index, invalid
+ * feature, or depth exhaustion -- *leaf_idx_out is the sentinel
+ * max_nodes, which is out of range for every fixed array, so callers
+ * fail safe (tier-1: ESCALATE) instead of reading a bogus class.
+ */
+#define OG_V2_DEFINE_TREE_WALK_LEAF(fn, max_nodes, max_depth)                  \
+	OG_V2_INLINE og_s32 fn(const struct og_v2_tree_node *nodes,            \
+			       og_u32 n_nodes, og_u32 root,                    \
+			       const og_s32 *f, og_u32 *leaf_idx_out)          \
+	{                                                                      \
+		og_u32 idx = root;                                             \
+		og_u32 leaf = (og_u32)(max_nodes);                             \
+		og_s32 total = 0;                                              \
+		int done = 0;                                                  \
+		og_u32 d;                                                      \
+                                                                               \
+		for (d = 0; d < (og_u32)(max_depth) + 1u; d++) {                \
+			og_s32 fi;                                             \
+			if (!done) {                                           \
+				if (idx >= (og_u32)(max_nodes)) {               \
+					done = 1;                              \
+				} else if (idx >= n_nodes) {                    \
+					done = 1;                              \
+				} else {                                       \
+					fi = (og_s32)nodes[idx].feature;        \
+					if (fi < 0) {                          \
+						total += nodes[idx].leaf_score;\
+						leaf = idx;                  \
+						done = 1;                      \
+					} else if ((og_u32)fi >=              \
+						   (og_u32)OG_V2_FEAT_PAD) {   \
+						done = 1;                      \
+					} else {                               \
+						idx = (f[fi] <=                \
+						       nodes[idx].threshold)   \
+						      ? (og_u32)nodes[idx].left \
+						      : (og_u32)nodes[idx].right;\
+					}                                      \
+				}                                              \
+			}                                                      \
+		}                                                              \
+		*leaf_idx_out = leaf;                                          \
 		return total;                                                  \
 	}
 
@@ -679,6 +744,9 @@ _Static_assert((1u << (OG_V2_T05_MAX_DEPTH + 1)) - 1u <=
 _Static_assert((1u << (OG_V2_T1_MAX_DEPTH + 1)) - 1u <=
 		       OG_V2_T1_MAX_NODES_PER_TREE,
 	       "tier1 node capacity covers a full tree");
+_Static_assert(sizeof(((struct og_v2_model_bundle *)0)->tier1_leaf_class) ==
+	       OG_V2_T1_MAX_NODES_PER_TREE,
+	       "tier1 leaf-class array is indexed by tier1 node id");
 _Static_assert((1u << (OG_V2_EXP_MAX_DEPTH + 1)) - 1u <=
 		       OG_V2_EXP_MAX_NODES_PER_TREE,
 	       "expert node capacity covers a full tree");

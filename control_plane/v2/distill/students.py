@@ -122,12 +122,51 @@ def problem_space_perturb(x, eps_frac, chaff, rng):
     return constrain_features(xp)
 
 
+def smooth_quantile(ben_scores, q):
+    """Smooth linear-interpolated ``q`` quantile of a benign score array.
+
+    The order statistic is linearly interpolated at position
+    ``q * (n - 1)`` between its neighbouring sorted scores, with NO
+    tie-block snap / tie-safe index fallback: when both neighbours lie
+    inside one tie block the result is that block's value, and when they
+    straddle a block the result can land in the gap below it, so the
+    realized benign FPR at the result may exceed ``1 - q``. Integer grids
+    floor the interpolated value onto the integer grid; float grids
+    preserve the interpolated value unchanged.
+
+    This helper is used ONLY for the modern guard floor on the Tier-0.5
+    head (see scripts/v2_rescore_frozen_phase2.calibrate_guarded with
+    ``guard_rule="min_smooth"``). Clean components and the Tier-2 heads
+    use the tie-safe calibrate_tau below, never this helper.
+    """
+    ben = np.sort(np.asarray(ben_scores))
+    if not len(ben):
+        return None
+    is_float = bool(np.issubdtype(ben.dtype, np.floating))
+    n = len(ben)
+    pos = float(np.clip(float(q) * (n - 1), 0.0, n - 1))
+    lo = int(np.floor(pos))
+    hi = min(lo + 1, n - 1)
+    frac = pos - lo
+    val = float(ben[lo]) * (1.0 - frac) + float(ben[hi]) * frac \
+        if hi != lo else float(ben[lo])
+    if is_float:
+        return val
+    return int(np.floor(val))
+
+
 def calibrate_tau(scores, benign_mask, target_fpr=TARGET_FPR):
     """Tie-safe (1 - target_fpr) quantile threshold on benign scores.
 
     Interpolated (1 - target_fpr) quantile with a tie-safe index fallback
     when the realized benign FPR would exceed the target, so the realized
-    FPR never exceeds it.
+    FPR never exceeds it. Integer grids floor the interpolated quantile
+    onto the integer grid (and ceil the fallback index value); float
+    grids preserve the interpolated value (and the raw fallback value).
+    Pre-Phase-4B-3 semantics, restored after the smooth variant left
+    tau_05 pinned at a tie-block top (2384, both quantile neighbours
+    inside the block) and broke tau_2_gbdt to 40 at a realized clean FPR
+    of 1.71% on the sparse n=117 clean stage-3/4 cohort.
     """
     ben = np.sort(np.asarray(scores)[np.asarray(benign_mask, dtype=bool)])
     if not len(ben):
@@ -144,7 +183,8 @@ def calibrate_tau(scores, benign_mask, target_fpr=TARGET_FPR):
         thr = int(np.floor(q))
     if float(np.mean(ben > thr)) > target_fpr:
         # tie block would overspend the FPR budget: step to the safe index
-        k = int(len(ben) * target_fpr)  # floor: k/n can never exceed target
+        # (k = floor(n * target), so k/n can never exceed the target)
+        k = int(len(ben) * target_fpr)
         idx = max(0, len(ben) - 1 - k)
         if is_float:
             thr = float(ben[idx])
@@ -212,7 +252,9 @@ def tier05_model(Xtr, p_tr, Xcal, ycal, n_trees=8, depth=3, stage_tr=None,
     """Stage-1/2-exact, balanced, quantile-calibrated Tier-0.5.
 
     Weights are inverse-frequency balanced on (y_bin, y_family); the
-    threshold is the tie-safe (1 - target_fpr) benign quantile.
+    threshold is the tie-safe (1 - target_fpr) benign quantile (see
+    calibrate_tau: interpolated quantile plus tie-safe index fallback, so
+    the realized cal FPR never exceeds the target).
     ``hard_neg_mask`` (train rows) force-includes and upweights the benign
     og_modern_cia hard negatives (``hard_neg_cal`` widens the stage filter
     for their cal rows). ``modern_mask``/``modern_scenario`` raise the

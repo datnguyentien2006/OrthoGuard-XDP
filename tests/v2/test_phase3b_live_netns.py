@@ -453,6 +453,29 @@ class PinnedModelsMap:
              _AttrElem(map_fd=self.fd, key=ctypes.addressof(self._key),
                        value=ctypes.addressof(self._value), flags=_BPF_ANY))
 
+    # Phase 4B-3: exact 3-state tier1_leaf_class[] sidecar in the bundle
+    # (offsetof verified against data_plane/v2/og_maps_v2.h). The tau-based
+    # steering above no longer reaches Tier-1 routing (leaf class decides:
+    # 1=CLEAR_BENIGN, 2=CLEAR_ATTACK, else ESCALATE), so tau-steered
+    # scenarios also patch the class table explicitly.
+    LEAF_CLASS_OFFSET = 3960
+    LEAF_CLASS_LEN = 64
+
+    def read_leaf_classes(self):
+        self._lookup()
+        off = self.LEAF_CLASS_OFFSET
+        return bytes(self._value.raw[off:off + self.LEAF_CLASS_LEN])
+
+    def patch_leaf_classes(self, data):
+        data = bytes(data)
+        assert len(data) == self.LEAF_CLASS_LEN, len(data)
+        self._lookup()
+        ctypes.memmove(ctypes.addressof(self._value) + self.LEAF_CLASS_OFFSET,
+                       bytes(data), self.LEAF_CLASS_LEN)
+        _bpf(self.lib, _BPF_MAP_UPDATE_ELEM,
+             _AttrElem(map_fd=self.fd, key=ctypes.addressof(self._key),
+                        value=ctypes.addressof(self._value), flags=_BPF_ANY))
+
     def close(self):
         if self.fd is not None:
             os.close(self.fd)
@@ -460,13 +483,26 @@ class PinnedModelsMap:
 
 
 @contextlib.contextmanager
-def bundle_patched(**fields):
-    """Patch thresholds/salt/slot on the attached bundle for a scenario."""
+def bundle_patched(leaf_classes=None, **fields):
+    """Patch thresholds/salt/slot on the attached bundle for a scenario.
+
+    Phase 4B-3: Tier-1 routing is by exact leaf class, not tau gray band,
+    so tau-steered scenarios pass leaf_classes=bytes(64) (all ESCALATE)
+    to keep their original steering intent (tier2 tau decides after the
+    ESCALATE tail call); the shipped class table is never mutated by the
+    shipped-bundle suites, only by this phase-3B steering harness.
+    """
     models = PinnedModelsMap(MODELS_PIN)
     try:
         before = {name: models.read(name) for name in fields}
+        if leaf_classes is not None:
+            before["tier1_leaf_class"] = list(models.read_leaf_classes())
         models.patch(**fields)
+        if leaf_classes is not None:
+            models.patch_leaf_classes(leaf_classes)
         after = {name: models.read(name) for name in fields}
+        if leaf_classes is not None:
+            after["tier1_leaf_class"] = list(models.read_leaf_classes())
         yield {"before": before, "after": after}
     finally:
         models.close()
@@ -1087,7 +1123,7 @@ def _dump_flow_egress(daemon):
 def scenario1_benign_keepalive(tb):
     result = {"scenario": "s1_benign_keepalive"}
     with attached() as daemon, bundle_patched(
-            tau_05=BIG, tau_2=BIG, tau_2_mlp=BIG) as bundle:
+            leaf_classes=bytes(64), tau_05=BIG, tau_2=BIG, tau_2_mlp=BIG) as bundle:
         before = daemon.poll_once()
         client = tb.run_client("--mode", "keepalive", "--duration", "3.0",
                                "--interval", "0.1")
@@ -1163,7 +1199,7 @@ def scenario3_bidirectional_tc_shot(tb):
     result = {"scenario": "s3_bidirectional_tc_shot"}
     # Phase A: pass-all - replies flow and the TC egress counters grow.
     with attached() as daemon, bundle_patched(
-            tau_05=BIG, tau_2=BIG, tau_2_mlp=BIG):
+            leaf_classes=bytes(64), tau_05=BIG, tau_2=BIG, tau_2_mlp=BIG):
         before = daemon.poll_once()
         client = tb.run_client("--mode", "udp_batch", "--count", "8",
                                "--payload", "64", "--flush-wait", "2.0")
@@ -1190,7 +1226,7 @@ def scenario3_bidirectional_tc_shot(tb):
     # after the block observation, otherwise this scenario proves nothing.
     seq0 = tb.server_seq()
     with attached() as daemon, bundle_patched(
-            tau_05=BIG, tau_2=LOW, tau_2_mlp=LOW):
+            leaf_classes=bytes(64), tau_05=BIG, tau_2=LOW, tau_2_mlp=LOW):
         before = daemon.poll_once()
         started = tb.start_client("--mode", "udp_batch", "--count", "8",
                                   "--payload", "64", "--flush-wait", "2.0")
@@ -1240,7 +1276,7 @@ def scenario4_rotation_and_swap(tb):
     daemon = daemon_for()
     daemon.attach()
     try:
-        with bundle_patched(tau_05=BIG, tau_2=BIG, tau_2_mlp=BIG):
+        with bundle_patched(leaf_classes=bytes(64), tau_05=BIG, tau_2=BIG, tau_2_mlp=BIG):
             before = daemon.poll_once()
             started = tb.start_client("--mode", "keepalive",
                                       "--duration", "8.0", "--interval",

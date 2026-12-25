@@ -1,0 +1,115 @@
+OrthoGuard-XDP v2 Phase 4B-3 full non-regression suite
+date_utc:
+2026-12-25T13:29:53Z
+== tests/v2/test_phase0_parity.py ==
+CASE dns_exfil    PASS
+CASE dns_benign   PASS
+CASE tls_sni      PASS
+CASE tls_no_sni   PASS
+CASE port_scan    PASS
+CASE bulk         PASS
+CASE snap_cap     PASS
+CASE formats      PASS
+CASE fuzz         PASS
+SUMMARY: 9 passed, 0 failed
+rc=0
+== tests/v2/test_phase1_pipeline.py ==
+CASE tagged_pcap    PASS
+CASE ctu13          PASS
+CASE cic            PASS
+CASE unsw_nb15      PASS
+CASE ton_iot        PASS
+CASE hygiene        PASS
+CASE lodo_paired    PASS
+CASE zeek           PASS
+CASE ingest_limiter PASS
+CASE catalog        PASS
+CASE cohort_quarantine PASS
+CASE capture_factory PASS
+CASE kitsune        PASS
+CASE path_pattern   PASS
+CASE scenario_matrix PASS
+CASE kaggle_kernel  PASS
+CASE abi_tamper     PASS
+CASE writer_memory  PASS
+CASE notebook       PASS
+SUMMARY: 19 passed, 0 failed
+rc=0
+== tests/v2/test_phase2_distill.py ==
+CASE balanced_eot_sample PASS
+CASE eot_cal_fill     PASS
+CASE modern_cohort_weights PASS
+CASE modern_tau_exclusion PASS
+CASE quantize_floor   PASS
+CASE flow_cascade_strict_default PASS
+CASE operating_curve  PASS
+CASE modern_split_routing PASS
+CASE tier1_multileaf  PASS
+CASE ilog2_q4         PASS
+CASE data_loader      PASS
+CASE vectorized_cascade PASS
+CASE typed_pipeline_static PASS
+CASE full_pipeline_500k PASS
+CASE candidate_a      PASS
+CASE mlp_int8         PASS
+CASE parity_c         PASS
+CASE eot              PASS
+CASE kernel_metadata  PASS
+SUMMARY: 33 passed, 0 failed
+rc=0
+== tests/v2/test_phase3_bpf.py ==
+TEST test_bpf_compile_v2_sources                    PASS
+TEST test_bpf_prog_test_run_parity                  PASS
+TEST test_eot_salt_unaware_differs_from_nomtd       PASS
+TEST test_flow_cascade_empty_view                   PASS
+TEST test_modern_scorecard_e2e_dominates_tier05     PASS
+TEST test_operating_curve_short_flow_independent_of_tier2 PASS
+TEST test_verifier_load_and_stack_limit             PASS
+SUMMARY: 7 passed, 1 skipped, 0 failed
+rc=0
+== tests/v2/test_phase3b_live_netns.py (root, live) ==
+TEST test_bpf_attr_layout                           PASS
+TEST test_daemon_signal_detach_fake_ctl             PASS
+TEST test_ip_netns_argv                             PASS
+TEST test_phase3b_live_netns                        FAIL  AssertionError: {'connects': 1, 'elapsed_s': 6.132, 'mode': 'keepalive', 'reconnects': 0, 'requests_failed': 1, 'requests_ok': 11, '_rc': 0, '
+SUMMARY: 3 passed, 0 skipped, 1 failed
+rc=0
+== tests/v2/test_phase4a_shipped_netns.py (root, live) ==
+TEST test_phase4a_shipped_live_netns                PASS
+TEST test_shipped_bundle_provenance                 PASS
+SUMMARY: 2 passed, 0 skipped, 0 failed
+rc=0
+== ABI hash check ==
+OG_ABI_V2_SHA256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+updated: common/og_abi_v2_hash.h
+updated: control_plane/v2/abi_v2.py
+== cross_layer_audit ==
+[PASS] physics_offload_hygiene: Physics offload hygiene - criteria_7a3b_port9443_eq_0=True curl6_http_code=200 ethtool_iface_count=4 load_error=None max_frame_len=1514 max_frame_len_le_1514_measured=True
+[PASS] single_host_teardown: Single-host teardown - attached_first_7b=veth_vic iface_7b=veth_vic load_error_7b=None load_error_7d1=None rescue_og_bidir_slowloris=1.0 rescue_og_bidir_slowloris_path=criteria.probe_ge_0p8_defended_og_models.values.rescue.og_bidir.slowloris
+[PASS] seed_split_hygiene: Seed split hygiene - load_error_phase7d2=None load_error_seed_hygiene=None seed_values_distinct=True source_phase7d2=docs/receipts/phase7d2-rq3-eval.json source_seed_hygiene=control_plane/seed_hygiene.py
+[PASS] feature_disjoint_mtd_parity: Feature-disjoint MTD parity - load_error_phase7b=None load_error_phase7c=None parse_method_phase7b=whole_file parse_method_phase7c=whole_file phase7b_feature_disjointness_pass=True phase7b_unit_pass=True
+[PASS] pcap_full_denominator: PCAP full denominator - evaluated_benign=407 evaluated_malware=1231 load_error=None load_error_phase7c_pcap=None replay_script=experiments/run_phase7c_pcap_rq1.py replay_script_load_error=None
+[PASS] no_hardcoded_port_oracle: No hardcoded port oracle - child_cpu_affinity_12_13_14_15_phase7d2_count=1 child_cpu_affinity_12_13_14_15_phase7f_count=38 load_error_phase7d2=None load_error_phase7f=None load_error_victim_telemetry=None oracle_segment_end_line=1451
+[PASS] circuit_breaker_live: Circuit breaker live - breaker_rollback_verified=True breaker_trip_detected_ms=1009.1164149998804 breaker_trip_reason=BENIGN HTTP ERROR RATE: err_rate=0.2 > err_rate_max 0.05 (5xx+499+benign-reset fraction of http outcomes) breaker_tripped=True exp7d2_c_criterion_breaker_trip_rollback_verified=True expC_criterion_pass=True
+[PASS] manuscript_receipt_consistency: Manuscript receipt consistency - pass_rule=required tokens present in tex, md and README, zero stale tokens in tex/md/ARTIFACT (README stale hits and ARTIFACT required-token misses are recorded only), no token-derivation failures, and every RQ4 methodology assertion from phase7f-rq4-eval.json holds (missing fields fail) required_all_in_md=True required_all_in_readme=True required_all_in_tex=True rq4_methodology_all_ok=True stale_zero_in_tex_md_artifact=True
+[PASS] figure_provenance: Figure provenance - figures_dir=paper/figures manifest_path_used=docs/receipts/phase7f-figures-manifest.txt
+[PASS] workspace_cleanliness: Workspace cleanliness - cr_violation_count=0 git_command=git ls-files git_error=None scanned_text_files=344 size_limit_bytes_exclusive=1000000 tracked_count=501
+OVERALL: PASS (10/10 checks passed)
+rc=0
+
+== phase3b rerun after Phase 4B-3 leaf-class steering fix ==
+Initial run above FAILed S1: tau-steered scenarios relied on the
+removed tau_2 gray band; with exact leaf-class routing a benign
+keep-alive hitting a CLEAR_ATTACK leaf drops regardless of tau.
+Fix (tests/v2/test_phase3b_live_netns.py bundle_patched): tau-steered
+scenarios also patch tier1_leaf_class to all-ESCALATE (bytes(64) at
+bundle offset 3960, offsetof-verified), restoring steering intent;
+shipped-bundle suites (4A/4B-2 live) never patch it.
+TEST test_bpf_attr_layout                           PASS
+TEST test_daemon_signal_detach_fake_ctl             PASS
+TEST test_ip_netns_argv                             PASS
+TEST test_phase3b_live_netns                        PASS
+SUMMARY: 4 passed, 0 skipped, 0 failed
+phase3b_rerun_rc=0 (4 passed, 0 skipped, 0 failed)
+== ABI hash files after v2_gen_abi_hash.py run (must be unchanged) ==
+(empty above = unchanged)

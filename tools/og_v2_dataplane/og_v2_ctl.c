@@ -508,6 +508,25 @@ static int og_build_bundle(struct og_v2_model_bundle *b)
 		og_err("tier-1 model parse failed");
 		return -1;
 	}
+	/* Tier-1 exact leaf classes (sidecar in the exported header):
+	 * copy defensively -- at most the fixed node capacity, unknown
+	 * codes collapse to 0 (ESCALATE), and every node the sidecar
+	 * does not cover keeps the memset 0 default. */
+	{
+		og_u32 i;
+		og_u32 n = (og_u32)(sizeof(og_exported_tier1_leaf_class) /
+				    sizeof(og_exported_tier1_leaf_class[0]));
+
+		if (n > (og_u32)OG_V2_T1_MAX_NODES_PER_TREE)
+			n = OG_V2_T1_MAX_NODES_PER_TREE;
+		for (i = 0; i < n; i++) {
+			og_u8 c = (og_u8)og_exported_tier1_leaf_class[i];
+
+			b->tier1_leaf_class[i] =
+				c <= OG_V2_T1_LEAF_CLEAR_ATTACK ? c
+				: (og_u8)OG_V2_T1_LEAF_ESCALATE;
+		}
+	}
 	if (og_parse_gbdt_exp(og_model_expert_0, og_model_expert_0_len,
 			      &b->expert[0]) ||
 	    og_parse_gbdt_exp(og_model_expert_1, og_model_expert_1_len,
