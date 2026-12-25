@@ -1,7 +1,7 @@
 ---
 description: OrthoGuard-XDP read-only auditor - scientific integrity, receipts, honesty lists, Anti-Paperware rules
 mode: subagent
-model: tokenharbor3/deepseek-v4.1-flash:free#medium
+model: opencode-go/muse-ember-1.1#high
 permission:
   edit: deny
   read: allow

@@ -6,7 +6,7 @@ automatically via `instructions` in `.opencode/opencode.json`, together with
 
 ## Subagents
 
-All five project subagents use model `tokenharbor3/deepseek-v4.1-flash:free#medium`
+All five project subagents use model `opencode-go/muse-ember-1.1#high`
 (see `.opencode/agents/`):
 
 - `og-work-research` — read-only exploration (`edit: deny`).
