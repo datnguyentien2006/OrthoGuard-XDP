@@ -1,0 +1,62 @@
+OrthoGuard-XDP v2 Phase 4C full non-regression suite
+date_utc:
+2026-12-25T22:47:29Z
+== tests/v2/test_phase0_parity.py ==
+SUMMARY: 9 passed, 0 failed
+rc=0
+== tests/v2/test_phase1_pipeline.py ==
+SUMMARY: 19 passed, 0 failed
+rc=0
+== tests/v2/test_phase2_distill.py ==
+SUMMARY: 33 passed, 0 failed
+rc=0
+== tests/v2/test_phase3_bpf.py ==
+SUMMARY: 7 passed, 1 skipped, 0 failed
+rc=0
+== tests/v2/test_phase3b_live_netns.py (root, live) ==
+TEST test_bpf_attr_layout                           PASS
+TEST test_daemon_signal_detach_fake_ctl             PASS
+TEST test_ip_netns_argv                             PASS
+TEST test_phase3b_live_netns                        PASS
+SUMMARY: 4 passed, 0 skipped, 0 failed
+rc=0
+== tests/v2/test_phase4a_shipped_netns.py (root, live) ==
+TEST test_phase4a_shipped_live_netns                PASS
+TEST test_shipped_bundle_provenance                 PASS
+SUMMARY: 2 passed, 0 skipped, 0 failed
+rc=0
+== tests/v2/test_phase4b2_live_redteam.py (root, live) ==
+TEST test_phase4b2_live_redteam                     PASS
+TEST test_phase4b2_provenance                       PASS
+SUMMARY: 2 passed, 0 skipped, 0 failed
+rc=0
+== ABI hash check ==
+canonical_sha256  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+og_abi_v2_hash.h  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+abi_v2.py         = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+ABI_HASH_CHECK: PASS
+abi_gen_rc=0
+canonical_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+ABI_SHA256       = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+header hash      = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+FEATURE_NAMES    = 30 OK
+TIER05_INDICES   = OK
+ABI_V2_CHECK: PASS
+abi_py_rc=0
+== cross_layer_audit ==
+[PASS] figure_provenance: Figure provenance - figures_dir=paper/figures manifest_path_used=docs/receipts/phase7f-figures-manifest.txt
+[PASS] workspace_cleanliness: Workspace cleanliness - cr_violation_count=0 git_command=git ls-files git_error=None scanned_text_files=353 size_limit_bytes_exclusive=1000000 tracked_count=512
+OVERALL: PASS (10/10 checks passed)
+rc=0
+== phase7f audit side-effect restore (frozen receipts must stay at HEAD) ==
+(empty list above = unchanged vs HEAD)
+
+== post-QA-fix re-verification (og-qa-code round 1 added live assertions) ==
+date_utc:
+2026-12-25T23:06:36Z
+command: OG_PHASE4B2_METRICS_JSON=docs/receipts/v2/phase4c/live-redteam-metrics.json python3 -B tests/v2/test_phase4b2_live_redteam.py
+result: 2 passed, 0 skipped, 0 failed (full output: live-redteam-receipt.txt)
+TEST test_phase4b2_live_redteam                     PASS
+TEST test_phase4b2_provenance                       PASS
+SUMMARY: 2 passed, 0 skipped, 0 failed
+other non-regression suites above are unaffected (test-file-only edit; kernel/harness unchanged since build receipt).

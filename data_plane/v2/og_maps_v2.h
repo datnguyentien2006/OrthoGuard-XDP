@@ -257,6 +257,7 @@ struct og_v2_stats {
 	og_u64 stage_tier1;
 	og_u64 stage_tier2_gbdt;
 	og_u64 stage_tier2_mlp;
+	og_u64 stage_periodic;   /* periodic (32-pkt cadence) re-evals */
 	og_u64 verdict_block;
 	og_u64 verdict_pass;
 	og_u64 cache_hits;
@@ -266,6 +267,7 @@ struct og_v2_stats {
 	og_u64 tailcall_fail_t2;  /* tier1 -> active tier-2 slot */
 	og_u64 egress_pkts;
 	og_u64 egress_bytes;
+	og_u64 egress_drop;      /* TC egress replies shot (cached BLOCK) */
 };
 
 /* ---- parsed packet description (shared by XDP and TC) -------------- */

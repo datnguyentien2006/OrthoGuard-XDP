@@ -38,8 +38,9 @@
  *
  *   stats --pin-dir <dir>
  *     Sums every per-CPU og_v2_stats counter and prints compact JSON
- *     (including the per-site tail-call failure counters and the effective
- *     tau_05 / tau_2 / tau_2_mlp read back from the pinned model bundle).
+ *     (including the per-site tail-call failure counters, stage_periodic,
+ *     egress_drop, and the effective tau_05 / tau_2 / tau_2_mlp read back
+ *     from the pinned model bundle).
  *
  *   detach --iface <ifname> --pin-dir <dir>
  *     Detaches the XDP entry program and the TC egress filter, destroys
@@ -1462,6 +1463,7 @@ static int og_cmd_stats(int argc, char **argv)
 		total.stage_tier1 += s->stage_tier1;
 		total.stage_tier2_gbdt += s->stage_tier2_gbdt;
 		total.stage_tier2_mlp += s->stage_tier2_mlp;
+		total.stage_periodic += s->stage_periodic;
 		total.verdict_block += s->verdict_block;
 		total.verdict_pass += s->verdict_pass;
 		total.cache_hits += s->cache_hits;
@@ -1471,6 +1473,7 @@ static int og_cmd_stats(int argc, char **argv)
 		total.tailcall_fail_t2 += s->tailcall_fail_t2;
 		total.egress_pkts += s->egress_pkts;
 		total.egress_bytes += s->egress_bytes;
+		total.egress_drop += s->egress_drop;
 	}
 	free(buf);
 
@@ -1479,11 +1482,13 @@ static int og_cmd_stats(int argc, char **argv)
 	       "\"pkts_malformed\":%llu,\"flows_created\":%llu,"
 	       "\"stage_tier05\":%llu,\"stage_tier1\":%llu,"
 	       "\"stage_tier2_gbdt\":%llu,\"stage_tier2_mlp\":%llu,"
+	       "\"stage_periodic\":%llu,"
 	       "\"verdict_block\":%llu,\"verdict_pass\":%llu,"
 	       "\"cache_hits\":%llu,\"tailcall_fail\":%llu,"
 	       "\"tailcall_fail_t05\":%llu,\"tailcall_fail_t1\":%llu,"
 	       "\"tailcall_fail_t2\":%llu,"
-	       "\"egress_pkts\":%llu,\"egress_bytes\":%llu}\n",
+	       "\"egress_pkts\":%llu,\"egress_bytes\":%llu,"
+	       "\"egress_drop\":%llu}\n",
 	       (int)tau.tau_05, (int)tau.tau_2, (int)tau.tau_2_mlp,
 	       (unsigned long long)total.pkts_seen,
 	       (unsigned long long)total.pkts_parsed,
@@ -1493,6 +1498,7 @@ static int og_cmd_stats(int argc, char **argv)
 	       (unsigned long long)total.stage_tier1,
 	       (unsigned long long)total.stage_tier2_gbdt,
 	       (unsigned long long)total.stage_tier2_mlp,
+	       (unsigned long long)total.stage_periodic,
 	       (unsigned long long)total.verdict_block,
 	       (unsigned long long)total.verdict_pass,
 	       (unsigned long long)total.cache_hits,
@@ -1501,7 +1507,8 @@ static int og_cmd_stats(int argc, char **argv)
 	       (unsigned long long)total.tailcall_fail_t1,
 	       (unsigned long long)total.tailcall_fail_t2,
 	       (unsigned long long)total.egress_pkts,
-	       (unsigned long long)total.egress_bytes);
+	       (unsigned long long)total.egress_bytes,
+	       (unsigned long long)total.egress_drop);
 	return 0;
 }
 

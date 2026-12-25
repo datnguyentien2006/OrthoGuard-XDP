@@ -1,0 +1,298 @@
+OrthoGuard-XDP v2 - Phase 4C BPF rebuild + verifier + TEST_RUN parity + bench
+date_utc:
+2026-12-25T22:46:02Z
+uname:
+Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+clang:
+Ubuntu clang version 18.1.3 (1ubuntu1)
+gcc:
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+header_sha256:
+3d45a4f7d3ef04a82588d5092947b4abb5673e701c1ffa1a983ee68d75be8fa2  common/og_models_v2_exported.h
+abi_hash:
+a9649ba60e996bd71ea931013f8c576f463338411e2d6ab00f6acd816450d5cc  common/og_abi_v2_hash.h
+== builds ==
+cmd1: clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -I common -I data_plane/v2 -Wall -Wextra -Werror -c data_plane/v2/og_xdp_v2.bpf.c -o data_plane/v2/og_xdp_v2.bpf.o
+rc1=0
+cmd2: clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -I common -I data_plane/v2 -Wall -Wextra -Werror -c data_plane/v2/og_tc_egress_v2.bpf.c -o data_plane/v2/og_tc_egress_v2.bpf.o
+rc2=0
+cmd3: gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 tools/og_v2_dataplane/og_v2_ctl.c -o tools/og_v2_dataplane/og_v2_ctl -lbpf -lelf -lz
+rc3=0
+cmd4: gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 tools/og_v2_dataplane/og_v2_test_harness.c -o /tmp/og_4c_harness -lbpf -lelf -lz
+rc4=0
+== harness run ==
+argv: /tmp/og_4c_harness --xdp data_plane/v2/og_xdp_v2.bpf.o --tc data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+OrthoGuard-XDP v2 data-plane harness: possible CPUs=16
+exported model inventory bytes=28764
+
+== verifier log (BPF_LOG_LEVEL1) ==
+libbpf: loading data_plane/v2/og_xdp_v2.bpf.o
+libbpf: elf: section(2) .text, size 1064, link 0, flags 6, type=1
+libbpf: sec '.text': found program 'og_v2_dns_scan_cb' at insn offset 54 (432 bytes), code size 57 insns (456 bytes)
+libbpf: sec '.text': found program 'og_v2_dns_ent_cb' at insn offset 111 (888 bytes), code size 22 insns (176 bytes)
+libbpf: sec '.text': found program 'og_v2_tls_ext_cb' at insn offset 0 (0 bytes), code size 54 insns (432 bytes)
+libbpf: elf: section(3) .rel.text, size 32, link 29, flags 40, type=9
+libbpf: elf: section(4) xdp, size 132440, link 0, flags 6, type=1
+libbpf: sec 'xdp': found program 'xdp_og_v2_entry' at insn offset 0 (0 bytes), code size 1476 insns (11808 bytes)
+libbpf: sec 'xdp': found program 'xdp_og_v2_t05' at insn offset 1476 (11808 bytes), code size 1135 insns (9080 bytes)
+libbpf: sec 'xdp': found program 'xdp_og_v2_tier1' at insn offset 2611 (20888 bytes), code size 274 insns (2192 bytes)
+libbpf: sec 'xdp': found program 'xdp_og_v2_gbdt' at insn offset 2885 (23080 bytes), code size 2603 insns (20824 bytes)
+libbpf: sec 'xdp': found program 'xdp_og_v2_mlp' at insn offset 5488 (43904 bytes), code size 11067 insns (88536 bytes)
+libbpf: elf: section(5) .relxdp, size 528, link 29, flags 40, type=9
+libbpf: elf: section(6) license, size 4, link 0, flags 3, type=1
+libbpf: license of data_plane/v2/og_xdp_v2.bpf.o is GPL
+libbpf: elf: section(7) .maps, size 192, link 0, flags 3, type=1
+libbpf: elf: section(8) .rodata, size 386, link 0, flags 2, type=1
+libbpf: elf: section(19) .BTF, size 22686, link 0, flags 0, type=1
+libbpf: elf: section(21) .BTF.ext, size 30248, link 0, flags 0, type=1
+libbpf: elf: section(29) .symtab, size 9984, link 1, flags 0, type=2
+libbpf: looking for externs among 416 symbols...
+libbpf: collected 0 externs total
+libbpf: map 'og_stats_map': at sec_idx 7, offset 0.
+libbpf: map 'og_stats_map': found type = 6.
+libbpf: map 'og_stats_map': found key [8], sz = 4.
+libbpf: map 'og_stats_map': found value [12], sz = 152.
+libbpf: map 'og_stats_map': found max_entries = 1.
+libbpf: map 'og_scratch_map': at sec_idx 7, offset 32.
+libbpf: map 'og_scratch_map': found type = 6.
+libbpf: map 'og_scratch_map': found key [8], sz = 4.
+libbpf: map 'og_scratch_map': found value [21], sz = 464.
+libbpf: map 'og_scratch_map': found max_entries = 2.
+libbpf: map 'og_flow_map': at sec_idx 7, offset 64.
+libbpf: map 'og_flow_map': found type = 9.
+libbpf: map 'og_flow_map': found key [26], sz = 44.
+libbpf: map 'og_flow_map': found value [47], sz = 304.
+libbpf: map 'og_flow_map': found max_entries = 16384.
+libbpf: map 'og_models_map': at sec_idx 7, offset 96.
+libbpf: map 'og_models_map': found type = 2.
+libbpf: map 'og_models_map': found key [8], sz = 4.
+libbpf: map 'og_models_map': found value [53], sz = 13020.
+libbpf: map 'og_models_map': found max_entries = 1.
+libbpf: map 'og_src_rate_map': at sec_idx 7, offset 128.
+libbpf: map 'og_src_rate_map': found type = 10.
+libbpf: map 'og_src_rate_map': found key [8], sz = 4.
+libbpf: map 'og_src_rate_map': found value [83], sz = 24.
+libbpf: map 'og_src_rate_map': found max_entries = 8192.
+libbpf: map 'og_progs_map': at sec_idx 7, offset 160.
+libbpf: map 'og_progs_map': found type = 3.
+libbpf: map 'og_progs_map': found key [8], sz = 4.
+libbpf: map 'og_progs_map': found value [8], sz = 4.
+libbpf: map 'og_progs_map': found max_entries = 4.
+libbpf: map 'og_xdp_v.rodata' (global data): at sec_idx 8, offset 0, flags 80.
+libbpf: map 6 is "og_xdp_v.rodata"
+libbpf: sec '.rel.text': collecting relocation for section(2) '.text'
+libbpf: sec '.rel.text': relo #0: insn #76 against '.rodata'
+libbpf: prog 'og_v2_dns_scan_cb': found data map 6 (og_xdp_v.rodata, sec 8, off 0) for insn 22
+libbpf: sec '.rel.text': relo #1: insn #123 against '.rodata'
+libbpf: prog 'og_v2_dns_ent_cb': found data map 6 (og_xdp_v.rodata, sec 8, off 0) for insn 12
+libbpf: sec '.relxdp': collecting relocation for section(4) 'xdp'
+libbpf: sec '.relxdp': relo #0: insn #7 against 'og_stats_map'
+libbpf: prog 'xdp_og_v2_entry': found map 0 (og_stats_map, sec 7, off 0) for insn #7
+libbpf: sec '.relxdp': relo #1: insn #186 against 'og_scratch_map'
+libbpf: prog 'xdp_og_v2_entry': found map 1 (og_scratch_map, sec 7, off 32) for insn #186
+libbpf: sec '.relxdp': relo #2: insn #324 against 'og_flow_map'
+libbpf: prog 'xdp_og_v2_entry': found map 2 (og_flow_map, sec 7, off 64) for insn #324
+libbpf: sec '.relxdp': relo #3: insn #333 against 'og_scratch_map'
+libbpf: prog 'xdp_og_v2_entry': found map 1 (og_scratch_map, sec 7, off 32) for insn #333
+libbpf: sec '.relxdp': relo #4: insn #339 against 'og_models_map'
+libbpf: prog 'xdp_og_v2_entry': found map 3 (og_models_map, sec 7, off 96) for insn #339
+libbpf: sec '.relxdp': relo #5: insn #562 against 'og_flow_map'
+libbpf: prog 'xdp_og_v2_entry': found map 2 (og_flow_map, sec 7, off 64) for insn #562
+libbpf: sec '.relxdp': relo #6: insn #568 against 'og_flow_map'
+libbpf: prog 'xdp_og_v2_entry': found map 2 (og_flow_map, sec 7, off 64) for insn #568
+libbpf: sec '.relxdp': relo #7: insn #592 against 'og_src_rate_map'
+libbpf: prog 'xdp_og_v2_entry': found map 4 (og_src_rate_map, sec 7, off 128) for insn #592
+libbpf: sec '.relxdp': relo #8: insn #614 against 'og_src_rate_map'
+libbpf: prog 'xdp_og_v2_entry': found map 4 (og_src_rate_map, sec 7, off 128) for insn #614
+libbpf: sec '.relxdp': relo #9: insn #618 against 'og_src_rate_map'
+libbpf: prog 'xdp_og_v2_entry': found map 4 (og_src_rate_map, sec 7, off 128) for insn #618
+libbpf: sec '.relxdp': relo #10: insn #847 against '.text'
+libbpf: sec '.relxdp': relo #11: insn #853 against '.text'
+libbpf: sec '.relxdp': relo #12: insn #866 against '.rodata'
+libbpf: prog 'xdp_og_v2_entry': found data map 6 (og_xdp_v.rodata, sec 8, off 0) for insn 866
+libbpf: sec '.relxdp': relo #13: insn #1051 against 'og_src_rate_map'
+libbpf: prog 'xdp_og_v2_entry': found map 4 (og_src_rate_map, sec 7, off 128) for insn #1051
+libbpf: sec '.relxdp': relo #14: insn #1434 against 'og_progs_map'
+libbpf: prog 'xdp_og_v2_entry': found map 5 (og_progs_map, sec 7, off 160) for insn #1434
+libbpf: sec '.relxdp': relo #15: insn #1464 against '.text'
+libbpf: sec '.relxdp': relo #16: insn #1480 against 'og_scratch_map'
+libbpf: prog 'xdp_og_v2_t05': found map 1 (og_scratch_map, sec 7, off 32) for insn #4
+libbpf: sec '.relxdp': relo #17: insn #1485 against 'og_models_map'
+libbpf: prog 'xdp_og_v2_t05': found map 3 (og_models_map, sec 7, off 96) for insn #9
+libbpf: sec '.relxdp': relo #18: insn #1490 against 'og_stats_map'
+libbpf: prog 'xdp_og_v2_t05': found map 0 (og_stats_map, sec 7, off 0) for insn #14
+libbpf: sec '.relxdp': relo #19: insn #2587 against 'og_flow_map'
+libbpf: prog 'xdp_og_v2_t05': found map 2 (og_flow_map, sec 7, off 64) for insn #1111
+libbpf: sec '.relxdp': relo #20: insn #2616 against 'og_scratch_map'
+libbpf: prog 'xdp_og_v2_tier1': found map 1 (og_scratch_map, sec 7, off 32) for insn #5
+libbpf: sec '.relxdp': relo #21: insn #2621 against 'og_models_map'
+libbpf: prog 'xdp_og_v2_tier1': found map 3 (og_models_map, sec 7, off 96) for insn #10
+libbpf: sec '.relxdp': relo #22: insn #2626 against 'og_stats_map'
+libbpf: prog 'xdp_og_v2_tier1': found map 0 (og_stats_map, sec 7, off 0) for insn #15
+libbpf: sec '.relxdp': relo #23: insn #2639 against 'og_flow_map'
+libbpf: prog 'xdp_og_v2_tier1': found map 2 (og_flow_map, sec 7, off 64) for insn #28
+libbpf: sec '.relxdp': relo #24: insn #2859 against 'og_progs_map'
+libbpf: prog 'xdp_og_v2_tier1': found map 5 (og_progs_map, sec 7, off 160) for insn #248
+libbpf: sec '.relxdp': relo #25: insn #2889 against 'og_scratch_map'
+libbpf: prog 'xdp_og_v2_gbdt': found map 1 (og_scratch_map, sec 7, off 32) for insn #4
+libbpf: sec '.relxdp': relo #26: insn #2894 against 'og_models_map'
+libbpf: prog 'xdp_og_v2_gbdt': found map 3 (og_models_map, sec 7, off 96) for insn #9
+libbpf: sec '.relxdp': relo #27: insn #2899 against 'og_stats_map'
+libbpf: prog 'xdp_og_v2_gbdt': found map 0 (og_stats_map, sec 7, off 0) for insn #14
+libbpf: sec '.relxdp': relo #28: insn #2911 against 'og_flow_map'
+libbpf: prog 'xdp_og_v2_gbdt': found map 2 (og_flow_map, sec 7, off 64) for insn #26
+libbpf: sec '.relxdp': relo #29: insn #5492 against 'og_scratch_map'
+libbpf: prog 'xdp_og_v2_mlp': found map 1 (og_scratch_map, sec 7, off 32) for insn #4
+libbpf: sec '.relxdp': relo #30: insn #5497 against 'og_models_map'
+libbpf: prog 'xdp_og_v2_mlp': found map 3 (og_models_map, sec 7, off 96) for insn #9
+libbpf: sec '.relxdp': relo #31: insn #5502 against 'og_stats_map'
+libbpf: prog 'xdp_og_v2_mlp': found map 0 (og_stats_map, sec 7, off 0) for insn #14
+libbpf: sec '.relxdp': relo #32: insn #5514 against 'og_flow_map'
+libbpf: prog 'xdp_og_v2_mlp': found map 2 (og_flow_map, sec 7, off 64) for insn #26
+libbpf: map 'og_stats_map': created successfully, fd=4
+libbpf: map 'og_scratch_map': created successfully, fd=5
+libbpf: map 'og_flow_map': created successfully, fd=6
+libbpf: map 'og_models_map': created successfully, fd=8
+libbpf: map 'og_src_rate_map': created successfully, fd=9
+libbpf: map 'og_progs_map': created successfully, fd=11
+libbpf: map 'og_xdp_v.rodata': created successfully, fd=12
+libbpf: prog 'xdp_og_v2_entry': added 57 insns from sub-prog 'og_v2_dns_scan_cb'
+libbpf: prog 'xdp_og_v2_entry': insn #847 relocated, imm 628 points to subprog 'og_v2_dns_scan_cb' (now at 1476 offset)
+libbpf: prog 'xdp_og_v2_entry': added 22 insns from sub-prog 'og_v2_dns_ent_cb'
+libbpf: prog 'xdp_og_v2_entry': insn #853 relocated, imm 679 points to subprog 'og_v2_dns_ent_cb' (now at 1533 offset)
+libbpf: prog 'xdp_og_v2_entry': added 54 insns from sub-prog 'og_v2_tls_ext_cb'
+libbpf: prog 'xdp_og_v2_entry': insn #1464 relocated, imm 90 points to subprog 'og_v2_tls_ext_cb' (now at 1555 offset)
+libbpf: prog 'xdp_og_v2_entry': -- BEGIN PROG LOAD LOG --
+processed 37729 insns (limit 1000000) max_states_per_insn 15 total_states 1686 peak_states 828 mark_read 0
+-- END PROG LOAD LOG --
+libbpf: prog 'xdp_og_v2_t05': -- BEGIN PROG LOAD LOG --
+processed 1925 insns (limit 1000000) max_states_per_insn 1 total_states 124 peak_states 124 mark_read 0
+-- END PROG LOAD LOG --
+libbpf: prog 'xdp_og_v2_tier1': -- BEGIN PROG LOAD LOG --
+processed 483 insns (limit 1000000) max_states_per_insn 0 total_states 28 peak_states 28 mark_read 0
+-- END PROG LOAD LOG --
+libbpf: prog 'xdp_og_v2_gbdt': -- BEGIN PROG LOAD LOG --
+processed 4614 insns (limit 1000000) max_states_per_insn 1 total_states 283 peak_states 283 mark_read 0
+-- END PROG LOAD LOG --
+libbpf: prog 'xdp_og_v2_mlp': -- BEGIN PROG LOAD LOG --
+processed 32361 insns (limit 1000000) max_states_per_insn 26 total_states 274 peak_states 156 mark_read 0
+-- END PROG LOAD LOG --
+libbpf: loading data_plane/v2/og_tc_egress_v2.bpf.o
+libbpf: elf: section(3) tc, size 2464, link 0, flags 6, type=1
+libbpf: sec 'tc': found program 'tc_og_v2_egress' at insn offset 0 (0 bytes), code size 308 insns (2464 bytes)
+libbpf: elf: section(4) .reltc, size 32, link 27, flags 40, type=9
+libbpf: elf: section(5) license, size 4, link 0, flags 3, type=1
+libbpf: license of data_plane/v2/og_tc_egress_v2.bpf.o is GPL
+libbpf: elf: section(6) .maps, size 192, link 0, flags 3, type=1
+libbpf: elf: section(17) .BTF, size 8774, link 0, flags 0, type=1
+libbpf: elf: section(19) .BTF.ext, size 2336, link 0, flags 0, type=1
+libbpf: elf: section(27) .symtab, size 960, link 1, flags 0, type=2
+libbpf: looking for externs among 40 symbols...
+libbpf: collected 0 externs total
+libbpf: map 'og_flow_map': at sec_idx 6, offset 0.
+libbpf: map 'og_flow_map': found type = 9.
+libbpf: map 'og_flow_map': found key [8], sz = 44.
+libbpf: map 'og_flow_map': found value [21], sz = 304.
+libbpf: map 'og_flow_map': found max_entries = 16384.
+libbpf: map 'og_stats_map': at sec_idx 6, offset 32.
+libbpf: map 'og_stats_map': found type = 6.
+libbpf: map 'og_stats_map': found key [10], sz = 4.
+libbpf: map 'og_stats_map': found value [37], sz = 152.
+libbpf: map 'og_stats_map': found max_entries = 1.
+libbpf: map 'og_src_rate_map': at sec_idx 6, offset 64.
+libbpf: map 'og_src_rate_map': found type = 10.
+libbpf: map 'og_src_rate_map': found key [10], sz = 4.
+libbpf: map 'og_src_rate_map': found value [45], sz = 24.
+libbpf: map 'og_src_rate_map': found max_entries = 8192.
+libbpf: map 'og_models_map': at sec_idx 6, offset 96.
+libbpf: map 'og_models_map': found type = 2.
+libbpf: map 'og_models_map': found key [10], sz = 4.
+libbpf: map 'og_models_map': found value [51], sz = 13020.
+libbpf: map 'og_models_map': found max_entries = 1.
+libbpf: map 'og_scratch_map': at sec_idx 6, offset 128.
+libbpf: map 'og_scratch_map': found type = 6.
+libbpf: map 'og_scratch_map': found key [10], sz = 4.
+libbpf: map 'og_scratch_map': found value [79], sz = 464.
+libbpf: map 'og_scratch_map': found max_entries = 2.
+libbpf: map 'og_progs_map': at sec_idx 6, offset 160.
+libbpf: map 'og_progs_map': found type = 3.
+libbpf: map 'og_progs_map': found key [10], sz = 4.
+libbpf: map 'og_progs_map': found value [10], sz = 4.
+libbpf: map 'og_progs_map': found max_entries = 4.
+libbpf: sec '.reltc': collecting relocation for section(3) 'tc'
+libbpf: sec '.reltc': relo #0: insn #254 against 'og_flow_map'
+libbpf: prog 'tc_og_v2_egress': found map 0 (og_flow_map, sec 6, off 0) for insn #254
+libbpf: sec '.reltc': relo #1: insn #283 against 'og_stats_map'
+libbpf: prog 'tc_og_v2_egress': found map 1 (og_stats_map, sec 6, off 32) for insn #283
+libbpf: map 'og_flow_map': skipping creation (preset fd=18)
+libbpf: map 'og_stats_map': skipping creation (preset fd=19)
+libbpf: map 'og_src_rate_map': skipping creation (preset fd=20)
+libbpf: map 'og_models_map': skipping creation (preset fd=21)
+libbpf: map 'og_scratch_map': skipping creation (preset fd=22)
+libbpf: map 'og_progs_map': skipping creation (preset fd=23)
+libbpf: prog 'tc_og_v2_egress': -- BEGIN PROG LOAD LOG --
+processed 487 insns (limit 1000000) max_states_per_insn 1 total_states 24 peak_states 24 mark_read 0
+-- END PROG LOAD LOG --
+
+== verifier summary ==
+  program[0]: verified insns=37729
+  program[1]: verified insns=1925
+  program[2]: verified insns=483
+  program[3]: verified insns=4614
+  program[4]: verified insns=32361
+  program[5]: verified insns=487
+== static stack proxy (max r10 offset, not the verifier number) ==
+  xdp: xdp_og_v2_entry      360 bytes
+  xdp: xdp_og_v2_t05        40 bytes
+  xdp: xdp_og_v2_tier1      40 bytes
+  xdp: xdp_og_v2_gbdt       144 bytes
+  xdp: xdp_og_v2_mlp        208 bytes
+  tc : tc_og_v2_egress      136 bytes
+unit cross-check: 1232 checks so far, 0 failures
+
+-- scenario tcp_tls_gbdt           steps=42 tau_05=2147483647 tau_2=3015 slot=2 --
+
+-- scenario tcp_tls_mlp            steps=42 tau_05=2147483647 tau_2=3015 slot=3 --
+
+-- scenario tier05_block           steps=9 tau_05=-2147483648 tau_2=3015 slot=2 --
+
+-- scenario tier1_clear_benign     steps=40 tau_05=2147483647 tau_2=4015 slot=2 --
+
+-- scenario udp_dns                steps=40 tau_05=2147483647 tau_2=0 slot=2 --
+
+-- scenario tcp_small_flood        steps=70 tau_05=2147483647 tau_2=3015 slot=2 --
+
+-- scenario tcp_keepalive          steps=40 tau_05=2147483647 tau_2=-1723 slot=2 --
+
+-- scenario icmp_echo_gated        steps=40 tau_05=2147483647 tau_2=-1723 slot=2 --
+
+-- scenario tier1_clear_attack     steps=20 tau_05=2147483647 tau_2=2015 slot=2 --
+
+-- scenario server_first_then_client steps=40 tau_05=2147483647 tau_2=0 slot=2 --
+
+-- live unit checks (DNS f23/f24, periodic f28/f29, egress_drop) --
+
+-- hot swap (no reload) --
+   salt 9e3779b9 -> 9e3779ba: key assignment 0 -> 2
+   slot flow tier1 score=0 tau_2=3015 prog_id=3
+   slot flow tier1 score=0 tau_2=3015 prog_id=4
+
+-- BPF_PROG_TEST_RUN benchmark (generic XDP/TC path under WSL2; NOT native line rate) --
+  entry_cached_drop            retval=1 repeat=100000  49 ns/pkt
+  entry_cached_pass(amortized) retval=2 repeat=100000  61 ns/pkt
+  tier05                       retval=2 repeat=100000  116 ns/pkt
+  tier1_clear_benign           retval=2 repeat=100000  30 ns/pkt
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  234 ns/pkt
+  tier1_to_t2_tinymlp          retval=2 repeat=100000  1277 ns/pkt
+  tc_egress                    retval=0 repeat=100000  30 ns/pkt
+
+== og_stats_map (CPU 0) ==
+  pkts_seen=200415 pkts_parsed=200415 malformed=0 flows=58
+  stages t05=52 t1=3141 t2g=100008 t2m=100003 periodic=3132
+  verdict_block=100022 verdict_pass=500393 cache_hits=196961 tailcall_fail=0 (t05=0 t1=0 t2=0)
+  egress pkts=100071 bytes=2403564 drop=4
+
+== summary: 5264 checks, 0 failures ==
+HARNESS: PASS
+NOTE: BPF_PROG_TEST_RUN numbers are generic-path WSL2 measurements, not native-XDP line rate (Rule 9).
+harness_rc=0

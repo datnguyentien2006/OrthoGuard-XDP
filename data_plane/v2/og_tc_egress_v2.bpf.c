@@ -10,12 +10,14 @@
  *   - og_v2_update_server() so win_srv_pkts / win_srv_bytes / total_pkts
  *     (features 15/16/17 and the periodic snapshot index) stay identical
  *     to the offline extractor,
- *   - egress_pkts / egress_bytes reply counters,
+ *   - egress_pkts / egress_bytes reply counters and egress_drop for
+ *     replies shot by the cached-BLOCK verdict,
  *   - the per-CPU egress counters in og_stats_map.
  * A client->server packet seen at egress (e.g. a forwarded request) is
  * ignored so it is never double counted with the XDP ingress path. A
  * flow already marked OG_VERDICT_BLOCK is shot at egress too
- * (TC_ACT_SHOT); every other packet is passed (TC_ACT_OK).
+ * (TC_ACT_SHOT) and increments stats->egress_drop; every other packet is
+ * passed (TC_ACT_OK).
  *
  * The key is canonical (endpoints sorted by og_v2_flow_key_build), so
  * building it from (dst, src) - the reverse direction - resolves to the
@@ -62,6 +64,15 @@ int tc_og_v2_egress(struct __sk_buff *skb)
 	if (og_v2_parse_packet(data, end, &pi, &sx, &dx) != 0)
 		return OG_TC_ACT_OK;
 	og_v2_pkt_payload(data, end, &pi);
+	/* skb->len is the true packet length including payload held in
+	 * non-linear fragments. TCP replies at clsact egress can have their
+	 * payload outside the linear area, where data_end - data covers only
+	 * headers and og_v2_pkt_payload() would report payload_len 0, so
+	 * cum_srv_bytes / f29 would never move for TCP server replies. */
+	if ((og_u64)skb->len > (og_u64)pi.l4_off)
+		pi.payload_len = (og_u64)skb->len - (og_u64)pi.l4_off;
+	else
+		pi.payload_len = 0;
 
 	/* Reverse direction: dst -> src; the canonical key is unchanged
 	 * and dst_is_a == client_is_a exactly for real replies. */
@@ -82,7 +93,10 @@ int tc_og_v2_egress(struct __sk_buff *skb)
 		stats->egress_bytes += pi.payload_len;
 	}
 
-	if (rec->verdict == OG_VERDICT_BLOCK)
+	if (rec->verdict == OG_VERDICT_BLOCK) {
+		if (stats)
+			stats->egress_drop++;
 		return OG_TC_ACT_SHOT;
+	}
 	return OG_TC_ACT_OK;
 }

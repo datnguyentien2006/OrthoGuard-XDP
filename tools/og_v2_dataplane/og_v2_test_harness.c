@@ -24,7 +24,10 @@
  *   4. Hot swap: tier2_active_slot and mtd_epoch_salt are changed in
  *      og_models_map without reloading anything; the next run must use
  *      the new tier-2 program / expert assignment.
- *   5. Benchmark: BPF_PROG_TEST_RUN with repeat=100000 for the cached
+ *   5. Unit checks: userspace DNS qname f23/f24 + reverse-tuple
+ *      canonical-key parity, live DNS qname f23/f24, periodic re-eval
+ *      after TC egress updates f28/f29, and egress_drop counting.
+ *   6. Benchmark: BPF_PROG_TEST_RUN with repeat=100000 for the cached
  *      pass / cached drop / tier-0.5 / tier-1 clear-benign /
  *      tier-1->tier-2 GBDT-MTD / tier-1->tier-2 TinyMLP / TC egress paths.
  *
@@ -1079,6 +1082,81 @@ static void crosscheck_unit(void)
 			      "unit: root leaf must report leaf 0");
 		}
 	}
+	/* Stage 1 parser / reverse-tuple unit checks (userspace branch of
+	 * the shared helpers): DNS qname f23/f24 values and canonical key
+	 * reconstruction for TC egress lookups. */
+	{
+		og_u8 dns[128], tcpdns[132], resp[128], qdz[128];
+		og_u32 dlen = build_dns_query(
+			dns, "a.very.long.subdomain.example.org");
+		struct og_v2_dns_meta dm;
+
+		memset(&dm, 0, sizeof(dm));
+		check(og_v2_parse_dns_qname(dns, dns + dlen, 53, 17, &dm) ==
+			      1,
+		      "unit: UDP DNS query must parse");
+		check(dm.qname_len == 33 && dm.entropy_x100 == 395,
+		      "unit: UDP DNS qname f23/f24 = (%u,%u), expected "
+		      "(33,395)",
+		      (unsigned int)dm.qname_len,
+		      (unsigned int)dm.entropy_x100);
+		put_u16(tcpdns, (og_u16)dlen);
+		memcpy(tcpdns + 2, dns, dlen);
+		memset(&dm, 0, sizeof(dm));
+		check(og_v2_parse_dns_qname(tcpdns, tcpdns + dlen + 2, 53, 6,
+					    &dm) == 1,
+		      "unit: TCP DNS query must parse");
+		check(dm.qname_len == 33 && dm.entropy_x100 == 395,
+		      "unit: TCP DNS qname f23/f24 = (%u,%u), expected "
+		      "(33,395)",
+		      (unsigned int)dm.qname_len,
+		      (unsigned int)dm.entropy_x100);
+		memcpy(resp, dns, dlen);
+		resp[2] |= 0x80u; /* QR=1 response, not a query */
+		check(og_v2_parse_dns_qname(resp, resp + dlen, 53, 17, &dm) ==
+			      0,
+		      "unit: DNS response (QR=1) must be rejected");
+		memcpy(qdz, dns, dlen);
+		qdz[4] = 0;
+		qdz[5] = 0; /* qdcount=0 */
+		check(og_v2_parse_dns_qname(qdz, qdz + dlen, 53, 17, &dm) ==
+			      0,
+		      "unit: DNS query with qdcount=0 must be rejected");
+		check(og_v2_parse_dns_qname(dns, dns + dlen, 54, 17, &dm) ==
+			      0,
+		      "unit: non-port-53 DNS must be ignored");
+	}
+	{
+		struct og_v2_endpoint cli, srv;
+		struct og_v2_flow_key k_ing, k_reply_args, k_fwd_args;
+		og_u32 cli_is_a, reply_is_a, srv_is_a;
+
+		memset(&cli, 0, sizeof(cli));
+		memset(&srv, 0, sizeof(srv));
+		cli.ip[0] = 0x0A000001u;
+		cli.port = 40000;
+		srv.ip[0] = 0x0A000002u;
+		srv.port = 443;
+		cli_is_a = (og_u32)og_v2_flow_key_build(&k_ing, &cli, &srv,
+							6, 4);
+		/* Egress reply: parser sx=server, dx=client; TC builds
+		 * the key from (dst=client, src=server). */
+		reply_is_a = (og_u32)og_v2_flow_key_build(
+			&k_reply_args, &cli, &srv, 6, 4);
+		check(cli_is_a == 1u && reply_is_a == cli_is_a &&
+			      memcmp(&k_ing, &k_reply_args,
+				     sizeof(k_ing)) == 0,
+		      "unit: reverse-tuple reply lookup must rebuild the "
+		      "ingress key and dst_is_a == client_is_a");
+		/* Forwarded request at egress: TC builds the key from
+		 * (dst=server, src=client). */
+		srv_is_a = (og_u32)og_v2_flow_key_build(&k_fwd_args, &srv,
+							&cli, 6, 4);
+		check(memcmp(&k_ing, &k_fwd_args, sizeof(k_ing)) == 0 &&
+			      srv_is_a != cli_is_a,
+		      "unit: forward-direction egress lookup must flip x_is_a "
+		      "and be rejected as a reply");
+	}
 	printf("unit cross-check: %d checks so far, %d failures\n", g_checks,
 	       g_failures);
 }
@@ -1118,10 +1196,21 @@ static struct ref_src_slot R_src[REF_MAX_SRC];
 static int R_nsrc;
 static og_s32 R_last_t1_score;
 
+/* Reference mirror of the new per-CPU og_v2_stats counters checked by the
+ * dedicated live unit tests. */
+struct ref_stats {
+	og_u64 egress_pkts;
+	og_u64 egress_bytes;
+	og_u64 egress_drop;
+	og_u64 stage_periodic;
+};
+static struct ref_stats R_stats;
+
 static void ref_reset(void)
 {
 	memset(R_flows, 0, sizeof(R_flows));
 	memset(R_src, 0, sizeof(R_src));
+	memset(&R_stats, 0, sizeof(R_stats));
 	R_nflows = 0;
 	R_nsrc = 0;
 	R_last_t1_score = 0;
@@ -1215,6 +1304,10 @@ static int ref_egress(const og_u8 *pkt, og_u32 len,
 	og_v2_update_server(&fs->rec.st, pi.payload_len);
 	fs->rec.egress_bytes += pi.payload_len;
 	fs->rec.egress_pkts++;
+	R_stats.egress_pkts++;
+	R_stats.egress_bytes += pi.payload_len;
+	if (fs->rec.verdict == OG_VERDICT_BLOCK)
+		R_stats.egress_drop++;
 	return 1;
 }
 
@@ -1330,8 +1423,10 @@ static void ref_xdp(const og_u8 *pkt, og_u32 len, og_u64 ts,
 		    (rec->st.total_pkts - (og_u64)OG_V2_MIN_PKTS_EVAL) %
 			    (og_u64)OG_V2_PERIODIC_PKTS == 0)
 			periodic = 1;
-		if (periodic)
+		if (periodic) {
 			rec->window_epoch++;
+			R_stats.stage_periodic++;
+		}
 	} else {
 		if (pi.proto == 6 && (pi.tcp_flags & 0x02u) &&
 		    (pi.tcp_flags & 0x10u) && rec->st.synack_ts_ns == 0)
@@ -1547,6 +1642,14 @@ static int kernel_scratch(struct og_v2_scratch *out)
 	og_u32 zero = OG_V2_SCRATCH_EVAL;
 
 	return percpu_lookup(scratch_fd(), &zero, out, sizeof(*out));
+}
+
+static int stats_snapshot(struct og_v2_stats *out)
+{
+	og_u32 zero = 0;
+
+	return percpu_lookup(bpf_map__fd(g_map_stats), &zero, out,
+			     sizeof(*out));
 }
 
 static void cmp_src_rate(og_u32 sip, const char *where)
@@ -2048,6 +2151,12 @@ static int run_entry_pkt(const og_u8 *pkt, og_u32 len, og_u64 ts,
 			    NULL);
 }
 
+static int run_tc_pkt(const og_u8 *pkt, og_u32 len, og_u32 *retval)
+{
+	return test_run_tc(bpf_program__fd(g_prog_tc), pkt, len, 1, retval,
+			   NULL);
+}
+
 static int key_of_pkt(const og_u8 *pkt, og_u32 len, struct og_v2_flow_key *key)
 {
 	struct og_v2_pkt_info pi;
@@ -2215,6 +2324,378 @@ static void test_hot_swap(void)
 		      "hot swap: expected TinyMLP, got prog_id %u",
 		      ksc.prog_id);
 	}
+}
+
+/* ------------------------------------------------------------------ */
+/* live unit checks: DNS f23/f24, periodic f28/f29, egress_drop         */
+/* ------------------------------------------------------------------ */
+static void live_unit_dns_one(const char *label, og_u8 proto, og_u16 sport,
+			      og_u32 cip, og_u32 sip, og_u64 ts)
+{
+	struct og_v2_stats before, after;
+	struct og_v2_flow_key key;
+	struct og_v2_flow_rec rec;
+	struct og_v2_scratch ksc;
+	og_u8 pkt[PKT_MAX];
+	og_u8 dns[128];
+	og_u32 dns_len;
+	og_u32 len;
+	og_u32 retval = 0;
+	const og_s32 exp_len = 33;
+	const og_s32 exp_ent = 395;
+	char where[160];
+
+	snprintf(where, sizeof(where), "unit live dns %s", label);
+	dns_len = build_dns_query(dns,
+				  "a.very.long.subdomain.example.org");
+	if (proto == 17) {
+		len = build_udp(pkt, cip, sip, sport, 53, dns, dns_len);
+	} else {
+		og_u8 tcpdns[160];
+
+		put_u16(tcpdns, (og_u16)dns_len);
+		memcpy(tcpdns + 2, dns, dns_len);
+		len = build_tcp(pkt, cip, sip, sport, 53, 0x18, tcpdns,
+				dns_len + 2);
+	}
+	memset(&before, 0, sizeof(before));
+	memset(&after, 0, sizeof(after));
+	memset(&rec, 0, sizeof(rec));
+	memset(&ksc, 0, sizeof(ksc));
+	check(stats_snapshot(&before) == 0, "%s: stats snapshot failed",
+	      where);
+	check(run_entry_pkt(pkt, len, ts, &retval) == 0,
+	      "%s: entry test_run failed", where);
+	check(retval == XDP_PASS, "%s: action kernel=%u expected XDP_PASS",
+	      where, retval);
+	check(key_of_pkt(pkt, len, &key) == 0 && flow_get(&key, &rec) == 0,
+	      "%s: flow rec missing", where);
+	check(rec.st.dns_qname_len == (og_u16)exp_len,
+	      "%s: flow dns_qname_len=%u expected %d", where,
+	      (unsigned int)rec.st.dns_qname_len, (int)exp_len);
+	check(rec.st.dns_entropy_x100 == (og_u16)exp_ent,
+	      "%s: flow dns_entropy_x100=%u expected %d", where,
+	      (unsigned int)rec.st.dns_entropy_x100, (int)exp_ent);
+	check(kernel_scratch(&ksc) == 0, "%s: scratch read failed", where);
+	check(ksc.stage == OG_STAGE_EARLY_PKT1,
+	      "%s: stage=%u expected EARLY_PKT1", where, ksc.stage);
+	check(ksc.fv.f[OG_F_DNS_QNAME_LEN] == exp_len,
+	      "%s: f23=%d expected %d", where,
+	      ksc.fv.f[OG_F_DNS_QNAME_LEN], (int)exp_len);
+	check(ksc.fv.f[OG_F_DNS_QNAME_ENTROPY_X100] == exp_ent,
+	      "%s: f24=%d expected %d", where,
+	      ksc.fv.f[OG_F_DNS_QNAME_ENTROPY_X100], (int)exp_ent);
+	check(ksc.fv.f[OG_F_DNS_QNAME_LEN] > 0 &&
+		      ksc.fv.f[OG_F_DNS_QNAME_ENTROPY_X100] > 0,
+	      "%s: DNS features must be non-zero", where);
+	check(stats_snapshot(&after) == 0, "%s: stats snapshot failed",
+	      where);
+	check(after.stage_periodic == before.stage_periodic,
+	      "%s: unexpected stage_periodic delta", where);
+}
+
+static void live_unit_dns(void)
+{
+	live_unit_dns_one("udp", 17, 45101, 0x0A00F101u, 0x0A00F102u,
+			  12000000000ULL);
+	live_unit_dns_one("tcp", 6, 45102, 0x0A00F103u, 0x0A00F104u,
+			  12500000000ULL);
+}
+
+static void live_unit_periodic_after_egress(void)
+{
+	struct og_v2_stats before, after;
+	struct og_v2_flow_key key;
+	struct og_v2_flow_rec krec;
+	struct og_v2_scratch ksc;
+	struct ref_outcome ro;
+	struct ref_flow_slot *rfs;
+	og_u8 pkt[PKT_MAX];
+	og_u8 eg[PKT_MAX];
+	og_u8 cpl[100];
+	og_u8 rpl[20];
+	og_u32 len = 0;
+	og_u32 elen;
+	og_u32 retval = 0;
+	og_u64 ts = 14000000000ULL;
+	const og_u32 cip = 0x0A00F201u;
+	const og_u32 sip = 0x0A00F202u;
+	const og_u16 sport = 45201;
+	const og_s32 exp_f28 = 700;
+	const og_s32 exp_f29 = 116;
+	const char *where = "unit periodic after tc egress";
+	int i;
+	int f;
+
+	memset(cpl, 0x41, sizeof(cpl));
+	memset(rpl, 0x5a, sizeof(rpl));
+	memset(&before, 0, sizeof(before));
+	memset(&after, 0, sizeof(after));
+	memset(&ro, 0, sizeof(ro));
+	memset(&ksc, 0, sizeof(ksc));
+	ref_reset();
+	check(stats_snapshot(&before) == 0, "%s: stats snapshot failed",
+	      where);
+
+	len = build_tcp(pkt, cip, sip, sport, 443, 0x02, NULL, 0);
+	retval = 0;
+	check(run_entry_pkt(pkt, len, ts, &retval) == 0 &&
+		      retval == XDP_PASS,
+	      "%s: initial SYN failed (act=%u)", where, retval);
+	ref_xdp(pkt, len, ts, &g_bundle, &ro);
+
+	for (i = 0; i < 30; i++) {
+		elen = build_tcp(eg, sip, cip, 443, sport, 0x18, rpl,
+				 (og_u32)sizeof(rpl));
+		retval = 999;
+		check(run_tc_pkt(eg, elen, &retval) == 0 && retval == 0u,
+		      "%s: egress reply %d failed (act=%u)", where, i,
+		      retval);
+		check(ref_egress(eg, elen, &g_bundle) == 1,
+		      "%s: ref egress reply %d not accounted", where, i);
+	}
+	for (i = 0; i < 7; i++) {
+		og_u64 tsi = ts + 1000ULL + (og_u64)i * 1000ULL;
+
+		len = build_tcp(pkt, cip, sip, sport, 443, 0x18, cpl,
+				(og_u32)sizeof(cpl));
+		retval = 999;
+		check(run_entry_pkt(pkt, len, tsi, &retval) == 0 &&
+			      retval == XDP_PASS,
+		      "%s: client pkt %d failed (act=%u)", where, i,
+		      retval);
+		ref_xdp(pkt, len, tsi, &g_bundle, &ro);
+	}
+	check(ro.ev.evaluated == 1 &&
+		      ro.ev.stage == OG_STAGE_WINDOW_PERIODIC,
+	      "%s: ref final eval stage=%u evaluated=%d", where,
+	      ro.ev.stage, ro.ev.evaluated);
+	check(key_of_pkt(pkt, len, &key) == 0 &&
+		      flow_get(&key, &krec) == 0,
+	      "%s: flow rec missing", where);
+	check(krec.st.total_pkts == 38,
+	      "%s: total_pkts=%llu expected 38", where,
+	      (unsigned long long)krec.st.total_pkts);
+	check(krec.st.client_pkts == 8,
+	      "%s: client_pkts=%llu expected 8", where,
+	      (unsigned long long)krec.st.client_pkts);
+	check(krec.st.cum_client_bytes == 700,
+	      "%s: cum_client_bytes=%llu expected 700", where,
+	      (unsigned long long)krec.st.cum_client_bytes);
+	check(krec.st.cum_srv_bytes == 600,
+	      "%s: cum_srv_bytes=%llu expected 600 (TC egress)",
+	      where, (unsigned long long)krec.st.cum_srv_bytes);
+	check(krec.egress_pkts == 30 && krec.egress_bytes == 600,
+	      "%s: flow egress=%llu/%llu expected 30/600", where,
+	      (unsigned long long)krec.egress_pkts,
+	      (unsigned long long)krec.egress_bytes);
+	check(kernel_scratch(&ksc) == 0, "%s: scratch read failed", where);
+	check(ksc.stage == OG_STAGE_WINDOW_PERIODIC,
+	      "%s: stage=%u expected WINDOW_PERIODIC", where, ksc.stage);
+	check(ksc.pkt_idx == 38, "%s: pkt_idx=%llu expected 38", where,
+	      (unsigned long long)ksc.pkt_idx);
+	check(ksc.fv.f[OG_F_FLOW_CUM_CLIENT_BYTES] == exp_f28,
+	      "%s: f28=%d expected %d", where,
+	      ksc.fv.f[OG_F_FLOW_CUM_CLIENT_BYTES], (int)exp_f28);
+	check(ksc.fv.f[OG_F_FLOW_CUM_UP_DOWN_X100] == exp_f29,
+	      "%s: f29=%d expected %d", where,
+	      ksc.fv.f[OG_F_FLOW_CUM_UP_DOWN_X100], (int)exp_f29);
+	for (f = 0; f < OG_V2_FEAT_PAD; f++)
+		check(ksc.fv.f[f] == ro.ev.fv.f[f],
+		      "%s: f[%d] kernel=%d ref=%d", where, f, ksc.fv.f[f],
+		      ro.ev.fv.f[f]);
+	rfs = ref_flow_find(&key);
+	check(rfs != NULL, "%s: ref flow missing", where);
+	if (rfs)
+		cmp_flow_rec(&krec, &rfs->rec, where);
+	check(stats_snapshot(&after) == 0, "%s: stats snapshot failed",
+	      where);
+	check(after.stage_periodic - before.stage_periodic == 1,
+	      "%s: kernel stage_periodic delta=%llu expected 1", where,
+	      (unsigned long long)(after.stage_periodic -
+				   before.stage_periodic));
+	check(after.egress_pkts - before.egress_pkts == 30,
+	      "%s: kernel egress_pkts delta=%llu expected 30", where,
+	      (unsigned long long)(after.egress_pkts - before.egress_pkts));
+	check(after.egress_bytes - before.egress_bytes == 600,
+	      "%s: kernel egress_bytes delta=%llu expected 600", where,
+	      (unsigned long long)(after.egress_bytes -
+				   before.egress_bytes));
+	check(after.egress_drop == before.egress_drop,
+	      "%s: non-blocked egress must not increment egress_drop",
+	      where);
+	check(R_stats.stage_periodic == 1 && R_stats.egress_pkts == 30 &&
+		      R_stats.egress_bytes == 600 &&
+		      R_stats.egress_drop == 0,
+	      "%s: ref stats mirror mismatch (periodic=%llu egress=%llu/%llu "
+	      "drop=%llu)",
+	      where, (unsigned long long)R_stats.stage_periodic,
+	      (unsigned long long)R_stats.egress_pkts,
+	      (unsigned long long)R_stats.egress_bytes,
+	      (unsigned long long)R_stats.egress_drop);
+}
+
+static void live_unit_egress_drop(void)
+{
+	struct og_v2_stats before, after;
+	struct og_v2_flow_key key;
+	struct og_v2_flow_key key2;
+	struct og_v2_flow_rec krec;
+	struct ref_flow_slot *rfs;
+	struct ref_outcome ro;
+	og_u8 pkt[PKT_MAX];
+	og_u8 eg[PKT_MAX];
+	const og_u8 pl[] = "egress-drop-check";
+	const og_u32 plen = (og_u32)sizeof(pl) - 1;
+	const og_u32 cip = 0x0A00F301u;
+	const og_u32 sip = 0x0A00F302u;
+	const og_u32 cip2 = 0x0A00F401u;
+	const og_u32 sip2 = 0x0A00F402u;
+	const og_u16 sport = 45301;
+	const og_u16 sport2 = 45302;
+	const og_u64 ts = 16000000000ULL;
+	const char *where = "unit egress_drop counting";
+	og_u32 len;
+	og_u32 elen;
+	og_u32 retval;
+	int i;
+
+	memset(&before, 0, sizeof(before));
+	memset(&after, 0, sizeof(after));
+	memset(&krec, 0, sizeof(krec));
+	memset(&ro, 0, sizeof(ro));
+
+	/* Blocked flow: every accounted egress reply is TC_ACT_SHOT and
+	 * increments the per-CPU egress_drop counter. */
+	ref_reset();
+	check(stats_snapshot(&before) == 0, "%s: stats snapshot failed",
+	      where);
+	len = build_tcp(pkt, cip, sip, sport, 443, 0x02, NULL, 0);
+	retval = 0;
+	check(run_entry_pkt(pkt, len, ts, &retval) == 0 &&
+		      retval == XDP_PASS,
+	      "%s: blocked flow setup failed (act=%u)", where, retval);
+	ref_xdp(pkt, len, ts, &g_bundle, &ro);
+	check(key_of_pkt(pkt, len, &key) == 0 &&
+		      flow_get(&key, &krec) == 0,
+	      "%s: blocked flow rec missing", where);
+	krec.verdict = OG_VERDICT_BLOCK;
+	check(flow_put(&key, &krec) == 0,
+	      "%s: setting verdict BLOCK failed", where);
+	rfs = ref_flow_find(&key);
+	check(rfs != NULL, "%s: ref blocked flow missing", where);
+	if (rfs)
+		rfs->rec.verdict = OG_VERDICT_BLOCK;
+	for (i = 0; i < 3; i++) {
+		elen = build_tcp(eg, sip, cip, 443, sport, 0x18, pl, plen);
+		retval = 999;
+		check(run_tc_pkt(eg, elen, &retval) == 0 && retval == 2u,
+		      "%s: blocked reply %d act=%u expected "
+		      "TC_ACT_SHOT(2)",
+		      where, i, retval);
+		check(ref_egress(eg, elen, &g_bundle) == 1,
+		      "%s: ref blocked reply %d not accounted", where, i);
+	}
+	check(stats_snapshot(&after) == 0, "%s: stats snapshot failed",
+	      where);
+	check(after.egress_drop - before.egress_drop == 3,
+	      "%s: egress_drop delta=%llu expected 3", where,
+	      (unsigned long long)(after.egress_drop - before.egress_drop));
+	check(after.egress_pkts - before.egress_pkts == 3 &&
+		      after.egress_bytes - before.egress_bytes == 3u * plen,
+	      "%s: blocked egress counters=%llu/%llu expected %d/%u",
+	      where,
+	      (unsigned long long)(after.egress_pkts - before.egress_pkts),
+	      (unsigned long long)(after.egress_bytes -
+				   before.egress_bytes),
+	      3, 3u * plen);
+	check(R_stats.egress_drop == 3 && R_stats.egress_pkts == 3 &&
+		      R_stats.egress_bytes == 3u * plen,
+	      "%s: ref blocked stats mismatch (drop=%llu pkts=%llu "
+	      "bytes=%llu)",
+	      where, (unsigned long long)R_stats.egress_drop,
+	      (unsigned long long)R_stats.egress_pkts,
+	      (unsigned long long)R_stats.egress_bytes);
+	check(flow_get(&key, &krec) == 0 && krec.egress_pkts == 3 &&
+		      krec.egress_bytes == 3u * plen &&
+		      krec.st.total_pkts == 4 &&
+		      krec.st.cum_srv_bytes == 3u * plen,
+	      "%s: blocked flow record not updated as expected", where);
+	if (rfs)
+		cmp_flow_rec(&krec, &rfs->rec, where);
+
+	/* Non-blocked flow: accounted egress reply passes (TC_ACT_OK) and
+	 * advances egress_pkts/bytes without touching egress_drop. */
+	ref_reset();
+	check(stats_snapshot(&before) == 0, "%s: stats snapshot failed",
+	      where);
+	len = build_tcp(pkt, cip2, sip2, sport2, 443, 0x02, NULL, 0);
+	retval = 0;
+	check(run_entry_pkt(pkt, len, ts + 1000ULL, &retval) == 0 &&
+		      retval == XDP_PASS,
+	      "%s: open flow setup failed (act=%u)", where, retval);
+	ref_xdp(pkt, len, ts + 1000ULL, &g_bundle, &ro);
+	check(key_of_pkt(pkt, len, &key2) == 0,
+	      "%s: open flow key missing", where);
+	elen = build_tcp(eg, sip2, cip2, 443, sport2, 0x18, pl, plen);
+	retval = 999;
+	check(run_tc_pkt(eg, elen, &retval) == 0 && retval == 0u,
+	      "%s: open reply act=%u expected TC_ACT_OK(0)", where, retval);
+	check(ref_egress(eg, elen, &g_bundle) == 1,
+	      "%s: ref open reply not accounted", where);
+	check(stats_snapshot(&after) == 0, "%s: stats snapshot failed",
+	      where);
+	check(after.egress_drop == before.egress_drop,
+	      "%s: open reply must not increment egress_drop", where);
+	check(after.egress_pkts - before.egress_pkts == 1 &&
+		      after.egress_bytes - before.egress_bytes == plen,
+	      "%s: open egress counters=%llu/%llu expected 1/%u", where,
+	      (unsigned long long)(after.egress_pkts - before.egress_pkts),
+	      (unsigned long long)(after.egress_bytes -
+				   before.egress_bytes),
+	      plen);
+	check(R_stats.egress_drop == 0 && R_stats.egress_pkts == 1 &&
+		      R_stats.egress_bytes == plen,
+	      "%s: ref open stats mismatch", where);
+	check(flow_get(&key2, &krec) == 0,
+	      "%s: open flow rec missing after reply", where);
+	rfs = ref_flow_find(&key2);
+	check(rfs != NULL, "%s: ref open flow missing", where);
+	if (rfs)
+		cmp_flow_rec(&krec, &rfs->rec, where);
+
+	/* Forward-direction (client->server) packet at TC egress is not a
+	 * reply (reverse-tuple lookup rejects it) and touches no counter. */
+	check(stats_snapshot(&before) == 0, "%s: stats snapshot failed",
+	      where);
+	elen = build_tcp(eg, cip2, sip2, sport2, 443, 0x18, pl, plen);
+	retval = 999;
+	check(run_tc_pkt(eg, elen, &retval) == 0 && retval == 0u,
+	      "%s: forward egress act=%u expected TC_ACT_OK(0)", where,
+	      retval);
+	check(ref_egress(eg, elen, &g_bundle) == 0,
+	      "%s: forward egress must be ignored by ref_egress", where);
+	check(stats_snapshot(&after) == 0, "%s: stats snapshot failed",
+	      where);
+	check(after.egress_pkts == before.egress_pkts &&
+		      after.egress_bytes == before.egress_bytes &&
+		      after.egress_drop == before.egress_drop,
+	      "%s: forward egress must not change egress counters", where);
+}
+
+static void test_live_units(void)
+{
+	printf("\n-- live unit checks (DNS f23/f24, periodic f28/f29, "
+	       "egress_drop) --\n");
+	g_bundle.tau_05 = TAU_NEVER;
+	g_bundle.tau_2 = TAU_NEVER;
+	g_bundle.tier2_active_slot = OG_V2_SLOT_TIER2_GBDT_MTD;
+	memset(g_bundle.tier1_leaf_class, OG_V2_T1_LEAF_ESCALATE,
+	       sizeof(g_bundle.tier1_leaf_class));
+	check(update_models() == 0, "live unit: model update failed");
+	live_unit_dns();
+	live_unit_periodic_after_egress();
+	live_unit_egress_drop();
 }
 
 /* ------------------------------------------------------------------ */
@@ -2462,11 +2943,12 @@ static void print_stats(void)
 	       (unsigned long long)st.pkts_parsed,
 	       (unsigned long long)st.pkts_malformed,
 	       (unsigned long long)st.flows_created);
-	printf("  stages t05=%llu t1=%llu t2g=%llu t2m=%llu\n",
+	printf("  stages t05=%llu t1=%llu t2g=%llu t2m=%llu periodic=%llu\n",
 	       (unsigned long long)st.stage_tier05,
 	       (unsigned long long)st.stage_tier1,
 	       (unsigned long long)st.stage_tier2_gbdt,
-	       (unsigned long long)st.stage_tier2_mlp);
+	       (unsigned long long)st.stage_tier2_mlp,
+	       (unsigned long long)st.stage_periodic);
 	printf("  verdict_block=%llu verdict_pass=%llu cache_hits=%llu "
 	       "tailcall_fail=%llu (t05=%llu t1=%llu t2=%llu)\n",
 	       (unsigned long long)st.verdict_block,
@@ -2476,12 +2958,17 @@ static void print_stats(void)
 	       (unsigned long long)st.tailcall_fail_t05,
 	       (unsigned long long)st.tailcall_fail_t1,
 	       (unsigned long long)st.tailcall_fail_t2);
-	printf("  egress pkts=%llu bytes=%llu\n",
+	printf("  egress pkts=%llu bytes=%llu drop=%llu\n",
 	       (unsigned long long)st.egress_pkts,
-	       (unsigned long long)st.egress_bytes);
+	       (unsigned long long)st.egress_bytes,
+	       (unsigned long long)st.egress_drop);
 	check(st.verdict_pass > 0,
 	      "stats: verdict_pass is zero after the run");
 	check(st.pkts_seen > 0, "stats: pkts_seen is zero after the run");
+	check(st.stage_periodic > 0,
+	      "stats: stage_periodic is zero after the run");
+	check(st.egress_drop > 0,
+	      "stats: egress_drop is zero after the run");
 }
 
 int main(int argc, char **argv)
@@ -2586,6 +3073,7 @@ int main(int argc, char **argv)
 	setup_scenarios();
 	for (i = 0; i < g_nscen; i++)
 		run_scenario(&g_scen[i]);
+	test_live_units();
 	test_hot_swap();
 	if (!g_no_bench)
 		bench_all();

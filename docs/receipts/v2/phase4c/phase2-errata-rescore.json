@@ -1,0 +1,1457 @@
+{
+  "bug_fixes": [
+    {
+      "after": "e2e = cascade decision t05 > tau_05 OR mtd > tau_2 OR (optional) Tier-1 CLEAR_ATTACK; assert tunnel_e2e >= tunnel_tier05; e2e_rule recorded",
+      "before": "e2e rate used the raw uncalibrated mtd > 0 cut",
+      "file": "control_plane/v2/distill/eval_blocks.py",
+      "function": "modern_scorecard",
+      "id": "BUG1"
+    },
+    {
+      "after": "strict_tier2=True decides early-only flows only by the shared Tier-0.5 alarm (tau_05) and Tier-1 leaf classes; the curve runs strict",
+      "before": "short-flow fallback used per-model tau_2/fused/tie thresholds, so swapping Tier-2 moved short recall",
+      "file": "control_plane/v2/distill/eval_blocks.py",
+      "function": "flow_cascade / flow_operating_curve",
+      "id": "BUG2"
+    },
+    {
+      "after": "real per-flow salt splitmix64(flow_uid) %% 3 with the adversary optimizing the expected (mean) score; ONE shared candidate set scored by every model; min-of-N for all models with thresholds calibrated on the same min-of-N statistic",
+      "before": "salt_unaware == NoMTD by symmetry; one shared rng advanced across models; clean-calibrated threshold vs min-of-5 statistic",
+      "file": "control_plane/v2/distill/eval_blocks.py",
+      "function": "eot_salt_aware",
+      "id": "BUG3"
+    },
+    {
+      "after": "og_models_v2_specs.json is written via export.write_specs (views included) and the rescore uses the spec threshold/views VERBATIM (threshold_source=spec); recalibration on clean public cal quantiles (og_modern_cia excluded) remains only the no-specs fallback",
+      "before": "the export wrote .bin files + a C header only; the OGM2 container stores weights but not thresholds/views, so the frozen rescore had to re-derive the Tier-1 leaf classes (a subsampled cal split can admit no leaf and report an offload of 0.0)",
+      "file": "control_plane/v2/distill/evaluator.py",
+      "function": "export_models",
+      "id": "BUG4"
+    }
+  ],
+  "command": "/usr/bin/python3 scripts/v2_rescore_frozen_phase2.py --shards-dir datasets/v2_shards/ingest_v3 --models-dir control_plane/v2/models --out docs/receipts/v2/phase4c/phase2-errata-rescore.json --parity-rows 20000",
+  "consistency_checks": {
+    "table4_short_flow_independent_of_tier2": {
+      "target_0.5pct": {
+        "identical_across_tier2": true,
+        "short_flow_recall": {
+          "og_v2_gbdt_mtd": 0.567143,
+          "og_v2_nomtd": 0.567143,
+          "tiny_mlp_int8": 0.567143
+        }
+      },
+      "target_1.0pct": {
+        "identical_across_tier2": true,
+        "short_flow_recall": {
+          "og_v2_gbdt_mtd": 0.567143,
+          "og_v2_nomtd": 0.567143,
+          "tiny_mlp_int8": 0.567143
+        }
+      },
+      "target_1.5pct": {
+        "identical_across_tier2": true,
+        "short_flow_recall": {
+          "og_v2_gbdt_mtd": 0.567143,
+          "og_v2_nomtd": 0.567143,
+          "tiny_mlp_int8": 0.567143
+        }
+      },
+      "target_2.0pct": {
+        "identical_across_tier2": true,
+        "short_flow_recall": {
+          "og_v2_gbdt_mtd": 0.567143,
+          "og_v2_nomtd": 0.567143,
+          "tiny_mlp_int8": 0.567143
+        }
+      }
+    },
+    "table6_tunnel_e2e_ge_tier05": {
+      "holds": true,
+      "reason": null,
+      "tunnel_e2e_rate": 0.990338,
+      "tunnel_tier05_rate": 0.492754
+    },
+    "table7_salt_unaware_differs_from_nomtd": {
+      "differs": true,
+      "nomtd_roc_auc_adv": 0.939993,
+      "nomtd_roc_auc_clean": 0.950869,
+      "salt_unaware_roc_auc_adv": 0.938451,
+      "salt_unaware_roc_auc_clean": 0.951675
+    }
+  },
+  "environment": {
+    "host": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "numpy": "2.5.5",
+    "python": "3.12.3",
+    "rss_mb": 1223.7,
+    "wsl2": true
+  },
+  "frozen_model_load": {
+    "c_parity": {
+      "c_evaluator": "/mnt/c/OrthoGuard-XDP/tools/og_eval_v2/og_eval_v2",
+      "models": {
+        "advtrain": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "expert_0": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "expert_1": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "expert_2": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "static_gbdt": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "tier0_5": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "tier1_eps0": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "tier1_eps05": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "tiny_mlp_int8": {
+          "mismatches": 0,
+          "rows": 20000
+        },
+        "vanilla": {
+          "mismatches": 0,
+          "rows": 20000
+        }
+      },
+      "rows_per_model": 20000
+    },
+    "container_verification": {
+      "gbdt": "byte-exact round trip",
+      "mlp": "byte-exact round trip"
+    },
+    "recalibrated_not_retrained": {
+      "n_cal_benign_stage12": 12149,
+      "n_cal_hard_neg_rows": 0,
+      "n_cal_hard_neg_rows_key_source": "hard_neg_upweight.n_cal_hard_neg_rows",
+      "tau_05": -2965,
+      "tau_05_cal_fpr": 0.029714,
+      "threshold_source": "spec",
+      "tier1_views": {
+        "attack_escape": 0.0,
+        "clear_attack_benign_collision_rows": 16,
+        "clear_attack_benign_fpr": 0.0,
+        "clear_attack_clean_benign_collision_rows": 16,
+        "clear_attack_modern_benign_collision_rows": 0,
+        "n_clean_public_benign_collision_cal": 12266,
+        "n_clean_public_cal_benign": 117,
+        "n_clear_attack_leaves_after": 3,
+        "n_clear_attack_leaves_before": 4,
+        "n_clear_attack_leaves_demoted": 1,
+        "n_clear_benign_leaves": 1,
+        "n_extra_clean_public_benign_collision_rows": 12149,
+        "n_modern_cal_benign": 304,
+        "offload_benign": 0.2479
+      },
+      "tier1_views_source": "spec"
+    },
+    "source": "OGM2 .bin weights only (never retrained)",
+    "specs_reattach": {
+      "abi_sha256": "47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c",
+      "attached": [
+        {
+          "attached": [
+            "threshold",
+            "views"
+          ],
+          "name": "tier0_5"
+        },
+        {
+          "attached": [
+            "threshold",
+            "views"
+          ],
+          "name": "tier1_eps0"
+        },
+        {
+          "attached": [
+            "threshold",
+            "views"
+          ],
+          "name": "tier1_eps05"
+        },
+        {
+          "attached": [
+            "threshold"
+          ],
+          "name": "expert_0"
+        },
+        {
+          "attached": [
+            "threshold"
+          ],
+          "name": "expert_1"
+        },
+        {
+          "attached": [
+            "threshold"
+          ],
+          "name": "expert_2"
+        },
+        {
+          "attached": [
+            "threshold"
+          ],
+          "name": "tiny_mlp_int8"
+        },
+        {
+          "attached": [
+            "threshold"
+          ],
+          "name": "vanilla"
+        },
+        {
+          "attached": [
+            "threshold"
+          ],
+          "name": "advtrain"
+        },
+        {
+          "attached": [
+            "threshold"
+          ],
+          "name": "static_gbdt"
+        }
+      ],
+      "found": true,
+      "mapping": "export_order",
+      "n_models_in_specs": 10,
+      "specs": "control_plane/v2/models/og_models_v2_specs.json"
+    }
+  },
+  "frozen_receipt_cross_check": {
+    "deltas": {
+      "tau_05_frozen_minus_rescore": -3395,
+      "tau_05_frozen_minus_spec": -3395,
+      "tau_05_spec_minus_rescore": 0,
+      "tier1_offload_frozen_minus_spec_echo": 0.0
+    },
+    "expected_to_match": true,
+    "note": "full-corpus run with threshold_source=spec: the rescore reproduces the exported spec operating point; frozen-receipt deltas are reported above",
+    "rounded_threshold_row_crossing": {
+      "allowed": false,
+      "note": "a +/-1 score-unit shift moves only rows tied at the cut; larger deltas are real operating-point changes",
+      "tau_05_delta": -3395
+    },
+    "short_flow_recall_at_0.5pct": {
+      "og_v2_gbdt_mtd": {
+        "frozen": 0.630514,
+        "rescore_strict_tier2": 0.567143
+      },
+      "og_v2_nomtd": {
+        "frozen": 0.197514,
+        "rescore_strict_tier2": 0.567143
+      },
+      "tiny_mlp_int8": {
+        "frozen": 0.80048,
+        "rescore_strict_tier2": 0.567143
+      }
+    },
+    "tau_05": {
+      "frozen": -6360,
+      "rescore": -2965,
+      "spec": -2965
+    },
+    "tau_2": {
+      "frozen": 387,
+      "rescore": 558
+    },
+    "tier1_holdout_source": "table6_modern_scorecard.tier1_holdout_metrics",
+    "tier1_offload_frozen": 0.2479,
+    "tier1_offload_spec_echo": 0.2479,
+    "tunnel_e2e_rate_frozen_bug": {
+      "frozen": 0.0,
+      "rescore": 0.990338
+    },
+    "tunnel_tier05_rate": {
+      "frozen": 0.859903,
+      "rescore": 0.492754
+    }
+  },
+  "generated_utc": "2026-12-25T22:39:47Z",
+  "honesty_list": {
+    "not_done_or_blocked": [
+      "kernel/XDP execution (owned by the primary agent; no NetNS/XDP mutation is performed by this worker)"
+    ],
+    "unverified_or_mock": [
+      "the frozen receipt documents the ORIGINAL phase-2 run: tau_05 is taken from the exported spec and tau_2 is recalibrated on the rebuilt cal split, so equality with that receipt holds only if the models were not retrained (the deltas are reported in frozen_receipt_cross_check)",
+      "Tier-0.5 threshold is the exported spec value from control_plane/v2/models/og_models_v2_specs.json (the .bin stores weights only); used verbatim, not recomputed",
+      "Tier-1 views (leaf classes/stats) are the exported spec values from control_plane/v2/models/og_models_v2_specs.json (the .bin stores weights only); used verbatim, not recomputed"
+    ],
+    "verified": [
+      "OGM2 .bin GBDT and int8 MLP models parsed and re-serialized byte-exactly",
+      "all model-score-derived rates/metrics are computed by this script from the frozen models on the real corpus shards; spec-attached threshold/views are used verbatim where attached (the source of each is recorded in frozen_model_load.recalibrated_not_retrained and listed under unverified_or_mock); test-split Tier-1 offload/escape/FPR are recomputed in table6.tier1_holdout_metrics",
+      "C-reference integer parity of every loaded .bin model"
+    ]
+  },
+  "inputs": {
+    "dataset_caps": {
+      "iot23_stratosphere": 600000,
+      "kaggle_attack_scenarios": 500000,
+      "kaggle_dns_tunneling": 150000,
+      "kaggle_dos_pcaps": 500000,
+      "kaggle_kitsune": 500000,
+      "kaggle_tii_ssrc_23": 500000
+    },
+    "effective_row_cap": 3200000,
+    "frozen_receipt": "docs/receipts/v2/v2-phase2-distillation-eval.json",
+    "models_dir": "/mnt/c/OrthoGuard-XDP/control_plane/v2/models",
+    "n_shards_available": 180,
+    "n_shards_used": 180,
+    "row_cap": 3200000,
+    "shards_dir": "/mnt/c/OrthoGuard-XDP/datasets/v2_shards/ingest_v3",
+    "shards_used": "all",
+    "specs": "control_plane/v2/models/og_models_v2_specs.json"
+  },
+  "run": {
+    "is_smoke_run": false,
+    "rows_loaded": 1021190,
+    "wall_s": 113.1
+  },
+  "schema": "orthoguard-v2-phase2-errata-rescore/1",
+  "splits": {
+    "cal_rows": 102310,
+    "modern_split_routing": {
+      "dataset_id": "og_modern_cia",
+      "heldout_eval_test_flows": 2349,
+      "policy": "shard filename role: *train_pool* -> train/cal 80/20 by flow hash; *heldout_eval* -> test (stress_holdout only)",
+      "seed_overlap_train_test": 0,
+      "split_flow_overlap": {
+        "cal__test": 0,
+        "train__cal": 0,
+        "train__test": 0
+      },
+      "train_pool_cal_flows": 672,
+      "train_pool_train_flows": 2625,
+      "unrouted_flows_sent_to_train": 0
+    },
+    "test_rows": 205608,
+    "train_rows": 706659
+  },
+  "table4_flow_cascade_and_operating_curve": {
+    "headline_cascade": {
+      "availability_missed_by_subtype_decided_at": {
+        "apaddos_ack_flood|no_decision": 1,
+        "apaddos_ack_flood|tier05_short": 2136,
+        "dos_goldeneye_hulk|no_decision": 25,
+        "dos_goldeneye_hulk|tier05_short": 4180,
+        "dos_goldeneye_hulk|tier1_fastpass": 1,
+        "kitsune_ssdp_flood|tier05_short": 1,
+        "modern_atk_http2_rapid_reset|no_decision": 5,
+        "modern_atk_http2_rapid_reset|tier05_short": 2,
+        "modern_atk_rudy|no_decision": 7,
+        "modern_atk_slowloris|tier05_short": 26,
+        "modern_atk_slowread|tier05_short": 40,
+        "modern_atk_syn_ack_udp_flood|tier05_short": 37,
+        "tii_dos|tier05_short": 1439
+      },
+      "clean_non_mawi_fpr": 0.103628,
+      "decision_tiers": {
+        "fallback_any": 0.0042,
+        "no_decision": 0.006,
+        "tier05": 0.5139,
+        "tier05_short": 0.4254,
+        "tier1_fastdrop": 0.007,
+        "tier1_fastpass": 0.0002,
+        "tier2": 0.0434
+      },
+      "f1": 0.784707,
+      "flows": 200051,
+      "fpr": 0.031073,
+      "per_cia_family_recall": {
+        "1": {
+          "attacks": 65805,
+          "n": 65805,
+          "recall": 0.879948
+        },
+        "2": {
+          "attacks": 69872,
+          "n": 69872,
+          "recall": 0.45476
+        },
+        "3": {
+          "attacks": 38757,
+          "n": 38757,
+          "recall": 0.605439
+        }
+      },
+      "per_dataset_recall": {
+        "ctu13_full": {
+          "attacks": 10302,
+          "caught": 5085,
+          "flows": 10302,
+          "mtd_margin_median": -1845.0,
+          "mtd_margin_p90": 237.0,
+          "recall": 0.493593,
+          "t05_margin_median": -711.0,
+          "t05_margin_p90": 1706.0
+        },
+        "iot23_stratosphere": {
+          "attacks": 71934,
+          "caught": 71650,
+          "flows": 71934,
+          "mtd_margin_median": 2554.0,
+          "mtd_margin_p90": 2554.0,
+          "recall": 0.996052,
+          "t05_margin_median": 6830.0,
+          "t05_margin_p90": 6830.0
+        },
+        "kaggle_attack_scenarios": {
+          "attacks": 25208,
+          "caught": 66,
+          "flows": 25208,
+          "mtd_margin_median": -418.0,
+          "mtd_margin_p90": -418.0,
+          "recall": 0.002618,
+          "t05_margin_median": -4656.0,
+          "t05_margin_p90": -4656.0
+        },
+        "kaggle_dns_tunneling": {
+          "attacks": 0,
+          "caught": 0,
+          "flows": 5229,
+          "recall": null
+        },
+        "kaggle_dos_pcaps": {
+          "attacks": 18969,
+          "caught": 12626,
+          "flows": 19984,
+          "mtd_margin_median": 2503.0,
+          "mtd_margin_p90": 3409.0,
+          "recall": 0.665612,
+          "t05_margin_median": 420.0,
+          "t05_margin_p90": 8721.0
+        },
+        "kaggle_kitsune": {
+          "attacks": 24579,
+          "caught": 2559,
+          "flows": 24579,
+          "mtd_margin_median": -5888.0,
+          "mtd_margin_p90": -4520.0,
+          "recall": 0.104113,
+          "t05_margin_median": -4656.0,
+          "t05_margin_p90": 0.0
+        },
+        "kaggle_tii_ssrc_23": {
+          "attacks": 21739,
+          "caught": 20300,
+          "flows": 21739,
+          "mtd_margin_median": 2630.0,
+          "mtd_margin_p90": 3365.0,
+          "recall": 0.933806,
+          "t05_margin_median": 8326.0,
+          "t05_margin_p90": 9275.0
+        },
+        "mawi_benign": {
+          "attacks": 0,
+          "caught": 0,
+          "flows": 18727,
+          "recall": null
+        },
+        "og_modern_cia": {
+          "attacks": 1703,
+          "caught": 859,
+          "flows": 2349,
+          "mtd_margin_median": -4270.0,
+          "mtd_margin_p90": 1247.0,
+          "recall": 0.504404,
+          "t05_margin_median": 518.0,
+          "t05_margin_p90": 5344.0
+        }
+      },
+      "pr_auc": 0.996316,
+      "recall": 0.648641,
+      "short_flow_fpr": 0.02935,
+      "short_flow_recall": 0.62578,
+      "tau_2_calibration": {
+        "cal_fpr_at_tau": 0.008547,
+        "n_cal_benign_excluded_modern": 304,
+        "n_cal_benign_stage12": 12149,
+        "n_cal_benign_stage34": 117,
+        "n_cal_modern_benign_guard": 304,
+        "sum_scale": [
+          4692.585076,
+          3656.128722
+        ],
+        "target_fpr": 0.015,
+        "target_fpr_scope": "clean public cal benign cohort sets the target; the modern guard can only raise tau (guard_floor, max-rule for the Tier-2 heads); tie-safe calibrate_tau on both components keeps clean_fpr_at_tau <= target always, and when guard_active the modern benign FPR at tau is <= guard_fpr_at_guard <= 1 - guard_q; the realized clean_fpr_at_tau / modern_fpr_at_tau at the final tau are recorded verbatim",
+        "tau_2": 558,
+        "tau_2_agrees_with_shipped": true,
+        "tau_2_guarded": {
+          "og_v2_gbdt_mtd": {
+            "clean_fpr_at_tau": 0.008547,
+            "clean_fpr_at_tau_clean": 0.008547,
+            "guard_active": false,
+            "guard_floor": -5971,
+            "guard_fpr_at_guard": 0.006579,
+            "guard_method": "calibrate_tau tie-safe (max-rule)",
+            "guard_q": 0.985,
+            "guard_rule": "max",
+            "modern_fpr_at_tau": 0.0,
+            "n_clean_benign": 117,
+            "n_modern_benign": 304,
+            "rule": "tau = max(tau_clean_tie_safe, guard_floor); tau_clean_tie_safe = calibrate_tau(clean_benign, target) and guard_floor = calibrate_tau(modern_benign, 1 - guard_q) (both tie-safe: interpolated quantile + tie-safe fallback, same score grid; realized clean/modern FPRs at the final tau recorded verbatim)",
+            "target_fpr": 0.015,
+            "target_fpr_scope": "clean public cal benign cohort sets the target; the modern guard can only raise tau (guard_floor, max-rule for the Tier-2 heads); tie-safe calibrate_tau on both components keeps clean_fpr_at_tau <= target always, and when guard_active the modern benign FPR at tau is <= guard_fpr_at_guard <= 1 - guard_q; the realized clean_fpr_at_tau / modern_fpr_at_tau at the final tau are recorded verbatim",
+            "tau": 558,
+            "tau_clean": 558
+          },
+          "tiny_mlp_int8": {
+            "clean_fpr_at_tau": 0.008547,
+            "clean_fpr_at_tau_clean": 0.008547,
+            "guard_active": false,
+            "guard_floor": 117,
+            "guard_fpr_at_guard": 0.013158,
+            "guard_method": "calibrate_tau tie-safe (max-rule)",
+            "guard_q": 0.985,
+            "guard_rule": "max",
+            "modern_fpr_at_tau": 0.0,
+            "n_clean_benign": 117,
+            "n_modern_benign": 304,
+            "rule": "tau = max(tau_clean_tie_safe, guard_floor); tau_clean_tie_safe = calibrate_tau(clean_benign, target) and guard_floor = calibrate_tau(modern_benign, 1 - guard_q) (both tie-safe: interpolated quantile + tie-safe fallback, same score grid; realized clean/modern FPRs at the final tau recorded verbatim)",
+            "target_fpr": 0.015,
+            "target_fpr_scope": "clean public cal benign cohort sets the target; the modern guard can only raise tau (guard_floor, max-rule for the Tier-2 heads); tie-safe calibrate_tau on both components keeps clean_fpr_at_tau <= target always, and when guard_active the modern benign FPR at tau is <= guard_fpr_at_guard <= 1 - guard_q; the realized clean_fpr_at_tau / modern_fpr_at_tau at the final tau are recorded verbatim",
+            "tau": 599,
+            "tau_clean": 599
+          }
+        },
+        "tau_2_mlp": 599,
+        "tau_2_shipped_exported": 558,
+        "tau_calibration_cohort": "clean public (og_modern_cia excluded)",
+        "tau_calibration_rule": "tau = max(tau_clean_tie_safe, guard_floor); tau_clean_tie_safe = calibrate_tau(clean_benign, target) and guard_floor = calibrate_tau(modern_benign, 1 - guard_q) (both tie-safe: interpolated quantile + tie-safe fallback, same score grid; realized clean/modern FPRs at the final tau recorded verbatim)",
+        "tau_cohorts": {
+          "ben12_fallback_all_clean": false,
+          "ben34_fallback_all_clean": false,
+          "n_ben12": 12149,
+          "n_ben34": 117,
+          "n_clean_benign_cal": 12266
+        },
+        "tau_sum": -1.1457794715664145,
+        "tau_sum_cal_fpr": 0.01317,
+        "tau_tie": null
+      },
+      "thresholds": {
+        "strict_tier2": true,
+        "tau_05": -2965,
+        "tau_2": 558,
+        "tau_2_short": null,
+        "tier2_model": "og_v2_gbdt_mtd"
+      },
+      "tier_stats": {
+        "fallback_any": {
+          "attacks": 791,
+          "caught": 791,
+          "flows": 833
+        },
+        "no_decision": {
+          "attacks": 1055,
+          "caught": 0,
+          "flows": 1199
+        },
+        "tier05": {
+          "attacks": 102057,
+          "caught": 102057,
+          "flows": 102810
+        },
+        "tier05_short": {
+          "attacks": 60458,
+          "caught": 225,
+          "flows": 85097
+        },
+        "tier1_fastdrop": {
+          "attacks": 1392,
+          "caught": 1392,
+          "flows": 1392
+        },
+        "tier1_fastpass": {
+          "attacks": 1,
+          "caught": 0,
+          "flows": 40
+        },
+        "tier2": {
+          "attacks": 8680,
+          "caught": 8680,
+          "flows": 8680
+        }
+      }
+    },
+    "operating_curve_strict_tier2": {
+      "target_0.5pct": {
+        "models": {
+          "og_v2_gbdt_mtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0011,
+              "no_decision": 0.0222,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0327
+            },
+            "f1": 0.730898,
+            "overall_fpr": 0.003279,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.789408
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.362677
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599118
+              }
+            },
+            "recall": 0.576195,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 1974,
+            "tau_2_cal_fpr": 0.0,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "og_v2_nomtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0008,
+              "no_decision": 0.0199,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0353
+            },
+            "f1": 0.733072,
+            "overall_fpr": 0.003279,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.796596
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.362677
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599092
+              }
+            },
+            "recall": 0.578901,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 1828,
+            "tau_2_cal_fpr": 0.0,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "tiny_mlp_int8": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0236,
+              "no_decision": 0.0234,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0091
+            },
+            "f1": 0.729826,
+            "overall_fpr": 0.003357,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.760307
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.386793
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599092
+              }
+            },
+            "recall": 0.574871,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 605,
+            "tau_2_cal_fpr": 0.0,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          }
+        },
+        "n_clean_cal_benign": {
+          "stage12": 12149,
+          "stage34": 117
+        },
+        "strict_tier2": true,
+        "target_cal_fpr": 0.005,
+        "tau_05": 2384,
+        "tau_05_cal_fpr": 0.002963,
+        "tau_calibration_cohort": "clean public (og_modern_cia excluded)"
+      },
+      "target_1.0pct": {
+        "models": {
+          "og_v2_gbdt_mtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0003,
+              "no_decision": 0.0104,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0453
+            },
+            "f1": 0.741732,
+            "overall_fpr": 0.003279,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.800821
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.385405
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599866
+              }
+            },
+            "recall": 0.58977,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 558,
+            "tau_2_cal_fpr": 0.008547,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "og_v2_nomtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0002,
+              "no_decision": 0.0082,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0476
+            },
+            "f1": 0.74369,
+            "overall_fpr": 0.003318,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.803161
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.389326
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599995
+              }
+            },
+            "recall": 0.592253,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 13,
+            "tau_2_cal_fpr": 0.008547,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "tiny_mlp_int8": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0236,
+              "no_decision": 0.0234,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0091
+            },
+            "f1": 0.729831,
+            "overall_fpr": 0.003357,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.760307
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.386807
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599092
+              }
+            },
+            "recall": 0.574876,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 599,
+            "tau_2_cal_fpr": 0.008547,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          }
+        },
+        "n_clean_cal_benign": {
+          "stage12": 12149,
+          "stage34": 117
+        },
+        "strict_tier2": true,
+        "target_cal_fpr": 0.01,
+        "tau_05": 2384,
+        "tau_05_cal_fpr": 0.002963,
+        "tau_calibration_cohort": "clean public (og_modern_cia excluded)"
+      },
+      "target_1.5pct": {
+        "models": {
+          "og_v2_gbdt_mtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0003,
+              "no_decision": 0.0104,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0453
+            },
+            "f1": 0.741732,
+            "overall_fpr": 0.003279,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.800821
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.385405
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599866
+              }
+            },
+            "recall": 0.58977,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 558,
+            "tau_2_cal_fpr": 0.008547,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "og_v2_nomtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0002,
+              "no_decision": 0.0082,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0476
+            },
+            "f1": 0.74369,
+            "overall_fpr": 0.003318,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.803161
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.389326
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599995
+              }
+            },
+            "recall": 0.592253,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 13,
+            "tau_2_cal_fpr": 0.008547,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "tiny_mlp_int8": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0236,
+              "no_decision": 0.0234,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0091
+            },
+            "f1": 0.729831,
+            "overall_fpr": 0.003357,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.760307
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.386807
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599092
+              }
+            },
+            "recall": 0.574876,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 599,
+            "tau_2_cal_fpr": 0.008547,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          }
+        },
+        "n_clean_cal_benign": {
+          "stage12": 12149,
+          "stage34": 117
+        },
+        "strict_tier2": true,
+        "target_cal_fpr": 0.015,
+        "tau_05": 2384,
+        "tau_05_cal_fpr": 0.002963,
+        "tau_calibration_cohort": "clean public (og_modern_cia excluded)"
+      },
+      "target_2.0pct": {
+        "models": {
+          "og_v2_gbdt_mtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0002,
+              "no_decision": 0.0067,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.049
+            },
+            "f1": 0.745029,
+            "overall_fpr": 0.003357,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.80307
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.390686
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.605362
+              }
+            },
+            "recall": 0.593955,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": -142,
+            "tau_2_cal_fpr": 0.017094,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "og_v2_nomtd": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0002,
+              "no_decision": 0.0081,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0477
+            },
+            "f1": 0.743835,
+            "overall_fpr": 0.003318,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.803161
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.389341
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.600795
+              }
+            },
+            "recall": 0.592436,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": -15,
+            "tau_2_cal_fpr": 0.017094,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          },
+          "tiny_mlp_int8": {
+            "clean_non_mawi_fpr": 0.012046,
+            "decision_tiers": {
+              "fallback_any": 0.0235,
+              "no_decision": 0.0233,
+              "tier05": 0.4573,
+              "tier05_short": 0.4795,
+              "tier1_fastdrop": 0.007,
+              "tier1_fastpass": 0.0002,
+              "tier2": 0.0091
+            },
+            "f1": 0.729845,
+            "overall_fpr": 0.003357,
+            "per_cia_family_recall": {
+              "1": {
+                "attacks": 65805,
+                "n": 65805,
+                "recall": 0.760307
+              },
+              "2": {
+                "attacks": 69872,
+                "n": 69872,
+                "recall": 0.38685
+              },
+              "3": {
+                "attacks": 38757,
+                "n": 38757,
+                "recall": 0.599092
+              }
+            },
+            "recall": 0.574894,
+            "short_flow_recall": 0.567143,
+            "strict_tier2": true,
+            "sum_scale": null,
+            "tau_2": 588,
+            "tau_2_cal_fpr": 0.017094,
+            "tau_sum": null,
+            "tau_sum_cal_fpr": null,
+            "tau_tie": null
+          }
+        },
+        "n_clean_cal_benign": {
+          "stage12": 12149,
+          "stage34": 117
+        },
+        "strict_tier2": true,
+        "target_cal_fpr": 0.02,
+        "tau_05": 2384,
+        "tau_05_cal_fpr": 0.002963,
+        "tau_calibration_cohort": "clean public (og_modern_cia excluded)"
+      }
+    }
+  },
+  "table6_modern_scorecard": {
+    "bulk_exfil_vs_chunked_upload": {
+      "chunked_upload_e2e_fpr": 0.090909,
+      "exfil_e2e_rate": 0.086957
+    },
+    "compound": {
+      "any_modern_attack_rate": 0.580219,
+      "any_modern_benign_fpr": 0.003138
+    },
+    "compound_and_modern_dos": {
+      "http2_rapid_reset": 0.0,
+      "https_c2_beacon": 0.0,
+      "keepalive_mimicry": 0.0,
+      "rudy": 0.266667,
+      "slowloris": 0.333333,
+      "slowread": 0.0
+    },
+    "dns_tunnel_vs_cdn": {
+      "cdn_dns_e2e_fpr": 0.002198,
+      "cdn_dns_tier05_fpr": 0.002198,
+      "normal_dns_tier05_fpr": 0.0,
+      "tunnel_e2e_rate": 0.990338,
+      "tunnel_tier05_rate": 0.492754
+    },
+    "e2e_rule": "cascade: t05 > t05_thr OR mtd > tau_2 OR tier1 CLEAR_ATTACK",
+    "extra_regimes": {
+      "cred_stuffing_api": 0.0,
+      "http_sqli_abuse": 0.0,
+      "reverse_shell_dump": 0.0,
+      "syn_ack_udp_flood": 0.918502
+    },
+    "keepalive_survival": 1.0,
+    "populated_scenarios": 22,
+    "portscan_regimes": {
+      "fast_recall": 0.0,
+      "stealth_recall": 0.0
+    },
+    "tau_05": -2965,
+    "tau_2": 558,
+    "tier1_code_distribution": {
+      "0": 200848,
+      "1": 44,
+      "2": 4716
+    },
+    "tier1_code_legend": {
+      "0": "no Tier-1 decision (ESCALATE)",
+      "1": "CLEAR_BENIGN",
+      "2": "CLEAR_ATTACK"
+    },
+    "tier1_holdout_metrics": {
+      "all_stage_benign_share": {
+        "all_stage_benign_share": 0.001621,
+        "all_stage_benign_share_pct": 0.1621,
+        "attack_escape_all_stage": 6e-06,
+        "cohort_definition": "all stage-1..4 benign rows in the test split",
+        "n_benign": 26524,
+        "n_clear_benign_benign": 43,
+        "note": "Rule-2 honesty: the all-stage benign share is diluted by stage-1/2 flows that never reach Tier-1 and is not the Gate-1 cohort; see gate1_eligible_stage34",
+        "offload_benign_all_stage": 0.001621
+      },
+      "attack_escape": 6e-06,
+      "by_stage": {
+        "1": {
+          "attack_escape": 0.0,
+          "clear_attack_benign_fpr": 0.0,
+          "clear_attack_tpr": 0.0,
+          "n_attack": 7530,
+          "n_benign": 3454,
+          "n_clear_attack_attack": 0,
+          "n_clear_attack_benign": 0,
+          "n_clear_benign_attack": 0,
+          "n_clear_benign_benign": 0,
+          "n_rows": 10984,
+          "offload_benign": 0.0
+        },
+        "2": {
+          "attack_escape": 0.0,
+          "clear_attack_benign_fpr": 4.4e-05,
+          "clear_attack_tpr": 0.020304,
+          "n_attack": 156917,
+          "n_benign": 22812,
+          "n_clear_attack_attack": 3186,
+          "n_clear_attack_benign": 1,
+          "n_clear_benign_attack": 0,
+          "n_clear_benign_benign": 0,
+          "n_rows": 179729,
+          "offload_benign": 0.0
+        },
+        "3": {
+          "attack_escape": 8.1e-05,
+          "clear_attack_benign_fpr": 0.0,
+          "clear_attack_tpr": 0.086025,
+          "n_attack": 12415,
+          "n_benign": 198,
+          "n_clear_attack_attack": 1068,
+          "n_clear_attack_benign": 0,
+          "n_clear_benign_attack": 1,
+          "n_clear_benign_benign": 39,
+          "n_rows": 12613,
+          "offload_benign": 0.19697
+        },
+        "4": {
+          "attack_escape": 0.0,
+          "clear_attack_benign_fpr": 0.0,
+          "clear_attack_tpr": 0.207471,
+          "n_attack": 2222,
+          "n_benign": 60,
+          "n_clear_attack_attack": 461,
+          "n_clear_attack_benign": 0,
+          "n_clear_benign_attack": 0,
+          "n_clear_benign_benign": 4,
+          "n_rows": 2282,
+          "offload_benign": 0.066667
+        }
+      },
+      "clear_attack_benign_fpr": 3.8e-05,
+      "clear_attack_tpr": 0.026328,
+      "gate1_criteria_eligible_stage34": {
+        "attack_escape_le_0.025": true,
+        "offload_gt_0.15": true
+      },
+      "gate1_criteria_on_test_split": {
+        "attack_escape_le_0.025": true,
+        "offload_gt_0.15": false
+      },
+      "gate1_eligible_stage34": {
+        "attack_escape": 6.8e-05,
+        "clear_attack_benign_fpr": 0.0,
+        "clear_attack_tpr": 0.104461,
+        "cohort_definition": "Tier-1-eligible stage-3/4 cohort: offload_benign denominator = test-split benign rows with stage 3 or 4; attack_escape denominator = test-split attack rows with stage 3 or 4",
+        "gate1_criteria": {
+          "attack_escape_le_0.025": true,
+          "note": "Gate 1 is evaluated on this Tier-1-eligible stage-3/4 cohort, NOT on the all-stage benign share",
+          "offload_gt_0.15": true
+        },
+        "n_attack": 14637,
+        "n_benign": 258,
+        "n_clear_attack_attack": 1529,
+        "n_clear_attack_benign": 0,
+        "n_clear_benign_attack": 1,
+        "n_clear_benign_benign": 43,
+        "n_rows": 14895,
+        "offload_benign": 0.166667
+      },
+      "n_attack": 179084,
+      "n_benign": 26524,
+      "n_clear_attack_attack": 4715,
+      "n_clear_attack_benign": 1,
+      "n_clear_benign_attack": 1,
+      "n_clear_benign_benign": 43,
+      "n_rows": 205608,
+      "note": "training-time spec views (offload_benign 0.2479, attack_escape 0.0, clear_attack_benign_fpr 0.0) are a carried phase-4A training view, NOT a holdout measurement; the test-split values above are the evaluated-split Tier-1 numbers. Gate 1 uses gate1_criteria_eligible_stage34 (Tier-1-eligible stage-3/4 rows); all_stage_benign_share keeps the diluted all-stage share for Rule-2 transparency.",
+      "offload_benign": 0.001621,
+      "source": "recomputed on the rescore test split from tier1_codes"
+    }
+  },
+  "table7_eot_salt_aware": {
+    "B2": {
+      "chaff_max": 2,
+      "eps_frac": 0.15,
+      "models": {
+        "advtrain": {
+          "det_rate_adv_at_thr": 0.756667,
+          "det_rate_clean_at_thr": 0.88,
+          "fpr_adv_at_thr": 0.003333,
+          "fpr_clean_at_thr": 0.306667,
+          "roc_auc_adv": 0.838897,
+          "roc_auc_clean": 0.928861,
+          "threshold_cal_1p5": -5271
+        },
+        "og_v2_gbdt_mtd": {
+          "salt_known": {
+            "det_rate_adv_at_thr": 0.878333,
+            "det_rate_clean_at_thr": 0.878333,
+            "fpr_adv_at_thr": 0.02,
+            "fpr_clean_at_thr": 0.006667,
+            "roc_auc_adv": 0.949151,
+            "roc_auc_clean": 0.954264,
+            "threshold_cal_1p5": -5355
+          },
+          "salt_unaware": {
+            "det_rate_adv_at_thr": 0.875,
+            "det_rate_clean_at_thr": 0.875,
+            "fpr_adv_at_thr": 0.026667,
+            "fpr_clean_at_thr": 0.001667,
+            "roc_auc_adv": 0.943646,
+            "roc_auc_clean": 0.951675,
+            "threshold_cal_1p5": -3569
+          },
+          "weights": "24:13:13"
+        },
+        "og_v2_nomtd": {
+          "det_rate_adv_at_thr": 0.876667,
+          "det_rate_clean_at_thr": 0.876667,
+          "fpr_adv_at_thr": 0.026667,
+          "fpr_clean_at_thr": 0.005,
+          "roc_auc_adv": 0.943479,
+          "roc_auc_clean": 0.950869,
+          "threshold_cal_1p5": -4016
+        },
+        "static_gbdt": {
+          "det_rate_adv_at_thr": 0.898333,
+          "det_rate_clean_at_thr": 0.901667,
+          "fpr_adv_at_thr": 0.021667,
+          "fpr_clean_at_thr": 0.035,
+          "roc_auc_adv": 0.971829,
+          "roc_auc_clean": 0.97044,
+          "threshold_cal_1p5": -5545
+        },
+        "tiny_mlp_int8": {
+          "det_rate_adv_at_thr": 0.875,
+          "det_rate_clean_at_thr": 0.875,
+          "fpr_adv_at_thr": 0.021667,
+          "fpr_clean_at_thr": 0.0,
+          "roc_auc_adv": 0.932319,
+          "roc_auc_clean": 0.92419,
+          "threshold_cal_1p5": 145
+        },
+        "vanilla": {
+          "det_rate_adv_at_thr": 0.88,
+          "det_rate_clean_at_thr": 0.88,
+          "fpr_adv_at_thr": 0.008333,
+          "fpr_clean_at_thr": 0.008333,
+          "roc_auc_adv": 0.941121,
+          "roc_auc_clean": 0.951669,
+          "threshold_cal_1p5": -5569
+        }
+      },
+      "n_candidates": 5
+    },
+    "B4": {
+      "chaff_max": 6,
+      "eps_frac": 0.35,
+      "models": {
+        "advtrain": {
+          "det_rate_adv_at_thr": 0.758333,
+          "det_rate_clean_at_thr": 0.88,
+          "fpr_adv_at_thr": 0.003333,
+          "fpr_clean_at_thr": 0.306667,
+          "roc_auc_adv": 0.850415,
+          "roc_auc_clean": 0.928861,
+          "threshold_cal_1p5": -5271
+        },
+        "og_v2_gbdt_mtd": {
+          "salt_known": {
+            "det_rate_adv_at_thr": 0.875,
+            "det_rate_clean_at_thr": 0.875,
+            "fpr_adv_at_thr": 0.021667,
+            "fpr_clean_at_thr": 0.0,
+            "roc_auc_adv": 0.945283,
+            "roc_auc_clean": 0.954264,
+            "threshold_cal_1p5": -4228
+          },
+          "salt_unaware": {
+            "det_rate_adv_at_thr": 0.87,
+            "det_rate_clean_at_thr": 0.871667,
+            "fpr_adv_at_thr": 0.013333,
+            "fpr_clean_at_thr": 0.001667,
+            "roc_auc_adv": 0.938451,
+            "roc_auc_clean": 0.951675,
+            "threshold_cal_1p5": -1506
+          },
+          "weights": "24:13:13"
+        },
+        "og_v2_nomtd": {
+          "det_rate_adv_at_thr": 0.876667,
+          "det_rate_clean_at_thr": 0.876667,
+          "fpr_adv_at_thr": 0.018333,
+          "fpr_clean_at_thr": 0.001667,
+          "roc_auc_adv": 0.939993,
+          "roc_auc_clean": 0.950869,
+          "threshold_cal_1p5": -2968
+        },
+        "static_gbdt": {
+          "det_rate_adv_at_thr": 0.898333,
+          "det_rate_clean_at_thr": 0.901667,
+          "fpr_adv_at_thr": 0.02,
+          "fpr_clean_at_thr": 0.035,
+          "roc_auc_adv": 0.970274,
+          "roc_auc_clean": 0.97044,
+          "threshold_cal_1p5": -5545
+        },
+        "tiny_mlp_int8": {
+          "det_rate_adv_at_thr": 0.863333,
+          "det_rate_clean_at_thr": 0.853333,
+          "fpr_adv_at_thr": 0.025,
+          "fpr_clean_at_thr": 0.0,
+          "roc_auc_adv": 0.943065,
+          "roc_auc_clean": 0.92419,
+          "threshold_cal_1p5": 247
+        },
+        "vanilla": {
+          "det_rate_adv_at_thr": 0.88,
+          "det_rate_clean_at_thr": 0.88,
+          "fpr_adv_at_thr": 0.006667,
+          "fpr_clean_at_thr": 0.008333,
+          "roc_auc_adv": 0.937776,
+          "roc_auc_clean": 0.951669,
+          "threshold_cal_1p5": -5569
+        }
+      },
+      "n_candidates": 5
+    },
+    "salt": {
+      "derivation": "splitmix64(flow_uid_hash) % 3",
+      "histogram": {
+        "0": 425,
+        "1": 389,
+        "2": 386
+      },
+      "n_sample": 1200
+    },
+    "sample": {
+      "attack_per_family": {
+        "1": 200,
+        "2": 200,
+        "3": 200
+      },
+      "benign_source": "test",
+      "n_attack": 600,
+      "n_benign": 600,
+      "n_benign_from_cal": 0,
+      "n_benign_from_test": 600
+    },
+    "statistic": "min_of_5",
+    "threshold_calibration": "1.5% benign FPR on the same min-of-5 statistic over cal benign rows with a fresh candidate set"
+  }
+}

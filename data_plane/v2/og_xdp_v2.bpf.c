@@ -248,8 +248,11 @@ int xdp_og_v2_entry(struct xdp_md *ctx)
 		    (rec->st.total_pkts - (og_u64)OG_V2_MIN_PKTS_EVAL) %
 			    (og_u64)OG_V2_PERIODIC_PKTS == 0)
 			periodic = 1;
-		if (periodic)
+		if (periodic) {
 			rec->window_epoch++;
+			if (stats)
+				stats->stage_periodic++;
+		}
 	} else {
 		if (pi.proto == 6 && (pi.tcp_flags & 0x02u) &&
 		    (pi.tcp_flags & 0x10u) && rec->st.synack_ts_ns == 0)
