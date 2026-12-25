@@ -1,7 +1,7 @@
 ---
 description: OrthoGuard-XDP read-only researcher - codebase, kernel/libbpf headers, verifier logs, docs/receipts/
 mode: subagent
-model: opencode-go/muse-ember-1.1#high
+model: opencode-go/deepseek-v4.1-flash#high
 permission:
   edit: deny
   read: allow

@@ -1,7 +1,7 @@
 ---
 description: OrthoGuard-XDP read-only QA reviewer - C/eBPF, Python, testbed code and tests
 mode: subagent
-model: opencode-go/muse-ember-1.1#high
+model: opencode-go/deepseek-v4.1-flash#high
 permission:
   edit: deny
   read: allow
