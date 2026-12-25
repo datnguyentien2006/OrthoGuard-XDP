@@ -402,7 +402,7 @@ def case_calibrate_tau(tmp):
 
 
 def case_calibrate_guarded(tmp):
-    """Guard is tie-safe, bounds tau from above, and records realized FPRs."""
+    """Guard is a tie-safe floor: tau = max(tau_clean, guard_floor)."""
     from scripts.v2_rescore_frozen_phase2 import calibrate_guarded
 
     clean = np.arange(0, 10000, dtype=np.int64)
@@ -416,30 +416,53 @@ def case_calibrate_guarded(tmp):
     s = np.concatenate([clean, modern])
     cm = np.concatenate([clean_mask, np.zeros(len(modern), bool)])
     mm = np.concatenate([np.zeros(len(clean), bool), modern_mask])
+    # Guard floor 50 is far below tau_clean 9849 (tie-safe index fallback:
+    # 150 of 10000 clean rows above tau). The max rule keeps the clean
+    # threshold and never lowers it to the guard (no min rule).
     g = calibrate_guarded(s, cm, mm, target=0.015, guard_q=0.985)
-    assert g["guard_active"] is True, g
-    assert g["tau"] == g["guard_quantile"] == 50, g
+    assert g["guard_active"] is False, g
+    assert g["tau"] == g["tau_clean"] == 9849, g
+    assert g["guard_floor"] == 50, g
     assert g["guard_fpr_at_guard"] <= 1.0 - 0.985 + 1e-12, g
     real_modern = float(np.mean(s[mm] > g["tau"]))
     real_clean = float(np.mean(s[cm] > g["tau"]))
     assert g["modern_fpr_at_tau"] == round(real_modern, 6), g
     assert g["clean_fpr_at_tau"] == round(real_clean, 6), g
-    assert g["clean_fpr_at_tau"] > 0.015, g  # active guard raises clean FPR
-    assert "target_fpr_scope" in g and "unguarded" in g["target_fpr_scope"]
+    assert g["clean_fpr_at_tau"] <= 0.015, g
+    assert "target_fpr_scope" in g and "guard_floor" in g["target_fpr_scope"]
+    assert "unguarded" not in g["target_fpr_scope"]
     assert g["n_clean_benign"] == len(clean) and g["n_modern_benign"] == 1000
+    # Active guard: a modern cohort above the clean threshold raises tau,
+    # keeping the clean FPR below target and the modern FPR <= 1-guard_q.
+    modern_hi = np.full(len(modern), 50000, dtype=np.int64)
+    s_hi = np.concatenate([clean, modern_hi])
+    g_hi = calibrate_guarded(s_hi, cm, mm, target=0.015, guard_q=0.985)
+    assert g_hi["guard_active"] is True, g_hi
+    assert g_hi["tau"] == g_hi["guard_floor"], g_hi
+    assert g_hi["tau"] > g_hi["tau_clean"], g_hi
+    assert g_hi["clean_fpr_at_tau"] <= 0.015, g_hi
+    assert g_hi["guard_fpr_at_guard"] <= 1.0 - 0.985 + 1e-12, g_hi
     # no modern cohort: the guard is off and tau is the clean component
     g2 = calibrate_guarded(s, cm, np.zeros(len(s), bool), target=0.015)
-    assert g2["guard_active"] is False and g2["guard_quantile"] is None, g2
+    assert g2["guard_active"] is False and g2["guard_floor"] is None, g2
     assert g2["tau"] == g2["tau_clean"], g2
-    # float scores keep their own grid: tau == min(tau_clean, guard)
-    fs = np.array([0.1, 0.2, 0.3, 0.4, 0.2, 0.4, 0.6, 0.8,
-                   0.9, 1.0, 0.95, 1.0])
-    fcm = np.array([1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0], dtype=bool)
+    # float scores keep their own grid (both inactive and active guard)
+    fs = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8,
+                   0.9, 1.0, 0.1, 0.2, 0.3, 0.4])
+    fcm = np.array([1] * 10 + [0] * 4, dtype=bool)
     fmm = ~fcm
     fg = calibrate_guarded(fs, fcm, fmm, target=0.25, guard_q=0.75)
     assert fg["guard_active"] is False, fg
-    assert fg["tau"] == 0.325, fg
-    assert fg["clean_fpr_at_tau"] == 0.25, fg
+    assert fg["tau"] == 0.8, fg
+    assert isinstance(fg["tau"], (float, np.floating)), fg
+    assert fg["clean_fpr_at_tau"] <= 0.25, fg
+    fs_hi = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8,
+                      0.9, 1.0, 10.0, 11.0, 12.0, 13.0])
+    fg_hi = calibrate_guarded(fs_hi, fcm, fmm, target=0.25, guard_q=0.75)
+    assert fg_hi["guard_active"] is True, fg_hi
+    assert fg_hi["tau"] == 12.25, fg_hi
+    assert isinstance(fg_hi["tau"], (float, np.floating)), fg_hi
+    assert fg_hi["clean_fpr_at_tau"] <= 0.25, fg_hi
 
 
 def case_tier1_holdout_metrics(tmp):
@@ -465,6 +488,29 @@ def case_tier1_holdout_metrics(tmp):
     assert s3["attack_escape"] == 0.5, s3
     assert m["gate1_criteria_on_test_split"] == {
         "offload_gt_0.15": True, "attack_escape_le_0.025": False}, m
+    # Gate-1 eligible stage-3/4 cohort + explicit all-stage honesty block
+    assert m["gate1_eligible_stage34"]["n_rows"] == 8, m
+    assert m["gate1_criteria_eligible_stage34"] == {
+        "offload_gt_0.15": True, "attack_escape_le_0.025": False}, m
+    assert m["all_stage_benign_share"]["offload_benign_all_stage"] == 0.25
+    assert m["all_stage_benign_share"]["all_stage_benign_share_pct"] == 25.0
+    # With stage-1/2 rows present the all-stage share is diluted while the
+    # eligible stage-3/4 share is unchanged (Gate 1 reads the latter).
+    y2 = np.array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1])
+    st2 = np.array([1, 1, 3, 3, 4, 4, 1, 3, 3, 4])
+    c2 = np.array([0, 0, 1, 0, 2, 0, 0, 1, 0, 2])
+    m2 = tier1_holdout_metrics({"y": y2, "stage": st2}, c2)
+    assert m2["n_benign"] == 6 and m2["offload_benign"] == round(1 / 6, 6)
+    assert m2["gate1_eligible_stage34"]["n_benign"] == 4
+    assert m2["gate1_eligible_stage34"]["offload_benign"] == 0.25
+    assert m2["gate1_eligible_stage34"]["clear_attack_benign_fpr"] == 0.25
+    assert m2["all_stage_benign_share"]["n_benign"] == 6
+    assert m2["gate1_eligible_stage34"]["n_attack"] == 3
+    assert m2["gate1_eligible_stage34"]["attack_escape"] == round(1 / 3, 6)
+    assert m2["gate1_criteria_eligible_stage34"] == {
+        "offload_gt_0.15": True, "attack_escape_le_0.025": False}, m2
+    assert m2["gate1_criteria_on_test_split"] == {
+        "offload_gt_0.15": True, "attack_escape_le_0.025": False}, m2
     leg = legacy_placeholders()
     assert leg["tau_05"] == 512 and leg["tau_2"] == 256
     assert leg["tau_2_mlp"] == 64, leg
@@ -491,6 +537,101 @@ def case_tier1_holdout_metrics(tmp):
     assert h10["tier1_views_source"] == "recalibrated"
     assert "exported spec value" in h10["unverified_bullets"][0]
     assert "replayed" in h10["unverified_bullets"][1]
+
+
+def case_tier1_zero_benign_collision(tmp):
+    """CLEAR_ATTACK leaf colliding with either benign cohort -> ESCALATE."""
+    class _LeafDT:
+        def apply(self, X):
+            return np.asarray(X)[:, 0].astype(np.int64)
+
+    dt = _LeafDT()
+    Xtr = np.zeros((900, 30), dtype=np.int64)
+    Xtr[100:, 0] = 1
+    ytr = np.zeros(900, dtype=np.int64)
+    ytr[100:] = 1  # leaf 1: 800 attacks, 0 benign -> CLEAR_ATTACK candidate
+
+    def _cal(extra_leaf1=()):
+        rows = [[0] * 30 for _ in range(100)]  # clean benign in leaf 0
+        ys = [0] * 100
+        for lf, yv in extra_leaf1:
+            r = [0] * 30
+            r[0] = lf
+            rows.append(r)
+            ys.append(yv)
+        # clean attack rows in leaf 1 (escape budget still applies)
+        for _ in range(10):
+            r = [0] * 30
+            r[0] = 1
+            rows.append(r)
+            ys.append(1)
+        return np.asarray(rows, dtype=np.int64), np.asarray(ys, np.int64)
+
+    Xc, yc = _cal()
+    # baseline: no benign collision in either cohort -> CLEAR_ATTACK kept
+    ev = S._tier1_eval(dt, Xtr, ytr, Xc, yc, 0.05, 0)
+    assert ev["leaf_class"][1] == "CLEAR_ATTACK", ev
+    assert ev["n_clear_attack_leaves_before"] == 1
+    assert ev["n_clear_attack_leaves_after"] == 1
+    assert ev["n_clear_attack_leaves_demoted"] == 0
+    assert ev["ca_fpr"] == 0.0 and ev["ca_fpr_modern_benign"] is None
+    assert ev["n_clean_public_cal_benign"] == 100
+    assert ev["n_modern_cal_benign"] == 0
+
+    # modern benign collision: one modern cal benign row lands in leaf 1
+    Xc_m, yc_m = _cal(extra_leaf1=[(1, 0)])
+    mod_m = np.zeros(len(yc_m), dtype=bool)
+    mod_m[-11] = True  # the extra leaf-1 benign row
+    ev_m = S._tier1_eval(dt, Xtr, ytr, Xc_m, yc_m, 0.05, 0,
+                         modern_cal_benign=mod_m)
+    assert ev_m["leaf_class"][1] == "ESCALATE", ev_m
+    assert ev_m["n_clear_attack_leaves_before"] == 1
+    assert ev_m["n_clear_attack_leaves_after"] == 0
+    assert ev_m["n_clear_attack_leaves_demoted"] == 1
+    assert ev_m["clear_attack_modern_benign_collision_rows"] == 1
+    assert ev_m["clear_attack_clean_benign_collision_rows"] == 0
+    assert ev_m["clear_attack_benign_collision_rows"] == 1
+    assert ev_m["ca_fpr_modern_benign"] == 0.0
+    assert ev_m["n_modern_cal_benign"] == 1
+    assert ev_m["n_clean_public_cal_benign"] == 100
+
+    # clean benign collision alone also demotes leaf 1
+    Xc_c, yc_c = _cal(extra_leaf1=[(1, 0)])
+    ev_c = S._tier1_eval(dt, Xtr, ytr, Xc_c, yc_c, 0.05, 0)
+    assert ev_c["leaf_class"][1] == "ESCALATE", ev_c
+    assert ev_c["n_clear_attack_leaves_demoted"] == 1
+    assert ev_c["clear_attack_clean_benign_collision_rows"] == 1
+    assert ev_c["clear_attack_modern_benign_collision_rows"] == 0
+
+    # extra clean-public benign rows (e.g. stage-1/2 snapshots) count as
+    # collision evidence only: they demote CLEAR_ATTACK without entering the
+    # admission cohort (n_clean_public_cal_benign, offload, escape).
+    extra = np.zeros((3, 30), dtype=np.int64)
+    extra[:, 0] = 1  # three clean-public benign rows land in leaf 1
+    ev_x = S._tier1_eval(dt, Xtr, ytr, Xc, yc, 0.05, 0,
+                         extra_clean_benign_X=extra)
+    assert ev_x["leaf_class"][1] == "ESCALATE", ev_x
+    assert ev_x["n_clear_attack_leaves_demoted"] == 1
+    assert ev_x["clear_attack_clean_benign_collision_rows"] == 3
+    assert ev_x["clear_attack_modern_benign_collision_rows"] == 0
+    assert ev_x["n_clean_public_cal_benign"] == 100
+    assert ev_x["n_extra_clean_public_benign_collision_rows"] == 3
+    assert ev_x["n_clean_public_benign_collision_cal"] == 103
+    assert ev_x["offload"] == ev["offload"] and ev_x["escape"] == ev["escape"]
+    assert ev_x["leaf_stats"][1]["n_benign_cal"] == 0
+    assert ev_x["leaf_stats"][1]["n_extra_clean_benign_collision_cal"] == 3
+    assert ev_x["leaf_stats"][1]["n_clean_benign_collision_cal"] == 3
+    assert ev_x["leaf_stats"][1]["clean_benign_collision"] is True
+
+    # mask length mismatch is rejected, not silently broadcast
+    bad = np.zeros(len(yc_m) - 1, dtype=bool)
+    try:
+        S._tier1_eval(dt, Xtr, ytr, Xc_m, yc_m, 0.05, 0,
+                      modern_cal_benign=bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("mask length mismatch not rejected")
 
 
 def case_export_threshold_agreement(tmp):
@@ -663,7 +804,19 @@ def case_rescore_modern_exclusion(tmp):
     assert m05.views["n_cal_benign"] == int(exp12.sum()), m05.views
     exp_thr, _ = S.calibrate_tau(S.predict_many(m05, X[ca]), exp12,
                                 S.TARGET_FPR)
-    assert thr["tau_05"] == exp_thr, thr
+    # Phase 4B-2 round-2 QA fix: the no-specs fallback now routes through
+    # the guarded max-rule, so tau_05 is the clean quantile FLOORED by the
+    # modern-benign guard quantile (can only raise tau, never lower it).
+    from scripts.v2_rescore_frozen_phase2 import (
+        SHIPPED_GUARD_Q, SHIPPED_TARGET_FPR, calibrate_guarded)
+    modern_ben_ca = (cal_y == 0) & mod_ca
+    exp_g = calibrate_guarded(S.predict_many(m05, X[ca]), exp12,
+                              modern_ben_ca, target=SHIPPED_TARGET_FPR,
+                              guard_q=SHIPPED_GUARD_Q)
+    assert thr["tau_05"] == exp_g["tau"], (thr, exp_g)
+    assert thr["tau_05"] >= exp_thr, (thr, exp_thr)
+    assert m05.views["guard_floor"] == exp_g["guard_floor"], m05.views
+    assert m05.views["tau_clean"] == exp_thr, m05.views
 
 
 def case_problem_space_operator(tmp):
@@ -988,6 +1141,7 @@ CASES = {
     "calibrate_tau": case_calibrate_tau,
     "calibrate_guarded": case_calibrate_guarded,
     "tier1_holdout_metrics": case_tier1_holdout_metrics,
+    "tier1_zero_benign_collision": case_tier1_zero_benign_collision,
     "export_threshold_agreement": case_export_threshold_agreement,
     "phase2_parity_skip_exit": case_phase2_parity_skip_exit,
     "rescore_modern_exclusion": case_rescore_modern_exclusion,

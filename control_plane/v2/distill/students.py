@@ -348,17 +348,34 @@ def _perturb_row(x, eps_frac, rng):
     return xp
 
 
-def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
+def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None,
+                modern_cal_benign=None, extra_clean_benign_X=None):
     """Prior-invariant Tier-1 admission.
 
     cal attack escape is budgeted globally (<= 1.5% overall, <= 2.5% per
     C-I-A family, <= 2.0% under eps=0.05 perturbation) instead of
     requiring a raw per-leaf posterior, which is impossible under an
     attack-dominated calibration prior.
+
+    A leaf may be CLEAR_ATTACK only when it has ZERO benign collisions in
+    BOTH the clean public cal benign cohort AND the modern cal benign
+    cohort. ``modern_cal_benign`` is an optional boolean mask over the cal
+    rows (intersected with ``ycal == 0``; default None keeps the
+    pre-existing clean-only behaviour). ``extra_clean_benign_X`` is an
+    optional feature matrix of additional clean-public benign rows (e.g.
+    stage-1/2 snapshots excluded from the stage-3/4 admission cohort) that
+    count as collision evidence only: they do not enter offload, escape or
+    the perturbation budget. Any CLEAR_ATTACK leaf that collides with
+    either benign cohort is demoted to ESCALATE (code 0), so those flows
+    escalate to Tier-2 instead of being dropped.
     """
     leaf = dt.apply(X).astype(int)
     have_cal = Xcal is not None and len(Xcal)
     leaf_cal = dt.apply(Xcal).astype(int) if have_cal else np.array([])
+    extra_leaf = (dt.apply(np.asarray(extra_clean_benign_X)).astype(int)
+                  if extra_clean_benign_X is not None
+                  and len(extra_clean_benign_X) else np.array([], dtype=int))
+    n_extra_ben = len(extra_leaf)
     pert_leaf = np.array([])
     if have_cal:
         rng = np.random.RandomState(seed)
@@ -367,7 +384,23 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
             for x in Xcal])
     fam_cal = np.asarray(ycal_fam) if (ycal_fam is not None and have_cal) \
         else None
-    n_ben_cal = int((ycal == 0).sum()) if have_cal else 0
+    if have_cal:
+        ycal = np.asarray(ycal)
+        if modern_cal_benign is None:
+            mod_ben_cal = np.zeros(len(ycal), dtype=bool)
+        else:
+            mbc = np.asarray(modern_cal_benign, dtype=bool)
+            if len(mbc) != len(ycal):
+                raise ValueError(
+                    "modern_cal_benign mask length %d != cal rows %d"
+                    % (len(mbc), len(ycal)))
+            mod_ben_cal = mbc & (ycal == 0)
+        clean_ben_cal = (ycal == 0) & ~mod_ben_cal
+    else:
+        mod_ben_cal = np.zeros(0, dtype=bool)
+        clean_ben_cal = np.zeros(0, dtype=bool)
+    n_ben_cal = int(clean_ben_cal.sum()) if have_cal else 0
+    n_mod_ben_cal = int(mod_ben_cal.sum()) if have_cal else 0
     n_atk_cal = int((ycal == 1).sum()) if have_cal else 0
     fam_atk_tot = {}
     if fam_cal is not None:
@@ -387,14 +420,23 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
         p_rate = (na_p / n_p) if n_p else 0.0
         if have_cal:
             cm = leaf_cal == lf
-            n_ben_l = int((cm & (ycal == 0)).sum())
+            n_ben_l = int((cm & clean_ben_cal).sum())
+            n_mod_ben_l = int((cm & mod_ben_cal).sum())
             n_atk_l = int((cm & (ycal == 1)).sum())
         else:
             n_ben_l, n_atk_l = nb, na
+            n_mod_ben_l = 0
+        n_extra_ben_l = int((extra_leaf == lf).sum()) if n_extra_ben else 0
+        n_clean_coll = n_ben_l + n_extra_ben_l
         ben_share = n_ben_l / max(1, n_ben_cal)
         atk_esc = n_atk_l / max(1, n_atk_cal)
         stats[int(lf)] = {
             "n_leaf_train": n, "n_benign_cal": n_ben_l,
+            "n_extra_clean_benign_collision_cal": n_extra_ben_l,
+            "n_clean_benign_collision_cal": n_clean_coll,
+            "n_modern_benign_cal": n_mod_ben_l,
+            "clean_benign_collision": bool(n_clean_coll > 0),
+            "modern_benign_collision": bool(n_mod_ben_l > 0),
             "n_attack_cal": n_atk_l,
             "ben_share": round(ben_share, 6),
             "atk_escape": round(atk_esc, 6),
@@ -410,6 +452,26 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
                     and p_rate <= 0.020):
                 cand.append((atk_esc / max(ben_share, 1e-9), -n_ben_l,
                              int(lf)))
+    # Zero-benign-collision rule for CLEAR_ATTACK: check BOTH benign cal
+    # cohorts; a single colliding row demotes the leaf to ESCALATE (code 0).
+    clear_attack_before = [lf for lf, c in classes.items()
+                           if c == "CLEAR_ATTACK"]
+    clean_col_leaves = modern_col_leaves = 0
+    clean_col_rows = modern_col_rows = 0
+    demoted = []
+    for lf in clear_attack_before:
+        st = stats[lf]
+        ncb = int(st.get("n_clean_benign_collision_cal", 0))
+        nmb = int(st.get("n_modern_benign_cal", 0))
+        if ncb > 0:
+            clean_col_leaves += 1
+            clean_col_rows += ncb
+        if nmb > 0:
+            modern_col_leaves += 1
+            modern_col_rows += nmb
+        if ncb > 0 or nmb > 0:
+            classes[lf] = "ESCALATE"
+            demoted.append(lf)
     cand.sort()
     admitted = []
     for _, _, lf in cand:
@@ -436,13 +498,19 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
         classes[lf] = "CLEAR_BENIGN"
     if have_cal:
         adm = np.isin(leaf_cal, admitted)
-        ben_m = ycal == 0
+        ben_m = clean_ben_cal
         atk_m = ycal == 1
         offload = float(adm[ben_m].mean()) if ben_m.any() else 0.0
         escape = float(adm[atk_m].mean()) if atk_m.any() else 0.0
         ca = np.array([classes.get(int(l)) == "CLEAR_ATTACK"
                        for l in leaf_cal[ben_m]]) if ben_m.any() else np.array([])
         ca_fpr = float(ca.mean()) if len(ca) else 0.0
+        if mod_ben_cal.any():
+            mca = np.array([classes.get(int(l)) == "CLEAR_ATTACK"
+                            for l in leaf_cal[mod_ben_cal]])
+            ca_fpr_modern = float(mca.mean()) if len(mca) else 0.0
+        else:
+            ca_fpr_modern = None
     else:
         ben_rows = leaf[y == 0]
         atk_rows = leaf[y == 1]
@@ -452,19 +520,43 @@ def _tier1_eval(dt, X, y, Xcal, ycal, eps_frac, seed, ycal_fam=None):
                                 for l in atk_rows])) if len(atk_rows) else 0.0
         ca_fpr = float(np.mean([classes[int(l)] == "CLEAR_ATTACK"
                                 for l in ben_rows])) if len(ben_rows) else 0.0
+        ca_fpr_modern = None
+    n_ca_before = len(clear_attack_before)
+    n_ca_after = sum(1 for c in classes.values() if c == "CLEAR_ATTACK")
     return {"offload": offload, "escape": escape, "ca_fpr": ca_fpr,
+            "ca_fpr_modern_benign": ca_fpr_modern,
             "n_clear_benign": len(admitted),
             "min_support": min_ben,
+            "n_clear_attack_leaves_before": n_ca_before,
+            "n_clear_attack_leaves_after": n_ca_after,
+            "n_clear_attack_leaves_demoted": len(demoted),
+            "clear_attack_benign_collision_rows": (
+                clean_col_rows + modern_col_rows),
+            "clear_attack_clean_benign_collision_rows": clean_col_rows,
+            "clear_attack_modern_benign_collision_rows": modern_col_rows,
+            "clear_attack_leaves_with_clean_benign_collisions":
+                clean_col_leaves,
+            "clear_attack_leaves_with_modern_benign_collisions":
+                modern_col_leaves,
+            "n_clean_public_cal_benign": n_ben_cal,
+            "n_extra_clean_public_benign_collision_rows": n_extra_ben,
+            "n_clean_public_benign_collision_cal": n_ben_cal + n_extra_ben,
+            "n_modern_cal_benign": n_mod_ben_cal,
             "leaf_class": classes, "leaf_stats": stats}
 
 
 def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
                 min_benign_leaves=4, seed=0, stage_tr=None, stage_cal=None,
-                fam_cal=None, sweep=True):
+                fam_cal=None, sweep=True, modern_cal_benign=None,
+                extra_clean_benign_X=None):
     """Depth-4 safety-demoted Tier-1; sweeps attack-weight x min-leaf.
 
     Selects the candidate maximizing eps=0.05 offload subject to
-    attack_escape <= 1.5% and clear-attack FPR <= 0.5%.
+    attack_escape <= 1.5% and clear-attack FPR <= 0.5%. The optional
+    ``modern_cal_benign`` mask (aligned with the cal rows) enforces the
+    zero-benign-collision CLEAR_ATTACK rule across both benign cohorts;
+    ``extra_clean_benign_X`` adds clean-public benign rows (e.g. stage-1/2
+    snapshots) that count as CLEAR_ATTACK collision evidence only.
     """
     mask = np.ones(len(p_tr), dtype=bool)
     if stage_tr is not None:
@@ -475,11 +567,18 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
     z = logit(p_tr)[mask]
     y = ytr[mask]
     Xc, yc, fc = Xcal, ycal, fam_cal
+    modc = (None if modern_cal_benign is None
+            else np.asarray(modern_cal_benign, dtype=bool))
+    if modc is not None and ycal is not None and len(modc) != len(ycal):
+        raise ValueError("modern_cal_benign mask length %d != cal rows %d"
+                         % (len(modc), len(ycal)))
     if stage_cal is not None and ycal is not None:
         m34c = np.isin(stage_cal, (3, 4))
         if m34c.sum() >= 20:
             Xc, yc = Xcal[m34c], ycal[m34c]
             fc = fam_cal[m34c] if fam_cal is not None else None
+            if modc is not None:
+                modc = modc[m34c]
     if Xc is not None:
         Xc = Xc[:, INGRESS_FEATS]
     combos = ([(aw, msl) for aw in (0.5, 1.0, 2.0, 4.0)
@@ -489,7 +588,9 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
         dt = DecisionTreeRegressor(max_depth=5, min_samples_leaf=msl,
                                    random_state=seed)
         dt.fit(X, z, sample_weight=1.0 + aw * y)
-        ev = _tier1_eval(dt, X, y, Xc, yc, eps_frac, seed, ycal_fam=fc)
+        ev = _tier1_eval(dt, X, y, Xc, yc, eps_frac, seed, ycal_fam=fc,
+                         modern_cal_benign=modc,
+                         extra_clean_benign_X=extra_clean_benign_X)
         ok = ev["escape"] <= 0.015 and ev["ca_fpr"] <= 0.005
         rank = (1 if ok else 0, ev["offload"], ev["n_clear_benign"])
         if best is None or rank > best[0]:
@@ -503,6 +604,18 @@ def tier1_model(Xtr, p_tr, ytr, Xcal=None, ycal=None, eps_frac=0.05,
                "attack_escape": round(ev["escape"], 4),
                "clear_attack_benign_fpr": round(ev["ca_fpr"], 4),
                "n_clear_benign_leaves": ev["n_clear_benign"],
+               "n_clear_attack_leaves_before":
+                   ev["n_clear_attack_leaves_before"],
+               "n_clear_attack_leaves_after":
+                   ev["n_clear_attack_leaves_after"],
+               "n_clear_attack_leaves_demoted":
+                   ev["n_clear_attack_leaves_demoted"],
+               "clear_attack_benign_collision_rows":
+                   ev["clear_attack_benign_collision_rows"],
+               "clear_attack_clean_benign_collision_rows":
+                   ev["clear_attack_clean_benign_collision_rows"],
+               "clear_attack_modern_benign_collision_rows":
+                   ev["clear_attack_modern_benign_collision_rows"],
                "sweep_ok": bool(best[0][0])}
     return m
 

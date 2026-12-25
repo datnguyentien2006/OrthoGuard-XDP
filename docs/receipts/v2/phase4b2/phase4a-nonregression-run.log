@@ -1,0 +1,313 @@
+{
+  "s1": {
+    "benign_fpr_budget": {
+      "client_timeouts": 2,
+      "model_target_row_fpr": 0.015,
+      "note": "a request fails if any of its packets alarms; the 1.5% per-row target compounds per request, so zero failures is not a sound requirement for a probabilistic detector",
+      "packet_block_rate": 0.326531,
+      "packets_blocked": 16,
+      "packets_seen": 49,
+      "request_failure_budget": 2,
+      "request_failure_rate": 0.1538,
+      "requests": 13,
+      "requests_failed": 2,
+      "requests_ok": 11,
+      "timeout_at": {
+        "keepalive": "ping",
+        "upload": "final_ping"
+      }
+    },
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 2384,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 2384,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 14,
+    "flows_created_delta": 2,
+    "keepalive": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 6.115,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "request_log": [
+        [
+          1798200094.146,
+          1
+        ],
+        [
+          1798200094.246,
+          1
+        ],
+        [
+          1798200094.347,
+          1
+        ],
+        [
+          1798200094.449,
+          1
+        ],
+        [
+          1798200094.549,
+          1
+        ],
+        [
+          1798200094.651,
+          1
+        ],
+        [
+          1798200094.751,
+          1
+        ],
+        [
+          1798200094.852,
+          1
+        ],
+        [
+          1798200094.952,
+          1
+        ],
+        [
+          1798200095.052,
+          1
+        ],
+        [
+          1798200095.153,
+          1
+        ],
+        [
+          1798200095.253,
+          0
+        ]
+      ],
+      "requests_failed": 1,
+      "requests_ok": 11,
+      "timeout_at": "ping"
+    },
+    "pkts_parsed_delta": 43,
+    "pkts_seen_delta": 49,
+    "scenario": "p4a_s1_benign_pass",
+    "stage_tier05_delta": 2,
+    "stage_tier1_delta": 2,
+    "stage_tier2_gbdt_delta": 0,
+    "stage_tier2_mlp_delta": 0,
+    "tailcall_fail_delta": 0,
+    "upload": {
+      "_rc": 0,
+      "_stderr": "",
+      "chunks_sent": 12,
+      "connects": 1,
+      "elapsed_s": 5.016,
+      "final_ping_ok": false,
+      "mode": "upload",
+      "reconnects": 0,
+      "requests_failed": 1,
+      "requests_ok": 0,
+      "row_bytes": 536,
+      "rows_sent": 96,
+      "timeout_at": "final_ping"
+    },
+    "verdict_block_delta": 16,
+    "verdict_pass_delta": 33
+  },
+  "s2": {
+    "bundle_after": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 2384,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 2384,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "cache_hits_delta": 58,
+    "client": {
+      "_rc": 0,
+      "_stderr": "",
+      "elapsed_s": 0.002,
+      "mode": "flood",
+      "tcp_attempts": 64,
+      "tcp_fail": 0,
+      "tcp_ok": 64,
+      "udp_sent": 64
+    },
+    "engine_swaps": 0,
+    "rotations": 0,
+    "scenario": "p4a_s2_short_flow_flood",
+    "stage_tier05_delta": 65,
+    "stage_tier1_delta": 65,
+    "stage_tier2_gbdt_delta": 0,
+    "stage_tier2_mlp_delta": 0,
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 123,
+    "verdict_pass_delta": 197
+  },
+  "s3": {
+    "attach_calls": 1,
+    "benign_drop_windows": {
+      "model_target_row_fpr": 0.015,
+      "note": "same documented FPR budget as S1 (a request fails if any of its packets alarms); windows split at the rotate-salt timestamp; request windows below window_min_requests_for_separate_assertion are folded into the aggregate request budget assertion, packet windows below window_min_packets_for_block_rate_assertion into the aggregate packet block-rate cap (packets_total), rates still recorded",
+      "packets_post_rotation": {
+        "block_rate": 0.666667,
+        "pkts_seen": 6,
+        "verdict_block": 4
+      },
+      "packets_pre_rotation": {
+        "block_rate": 0.0,
+        "pkts_seen": 47,
+        "verdict_block": 0
+      },
+      "packets_total": {
+        "block_rate": 0.075472,
+        "pkts_seen": 53,
+        "verdict_block": 4
+      },
+      "requests_post_rotation": {
+        "budget": 1,
+        "failed": 1,
+        "failure_rate": 0.5,
+        "requests": 2
+      },
+      "requests_pre_rotation": {
+        "budget": 2,
+        "failed": 0,
+        "failure_rate": 0.0,
+        "requests": 10
+      },
+      "requests_total": {
+        "budget": 2,
+        "failed": 1,
+        "failure_rate": 0.0833,
+        "ok": 11,
+        "requests": 12
+      },
+      "window_min_packets_for_block_rate_assertion": 30,
+      "window_min_requests_for_separate_assertion": 10
+    },
+    "bundle_after": {
+      "mtd_epoch_salt": 1013904242,
+      "tau_05": 2384,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "bundle_before": {
+      "mtd_epoch_salt": 2654435769,
+      "tau_05": 2384,
+      "tau_2": 558,
+      "tau_2_mlp": 599,
+      "tier2_active_slot": 2
+    },
+    "client": {
+      "_rc": 0,
+      "_stderr": "",
+      "connects": 1,
+      "elapsed_s": 6.132,
+      "mode": "keepalive",
+      "reconnects": 0,
+      "request_log": [
+        [
+          1798200105.893,
+          1
+        ],
+        [
+          1798200105.996,
+          1
+        ],
+        [
+          1798200106.098,
+          1
+        ],
+        [
+          1798200106.202,
+          1
+        ],
+        [
+          1798200106.302,
+          1
+        ],
+        [
+          1798200106.406,
+          1
+        ],
+        [
+          1798200106.51,
+          1
+        ],
+        [
+          1798200106.612,
+          1
+        ],
+        [
+          1798200106.713,
+          1
+        ],
+        [
+          1798200106.815,
+          1
+        ],
+        [
+          1798200106.915,
+          1
+        ],
+        [
+          1798200107.019,
+          0
+        ]
+      ],
+      "requests_failed": 1,
+      "requests_ok": 11,
+      "timeout_at": "ping"
+    },
+    "daemon_errors": [],
+    "detach_ok": true,
+    "new_salt": "0x3c6ef372",
+    "pkts_seen_delta": 53,
+    "rotated_at": 1798200106.879607,
+    "rotations": 1,
+    "salt_history": [
+      {
+        "applied": "0x3c6ef372",
+        "epoch": 1,
+        "reload": false,
+        "salt": "0x3c6ef372",
+        "ts": 1798200106.8851538
+      }
+    ],
+    "scenario": "p4a_s3_salt_rotation",
+    "tailcall_fail_delta": 0,
+    "verdict_block_delta": 4
+  },
+  "s4": {
+    "bpffs_dirs": [],
+    "bpffs_files": [],
+    "clean": true,
+    "detach_errors": [],
+    "netns_remaining": [],
+    "scenario": "p4a_s4_teardown",
+    "teardown_errors": []
+  },
+  "shipped_thresholds": {
+    "tau_05": 2384,
+    "tau_2": 558,
+    "tau_2_mlp": 599
+  }
+}
+TEST test_phase4a_shipped_live_netns                PASS
+TEST test_shipped_bundle_provenance                 PASS
+SUMMARY: 2 passed, 0 skipped, 0 failed

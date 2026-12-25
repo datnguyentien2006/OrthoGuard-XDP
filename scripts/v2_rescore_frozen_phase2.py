@@ -66,11 +66,75 @@ DEFAULT_CAPS = {
     "kaggle_tii_ssrc_23": 500000,
     "kaggle_attack_scenarios": 500000,
 }
-# Shipped operating point (Phase 4B-1): a 1.5% FPR budget on the clean cal
-# benign cohort, capped by a modern-cal benign quantile guard so a single
-# modern outlier can never pin the threshold at the distribution maximum.
+# Shipped operating point (Phase 4B-2): a 1.5% FPR budget on the clean cal
+# benign cohort, floored from below by a modern-cal benign quantile guard so
+# a single modern outlier can never pin the threshold at the distribution
+# maximum: tau = max(tau_clean, guard_floor). The guard can only RAISE tau
+# (protecting benign FPR) and never lowers it below tau_clean.
 SHIPPED_TARGET_FPR = 0.015
 SHIPPED_GUARD_Q = 0.985
+
+# Phase 4B-2 Tier-1 CLEAR_ATTACK rule (frozen tree, zero retrain): a leaf is
+# CLEAR_ATTACK only with zero benign collisions in BOTH the clean public cal
+# benign cohort (all snapshot stages: stage-3/4 admission rows plus the
+# stage-1/2 benign snapshots of the same clean-public flows) and the modern
+# cal benign cohort; colliding leaves escalate to Tier-2 (ESCALATE, code 0).
+TIER1_CLEAR_ATTACK_RULE = (
+    "CLEAR_ATTACK requires zero benign collisions in BOTH clean public cal "
+    "benign (all snapshot stages) and modern cal benign; any colliding "
+    "CLEAR_ATTACK leaf is demoted to ESCALATE (code 0) so its flows escalate "
+    "to Tier-2")
+
+
+def _tier1_views_from_eval(ev, extra=None):
+    """Views dict persisted in specs from a students._tier1_eval result."""
+    views = {
+        "leaf_class": ev["leaf_class"],
+        "leaf_stats": ev["leaf_stats"],
+        "eps_frac": 0.05,
+        "offload_benign": round(ev["offload"], 4),
+        "attack_escape": round(ev["escape"], 4),
+        "clear_attack_benign_fpr": round(ev["ca_fpr"], 4),
+        "ca_fpr_modern_benign": ev.get("ca_fpr_modern_benign"),
+        "n_clear_benign_leaves": ev["n_clear_benign"],
+        "clear_attack_rule": TIER1_CLEAR_ATTACK_RULE,
+        "n_clear_attack_leaves_before": ev["n_clear_attack_leaves_before"],
+        "n_clear_attack_leaves_after": ev["n_clear_attack_leaves_after"],
+        "n_clear_attack_leaves_demoted": ev["n_clear_attack_leaves_demoted"],
+        "clear_attack_benign_collision_rows":
+            ev["clear_attack_benign_collision_rows"],
+        "clear_attack_clean_benign_collision_rows":
+            ev["clear_attack_clean_benign_collision_rows"],
+        "clear_attack_modern_benign_collision_rows":
+            ev["clear_attack_modern_benign_collision_rows"],
+        "clear_attack_leaves_with_clean_benign_collisions":
+            ev["clear_attack_leaves_with_clean_benign_collisions"],
+        "clear_attack_leaves_with_modern_benign_collisions":
+            ev["clear_attack_leaves_with_modern_benign_collisions"],
+        "n_clean_public_cal_benign": ev["n_clean_public_cal_benign"],
+        "n_extra_clean_public_benign_collision_rows":
+            ev["n_extra_clean_public_benign_collision_rows"],
+        "n_clean_public_benign_collision_cal":
+            ev["n_clean_public_benign_collision_cal"],
+        "n_modern_cal_benign": ev["n_modern_cal_benign"],
+        "recomputed_from_frozen_tree": True,
+    }
+    if extra:
+        views.update(extra)
+    return views
+
+
+TIER1_VIEW_KEYS = (
+    "offload_benign", "attack_escape", "clear_attack_benign_fpr",
+    "n_clear_benign_leaves", "n_clear_attack_leaves_before",
+    "n_clear_attack_leaves_after", "n_clear_attack_leaves_demoted",
+    "clear_attack_benign_collision_rows",
+    "clear_attack_clean_benign_collision_rows",
+    "clear_attack_modern_benign_collision_rows",
+    "n_clean_public_cal_benign",
+    "n_extra_clean_public_benign_collision_rows",
+    "n_clean_public_benign_collision_cal",
+    "n_modern_cal_benign")
 
 
 # --------------------------------------------------------------------------
@@ -335,14 +399,19 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
     are the live model's operating point, so the frozen rescore reproduces
     them exactly instead of deriving different values from the rebuilt cal
     split. Without specs the deterministic phase-2 routines are replayed
-    (threshold_source="recalibrated") - tau_05 on clean public cal benign
-    only (og_modern_cia excluded; a legacy n_cal_benign_rows_in_tau key is
-    accepted only as a backwards-compatibility fallback, never
-    heldout_eval), Tier-1 through students._tier1_eval on the frozen tree.
-    No tree is fitted either way.
+    (threshold_source="recalibrated") - tau_05 through the Phase 4B-2
+    guarded max-rule on clean public cal benign (og_modern_cia excluded
+    from the FPR cohort; the modern benign quantile is a floor that can
+    only RAISE tau; a legacy n_cal_benign_rows_in_tau key is accepted
+    only as a backwards-compatibility fallback, never heldout_eval),
+    Tier-1 through students._tier1_eval on the frozen tree over the same
+    cal cohort _rebuild_tier1_views uses (clean stage-3/4 | modern
+    benign). No tree is fitted either way.
     """
     cal_y = np.asarray(d["y"][ca])
     cal_stage = np.asarray(d["stage"][ca])
+    mod_cal = (np.zeros(len(cal_y), dtype=bool) if modern_cal is None
+               else np.asarray(modern_cal, dtype=bool))
     spec_tau = (tier05.views or {}).get("tau_05")
     if ("views" in getattr(tier05, "spec_fields", frozenset())
             and spec_tau is not None):
@@ -376,20 +445,29 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
     else:
         hn_cal = (np.zeros(len(cal_y), dtype=bool) if hard_neg_cal is None
                   else np.asarray(hard_neg_cal, dtype=bool))
-        mod_cal = (np.zeros(len(cal_y), dtype=bool) if modern_cal is None
-                   else np.asarray(modern_cal, dtype=bool))
         ben12 = ((cal_y == 0) & (np.isin(cal_stage, (1, 2)) | hn_cal)
                  & ~mod_cal)
         if int(ben12.sum()) < 20:
             ben12 = (cal_y == 0) & ~mod_cal
         scores_cal = S.predict_many(tier05, d["X"][ca])
-        thr05, fpr05 = S.calibrate_tau(scores_cal, ben12, S.TARGET_FPR)
+        # Phase 4B-2 max-rule guard (never lowers tau): route the no-specs
+        # fallback through calibrate_guarded so it cannot sit below the
+        # shipped operating point the recalibration path would produce.
+        modern_ben = (cal_y == 0) & mod_cal
+        g05 = calibrate_guarded(scores_cal, ben12, modern_ben,
+                                target=SHIPPED_TARGET_FPR,
+                                guard_q=SHIPPED_GUARD_Q)
+        thr05, fpr05 = g05["tau"], g05["clean_fpr_at_tau"]
         tier05.threshold = thr05
         n_ben, n_hn = int(ben12.sum()), int((ben12 & hn_cal).sum())
         hn_key_source = "recomputed"
         tier05.views = {"threshold": thr05, "tau_05": thr05,
-                        "target_fpr": S.TARGET_FPR,
+                        "target_fpr": g05["target_fpr"],
                         "cal_fpr_at_tau": fpr05,
+                        "tau_clean": g05["tau_clean"],
+                        "guard_floor": g05["guard_floor"],
+                        "guard_active": g05["guard_active"],
+                        "modern_fpr_at_tau": g05["modern_fpr_at_tau"],
                         "n_cal_benign": n_ben,
                         "n_cal_hard_neg_rows": n_hn,
                         "recomputed_from_frozen_tree": True}
@@ -402,22 +480,30 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
         # No specs: deterministic replay of _tier1_eval on the frozen
         # depth-5 tree (exactly how tier1_model derives its views).
         adapter = _FrozenTree(tier1.trees[0])
-        stage_tr = np.asarray(d["stage"][tr])
+        stage_tr = np.asarray(d["stage"][tr])  # train-stage filter
         m34 = np.isin(stage_tr, (3, 4))
         mask = m34 if int(m34.sum()) >= 100 else np.ones(int(tr.sum()), bool)
-        Xc, yc, fc = d["X"][ca], cal_y, np.asarray(d["fam"][ca])
-        m34c = np.isin(cal_stage, (3, 4))
-        if int(m34c.sum()) >= 20:
-            Xc, yc, fc = Xc[m34c], yc[m34c], fc[m34c]
+        Xcal_all = d["X"][ca]
+        Xc, yc, fc = Xcal_all, cal_y, np.asarray(d["fam"][ca])
+        # Same cal cohort as _rebuild_tier1_views: clean public stage-3/4
+        # rows (benign + attack, so escape budgets bind) PLUS the modern
+        # cal benign cohort stage-INDEPENDENT (so the either-cohort
+        # collision rule cannot go vacuous); modern stage-3/4 attack rows
+        # stay out of the escape denominator.
+        clean34 = np.isin(cal_stage, (3, 4)) & ~mod_cal
+        if int(clean34.sum()) < 20:
+            clean34 = ~mod_cal
+        modern_ben_c = (cal_y == 0) & mod_cal
+        tier1_cal = clean34 | modern_ben_c
+        Xc, yc, fc = Xc[tier1_cal], yc[tier1_cal], fc[tier1_cal]
+        modc = modern_ben_c[tier1_cal]
+        # Clean public stage-1/2 benign snapshots are collision evidence for
+        # CLEAR_ATTACK but not part of the stage-3/4 admission cohort.
+        extra_m = ((cal_y == 0) & ~mod_cal & ~np.isin(cal_stage, (3, 4)))
         ev = S._tier1_eval(adapter, d["X"][tr][mask], d["y"][tr][mask], Xc, yc,
-                          0.05, 0, ycal_fam=fc)
-        tier1.views = {"leaf_class": ev["leaf_class"],
-                       "leaf_stats": ev["leaf_stats"], "eps_frac": 0.05,
-                       "offload_benign": round(ev["offload"], 4),
-                       "attack_escape": round(ev["escape"], 4),
-                       "clear_attack_benign_fpr": round(ev["ca_fpr"], 4),
-                       "n_clear_benign_leaves": ev["n_clear_benign"],
-                       "recomputed_from_frozen_tree": True}
+                          0.05, 0, ycal_fam=fc, modern_cal_benign=modc,
+                          extra_clean_benign_X=Xcal_all[extra_m])
+        tier1.views = _tier1_views_from_eval(ev)
         t1_source = "recalibrated"
     return {"threshold_source": tau_source,
             "tier1_views_source": t1_source,
@@ -425,10 +511,7 @@ def calibrate_frozen(tier05, tier1, d, tr, ca, hard_neg_cal=None,
             "n_cal_benign_stage12": n_ben,
             "n_cal_hard_neg_rows": n_hn,
             "n_cal_hard_neg_rows_key_source": hn_key_source,
-            "tier1_views": {k: tier1.views.get(k) for k in
-                            ("offload_benign", "attack_escape",
-                             "clear_attack_benign_fpr",
-                             "n_clear_benign_leaves")}}
+            "tier1_views": {k: tier1.views.get(k) for k in TIER1_VIEW_KEYS}}
 
 
 def tier1_codes(tier1, X):
@@ -449,49 +532,56 @@ def tier1_codes(tier1, X):
 # --------------------------------------------------------------------------
 def calibrate_guarded(scores, clean_benign, modern_benign, target=0.015,
                       guard_q=0.985):
-    """Tau on clean benign, capped from above by a modern-benign quantile.
+    """Tau on clean benign, floored from below by a modern-benign quantile.
 
     calibrate_tau() calibrates on the CLEAN public cal benign cohort only
-    (the modern cohort is excluded from the FPR cohort). The guard lowers
-    the threshold to the guard_q quantile of the modern benign scores:
+    (the modern cohort is excluded from the FPR cohort). The guard RAISES
+    the threshold to the guard_q quantile of the modern benign scores
+    (a benign-FPR protection floor, Phase 4B-2 direction fix):
 
-        tau = min(tau_clean, quantile(modern_benign_scores, guard_q))
+        tau = max(tau_clean, guard_floor)
+        guard_floor = calibrate_tau(modern_benign_scores, 1 - guard_q)
 
-    This bounds tau from above: tau <= modern q(guard_q), and the guard's
-    own realized modern FPR at that quantile is <= 1 - guard_q (tie-safe
-    index quantile). It is NOT an FPR cap at the final tau: when
-    tau_clean < guard the guard is a no-op and the modern FPR at tau can
-    exceed 1 - guard_q; when the guard is active, lowering tau raises the
-    realized clean FPR above target. Both components and the realized clean
-    and modern FPRs at the final tau are returned so the receipt records
-    the exact outcome.
+    Both components use the tie-safe calibrate_tau on the score's own grid
+    (float scores stay float, integer scores integer), so the guard never
+    lowers tau below tau_clean. Consequences:
+      * clean_fpr_at_tau <= target always (raising tau can only lower the
+        clean FPR; the target scope is the clean cohort);
+      * when guard_active (guard_floor > tau_clean), the realized modern
+        benign FPR at tau is <= guard_fpr_at_guard <= 1 - guard_q (tie-safe
+        index quantile: np.quantile can interpolate inside a tie block);
+      * the guard NEVER lowers tau (no min-rule; the Phase 4B-1 min-rule
+        could lower tau below tau_clean and spend the clean FPR budget).
+    Both components and the realized clean and modern FPRs at the final tau
+    are returned so the receipt records the exact outcome.
     """
     s = np.asarray(scores)
     clean = np.asarray(clean_benign, dtype=bool)
     modern = np.asarray(modern_benign, dtype=bool)
     tau_clean, fpr_clean = S.calibrate_tau(s, clean, target)
-    # Tie-safe guard: reuse calibrate_tau's index-safe quantile so the
-    # quantile's own realized modern FPR (guard_fpr at `guard`) is <=
-    # 1 - guard_q even inside a tie block (np.quantile interpolates inside
-    # one and can overspend that quantile).
     guard = guard_fpr = None
     if int(modern.sum()):
         guard, guard_fpr = S.calibrate_tau(s, modern, 1.0 - guard_q)
-    tau_raw = tau_clean if guard is None else min(tau_clean, guard)
+    tau_raw = tau_clean if guard is None else max(tau_clean, guard)
     tau = (tau_raw if np.issubdtype(s.dtype, np.floating) else int(tau_raw))
     return {"tau": tau, "tau_clean": tau_clean,
+            "rule": "tau = max(tau_clean, guard_floor); guard_floor = "
+                    "calibrate_tau(modern_benign, 1 - guard_q) "
+                    "(tie-safe, same score grid)",
             "clean_fpr_at_tau_clean": fpr_clean,
             "clean_fpr_at_tau": (round(float(np.mean(s[clean] > tau)), 6)
                                  if int(clean.sum()) else None),
             "modern_fpr_at_tau": (round(float(np.mean(s[modern] > tau)), 6)
                                   if int(modern.sum()) else None),
-            "guard_quantile": guard, "guard_fpr_at_guard": guard_fpr,
+            "guard_floor": guard, "guard_fpr_at_guard": guard_fpr,
             "guard_q": guard_q,
-            "guard_active": guard is not None and guard < tau_clean,
+            "guard_active": guard is not None and guard > tau_clean,
             "target_fpr": target,
-            "target_fpr_scope": "clean cohort, unguarded component only; "
-                                "the modern guard can raise the realized "
-                                "clean FPR",
+            "target_fpr_scope": (
+                "clean public cal benign cohort; clean_fpr_at_tau <= target "
+                "always because the modern guard can only raise tau "
+                "(guard_floor); when guard_active the modern benign FPR at "
+                "tau is <= guard_fpr_at_guard <= 1 - guard_q"),
             "n_clean_benign": int(clean.sum()),
             "n_modern_benign": int(modern.sum())}
 
@@ -516,9 +606,10 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
     thr05 = int(models["tier0_5"].threshold)
     modern_ben = (cal_y == 0) & mod
     # Guarded tau_2 for BOTH Tier-2 heads: the clean stage-3/4 cohort sets
-    # the FPR target and the modern benign quantile caps it (see
-    # calibrate_guarded). The GBDT value drives the cascade; the MLP value
-    # is the alternative scorer's operating point and is recorded only.
+    # the FPR target and the modern benign quantile is a floor that can only
+    # raise tau (max rule, never lowers it; see calibrate_guarded). The GBDT
+    # value drives the cascade; the MLP value is the alternative scorer's
+    # operating point and is recorded only.
     g2 = calibrate_guarded(scores_cal["og_v2_gbdt_mtd"], ben34, modern_ben,
                            target=SHIPPED_TARGET_FPR,
                            guard_q=SHIPPED_GUARD_Q)
@@ -534,7 +625,10 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
                               mtd_thr_short=tau2, sum_thr=tau_sum,
                               sum_scale=sum_scale, tie_thr=tau_tie)
     cascade["tau_2_calibration"] = {
-        "tau_2": tau2, "tau_2_mlp": m2["tau"], "target_fpr": S.TARGET_FPR,
+        "tau_2": tau2, "tau_2_mlp": m2["tau"],
+        # The target actually passed into calibrate_guarded (g2), not an
+        # independent constant that could drift from it.
+        "target_fpr": g2["target_fpr"],
         "cal_fpr_at_tau": g2["clean_fpr_at_tau"],
         "n_cal_benign_stage34": int(ben34.sum()),
         "tau_2_guarded": {"og_v2_gbdt_mtd": g2, "tiny_mlp_int8": m2},
@@ -543,6 +637,8 @@ def compute_table4(dcal, dte, scores_cal, scores_test, models, hn_cal=None,
         "sum_scale": [round(v, 6) for v in sum_scale],
         "tau_tie": tau_tie, "n_cal_benign_stage12": int(ben12.sum()),
         "n_cal_benign_excluded_modern": int((mod & (cal_y == 0)).sum()),
+        "tau_calibration_rule": g2.get("rule"),
+        "target_fpr_scope": g2.get("target_fpr_scope"),
         "tau_calibration_cohort": "clean public (og_modern_cia excluded)"}
     curve = EB.flow_operating_curve(dcal, dte, scores_cal, scores_test,
                                    models, strict_tier2=True)
@@ -556,6 +652,12 @@ def tier1_holdout_metrics(dte, code):
     These are computed from the frozen Tier-1 tree's leaf decisions on the
     rescore's own evaluation split; they are not the training-time spec
     views (which are carried verbatim elsewhere in the receipt).
+
+    Gate 1 transparency (Phase 4B-2): the Gate-1 offload criterion (>0.15)
+    is evaluated on the Tier-1-ELIGIBLE stage-3/4 cohort (flows below stage 3
+    never reach Tier-1). The all-stage benign share is kept and logged
+    explicitly for Rule-2 honesty, but it dilutes offload with stage-1/2
+    flows and is not the Gate-1 cohort.
     """
     y = np.asarray(dte["y"])
     stage = np.asarray(dte["stage"])
@@ -592,11 +694,48 @@ def tier1_holdout_metrics(dte, code):
         "offload_gt_0.15": (None if off is None else bool(off > 0.15)),
         "attack_escape_le_0.025": (None if esc is None
                                    else bool(esc <= 0.025))}
+    # Gate-1 eligible cohort: stage-3/4 rows (Tier-1-eligible flows). The
+    # offload denominator is the stage-3/4 benign rows; the escape
+    # denominator is the stage-3/4 attack rows.
+    elig = np.isin(stage, (3, 4))
+    e = block(elig)
+    e["cohort_definition"] = (
+        "Tier-1-eligible stage-3/4 cohort: offload_benign denominator = "
+        "test-split benign rows with stage 3 or 4; attack_escape denominator "
+        "= test-split attack rows with stage 3 or 4")
+    e["gate1_criteria"] = {
+        "offload_gt_0.15": (None if e["offload_benign"] is None
+                            else bool(e["offload_benign"] > 0.15)),
+        "attack_escape_le_0.025": (None if e["attack_escape"] is None
+                                   else bool(e["attack_escape"] <= 0.025)),
+        "note": "Gate 1 is evaluated on this Tier-1-eligible stage-3/4 "
+                "cohort, NOT on the all-stage benign share"}
+    out["gate1_eligible_stage34"] = e
+    out["gate1_criteria_eligible_stage34"] = {
+        "offload_gt_0.15": e["gate1_criteria"]["offload_gt_0.15"],
+        "attack_escape_le_0.025":
+            e["gate1_criteria"]["attack_escape_le_0.025"]}
+    share = out["offload_benign"]
+    out["all_stage_benign_share"] = {
+        "cohort_definition": "all stage-1..4 benign rows in the test split",
+        "n_benign": int(ben.sum()),
+        "n_clear_benign_benign": int(((code == 1) & ben).sum()),
+        "offload_benign_all_stage": share,
+        "all_stage_benign_share": share,
+        "all_stage_benign_share_pct": (None if share is None
+                                       else round(100.0 * share, 4)),
+        "attack_escape_all_stage": esc,
+        "note": "Rule-2 honesty: the all-stage benign share is diluted by "
+                "stage-1/2 flows that never reach Tier-1 and is not the "
+                "Gate-1 cohort; see gate1_eligible_stage34"}
     out["note"] = (
         "training-time spec views (offload_benign 0.2479, attack_escape 0.0, "
         "clear_attack_benign_fpr 0.0) are a carried phase-4A training view, "
         "NOT a holdout measurement; the test-split values above are the "
-        "evaluated-split Tier-1 numbers")
+        "evaluated-split Tier-1 numbers. Gate 1 uses "
+        "gate1_criteria_eligible_stage34 (Tier-1-eligible stage-3/4 rows); "
+        "all_stage_benign_share keeps the diluted all-stage share for "
+        "Rule-2 transparency.")
     return out
 
 
@@ -677,10 +816,12 @@ def honesty_spec_sources(t05_spec, t1_spec, specs_path):
             % specs_path)
     else:
         bullets.append(
-            "Tier-0.5 threshold is recalibrated from the frozen scores on "
-            "clean public cal quantiles (og_modern_cia excluded; the .bin "
-            "stores weights only), using the same deterministic routines "
-            "as training (no exported spec threshold attached)")
+            "Tier-0.5 threshold is recalibrated from the frozen scores "
+            "with the Phase 4B-2 guarded max-rule (clean public cal benign "
+            "sets the FPR target; the modern benign quantile is a floor "
+            "that can only raise tau; the .bin stores weights only), using "
+            "the same deterministic routines as training (no exported spec "
+            "threshold attached)")
     if t1_spec:
         bullets.append(
             "Tier-1 views (leaf classes/stats) are the exported spec values "
@@ -700,15 +841,86 @@ def _sha256(path):
     return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
 
 
+def _rebuild_tier1_views(tier1, dtr, dcal, mod, cal_y, cal_stage):
+    """Rebuild Tier-1 leaf views from the FROZEN tree (zero retrain).
+
+    Phase 4B-2 rule: the cal cohorts are the clean public stage-3/4 cal rows
+    (benign + attack, so the attack-escape budgets still bind) plus the
+    modern cal benign cohort (the second benign-collision cohort). Every
+    CLEAR_ATTACK leaf colliding with either benign cohort is demoted to
+    ESCALATE by students._tier1_eval. ``dtr`` is an optional dict
+    {"X","y","stage"} holding the training-split rows (leaf-support basis);
+    when omitted the cal rows are used as the support basis and that
+    fallback is recorded.
+    """
+    adapter = _FrozenTree(tier1.trees[0])
+    if dtr is not None:
+        Xtr = np.asarray(dtr["X"])
+        ytr = np.asarray(dtr["y"])
+        stage_tr = np.asarray(dtr.get("stage", np.full(len(ytr), 3)))
+        support_basis = "train_split"
+    else:
+        Xtr = np.asarray(dcal["X"])
+        ytr = np.asarray(cal_y)
+        stage_tr = np.asarray(cal_stage)
+        support_basis = "dcal_fallback"
+    m34 = np.isin(stage_tr, (3, 4))
+    mask = m34 if int(m34.sum()) >= 100 else np.ones(len(ytr), dtype=bool)
+    clean34 = np.isin(cal_stage, (3, 4)) & ~mod
+    if int(clean34.sum()) < 20:
+        clean34 = ~mod
+    modern_ben = mod & (cal_y == 0)
+    tier1_cal = clean34 | modern_ben
+    Xall = np.asarray(dcal["X"])
+    Xc = Xall[tier1_cal]
+    yc = np.asarray(cal_y)[tier1_cal]
+    fam = dcal.get("fam") if isinstance(dcal, dict) else None
+    fc = np.asarray(fam)[tier1_cal] if fam is not None else None
+    modc = modern_ben[tier1_cal]
+    # Clean public stage-1/2 benign snapshots are collision evidence for
+    # CLEAR_ATTACK only (they never reach Tier-1 in the kernel); the
+    # admission/escape/offload cohort stays the stage-3/4 rows above.
+    extra_m = ((cal_y == 0) & ~mod & ~np.isin(cal_stage, (3, 4)))
+    ev = S._tier1_eval(adapter, Xtr[mask], ytr[mask], Xc, yc, 0.05, 0,
+                       ycal_fam=fc, modern_cal_benign=modc,
+                       extra_clean_benign_X=Xall[extra_m])
+    old_views = dict(tier1.views or {})
+    kept = {k: old_views[k] for k in
+            ("min_samples_leaf", "attack_weight") if k in old_views}
+    cohort = ("clean_public_stage34 + modern_cal_benign (CLEAR_ATTACK "
+              "collision evidence also includes clean public stage-1/2 "
+              "benign snapshots)")
+    views = dict(kept)
+    views.update(_tier1_views_from_eval(
+        ev, {"cal_cohort": cohort,
+             "train_support_basis": support_basis,
+             "n_tier1_cal_rows": int(tier1_cal.sum()),
+             "n_tier1_cal_clean_public_stage34_rows": int(clean34.sum()),
+             "n_tier1_cal_modern_benign_rows": int(modern_ben.sum()),
+             "n_tier1_extra_clean_benign_collision_rows": int(extra_m.sum())}))
+    tier1.views = views
+    return {"views": {k: views.get(k) for k in TIER1_VIEW_KEYS},
+            "clear_attack_rule": TIER1_CLEAR_ATTACK_RULE,
+            "cal_cohort": cohort,
+            "train_support_basis": support_basis,
+            "n_tier1_cal_rows": int(tier1_cal.sum()),
+            "n_tier1_cal_clean_public_stage34_rows": int(clean34.sum()),
+            "n_tier1_cal_modern_benign_rows": int(modern_ben.sum()),
+            "n_tier1_extra_clean_benign_collision_rows": int(extra_m.sum())}
+
+
 def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
                            out_path, target=SHIPPED_TARGET_FPR,
-                           guard_q=SHIPPED_GUARD_Q):
+                           guard_q=SHIPPED_GUARD_Q, dtr=None):
     """Recalibrate the shipped operating point on cal and re-export.
 
     The OGM2 weights are untouched (load_frozen_models already asserted the
     byte-exact round trip), so this is a threshold/views re-export, never a
-    retrain. The same guarded rule feeds Table 4's headline, so the shipped
-    header and the rescore receipt cannot drift apart.
+    retrain. The same max-rule guarded calibration (guard can only raise tau)
+    feeds Table 4's headline, so the shipped header and the rescore receipt
+    cannot drift apart. Tier-1 views are rebuilt from the frozen tree with
+    the Phase 4B-2 zero-benign-collision CLEAR_ATTACK rule and persisted by
+    export_models (the Phase 4B-1 spec-attached views are overridden).
     """
     cal_y = np.asarray(dcal["y"])
     cal_stage = np.asarray(dcal["stage"])
@@ -742,12 +954,18 @@ def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
             "tau_05": g05["tau"], "tau_2_gbdt": g2["tau"],
             "tau_2_mlp": m2["tau"], "target_fpr": target,
             "guard_q": guard_q,
-            "rule": "tau = min(calibrate_tau(clean cal benign, target), "
-                    "quantile(modern cal benign, guard_q))",
+            "rule": "tau = max(calibrate_tau(clean cal benign, target), "
+                    "calibrate_tau(modern cal benign, 1 - guard_q)); the "
+                    "modern guard floor can only raise tau, never lower it",
             "tier0_5": g05, "tier2_gbdt": g2, "tier2_mlp": m2}})
     t05.views = views
     t05.threshold = g05["tau"]
     models["tiny_mlp_int8"].threshold = m2["tau"]
+    # Tier-1 views: rebuild from the frozen tree under the Phase 4B-2 rule
+    # (zero benign collisions across clean stage-3/4 + modern cal benign) and
+    # override any Phase-4B-1 spec views that were attached verbatim.
+    tier1_rebuild = _rebuild_tier1_views(
+        models["tier1_eps05"], dtr, dcal, mod, cal_y, cal_stage)
     thresholds = {"tau_05": g05["tau"], "tau_2_gbdt": g2["tau"],
                   "tau_2_mlp": m2["tau"]}
     specs_path = Path(models_dir) / "og_models_v2_specs.json"
@@ -772,6 +990,7 @@ def recalibrate_and_export(models, scores_cal, dcal, models_dir, header_out,
                     "clean_stage34_benign": int(ben34.sum()),
                     "modern_cal_benign": int(modern_ben.sum())},
         "tier0_5": g05, "tier2_gbdt": g2, "tier2_mlp": m2,
+        "tier1_views_rebuilt": tier1_rebuild,
         "legacy_placeholders": legacy_placeholders(),
         "artifact_hashes": artifact_hashes,
         "exported_models": exported,
@@ -875,8 +1094,12 @@ def frozen_cross_check(table4, table6, thr, smoke, models=None):
                                  "tier1_holdout_metrics")}
     for name, row in table4["operating_curve_strict_tier2"].get(
             "target_0.5pct", {}).get("models", {}).items():
-        new["short_flow_recall_at_0.5pct"].get(name, {})[
-            "rescore_strict_tier2"] = row["short_flow_recall"]
+        # setdefault (not .get()): a curve model outside the seeded three
+        # must still land in the receipt instead of mutating a temporary.
+        slot = new["short_flow_recall_at_0.5pct"].setdefault(
+            name, {"frozen": (o05row.get(name, {}) or {}).get(
+                "short_flow_recall")})
+        slot["rescore_strict_tier2"] = row["short_flow_recall"]
     off_delta = (None if old_off is None or spec_off is None
                  else round(old_off - spec_off, 4))
     new["deltas"] = {
@@ -997,8 +1220,11 @@ def main(argv=None):
                      "static_gbdt")}
     scores_cal = EV.score_all(score_models, dcal["X"])
     if a.recalibrate_models:
+        dtr = {"X": d["X"][tr], "y": d["y"][tr], "stage": d["stage"][tr],
+               "fam": d["fam"][tr]}
         rec = recalibrate_and_export(
-            models, scores_cal, dcal, Path(a.models_dir), a.header_out, a.out)
+            models, scores_cal, dcal, Path(a.models_dir), a.header_out,
+            a.out, dtr=dtr)
         print("recalibrated %s (%.1fs)"
               % (rec["thresholds"], time.time() - t0), flush=True)
         return 0

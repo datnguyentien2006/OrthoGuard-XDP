@@ -1,0 +1,16 @@
+OrthoGuard-XDP v2 Phase 4B-2 harness rebuild (audit round-1 fix: build provenance receipt)
+date_utc:
+2026-12-25T12:35:47Z
+uname:
+Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+gcc:
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+cmd: gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 tools/og_v2_dataplane/og_v2_test_harness.c -o /tmp/og_4b2_harness -lbpf -lelf -lz
+rc=0
+header_sha256:
+c107ff5e4f1085845232f777db931c9043ab525142f88dcab28efea624e1e655  common/og_models_v2_exported.h
+obj_timestamps:
+-rwxrwxrwx 1 usertiendat usertiendat  36216 2026-12-24_06:02:46 data_plane/v2/og_tc_egress_v2.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat 325000 2026-12-24_06:02:46 data_plane/v2/og_xdp_v2.bpf.o
+-rwxrwxrwx 1 usertiendat usertiendat  56632 2026-12-24_06:02:49 tools/og_v2_dataplane/og_v2_ctl
+run_receipt: bpf-harness-receipt.txt (4942 checks, from the Dec-24 build against this same header)

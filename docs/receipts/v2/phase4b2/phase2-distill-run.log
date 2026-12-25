@@ -1,0 +1,43 @@
+teacher: _fit_xgb unavailable (No module named 'xgboost')
+teacher: _fit_xgb unavailable (No module named 'xgboost')
+CASE teacher          PASS
+CASE tier05           PASS
+CASE calibrate_tau    PASS
+CASE calibrate_guarded PASS
+CASE tier1_holdout_metrics PASS
+CASE tier1_zero_benign_collision PASS
+CASE export_threshold_agreement PASS
+shards=1 caps={'iot23_stratosphere': 600000, 'kaggle_dns_tunneling': 150000, 'kaggle_dos_pcaps': 500000, 'kaggle_kitsune': 500000, 'kaggle_tii_ssrc_23': 500000, 'kaggle_attack_scenarios': 500000} modern_cohort_share=0.100 rss_mb=146.5
+DONE wall_s=0.0 rows=0 rss_mb=146.5
+PARITY: SKIPPED (og_eval_v2 not built or parity block absent); pass --allow-no-parity to accept
+shards=1 caps={'iot23_stratosphere': 600000, 'kaggle_dns_tunneling': 150000, 'kaggle_dos_pcaps': 500000, 'kaggle_kitsune': 500000, 'kaggle_tii_ssrc_23': 500000, 'kaggle_attack_scenarios': 500000} modern_cohort_share=0.100 rss_mb=146.5
+DONE wall_s=0.0 rows=0 rss_mb=146.5
+PARITY: SKIPPED (og_eval_v2 not built or parity block absent); pass --allow-no-parity to accept
+CASE phase2_parity_skip_exit PASS
+CASE rescore_modern_exclusion PASS
+CASE problem_space_operator PASS
+CASE modern_hn_mask_heldout PASS
+CASE tier05_hard_neg_cal PASS
+CASE specs_attach_threshold_source PASS
+CASE balanced_eot_sample PASS
+CASE eot_cal_fill     PASS
+CASE modern_cohort_weights PASS
+CASE modern_tau_exclusion PASS
+CASE quantize_floor   PASS
+CASE flow_cascade_strict_default PASS
+CASE operating_curve  PASS
+CASE modern_split_routing PASS
+CASE tier1_multileaf  PASS
+CASE ilog2_q4         PASS
+CASE data_loader      PASS
+  [vectorized] 2M rows / 500k flows: 0.110 s, delta RSS 74.8 MB
+CASE vectorized_cascade PASS
+CASE typed_pipeline_static PASS
+  [typed pipeline] 500k rows: 5.47 s, delta RSS 64.1 MB
+CASE full_pipeline_500k PASS
+CASE candidate_a      PASS
+CASE mlp_int8         PASS
+CASE parity_c         PASS
+CASE eot              PASS
+CASE kernel_metadata  PASS
+SUMMARY: 32 passed, 0 failed

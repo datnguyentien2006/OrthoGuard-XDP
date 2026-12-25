@@ -12,12 +12,15 @@
  * Subcommands:
  *   attach --iface <ifname> --pin-dir <dir>
  *          [--xdp-mode generic|native|offload] [--xdp <obj>] [--tc <obj>]
+ *          [--no-tc-egress]
  *          [--tau-05 N] [--tau-2 N] [--tau-2-mlp N]
  *     Root only. Loads both objects, parses the exported models into
  *     og_models_map, fills the og_progs_map tail-call slots, pins
  *     og_flow_map / og_models_map / og_stats_map / og_progs_map, and
  *     attaches the XDP entry program plus the clsact TC egress program on
- *     <ifname>. og_progs_map must stay pinned while attached: the kernel
+ *     <ifname>. With --no-tc-egress the TC object is not loaded and only
+ *     the XDP ingress program is attached (no clsact qdisc is created).
+ *     og_progs_map must stay pinned while attached: the kernel
  *     clears PROG_ARRAY entries when its last user-space reference goes
  *     away (commit c9da161c6517), which would silently disable every tail
  *     call. The TC object reuses the XDP object's map instances, so
@@ -41,7 +44,8 @@
  *   detach --iface <ifname> --pin-dir <dir>
  *     Detaches the XDP entry program and the TC egress filter, destroys
  *     the clsact hook, unpins og_progs_map together with the other maps,
- *     and removes the pin_dir.
+ *     and removes the pin_dir. A missing TC filter/hook (e.g. an instance
+ *     attached with --no-tc-egress) is treated as already detached.
  *
  * Build (WSL2 Ubuntu-24.04, gcc 13, libbpf 1.3.0):
  *   gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 \
@@ -143,7 +147,7 @@ static void og_usage(const char *prog)
 		"usage:\n"
 		"  %s attach --iface <ifname> --pin-dir <dir> "
 		"[--xdp-mode generic|native|offload] [--xdp <obj>] [--tc <obj>] "
-		"[--tau-05 N] [--tau-2 N] [--tau-2-mlp N]\n"
+		"[--no-tc-egress] [--tau-05 N] [--tau-2 N] [--tau-2-mlp N]\n"
 		"  %s rotate-salt --pin-dir <dir> --salt <hex> "
 		"[--tier2 gbdt|mlp]\n"
 		"  %s stats --pin-dir <dir>\n"
@@ -787,6 +791,7 @@ static int og_cmd_attach(int argc, char **argv)
 	const char *xdp_path = OG_V2_XDP_OBJ_DEFAULT;
 	const char *tc_path = OG_V2_TC_OBJ_DEFAULT;
 	const char *pinned[4] = {NULL, NULL, NULL, NULL};
+	int no_tc_egress = 0;
 	struct og_tau_cfg tau = {
 		.tau_05 = OG_EXPORTED_TAU_05,
 		.tau_2 = OG_EXPORTED_TAU_2_GBDT,
@@ -835,6 +840,8 @@ static int og_cmd_attach(int argc, char **argv)
 			if (i + 1 >= argc)
 				return og_usage_error(argv[0]);
 			tc_path = argv[++i];
+		} else if (strcmp(arg, "--no-tc-egress") == 0) {
+			no_tc_egress = 1;
 		} else if (strcmp(arg, "--tau-05") == 0) {
 			if (i + 1 >= argc)
 				return og_usage_error(argv[0]);
@@ -944,27 +951,31 @@ static int og_cmd_attach(int argc, char **argv)
 	pinned[npinned++] = OG_V2_PIN_PROGS;
 
 	/* 3) TC egress object: reuses the XDP object's maps (notably
-	 * og_flow_map) so both hooks share one flow table. */
-	tc_obj = og_object_open(tc_path);
-	if (!tc_obj) {
-		retcode = 1;
-		goto out;
-	}
-	if (og_reuse_maps(tc_obj, xdp_obj) != 0) {
-		retcode = 1;
-		goto out;
-	}
-	if (og_object_load(tc_path, tc_obj) != 0) {
-		retcode = 1;
-		goto out;
-	}
-	tc_prog = og_find_prog(tc_obj, "tc_og_v2_egress");
-	if (!tc_prog) {
-		retcode = 1;
-		goto out;
+	 * og_flow_map) so both hooks share one flow table. Skipped entirely
+	 * (no load, no clsact qdisc) with --no-tc-egress. */
+	if (!no_tc_egress) {
+		tc_obj = og_object_open(tc_path);
+		if (!tc_obj) {
+			retcode = 1;
+			goto out;
+		}
+		if (og_reuse_maps(tc_obj, xdp_obj) != 0) {
+			retcode = 1;
+			goto out;
+		}
+		if (og_object_load(tc_path, tc_obj) != 0) {
+			retcode = 1;
+			goto out;
+		}
+		tc_prog = og_find_prog(tc_obj, "tc_og_v2_egress");
+		if (!tc_prog) {
+			retcode = 1;
+			goto out;
+		}
 	}
 
-	/* 4) Attach XDP entry, then the clsact TC egress filter. */
+	/* 4) Attach XDP entry, then (unless --no-tc-egress) the clsact TC
+	 * egress filter. */
 	{
 		LIBBPF_OPTS(bpf_xdp_attach_opts, xopts);
 
@@ -982,25 +993,27 @@ static int og_cmd_attach(int argc, char **argv)
 		xdp_attached = 1;
 	}
 
-	og_tc_hook_init(&tc_hook, ifindex);
-	ret = bpf_tc_hook_create(&tc_hook);
-	if (ret == 0) {
-		tc_hook_created = 1;
-	} else if (ret != -EEXIST) {
-		og_err("cannot create TC egress hook on '%s': %s (%d)",
-		       iface, strerror(-ret), ret);
-		retcode = 1;
-		goto out;
+	if (!no_tc_egress) {
+		og_tc_hook_init(&tc_hook, ifindex);
+		ret = bpf_tc_hook_create(&tc_hook);
+		if (ret == 0) {
+			tc_hook_created = 1;
+		} else if (ret != -EEXIST) {
+			og_err("cannot create TC egress hook on '%s': %s (%d)",
+			       iface, strerror(-ret), ret);
+			retcode = 1;
+			goto out;
+		}
+		og_tc_opts_init(&tc_opts, bpf_program__fd(tc_prog));
+		ret = bpf_tc_attach(&tc_hook, &tc_opts);
+		if (ret < 0) {
+			og_err("cannot attach egress TC to '%s': %s (%d)",
+			       iface, strerror(-ret), ret);
+			retcode = 1;
+			goto out;
+		}
+		tc_attached = 1;
 	}
-	og_tc_opts_init(&tc_opts, bpf_program__fd(tc_prog));
-	ret = bpf_tc_attach(&tc_hook, &tc_opts);
-	if (ret < 0) {
-		og_err("cannot attach egress TC to '%s': %s (%d)", iface,
-		       strerror(-ret), ret);
-		retcode = 1;
-		goto out;
-	}
-	tc_attached = 1;
 
 	if (og_validate_progs(map_progs) != 0) {
 		retcode = 1;
@@ -1013,8 +1026,11 @@ static int og_cmd_attach(int argc, char **argv)
 	og_json_string(stdout, pin_dir);
 	printf(",\"xdp_mode\":");
 	og_json_string(stdout, mode);
-	printf(",\"xdp_attached\":true,\"tc_attached\":true,"
+	printf(",\"xdp_attached\":true,\"tc_attached\":%s,"
+	       "\"tc_egress_mode\":\"%s\","
 	       "\"tau_05\":%d,\"tau_2\":%d,\"tau_2_mlp\":%d,\"pinned\":[",
+	       no_tc_egress ? "false" : "true",
+	       no_tc_egress ? "xdp-only" : "xdp+tc-egress",
 	       (int)tau.tau_05, (int)tau.tau_2, (int)tau.tau_2_mlp);
 	for (i = 0; i < npinned; i++) {
 		if (i)
@@ -1142,8 +1158,11 @@ static int og_cmd_detach(int argc, char **argv)
 		if (ret == 0) {
 			tc_detached = 1;
 			tc_confirmed = 1;
-		} else if (ret == -ENOENT) {
-			tc_confirmed = 1; /* nothing attached */
+		} else if (ret == -ENOENT || ret == -EINVAL) {
+			/* Nothing attached, or the clsact qdisc was never
+			 * created (attach --no-tc-egress): different kernels
+			 * report the missing parent as ENOENT or EINVAL. */
+			tc_confirmed = 1;
 		} else {
 			og_err("warning: TC egress detach failed: %s (%d)",
 			       strerror(-ret), ret);
@@ -1153,7 +1172,7 @@ static int og_cmd_detach(int argc, char **argv)
 		ret = bpf_tc_hook_destroy(&tc_hook);
 		if (ret == 0) {
 			tc_hook_destroyed = 1;
-		} else if (ret != -ENOENT) {
+		} else if (ret != -ENOENT && ret != -EINVAL) {
 			og_err("warning: TC hook destroy failed: %s (%d)",
 			       strerror(-ret), ret);
 			failures++;
