@@ -1,0 +1,29 @@
+OrthoGuard-XDP v2 Phase 5A figures build receipt
+date_utc:
+2026-12-26T00:27:41Z
+command: python3 scripts/v2_phase5_make_figures.py
+FIG1 fig1_cascade_fpr_curves <- docs/receipts/v2/phase4c/phase2-errata-rescore.json ; fig1_cascade_fpr_curves.pdf 28999 bytes, fig1_cascade_fpr_curves.png 246021 bytes
+FIG2 fig2_eot_adversarial_robustness <- docs/receipts/v2/phase4c/phase2-errata-rescore.json ; fig2_eot_adversarial_robustness.pdf 29548 bytes, fig2_eot_adversarial_robustness.png 332691 bytes
+FIG3 fig3_kernel_latency_and_verifier <- docs/receipts/v2/phase5/latency-10trial-stats.json, docs/receipts/v2/phase4c/bpf-build-verifier-harness-receipt.txt ; fig3_kernel_latency_and_verifier.pdf 33281 bytes, fig3_kernel_latency_and_verifier.png 305744 bytes
+FIG4 fig4_lodo_and_modern_scorecard <- docs/receipts/v2/phase4a2/phase2-full-run-eval.json, docs/receipts/v2/phase4c/phase2-errata-rescore.json, docs/receipts/v2/phase4c/c-parity-receipt.txt ; fig4_lodo_and_modern_scorecard.pdf 35003 bytes, fig4_lodo_and_modern_scorecard.png 638597 bytes
+FIG5 fig5_live_redteam_summary <- docs/receipts/v2/phase4c/live-redteam-metrics.json ; fig5_live_redteam_summary.pdf 32145 bytes, fig5_live_redteam_summary.png 452825 bytes
+FIG6 fig6_rule3_t4_5trial_ablation <- docs/receipts/v2/phase5/t4-5trial-stats.json ; fig6_rule3_t4_5trial_ablation.pdf 30804 bytes, fig6_rule3_t4_5trial_ablation.png 432596 bytes
+rc=0
+== generated figure files ==
+total 2564
+drwxrwxrwx 1 usertiendat usertiendat    512 Dec 26 07:05 .
+drwxrwxrwx 1 usertiendat usertiendat    512 Dec 26 07:12 ..
+-rwxrwxrwx 1 usertiendat usertiendat  28999 Dec 26 07:27 fig1_cascade_fpr_curves.pdf
+-rwxrwxrwx 1 usertiendat usertiendat 246021 Dec 26 07:27 fig1_cascade_fpr_curves.png
+-rwxrwxrwx 1 usertiendat usertiendat  29548 Dec 26 07:27 fig2_eot_adversarial_robustness.pdf
+-rwxrwxrwx 1 usertiendat usertiendat 332691 Dec 26 07:27 fig2_eot_adversarial_robustness.png
+-rwxrwxrwx 1 usertiendat usertiendat  33281 Dec 26 07:27 fig3_kernel_latency_and_verifier.pdf
+-rwxrwxrwx 1 usertiendat usertiendat 305744 Dec 26 07:27 fig3_kernel_latency_and_verifier.png
+-rwxrwxrwx 1 usertiendat usertiendat  35003 Dec 26 07:27 fig4_lodo_and_modern_scorecard.pdf
+-rwxrwxrwx 1 usertiendat usertiendat 638597 Dec 26 07:27 fig4_lodo_and_modern_scorecard.png
+-rwxrwxrwx 1 usertiendat usertiendat  32145 Dec 26 07:27 fig5_live_redteam_summary.pdf
+-rwxrwxrwx 1 usertiendat usertiendat 452825 Dec 26 07:27 fig5_live_redteam_summary.png
+-rwxrwxrwx 1 usertiendat usertiendat  30804 Dec 26 07:27 fig6_rule3_t4_5trial_ablation.pdf
+-rwxrwxrwx 1 usertiendat usertiendat 432596 Dec 26 07:27 fig6_rule3_t4_5trial_ablation.png
+== count ==
+12

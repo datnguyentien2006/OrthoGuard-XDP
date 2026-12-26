@@ -1,0 +1,842 @@
+{
+  "checks": {
+    "all_paths_complete": true,
+    "all_trials_ok": true,
+    "n_harness_pass": 10,
+    "n_paths": 7,
+    "n_trials_rc0": 10,
+    "n_trials_requested": 10,
+    "ok": true,
+    "repeat": 100000
+  },
+  "command": "/usr/bin/python3 scripts/v2_phase5_stats_bench.py --harness /tmp/og_4c_harness",
+  "environment": {
+    "harness": "/tmp/og_4c_harness",
+    "harness_sha256": "a4f0b23058059feb18f39a320b433b2fd74e750f881983426a3d72acf16d40f0",
+    "honesty": "BPF_PROG_TEST_RUN kernel durations on the generic XDP/TC path under WSL2, reported by the harness as ns/pkt with --bench-repeat 100000; NOT native-XDP hardware, line-rate, or Mpps (project-memory Rule 9)",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "system": "Linux",
+    "tc_obj": "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+    "tc_sha256": "9775691ee9e04269db1f6434b129854d16cfc034cdea15bbf28b02b5ca966a4a",
+    "uname": "Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64",
+    "xdp_obj": "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+    "xdp_sha256": "0bd76b045c9d1f4609c5cb47aec6221cba806f2c0bcb0d0e74a3d086a6ce79c1"
+  },
+  "generated_utc": "2026-12-26T00:03:53Z",
+  "method": {
+    "argv_template": [
+      "/tmp/og_4c_harness",
+      "--xdp",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+      "--tc",
+      "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+      "--bench-repeat",
+      "100000"
+    ],
+    "aux_statistics": [
+      "n",
+      "p25",
+      "p75"
+    ],
+    "honesty": "BPF_PROG_TEST_RUN kernel durations on the generic XDP/TC path under WSL2, reported by the harness as ns/pkt with --bench-repeat 100000; NOT native-XDP hardware, line-rate, or Mpps (project-memory Rule 9)",
+    "invocation": "one independent harness process per trial",
+    "paths": [
+      "entry_cached_drop",
+      "entry_cached_pass(amortized)",
+      "tier05",
+      "tier1_clear_benign",
+      "tier1_to_t2_gbdt_mtd",
+      "tier1_to_t2_tinymlp",
+      "tc_egress"
+    ],
+    "percentile_method": "linear interpolation (Hyndman-Fan type 7)",
+    "repeat": 100000,
+    "rounding_decimals": 6,
+    "statistics": [
+      "min",
+      "median",
+      "mean",
+      "p95",
+      "iqr",
+      "max"
+    ],
+    "trials": 10,
+    "units": "ns/pkt"
+  },
+  "phase": "v2-next Phase 5A Stage 2",
+  "schema": "orthoguard-v2-phase5a-latency-10trial/1",
+  "stats": {
+    "entry_cached_drop": {
+      "iqr": 1.5,
+      "max": 47.0,
+      "mean": 45.0,
+      "median": 45.0,
+      "min": 43.0,
+      "n": 10,
+      "p25": 44.25,
+      "p75": 45.75,
+      "p95": 46.55
+    },
+    "entry_cached_pass(amortized)": {
+      "iqr": 5.25,
+      "max": 77.0,
+      "mean": 58.1,
+      "median": 53.5,
+      "min": 52.0,
+      "n": 10,
+      "p25": 53.0,
+      "p75": 58.25,
+      "p95": 74.75
+    },
+    "tc_egress": {
+      "iqr": 2.75,
+      "max": 31.0,
+      "mean": 28.6,
+      "median": 29.0,
+      "min": 26.0,
+      "n": 10,
+      "p25": 27.0,
+      "p75": 29.75,
+      "p95": 31.0
+    },
+    "tier05": {
+      "iqr": 17.25,
+      "max": 70.0,
+      "mean": 50.4,
+      "median": 44.5,
+      "min": 40.0,
+      "n": 10,
+      "p25": 42.25,
+      "p75": 59.5,
+      "p95": 67.3
+    },
+    "tier1_clear_benign": {
+      "iqr": 2.0,
+      "max": 31.0,
+      "mean": 26.4,
+      "median": 26.0,
+      "min": 24.0,
+      "n": 10,
+      "p25": 25.0,
+      "p75": 27.0,
+      "p95": 29.65
+    },
+    "tier1_to_t2_gbdt_mtd": {
+      "iqr": 58.75,
+      "max": 327.0,
+      "mean": 222.3,
+      "median": 202.5,
+      "min": 163.0,
+      "n": 10,
+      "p25": 195.25,
+      "p75": 254.0,
+      "p95": 300.0
+    },
+    "tier1_to_t2_tinymlp": {
+      "iqr": 108.0,
+      "max": 1698.0,
+      "mean": 1239.2,
+      "median": 1206.0,
+      "min": 1027.0,
+      "n": 10,
+      "p25": 1155.0,
+      "p75": 1263.0,
+      "p95": 1509.45
+    }
+  },
+  "trials": [
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  46 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  53 ns/pkt",
+        "tier05                       retval=2 repeat=100000  61 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  25 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  327 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1698 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  31 ns/pkt"
+      ],
+      "duration_s": 0.807,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 46,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 53,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 31,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 61,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 25,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 327,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1698,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "0382323d428c91a11a60ca399cd8c96290128bbd58c6c9653206f9560e120180",
+      "trial": 1
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  43 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  56 ns/pkt",
+        "tier05                       retval=2 repeat=100000  42 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  25 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  199 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1170 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  27 ns/pkt"
+      ],
+      "duration_s": 0.614,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 43,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 56,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 27,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 42,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 25,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 199,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1170,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "d0c8f1819c4620fcbf803f1bde2b3423e5314ca8236d39f686c78667d083dde0",
+      "trial": 2
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  45 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  77 ns/pkt",
+        "tier05                       retval=2 repeat=100000  64 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  26 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  261 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1146 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  29 ns/pkt"
+      ],
+      "duration_s": 0.6,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 45,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 77,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 29,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 64,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 26,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 261,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1146,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "9e17a6a53970b7ee17808b6ab1e6afce303f2ef2e5515ac6d788b0c616fb6c81",
+      "trial": 3
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  45 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  52 ns/pkt",
+        "tier05                       retval=2 repeat=100000  70 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  27 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  267 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1271 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  29 ns/pkt"
+      ],
+      "duration_s": 0.544,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 45,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 52,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 29,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 70,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 27,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 267,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1271,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "19285b79f39e387d5737ffaef7a7c5c87fefad4f3a325fedff5327595670ca29",
+      "trial": 4
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  45 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  53 ns/pkt",
+        "tier05                       retval=2 repeat=100000  55 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  26 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  174 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1239 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  27 ns/pkt"
+      ],
+      "duration_s": 0.559,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 45,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 53,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 27,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 55,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 26,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 174,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1239,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "5c2d9c59132440c1dfe9f9a6aff368f861573e1d5f841fc884b633010efb4861",
+      "trial": 5
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  45 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  52 ns/pkt",
+        "tier05                       retval=2 repeat=100000  45 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  31 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  200 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1027 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  27 ns/pkt"
+      ],
+      "duration_s": 0.52,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 45,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 52,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 27,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 45,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 31,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 200,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1027,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "3e88fc5d19e78548dc386219c3ff3098d90d24143c155008c9854ada381d33c6",
+      "trial": 6
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  44 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  54 ns/pkt",
+        "tier05                       retval=2 repeat=100000  40 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  27 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  233 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1190 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  29 ns/pkt"
+      ],
+      "duration_s": 0.496,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 44,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 54,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 29,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 40,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 27,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 233,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1190,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "aa8ee8e42c301d76a04a18e2e4c7c7cfb24a12a99fb28b7d8d2cb81a3d946f3c",
+      "trial": 7
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  44 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  53 ns/pkt",
+        "tier05                       retval=2 repeat=100000  44 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  28 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  163 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1150 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  26 ns/pkt"
+      ],
+      "duration_s": 0.476,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 44,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 53,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 26,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 44,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 28,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 163,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1150,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "4a590fa104ad2fda0c007773ed177fe981e92607ceda61ce98ed1e3be1531e98",
+      "trial": 8
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  47 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  59 ns/pkt",
+        "tier05                       retval=2 repeat=100000  43 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  25 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  194 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1222 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  30 ns/pkt"
+      ],
+      "duration_s": 0.481,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 47,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 59,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 30,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 43,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 25,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 194,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1222,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "91a48573f6704c1092f049e05f670d8fee25da6ca3eca56247ae5fcd4820cdb1",
+      "trial": 9
+    },
+    {
+      "argv": [
+        "/tmp/og_4c_harness",
+        "--xdp",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o",
+        "--tc",
+        "/mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o",
+        "--bench-repeat",
+        "100000"
+      ],
+      "bench_lines": [
+        "entry_cached_drop            retval=1 repeat=100000  46 ns/pkt",
+        "entry_cached_pass(amortized) retval=2 repeat=100000  72 ns/pkt",
+        "tier05                       retval=2 repeat=100000  40 ns/pkt",
+        "tier1_clear_benign           retval=2 repeat=100000  24 ns/pkt",
+        "tier1_to_t2_gbdt_mtd         retval=2 repeat=100000  205 ns/pkt",
+        "tier1_to_t2_tinymlp          retval=2 repeat=100000  1279 ns/pkt",
+        "tc_egress                    retval=0 repeat=100000  31 ns/pkt"
+      ],
+      "duration_s": 0.551,
+      "error": null,
+      "harness_pass": true,
+      "harness_rc_line": null,
+      "harness_summary": "== summary: 5264 checks, 0 failures ==",
+      "missing_paths": [],
+      "ok": true,
+      "paths": {
+        "entry_cached_drop": {
+          "ns_per_pkt": 46,
+          "repeat": 100000,
+          "retval": 1
+        },
+        "entry_cached_pass(amortized)": {
+          "ns_per_pkt": 72,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tc_egress": {
+          "ns_per_pkt": 31,
+          "repeat": 100000,
+          "retval": 0
+        },
+        "tier05": {
+          "ns_per_pkt": 40,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_clear_benign": {
+          "ns_per_pkt": 24,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_gbdt_mtd": {
+          "ns_per_pkt": 205,
+          "repeat": 100000,
+          "retval": 2
+        },
+        "tier1_to_t2_tinymlp": {
+          "ns_per_pkt": 1279,
+          "repeat": 100000,
+          "retval": 2
+        }
+      },
+      "rc": 0,
+      "repeat_mismatch": [],
+      "stderr_tail": "",
+      "stdout_sha256": "005390caf517203cc1a30536dcdfae5c8d5411ec493986be16a9fd0f0a68fdb3",
+      "trial": 10
+    }
+  ]
+}

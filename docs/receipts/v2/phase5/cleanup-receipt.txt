@@ -1,0 +1,12 @@
+OrthoGuard-XDP v2 Phase 5A cleanup verification (after stats bench)
+date_utc:
+2026-12-26T00:20:38Z
+ip netns list:
+netns og_v2 entries:
+(none)
+/sys/fs/bpf og_v2 entries:
+(none)
+leftover phase5a T4 work dirs:
+(none)
+leftover netns work dirs:
+(none)

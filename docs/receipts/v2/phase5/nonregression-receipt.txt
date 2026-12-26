@@ -1,0 +1,82 @@
+OrthoGuard-XDP v2 Phase 5A non-regression / frozen-surface receipt
+date_utc:
+2026-12-26T00:39:51Z
+== pytest tests/v2/test_phase5_figures.py -v ==
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /mnt/c/OrthoGuard-XDP
+plugins: anyio-4.15.1
+collecting ... collected 15 items
+
+tests/v2/test_phase5_figures.py::test_phase5_stage2_files_present_and_compile PASSED [  6%]
+tests/v2/test_phase5_figures.py::test_phase5_source_receipts_present_and_zero_drift PASSED [ 13%]
+tests/v2/test_phase5_figures.py::test_phase5_figure_script_has_no_hardcoded_metrics PASSED [ 20%]
+tests/v2/test_phase5_figures.py::test_phase5_latency_stats_artifact PASSED [ 26%]
+tests/v2/test_phase5_figures.py::test_phase5_t4_stats_artifact PASSED    [ 33%]
+tests/v2/test_phase5_figures.py::test_phase5_figures_exist_nonempty_300dpi PASSED [ 40%]
+tests/v2/test_phase5_figures.py::test_phase5_artifact_json_is_readable_receipt_provenance PASSED [ 46%]
+tests/v2/test_phase5_figures.py::test_phase5_fig3_rejects_non_monotone_and_inconsistent_iqr PASSED [ 53%]
+tests/v2/test_phase5_figures.py::test_phase5_save_figure_uses_dpi_300_for_pdf_and_png PASSED [ 60%]
+tests/v2/test_phase5_figures.py::test_phase5_figures_missing_or_empty_receipt_aborts_without_writing PASSED [ 66%]
+tests/v2/test_phase5_figures.py::test_phase5_bench_missing_input_writes_no_receipt PASSED [ 73%]
+tests/v2/test_phase5_figures.py::test_phase5_bench_latency_failed_trial_bookkeeping PASSED [ 80%]
+tests/v2/test_phase5_figures.py::test_phase5_bench_t4_failed_trial_bookkeeping PASSED [ 86%]
+tests/v2/test_phase5_figures.py::test_phase5_bench_t4_teardown_and_rmtree_failure_bookkeeping PASSED [ 93%]
+tests/v2/test_phase5_figures.py::test_phase5_bench_t4_all_work_dirs_removed_gates_ok PASSED [100%]
+
+============================== 15 passed in 1.42s ==============================
+pytest_rc=0
+== plain runner ==
+TEST test_phase5_artifact_json_is_readable_receipt_provenance   PASS
+TEST test_phase5_bench_latency_failed_trial_bookkeeping         PASS
+TEST test_phase5_bench_missing_input_writes_no_receipt          PASS
+TEST test_phase5_bench_t4_all_work_dirs_removed_gates_ok        PASS
+TEST test_phase5_bench_t4_failed_trial_bookkeeping              PASS
+TEST test_phase5_bench_t4_teardown_and_rmtree_failure_bookkeeping PASS
+TEST test_phase5_fig3_rejects_non_monotone_and_inconsistent_iqr PASS
+TEST test_phase5_figure_script_has_no_hardcoded_metrics         PASS
+TEST test_phase5_figures_exist_nonempty_300dpi                  PASS
+TEST test_phase5_figures_missing_or_empty_receipt_aborts_without_writing PASS
+TEST test_phase5_latency_stats_artifact                         PASS
+TEST test_phase5_save_figure_uses_dpi_300_for_pdf_and_png       PASS
+TEST test_phase5_source_receipts_present_and_zero_drift         PASS
+TEST test_phase5_stage2_files_present_and_compile               PASS
+TEST test_phase5_t4_stats_artifact                              PASS
+SUMMARY: 15 passed, 0 skipped, 0 failed
+plain_rc=0
+== ABI hash check ==
+canonical_sha256  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+og_abi_v2_hash.h  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+abi_v2.py         = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+ABI_HASH_CHECK: PASS
+abi_gen_rc=0
+canonical_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+ABI_SHA256       = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+header hash      = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+FEATURE_NAMES    = 30 OK
+TIER05_INDICES   = OK
+ABI_V2_CHECK: PASS
+abi_py_rc=0
+== cross_layer_audit ==
+[PASS] figure_provenance: Figure provenance - figures_dir=paper/figures manifest_path_used=docs/receipts/phase7f-figures-manifest.txt
+[PASS] workspace_cleanliness: Workspace cleanliness - cr_violation_count=0 git_command=git ls-files git_error=None scanned_text_files=361 size_limit_bytes_exclusive=1000000 tracked_count=522
+OVERALL: PASS (10/10 checks passed)
+audit_rc=0
+== phase7f audit side-effect restore (frozen receipts must stay at HEAD) ==
+(empty list above = unchanged vs HEAD)
+== git diff --name-only fac2969 (tracked changes) ==
+== frozen-surface check (must be empty) ==
+(none: frozen surface untouched)
+== git status --short ==
+?? docs/receipts/v2/phase5/
+?? "paper/OrthoGuard_XDP (en).pdf"
+?? "paper/orthoguard_xdp (en).md"
+?? "paper/orthoguard_xdp (en).tex"
+?? "paper/orthoguard_xdp (vi).md"
+?? "paper/orthoguard_xdp (vi).tex"
+?? scripts/v2_phase5_make_figures.py
+?? scripts/v2_phase5_stats_bench.py
+?? tests/v2/test_phase5_figures.py
+== tracked artifacts check (.o/.parquet/.pcap/.pkl/credentials under git status; empty=clean) ==
+(none)

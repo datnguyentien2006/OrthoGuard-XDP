@@ -1,0 +1,126 @@
+OrthoGuard-XDP v2 - Phase 5A Stage 2 T4 5-trial sustained-exfil receipt
+generated_utc: 2026-12-26T00:20:25Z
+command: /usr/bin/python3 scripts/v2_phase5_stats_bench.py --harness /tmp/og_4c_harness --skip-latency
+environment: Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64
+python: 3.12.3
+shipped_thresholds: {"tau_05": -2965, "tau_2": 558, "tau_2_mlp": 599}
+shipped_thresholds_source: /mnt/c/OrthoGuard-XDP/common/og_models_v2_exported.h
+generator: tests/v2/test_phase4b2_live_redteam.py (RedTeamTestbed + _sustained_exfil_args + _t4_block + _deltas + _require_stats_keys (exfil_sustained generator; assertions mirror scenario_table4_sustained_exfil))
+generator_mode: exfil_sustained
+generator_args: --mode exfil_sustained --count 260 --payload 1024 --ping-every 16 --interval 0.0 --sock-timeout 2.0
+method: 5 trials per mode (10 total); alternating independent single-mode trials (for each pair 1..N run bidir then rx_only): every trial creates a fresh RedTeamTestbed, setup(), one attach context (bidir default; rx_only --no-tc-egress), the exfil_sustained generator, detach, then teardown(); teardown_per_trial=True
+statistics: min/median/mean/p95/IQR/max (+ n/p25/p75); percentile=linear interpolation (Hyndman-Fan type 7)
+honesty: Linux NetNS veth, generic XDP ingress + clsact TC egress under WSL2; functional red-team/plumbing suite only, no native-XDP, Mpps or latency claim (project-memory Rules 7 and 9)
+== trials ==
+TRIAL 1 mode=bidir pair_index=1 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=7 block=0 pass=283 pkts_seen=283 egress_pkts=149 egress_bytes=131 egress_drop=0 tailcall_fail=0
+TRIAL 2 mode=rx_only pair_index=1 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=8 block=0 pass=283 pkts_seen=283 egress_pkts=0 egress_bytes=0 egress_drop=0 tailcall_fail=0
+TRIAL 3 mode=bidir pair_index=2 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=8 block=0 pass=283 pkts_seen=283 egress_pkts=158 egress_bytes=131 egress_drop=0 tailcall_fail=0
+TRIAL 4 mode=rx_only pair_index=2 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=8 block=0 pass=283 pkts_seen=283 egress_pkts=0 egress_bytes=0 egress_drop=0 tailcall_fail=0
+TRIAL 5 mode=bidir pair_index=3 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=stopped_at_ping completed=False rows=16/260 bytes=16534/268990 pings=1 pongs=0 failed=1 periodic=0 block=14 pass=8 pkts_seen=22 egress_pkts=2 egress_bytes=0 egress_drop=0 tailcall_fail=0
+TRIAL 6 mode=rx_only pair_index=3 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=8 block=0 pass=283 pkts_seen=283 egress_pkts=0 egress_bytes=0 egress_drop=0 tailcall_fail=0
+TRIAL 7 mode=bidir pair_index=4 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=10 block=0 pass=283 pkts_seen=283 egress_pkts=149 egress_bytes=131 egress_drop=0 tailcall_fail=0
+TRIAL 8 mode=rx_only pair_index=4 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=8 block=0 pass=282 pkts_seen=282 egress_pkts=0 egress_bytes=0 egress_drop=0 tailcall_fail=0
+TRIAL 9 mode=bidir pair_index=5 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=7 block=0 pass=277 pkts_seen=277 egress_pkts=100 egress_bytes=131 egress_drop=0 tailcall_fail=0
+TRIAL 10 mode=rx_only pair_index=5 ok=True scenario_ok=True teardown_clean=True
+  teardown: clean=True netns_remaining=[] bpffs_files=[] bpffs_dirs=[] detach_errors=[] teardown_errors=[]
+  work_dir_removed=True
+  summary: outcome=completed completed=True rows=260/260 bytes=268990/268990 pings=17 pongs=17 failed=0 periodic=8 block=0 pass=283 pkts_seen=283 egress_pkts=0 egress_bytes=0 egress_drop=0 tailcall_fail=0
+== stats ==
+OUTCOMES bidir counts={"completed": 4, "stopped_at_ping": 1} completed=4 periodic_crossing=4
+STATS bidir.rows_attempted n=5 min=260 p25=260 median=260 mean=260 p75=260 p95=260 iqr=0 max=260
+STATS bidir.rows_sent n=5 min=16 p25=260 median=260 mean=211.2 p75=260 p95=260 iqr=0 max=260
+STATS bidir.bytes_attempted n=5 min=268990 p25=268990 median=268990 mean=268990 p75=268990 p95=268990 iqr=0 max=268990
+STATS bidir.bytes_sent n=5 min=16534 p25=268990 median=268990 mean=218498.8 p75=268990 p95=268990 iqr=0 max=268990
+STATS bidir.pings_sent n=5 min=1 p25=17 median=17 mean=13.8 p75=17 p95=17 iqr=0 max=17
+STATS bidir.pongs_ok n=5 min=0 p25=17 median=17 mean=13.6 p75=17 p95=17 iqr=0 max=17
+STATS bidir.pings_failed n=5 min=0 p25=0 median=0 mean=0.2 p75=0 p95=0.8 iqr=0 max=1
+STATS bidir.elapsed_s n=5 min=0.007 p25=0.01 median=0.012 mean=0.4104 p75=0.017 p95=1.6082 iqr=0.007 max=2.006
+STATS bidir.pkts_seen_delta n=5 min=22 p25=277 median=283 mean=229.6 p75=283 p95=283 iqr=6 max=283
+STATS bidir.pkts_parsed_delta n=5 min=17 p25=276 median=282 mean=227.8 p75=282 p95=282 iqr=6 max=282
+STATS bidir.verdict_block_delta n=5 min=0 p25=0 median=0 mean=2.8 p75=0 p95=11.2 iqr=0 max=14
+STATS bidir.verdict_pass_delta n=5 min=8 p25=277 median=283 mean=226.8 p75=283 p95=283 iqr=6 max=283
+STATS bidir.stage_tier05_delta n=5 min=1 p25=1 median=1 mean=1 p75=1 p95=1 iqr=0 max=1
+STATS bidir.stage_tier1_delta n=5 min=1 p25=8 median=8 mean=7.4 p75=9 p95=10.6 iqr=1 max=11
+STATS bidir.stage_tier2_gbdt_delta n=5 min=1 p25=8 median=8 mean=7.4 p75=9 p95=10.6 iqr=1 max=11
+STATS bidir.stage_tier2_mlp_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS bidir.stage_periodic_delta n=5 min=0 p25=7 median=7 mean=6.4 p75=8 p95=9.6 iqr=1 max=10
+STATS bidir.egress_pkts_delta n=5 min=2 p25=100 median=149 mean=111.6 p75=149 p95=156.2 iqr=49 max=158
+STATS bidir.egress_bytes_delta n=5 min=0 p25=131 median=131 mean=104.8 p75=131 p95=131 iqr=0 max=131
+STATS bidir.egress_drop_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS bidir.tailcall_fail_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS bidir.flows_created_delta n=5 min=1 p25=1 median=1 mean=1 p75=1 p95=1 iqr=0 max=1
+STATS bidir.cache_hits_delta n=5 min=0 p25=0 median=0 mean=2.6 p75=0 p95=10.4 iqr=0 max=13
+OUTCOMES rx_only counts={"completed": 5} completed=5 periodic_crossing=5
+STATS rx_only.rows_attempted n=5 min=260 p25=260 median=260 mean=260 p75=260 p95=260 iqr=0 max=260
+STATS rx_only.rows_sent n=5 min=260 p25=260 median=260 mean=260 p75=260 p95=260 iqr=0 max=260
+STATS rx_only.bytes_attempted n=5 min=268990 p25=268990 median=268990 mean=268990 p75=268990 p95=268990 iqr=0 max=268990
+STATS rx_only.bytes_sent n=5 min=268990 p25=268990 median=268990 mean=268990 p75=268990 p95=268990 iqr=0 max=268990
+STATS rx_only.pings_sent n=5 min=17 p25=17 median=17 mean=17 p75=17 p95=17 iqr=0 max=17
+STATS rx_only.pongs_ok n=5 min=17 p25=17 median=17 mean=17 p75=17 p95=17 iqr=0 max=17
+STATS rx_only.pings_failed n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS rx_only.elapsed_s n=5 min=0.007 p25=0.007 median=0.011 mean=0.013 p75=0.015 p95=0.023 iqr=0.008 max=0.025
+STATS rx_only.pkts_seen_delta n=5 min=282 p25=283 median=283 mean=282.8 p75=283 p95=283 iqr=0 max=283
+STATS rx_only.pkts_parsed_delta n=5 min=281 p25=282 median=282 mean=281.8 p75=282 p95=282 iqr=0 max=282
+STATS rx_only.verdict_block_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS rx_only.verdict_pass_delta n=5 min=282 p25=283 median=283 mean=282.8 p75=283 p95=283 iqr=0 max=283
+STATS rx_only.stage_tier05_delta n=5 min=1 p25=1 median=1 mean=1 p75=1 p95=1 iqr=0 max=1
+STATS rx_only.stage_tier1_delta n=5 min=9 p25=9 median=9 mean=9 p75=9 p95=9 iqr=0 max=9
+STATS rx_only.stage_tier2_gbdt_delta n=5 min=9 p25=9 median=9 mean=9 p75=9 p95=9 iqr=0 max=9
+STATS rx_only.stage_tier2_mlp_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS rx_only.stage_periodic_delta n=5 min=8 p25=8 median=8 mean=8 p75=8 p95=8 iqr=0 max=8
+STATS rx_only.egress_pkts_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS rx_only.egress_bytes_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS rx_only.egress_drop_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS rx_only.tailcall_fail_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+STATS rx_only.flows_created_delta n=5 min=1 p25=1 median=1 mean=1 p75=1 p95=1 iqr=0 max=1
+STATS rx_only.cache_hits_delta n=5 min=0 p25=0 median=0 mean=0 p75=0 p95=0 iqr=0 max=0
+PAIR 1 bidir_trial=1 rx_only_trial=2 bidir_bytes=268990 rx_only_bytes=268990 bytes_difference_rx_minus_bidir=0
+PAIR 2 bidir_trial=3 rx_only_trial=4 bidir_bytes=268990 rx_only_bytes=268990 bytes_difference_rx_minus_bidir=0
+PAIR 3 bidir_trial=5 rx_only_trial=6 bidir_bytes=16534 rx_only_bytes=268990 bytes_difference_rx_minus_bidir=252456
+PAIR 4 bidir_trial=7 rx_only_trial=8 bidir_bytes=268990 rx_only_bytes=268990 bytes_difference_rx_minus_bidir=0
+PAIR 5 bidir_trial=9 rx_only_trial=10 bidir_bytes=268990 rx_only_bytes=268990 bytes_difference_rx_minus_bidir=0
+STATS measured_difference.bytes n=5 min=0 p25=0 median=0 mean=50491.2 p75=0 p95=201964.8 iqr=0 max=252456
+== checks ==
+n_trials_requested=10
+n_trials_ok=10
+n_bidir_trials_ok=5
+n_rx_only_trials_ok=5
+n_bidir_summaries=5
+n_rx_only_summaries=5
+all_teardowns_clean=True
+all_scenarios_ok=True
+all_trials_ok=True
+all_metric_stats_complete=True
+all_teardowns_recorded=True
+all_work_dirs_removed=True
+n_pairs=5
+all_pairs_complete=True
+ok=True
+PHASE5A_T4_5TRIAL: PASS

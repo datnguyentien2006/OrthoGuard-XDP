@@ -1,0 +1,133 @@
+OrthoGuard-XDP v2 - Phase 5A Stage 2 latency 10-trial bench receipt
+generated_utc: 2026-12-26T00:03:53Z
+command: /usr/bin/python3 scripts/v2_phase5_stats_bench.py --harness /tmp/og_4c_harness
+harness: /tmp/og_4c_harness
+harness_sha256: a4f0b23058059feb18f39a320b433b2fd74e750f881983426a3d72acf16d40f0
+xdp_obj: /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o
+xdp_sha256: 0bd76b045c9d1f4609c5cb47aec6221cba806f2c0bcb0d0e74a3d086a6ce79c1
+tc_obj: /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o
+tc_sha256: 9775691ee9e04269db1f6434b129854d16cfc034cdea15bbf28b02b5ca966a4a
+environment: Linux MSI 6.18.58.1-microsoft-standard-WSL2 #1 SMP PREEMPT_DYNAMIC Tue Oct 27 00:24:11 UTC 2026 x86_64
+python: 3.12.3
+method: 10 independent harness invocations; --bench-repeat 100000; 7 paths; units=ns/pkt (harness-reported)
+statistics: min/median/mean/p95/IQR/max (+ n/p25/p75); percentile=linear interpolation (Hyndman-Fan type 7)
+honesty: BPF_PROG_TEST_RUN kernel durations on the generic XDP/TC path under WSL2, reported by the harness as ns/pkt with --bench-repeat 100000; NOT native-XDP hardware, line-rate, or Mpps (project-memory Rule 9)
+== trials ==
+TRIAL 1 rc=0 ok=True harness_pass=True duration_s=0.807
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=46
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=53
+  tier05                       retval=2 repeat=100000 ns_per_pkt=61
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=25
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=327
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1698
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=31
+TRIAL 2 rc=0 ok=True harness_pass=True duration_s=0.614
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=43
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=56
+  tier05                       retval=2 repeat=100000 ns_per_pkt=42
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=25
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=199
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1170
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=27
+TRIAL 3 rc=0 ok=True harness_pass=True duration_s=0.6
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=45
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=77
+  tier05                       retval=2 repeat=100000 ns_per_pkt=64
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=26
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=261
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1146
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=29
+TRIAL 4 rc=0 ok=True harness_pass=True duration_s=0.544
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=45
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=52
+  tier05                       retval=2 repeat=100000 ns_per_pkt=70
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=27
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=267
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1271
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=29
+TRIAL 5 rc=0 ok=True harness_pass=True duration_s=0.559
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=45
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=53
+  tier05                       retval=2 repeat=100000 ns_per_pkt=55
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=26
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=174
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1239
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=27
+TRIAL 6 rc=0 ok=True harness_pass=True duration_s=0.52
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=45
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=52
+  tier05                       retval=2 repeat=100000 ns_per_pkt=45
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=31
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=200
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1027
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=27
+TRIAL 7 rc=0 ok=True harness_pass=True duration_s=0.496
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=44
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=54
+  tier05                       retval=2 repeat=100000 ns_per_pkt=40
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=27
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=233
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1190
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=29
+TRIAL 8 rc=0 ok=True harness_pass=True duration_s=0.476
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=44
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=53
+  tier05                       retval=2 repeat=100000 ns_per_pkt=44
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=28
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=163
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1150
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=26
+TRIAL 9 rc=0 ok=True harness_pass=True duration_s=0.481
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=47
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=59
+  tier05                       retval=2 repeat=100000 ns_per_pkt=43
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=25
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=194
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1222
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=30
+TRIAL 10 rc=0 ok=True harness_pass=True duration_s=0.551
+  argv: /tmp/og_4c_harness --xdp /mnt/c/OrthoGuard-XDP/data_plane/v2/og_xdp_v2.bpf.o --tc /mnt/c/OrthoGuard-XDP/data_plane/v2/og_tc_egress_v2.bpf.o --bench-repeat 100000
+  summary: == summary: 5264 checks, 0 failures ==
+  entry_cached_drop            retval=1 repeat=100000 ns_per_pkt=46
+  entry_cached_pass(amortized) retval=2 repeat=100000 ns_per_pkt=72
+  tier05                       retval=2 repeat=100000 ns_per_pkt=40
+  tier1_clear_benign           retval=2 repeat=100000 ns_per_pkt=24
+  tier1_to_t2_gbdt_mtd         retval=2 repeat=100000 ns_per_pkt=205
+  tier1_to_t2_tinymlp          retval=2 repeat=100000 ns_per_pkt=1279
+  tc_egress                    retval=0 repeat=100000 ns_per_pkt=31
+== stats (ns/pkt) ==
+STATS entry_cached_drop n=10 min=43 p25=44.25 median=45 mean=45 p75=45.75 p95=46.55 iqr=1.5 max=47
+STATS entry_cached_pass(amortized) n=10 min=52 p25=53 median=53.5 mean=58.1 p75=58.25 p95=74.75 iqr=5.25 max=77
+STATS tier05 n=10 min=40 p25=42.25 median=44.5 mean=50.4 p75=59.5 p95=67.3 iqr=17.25 max=70
+STATS tier1_clear_benign n=10 min=24 p25=25 median=26 mean=26.4 p75=27 p95=29.65 iqr=2 max=31
+STATS tier1_to_t2_gbdt_mtd n=10 min=163 p25=195.25 median=202.5 mean=222.3 p75=254 p95=300 iqr=58.75 max=327
+STATS tier1_to_t2_tinymlp n=10 min=1027 p25=1155 median=1206 mean=1239.2 p75=1263 p95=1509.45 iqr=108 max=1698
+STATS tc_egress n=10 min=26 p25=27 median=29 mean=28.6 p75=29.75 p95=31 iqr=2.75 max=31
+== checks ==
+n_trials_requested=10
+n_trials_rc0=10
+n_harness_pass=10
+all_trials_ok=True
+all_paths_complete=True
+repeat=100000
+n_paths=7
+ok=True
+PHASE5A_LATENCY_10TRIAL: PASS
