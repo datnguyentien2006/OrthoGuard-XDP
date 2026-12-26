@@ -21,6 +21,18 @@ Checks (exit 0 iff every check passes):
      under docs/receipts/v2/ on disk (repo root = parent of this script's
      directory) and checked against numeric tokens present in the .tex.
      Missing/unreadable required receipts fail loudly (nonzero exit).
+  6. Main-body internal-jargon scan: from \\begin{document} up to the
+     earliest cutoff (\\appendices, \\bibliography{ or \\bibliographystyle{)
+     that occurs at or after \\begin{document}, or to end of file when no
+     such cutoff exists; prose must not mention internal phase labels
+     (Phase 4A/4B/4C, Phase 5A, tolerating TeX spacing such as ~ or "\\ "),
+     Anti-Paperware or docs/receipts/ (\\includegraphics asset paths are
+     masked so the six figure includes are not treated as prose).
+  7. Optional --log PATH LaTeX build-log hygiene: 0 errors, 0 undefined
+     references/citations, 0 Overfull \\hbox, 0 undefined font shapes,
+     <= 30 Underfull \\hbox lines, an "Output written on ... (N pages"
+     line with N >= 1, the PHASE6_REFERENCES_START_PAGE marker present,
+     1 <= marker <= min(14, total pages), and main_body_pages >= 0.
 
 No file is modified. No build, test, NetNS, XDP or git command is run.
 """
@@ -109,6 +121,31 @@ REF_KEY_RE = re.compile(
     r"(?:\s*\[[^\]]*\])*\s*\{[^{}]*\}")
 TEX_COMMAND_RE = re.compile(r"\\(?:[A-Za-z@]+\*?|.)")
 BRACES_RE = re.compile(r"[{}]")
+INCLUDEGRAPHICS_RE = re.compile(
+    r"\\includegraphics\*?\s*(?:\[[^\]]*\]\s*)*\{[^{}]*\}")
+MAIN_BODY_CUTOFF_PATTERNS = (
+    ("\\appendices", r"\\appendices\b"),
+    ("\\bibliography{", r"\\bibliography\s*\{"),
+    ("\\bibliographystyle{", r"\\bibliographystyle\s*\{"),
+)
+# TeX spacing between "Phase" and the label: whitespace, ~, backslash-space
+# and explicit TeX spacing commands (e.g. Phase~4A, Phase\ 4A, Phase\quad 4A).
+PHASE_SPACING_RE = (
+    r"(?:\s|~|\\[ ,;:!]|\\(?:quad|qquad|enspace|thinspace|space)(?![A-Za-z]))+")
+JARGON_PATTERNS = (
+    ("Phase 4A", re.compile(r"Phase" + PHASE_SPACING_RE + r"4A",
+                            re.IGNORECASE)),
+    ("Phase 4B", re.compile(r"Phase" + PHASE_SPACING_RE + r"4B",
+                            re.IGNORECASE)),
+    ("Phase 4C", re.compile(r"Phase" + PHASE_SPACING_RE + r"4C",
+                            re.IGNORECASE)),
+    ("Phase 5A", re.compile(r"Phase" + PHASE_SPACING_RE + r"5A",
+                            re.IGNORECASE)),
+    ("Anti-Paperware", re.compile(r"Anti-Paperware", re.IGNORECASE)),
+    ("docs/receipts/", re.compile(r"docs/receipts/", re.IGNORECASE)),
+)
+LOG_UNDERFULL_LIMIT = 30
+LOG_REFERENCES_START_PAGE_LIMIT = 14
 
 
 def negation_scope(sentence):
@@ -136,6 +173,166 @@ def strip_tex_comment(line):
 
 def clean_tex_lines(tex_text):
     return [strip_tex_comment(line) for line in tex_text.splitlines()]
+
+
+def mask_includegraphics(text):
+    """Blank out \\includegraphics commands, preserving line breaks.
+
+    Figure asset paths live under docs/receipts/ and are legitimate main-body
+    TeX arguments; they are not prose, so the jargon scan ignores them while
+    keeping character offsets (and therefore line numbers) unchanged.
+    """
+    def _blank(match):
+        return re.sub(r"[^\n]", " ", match.group(0))
+    return INCLUDEGRAPHICS_RE.sub(_blank, text)
+
+
+def main_body_bounds(tex_clean):
+    """Return (start, end, cutoff_label) for the main-body region.
+
+    The body starts at \\begin{document} (or offset 0 when it is absent).
+    Only cutoff commands at or after that start count, so preamble commands
+    such as \\bibliographystyle or macros do not truncate the body; when no
+    in-body cutoff exists the body runs to the end of the file.
+    """
+    doc = tex_clean.find("\\begin{document}")
+    start = doc if doc >= 0 else 0
+    cuts = []
+    for label, pattern in MAIN_BODY_CUTOFF_PATTERNS:
+        for match in re.finditer(pattern, tex_clean):
+            if match.start() >= start:
+                cuts.append((match.start(), label))
+    if cuts:
+        cut_pos, cut_label = min(cuts)
+    else:
+        cut_pos, cut_label = len(tex_clean), "whole file (no cutoff found)"
+    return start, cut_pos, cut_label
+
+
+def scan_main_body_jargon(tex_clean):
+    """Scan main-body prose for internal phase labels / receipt paths.
+
+    Returns (occurrences, cutoff_label); occurrences are sorted by line.
+    """
+    masked = mask_includegraphics(tex_clean)
+    start, end, cut_label = main_body_bounds(tex_clean)
+    body = masked[start:end]
+    raw = []
+    for pattern_name, pattern in JARGON_PATTERNS:
+        for match in pattern.finditer(body):
+            abs_pos = start + match.start()
+            line_no = tex_clean.count("\n", 0, abs_pos) + 1
+            lo = max(0, match.start() - 40)
+            hi = min(len(body), match.end() + 40)
+            snippet = " ".join(body[lo:hi].split())
+            if len(snippet) > 120:
+                snippet = snippet[:117] + "..."
+            raw.append((line_no, abs_pos, pattern_name, snippet))
+    raw.sort()
+    occurrences = [
+        "%s at line %d: '%s'" % (name, line_no, snippet)
+        for line_no, _pos, name, snippet in raw
+    ]
+    return occurrences, cut_label
+
+
+def inspect_latex_log(log_path):
+    """Parse a LaTeX build log for hygiene checks.
+
+    Returns (metrics, failures, warnings, error). When the log is missing or
+    unreadable, metrics is None and error carries a structured message.
+    """
+    path = Path(log_path)
+    if not path.is_file():
+        return None, [], [], "log file not found: %s" % path
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        return None, [], [], "unreadable log file: %s (%s)" % (path, exc)
+
+    lines = text.splitlines()
+    latex_errors = sum(1 for line in lines if line.startswith("!"))
+    undefined_refs_cites = sum(
+        1 for line in lines
+        if re.search(r"undefined", line, re.IGNORECASE)
+        and re.search(r"reference|citation", line, re.IGNORECASE))
+    overfull_hbox = sum(1 for line in lines if "Overfull \\hbox" in line)
+    font_shape_undefined = sum(
+        1 for line in lines
+        if "font shape" in line.lower() and "undefined" in line.lower())
+    underfull_hbox = sum(1 for line in lines if "Underfull \\hbox" in line)
+    total_pages = None
+    for line in lines:
+        match = re.search(r"Output written on .*\((\d+) pages?", line)
+        if match:
+            total_pages = int(match.group(1))
+    start_pages = [int(m.group(1)) for m in re.finditer(
+        r"PHASE6_REFERENCES_START_PAGE:\s*(\d+)", text)]
+    references_start_page = start_pages[-1] if start_pages else None
+    main_body_pages = (references_start_page - 1
+                       if references_start_page is not None else None)
+
+    metrics = {
+        "latex_errors": latex_errors,
+        "undefined_refs_cites": undefined_refs_cites,
+        "overfull_hbox": overfull_hbox,
+        "font_shape_undefined": font_shape_undefined,
+        "underfull_hbox": underfull_hbox,
+        "underfull_hbox_limit": LOG_UNDERFULL_LIMIT,
+        "total_pages": total_pages,
+        "references_start_page": references_start_page,
+        "references_start_page_limit": LOG_REFERENCES_START_PAGE_LIMIT,
+        "main_body_pages": main_body_pages,
+    }
+
+    log_failures = []
+    log_warnings = []
+    if latex_errors:
+        log_failures.append(
+            "log hygiene: latex_errors=%d (expected 0)" % latex_errors)
+    if undefined_refs_cites:
+        log_failures.append(
+            "log hygiene: undefined_refs_cites=%d (expected 0)"
+            % undefined_refs_cites)
+    if overfull_hbox:
+        log_failures.append(
+            "log hygiene: overfull_hbox=%d (expected 0)" % overfull_hbox)
+    if font_shape_undefined:
+        log_failures.append(
+            "log hygiene: font_shape_undefined=%d (expected 0)"
+            % font_shape_undefined)
+    if underfull_hbox > LOG_UNDERFULL_LIMIT:
+        log_failures.append(
+            "log hygiene: underfull_hbox=%d exceeds limit %d"
+            % (underfull_hbox, LOG_UNDERFULL_LIMIT))
+    if total_pages is None:
+        log_failures.append(
+            "log hygiene: total pages line not found "
+            "(no 'Output written on ... (N pages' line)")
+    elif total_pages < 1:
+        log_failures.append(
+            "log hygiene: total_pages=%d (expected >= 1)" % total_pages)
+    if references_start_page is None:
+        log_failures.append(
+            "log hygiene: PHASE6_REFERENCES_START_PAGE marker missing")
+    else:
+        if references_start_page < 1:
+            log_failures.append(
+                "log hygiene: references_start_page=%d (expected >= 1)"
+                % references_start_page)
+        if total_pages is not None and references_start_page > total_pages:
+            log_failures.append(
+                "log hygiene: references_start_page=%d exceeds "
+                "total_pages=%d" % (references_start_page, total_pages))
+        if references_start_page > LOG_REFERENCES_START_PAGE_LIMIT:
+            log_failures.append(
+                "log hygiene: references_start_page=%d exceeds limit %d"
+                % (references_start_page, LOG_REFERENCES_START_PAGE_LIMIT))
+    if main_body_pages is not None and main_body_pages < 0:
+        log_failures.append(
+            "log hygiene: main_body_pages=%d (expected >= 0)"
+            % main_body_pages)
+    return metrics, log_failures, log_warnings, None
 
 
 def unique_sorted(items):
@@ -222,6 +419,9 @@ def main(argv=None):
                         help="path to the BibTeX .bib file")
     parser.add_argument("--json", action="store_true",
                         help="emit a JSON summary instead of text lines")
+    parser.add_argument("--log", default=None, metavar="PATH",
+                        help="optional LaTeX build log (main.log) for "
+                             "log-hygiene checks")
     args = parser.parse_args(argv)
 
     tex_path = Path(args.tex)
@@ -314,6 +514,11 @@ def main(argv=None):
         marker_violations.append(
             "%s at line %d" % (match.group(0), line_no))
     failures.extend("forbidden marker: %s" % v for v in marker_violations)
+
+    # 4b. main-body internal-jargon scan ----------------------------------
+    jargon_occurrences, main_body_cutoff = scan_main_body_jargon(tex_clean)
+    failures.extend("main-body internal jargon: %s" % occ
+                    for occ in jargon_occurrences)
 
     # 5. receipt-backed numerical checks ----------------------------------
     checks = []  # (label, ok, detail)
@@ -635,6 +840,26 @@ def main(argv=None):
             failures.append("numerical check failed: %s (%s)"
                             % (label, detail))
 
+    # 6. optional LaTeX build-log hygiene ---------------------------------
+    log_status = "skipped"
+    log_metrics = None
+    log_error = None
+    if args.log is not None:
+        (log_metrics, log_failures, log_warnings,
+         log_error) = inspect_latex_log(args.log)
+        if log_error is not None:
+            log_status = "error"
+            failures.append("log hygiene: %s" % log_error)
+        else:
+            log_status = "checked"
+            failures.extend(log_failures)
+            warnings.extend(log_warnings)
+
+    def log_value(key):
+        if log_metrics is None:
+            return None
+        return log_metrics.get(key)
+
     passed_checks = sum(1 for _l, ok, _d in checks if ok)
     failed_checks = sum(1 for _l, ok, _d in checks if not ok)
 
@@ -660,6 +885,22 @@ def main(argv=None):
         "missing_stems": missing_stems,
         "lexical_violations": lexical_violations,
         "marker_violations": marker_violations,
+        "main_body_jargon_count": len(jargon_occurrences),
+        "main_body_jargon_occurrences": jargon_occurrences,
+        "main_body_cutoff": main_body_cutoff,
+        "log_checks": log_status,
+        "log_path": str(args.log) if args.log is not None else None,
+        "log_error": log_error,
+        "log_latex_errors": log_value("latex_errors"),
+        "log_undefined_refs_cites": log_value("undefined_refs_cites"),
+        "log_overfull_hbox": log_value("overfull_hbox"),
+        "log_font_shape_undefined": log_value("font_shape_undefined"),
+        "log_underfull_hbox": log_value("underfull_hbox"),
+        "log_underfull_hbox_limit": LOG_UNDERFULL_LIMIT,
+        "log_total_pages": log_value("total_pages"),
+        "log_references_start_page": log_value("references_start_page"),
+        "log_references_start_page_limit": LOG_REFERENCES_START_PAGE_LIMIT,
+        "log_main_body_pages": log_value("main_body_pages"),
         "receipts_loaded": sorted(loaded.keys()),
         "receipt_errors": receipt_errors,
         "numeric_checks_passed": passed_checks,
@@ -708,6 +949,10 @@ def main(argv=None):
                                            lexical_violations))
     print("forbidden markers (%d): %s" % (len(marker_violations),
                                           marker_violations))
+    print("-- main-body internal jargon --")
+    print("main_body_jargon_occurrences (%d): %s"
+          % (len(jargon_occurrences), jargon_occurrences))
+    print("main_body_cutoff: %s" % main_body_cutoff)
     print("-- receipts --")
     print("required receipts readable: %d/%d"
           % (len(loaded), len(RECEIPTS)))
@@ -721,6 +966,30 @@ def main(argv=None):
           % (passed_checks, failed_checks))
     for warning in warnings:
         print("warning: %s" % warning)
+    print("-- log hygiene --")
+    if log_status == "skipped":
+        print("log_checks: skipped")
+    elif log_status == "error":
+        print("log_checks: error")
+        print("log_error: %s" % log_error)
+    else:
+        print("log_checks: checked")
+        print("log_file: %s" % args.log)
+        print("latex_errors=%d (limit 0)"
+              % log_metrics["latex_errors"])
+        print("undefined_refs_cites=%d (limit 0)"
+              % log_metrics["undefined_refs_cites"])
+        print("overfull_hbox=%d (limit 0)"
+              % log_metrics["overfull_hbox"])
+        print("font_shape_undefined=%d (limit 0)"
+              % log_metrics["font_shape_undefined"])
+        print("underfull_hbox=%d (limit <=%d)"
+              % (log_metrics["underfull_hbox"], LOG_UNDERFULL_LIMIT))
+        print("total_pages=%s" % log_metrics["total_pages"])
+        print("references_start_page=%s (limit <=%d)"
+              % (log_metrics["references_start_page"],
+                 LOG_REFERENCES_START_PAGE_LIMIT))
+        print("main_body_pages=%s" % log_metrics["main_body_pages"])
     print("-- summary --")
     print("failures: %d" % len(failures))
     if failures:

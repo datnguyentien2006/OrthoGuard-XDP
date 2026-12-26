@@ -25,6 +25,21 @@ What is checked
 * Frozen tracked ``paper/`` files are unchanged vs commit ``ad7eeb4`` when
   git is available; ``REPRODUCIBILITY.md`` names all six figure stems and
   references the Phase 5A receipt directory and manifest.
+* Phase 6 main-body internal-jargon audit: the real manuscript reports
+  ``main_body_jargon_occurrences (0): []``; the six jargon patterns are
+  flagged in a temporary minimal manuscript before the cutoff and allowed
+  after ``\\appendices`` / ``\\bibliography{`` (TeX comments and
+  ``\\includegraphics`` asset paths are ignored); TeX-spaced forms such as
+  ``Phase~4A`` and ``Phase~5A`` are flagged; cutoff commands in the preamble
+  (``\\bibliographystyle``, macro definitions) do not truncate the body and
+  body jargon after them is still flagged.
+* Phase 6 optional ``--log`` hygiene parser: a clean synthetic log reports
+  total pages / references start page / main-body pages and passes; LaTeX
+  errors, undefined references/citations, Overfull \\hbox, undefined font
+  shapes, >30 Underfull \\hbox lines, a marker page >14, a missing marker,
+  a missing ``Output written`` line, zero total pages, a marker page beyond
+  total pages, marker page 0, and a missing log path each fail with
+  structured output (no traceback).
 
 Honesty: these tests are read-only/offline. They do not build LaTeX, run
 the benchmark, NetNS/XDP, or mutate git. If git is unavailable or the base
@@ -91,9 +106,12 @@ EXPECTED_STEMS = (
 )
 
 
-def _run_script(script, tex_path, bib_path, json_mode=False, cwd=None):
+def _run_script(script, tex_path, bib_path, json_mode=False, cwd=None,
+                log_path=None):
     cmd = [sys.executable, "-B", str(script),
            "--tex", str(tex_path), "--bib", str(bib_path)]
+    if log_path is not None:
+        cmd.extend(["--log", str(log_path)])
     if json_mode:
         cmd.append("--json")
     return subprocess.run(
@@ -101,9 +119,10 @@ def _run_script(script, tex_path, bib_path, json_mode=False, cwd=None):
         timeout=120)
 
 
-def _run_auditor(tex_path, bib_path, json_mode=False, cwd=None):
+def _run_auditor(tex_path, bib_path, json_mode=False, cwd=None,
+                 log_path=None):
     return _run_script(AUDITOR, tex_path, bib_path,
-                       json_mode=json_mode, cwd=cwd)
+                       json_mode=json_mode, cwd=cwd, log_path=log_path)
 
 
 def _load_auditor_module():
@@ -689,6 +708,514 @@ def test_phase5b_zero_failure_checks_are_explicit():
             harness_check)
         assert "receipt reports 2 mismatches" in parity_check["detail"], (
             parity_check)
+
+
+JARGON_TOKENS = (
+    "Phase 4A",
+    "Phase 4B",
+    "Phase 4C",
+    "Phase 5A",
+    "Anti-Paperware",
+    "docs/receipts/",
+)
+
+
+def _minimal_tex(before="", after=""):
+    """Small valid .tex with a main body and an appendix section."""
+    return (
+        "\\documentclass{article}\n"
+        "\\begin{document}\n"
+        "\\section{Body}\\label{sec:body}\n"
+        "Body prose line.\n"
+        + before +
+        "\\bibliographystyle{plain}\n"
+        "\\bibliography{refs}\n"
+        "\\appendices\n"
+        "\\section{Appendix}\n"
+        "Appendix prose line.\n"
+        + after +
+        "\\end{document}\n")
+
+
+def test_phase6_main_body_jargon_clean():
+    proc = _run_auditor(TEX, BIB)
+    out = proc.stdout + proc.stderr
+    assert proc.returncode == 0, (
+        "auditor rc=%d\n%s" % (proc.returncode, out[-4000:]))
+    assert "PHASE5B_TEX_AUDIT: PASS" in proc.stdout, out[-4000:]
+    assert "-- main-body internal jargon --" in proc.stdout, out[-4000:]
+    assert "main_body_jargon_occurrences (0): []" in proc.stdout, (
+        out[-4000:])
+    assert "-- log hygiene --" in proc.stdout, out[-4000:]
+    assert "log_checks: skipped" in proc.stdout, out[-4000:]
+
+    jproc = _run_auditor(TEX, BIB, json_mode=True)
+    assert jproc.returncode == 0, jproc.stderr[-2000:]
+    data = json.loads(jproc.stdout)
+    assert data["verdict"] == "PASS", data.get("failures")
+    assert data["main_body_jargon_count"] == 0, (
+        data["main_body_jargon_occurrences"])
+    assert data["main_body_jargon_occurrences"] == []
+    assert data["main_body_cutoff"] in (
+        "\\bibliographystyle{", "\\bibliography{", "\\appendices"), (
+        data["main_body_cutoff"])
+    assert data["log_checks"] == "skipped", data["log_checks"]
+    assert data["log_path"] is None, data["log_path"]
+    assert data["log_error"] is None, data["log_error"]
+    assert data["log_total_pages"] is None
+    assert data["log_underfull_hbox"] is None
+    assert not any("jargon" in fail for fail in data["failures"]), (
+        data["failures"])
+
+
+def test_phase6_main_body_jargon_detection_and_scope():
+    with tempfile.TemporaryDirectory(prefix="og_phase6_jargon_") as tmp:
+        tmp_dir = Path(tmp)
+        tex = tmp_dir / "main.tex"
+        bib = tmp_dir / "refs.bib"
+        bib.write_text(
+            "@misc{ref2020,\n  title = {Ref},\n  year = {2020}\n}\n",
+            encoding="utf-8")
+
+        def run_tex(text, json_mode=True):
+            tex.write_text(text, encoding="utf-8")
+            return _run_auditor(tex, bib, json_mode=json_mode, cwd=tmp_dir)
+
+        # Every jargon pattern is flagged when it appears in the main body.
+        for token in JARGON_TOKENS:
+            proc = run_tex(_minimal_tex(before="Prose " + token + ".\n"))
+            assert proc.returncode != 0, proc.stdout[-2000:]
+            assert "Traceback" not in proc.stderr, proc.stderr[-2000:]
+            data = json.loads(proc.stdout)
+            assert data["main_body_jargon_count"] == 1, (
+                token, data["main_body_jargon_occurrences"])
+            assert len(data["main_body_jargon_occurrences"]) == 1
+            occ = data["main_body_jargon_occurrences"][0]
+            assert token in occ, occ
+            assert " at line " in occ, occ
+            assert any(
+                fail.startswith("main-body internal jargon: ")
+                and token in fail for fail in data["failures"]), (
+                token, data["failures"])
+
+        # Text mode reports the occurrence under the dedicated heading.
+        text_proc = run_tex(
+            _minimal_tex(before="Prose Phase 4C leak.\n"), json_mode=False)
+        text_out = text_proc.stdout + text_proc.stderr
+        assert text_proc.returncode != 0, text_out[-2000:]
+        assert "-- main-body internal jargon --" in text_out, text_out[-2000:]
+        assert "main_body_jargon_occurrences (1):" in text_out, (
+            text_out[-2000:])
+        assert "Phase 4C at line 5:" in text_out, text_out[-2000:]
+        assert "PHASE5B_TEX_AUDIT: FAIL (" in text_out, text_out[-2000:]
+
+        # After \appendices (the earliest cutoff here) the same string is
+        # allowed and must not be flagged.
+        proc = run_tex(_minimal_tex(after="Appendix Phase 4C note.\n"))
+        assert proc.returncode != 0, proc.stdout[-2000:]
+        data = json.loads(proc.stdout)
+        assert data["main_body_cutoff"] == "\\bibliographystyle{", (
+            data["main_body_cutoff"])
+        assert data["main_body_jargon_count"] == 0, (
+            data["main_body_jargon_occurrences"])
+        assert not any("jargon" in fail for fail in data["failures"])
+
+        # \bibliography{ alone is a cutoff too: text after it is not flagged,
+        # text before it is.
+        bib_only_before = (
+            "\\documentclass{article}\n"
+            "\\begin{document}\n"
+            "Body Phase 5A mention.\n"
+            "\\bibliography{refs}\n"
+            "\\end{document}\n")
+        proc = run_tex(bib_only_before)
+        data = json.loads(proc.stdout)
+        assert data["main_body_cutoff"] == "\\bibliography{", (
+            data["main_body_cutoff"])
+        assert data["main_body_jargon_count"] == 1, (
+            data["main_body_jargon_occurrences"])
+        assert "Phase 5A" in data["main_body_jargon_occurrences"][0]
+
+        bib_only_after = (
+            "\\documentclass{article}\n"
+            "\\begin{document}\n"
+            "Body prose.\n"
+            "\\bibliography{refs}\n"
+            "After bibliography Phase 5A mention.\n"
+            "\\end{document}\n")
+        proc = run_tex(bib_only_after)
+        data = json.loads(proc.stdout)
+        assert data["main_body_cutoff"] == "\\bibliography{", (
+            data["main_body_cutoff"])
+        assert data["main_body_jargon_count"] == 0, (
+            data["main_body_jargon_occurrences"])
+        assert not any("jargon" in fail for fail in data["failures"])
+
+        # \appendices as the earliest cutoff: after it is not flagged.
+        app_only = (
+            "\\documentclass{article}\n"
+            "\\begin{document}\n"
+            "Body prose.\n"
+            "\\appendices\n"
+            "Appendix Phase 4B mention.\n"
+            "\\end{document}\n")
+        proc = run_tex(app_only)
+        data = json.loads(proc.stdout)
+        assert data["main_body_cutoff"] == "\\appendices", (
+            data["main_body_cutoff"])
+        assert data["main_body_jargon_count"] == 0, (
+            data["main_body_jargon_occurrences"])
+
+        # Comments and \includegraphics asset paths are not main-body prose.
+        ignored = _minimal_tex(
+            before="% Phase 4C in a comment\n"
+                   "\\includegraphics[width=\\columnwidth]"
+                   "{../docs/receipts/v2/phase5/figures/fig1.pdf}\n")
+        proc = run_tex(ignored)
+        data = json.loads(proc.stdout)
+        assert data["main_body_jargon_count"] == 0, (
+            data["main_body_jargon_occurrences"])
+        assert not any("jargon" in fail for fail in data["failures"])
+
+
+def test_phase6_log_hygiene_clean_and_boundaries():
+    with tempfile.TemporaryDirectory(prefix="og_phase6_cleanlog_") as tmp:
+        tmp_dir = Path(tmp)
+        clean_log = tmp_dir / "clean.log"
+        clean_log.write_text(
+            "This is pdfTeX\n"
+            "Output written on main.xdv (12 pages, 1 byte).\n"
+            "PHASE6_REFERENCES_START_PAGE: 11\n"
+            "Underfull \\hbox (badness 10000) in paragraph at lines 10--11\n"
+            "Underfull \\hbox (badness 10000) in paragraph at lines 12--13\n",
+            encoding="utf-8")
+
+        proc = _run_auditor(TEX, BIB, log_path=clean_log)
+        out = proc.stdout + proc.stderr
+        assert proc.returncode == 0, (
+            "auditor rc=%d\n%s" % (proc.returncode, out[-4000:]))
+        assert "PHASE5B_TEX_AUDIT: PASS" in proc.stdout, out[-4000:]
+        assert "-- log hygiene --" in proc.stdout, out[-4000:]
+        assert "log_checks: checked" in proc.stdout, out[-4000:]
+        assert "total_pages=12" in proc.stdout, out[-4000:]
+        assert "references_start_page=11" in proc.stdout, out[-4000:]
+        assert "main_body_pages=10" in proc.stdout, out[-4000:]
+        assert "underfull_hbox=2 (limit <=30)" in proc.stdout, out[-4000:]
+
+        jproc = _run_auditor(TEX, BIB, json_mode=True, log_path=clean_log)
+        assert jproc.returncode == 0, jproc.stderr[-2000:]
+        res = json.loads(jproc.stdout)
+        assert res["verdict"] == "PASS", res["failures"]
+        assert res["failures"] == []
+        assert res["log_checks"] == "checked", res["log_checks"]
+        assert res["log_path"] == str(clean_log), res["log_path"]
+        assert res["log_error"] is None, res["log_error"]
+        assert res["log_latex_errors"] == 0
+        assert res["log_undefined_refs_cites"] == 0
+        assert res["log_overfull_hbox"] == 0
+        assert res["log_font_shape_undefined"] == 0
+        assert res["log_underfull_hbox"] == 2
+        assert res["log_underfull_hbox_limit"] == 30
+        assert res["log_total_pages"] == 12
+        assert res["log_references_start_page"] == 11
+        assert res["log_references_start_page_limit"] == 14
+        assert res["log_main_body_pages"] == 10
+        assert res["main_body_jargon_count"] == 0
+
+        # Boundaries: marker page 14 and 30 Underfull lines are accepted.
+        boundary_log = tmp_dir / "boundary.log"
+        boundary_log.write_text(
+            "Output written on main.xdv (16 pages, 1 byte).\n"
+            "PHASE6_REFERENCES_START_PAGE: 14\n"
+            + "Underfull \\hbox (badness 10000) in paragraph at lines 1--2\n"
+              * 30,
+            encoding="utf-8")
+        bproc = _run_auditor(TEX, BIB, json_mode=True,
+                             log_path=boundary_log)
+        assert bproc.returncode == 0, (
+            bproc.stdout[-2000:] + bproc.stderr[-2000:])
+        bres = json.loads(bproc.stdout)
+        assert bres["verdict"] == "PASS", bres["failures"]
+        assert bres["log_underfull_hbox"] == 30
+        assert bres["log_references_start_page"] == 14
+        assert bres["log_main_body_pages"] == 13
+        assert bres["log_total_pages"] == 16
+
+
+def test_phase6_log_hygiene_defects_missing_marker_and_missing_file():
+    with tempfile.TemporaryDirectory(prefix="og_phase6_badlog_") as tmp:
+        tmp_dir = Path(tmp)
+        bad_log = tmp_dir / "bad.log"
+        bad_lines = [
+            "! LaTeX Error: Something broke.",
+            "LaTeX Warning: Citation `ghost2020' on page 1 undefined "
+            "on input line 4.",
+            "LaTeX Warning: Reference `sec:ghost' on page 2 undefined "
+            "on input line 5.",
+            "Overfull \\hbox (12.0pt too wide) in paragraph at lines 6--7",
+            "LaTeX Font Warning: Font shape `TU/ptm/m/n' undefined(Font) "
+            "using `TU/lmr/m/n' instead.",
+            "PHASE6_REFERENCES_START_PAGE: 15",
+            "Output written on main.xdv (20 pages, 1 byte).",
+        ] + [
+            "Underfull \\hbox (badness 10000) in paragraph at lines %d--%d"
+            % (i, i + 1) for i in range(31)
+        ]
+        bad_log.write_text("\n".join(bad_lines) + "\n", encoding="utf-8")
+
+        proc = _run_auditor(TEX, BIB, json_mode=True, log_path=bad_log)
+        assert proc.returncode != 0, proc.stdout[-2000:]
+        assert "Traceback" not in proc.stdout, proc.stdout[-2000:]
+        assert "Traceback" not in proc.stderr, proc.stderr[-2000:]
+        res = json.loads(proc.stdout)
+        assert res["verdict"] == "FAIL"
+        assert res["log_checks"] == "checked", res["log_checks"]
+        assert res["log_latex_errors"] == 1
+        assert res["log_undefined_refs_cites"] == 2
+        assert res["log_overfull_hbox"] == 1
+        assert res["log_font_shape_undefined"] == 1
+        assert res["log_underfull_hbox"] == 31
+        assert res["log_total_pages"] == 20
+        assert res["log_references_start_page"] == 15
+        assert res["log_main_body_pages"] == 14
+        for expected in (
+                "log hygiene: latex_errors=1 (expected 0)",
+                "log hygiene: undefined_refs_cites=2 (expected 0)",
+                "log hygiene: overfull_hbox=1 (expected 0)",
+                "log hygiene: font_shape_undefined=1 (expected 0)",
+                "log hygiene: underfull_hbox=31 exceeds limit 30",
+                "log hygiene: references_start_page=15 exceeds limit 14"):
+            assert expected in res["failures"], (expected, res["failures"])
+
+        text_proc = _run_auditor(TEX, BIB, log_path=bad_log)
+        text_out = text_proc.stdout + text_proc.stderr
+        assert text_proc.returncode != 0, text_out[-2000:]
+        assert "Traceback" not in text_out, text_out[-2000:]
+        assert "-- log hygiene --" in text_out, text_out[-2000:]
+        assert "PHASE5B_TEX_AUDIT: FAIL (" in text_out, text_out[-2000:]
+
+        # Missing PHASE6_REFERENCES_START_PAGE marker fails even if otherwise
+        # clean.
+        no_marker = tmp_dir / "no_marker.log"
+        no_marker.write_text(
+            "Output written on main.xdv (12 pages, 1 byte).\n",
+            encoding="utf-8")
+        nproc = _run_auditor(TEX, BIB, json_mode=True,
+                             log_path=no_marker)
+        assert nproc.returncode != 0, nproc.stdout[-2000:]
+        nres = json.loads(nproc.stdout)
+        assert nres["log_references_start_page"] is None
+        assert nres["log_main_body_pages"] is None
+        assert any("PHASE6_REFERENCES_START_PAGE marker missing" in fail
+                   for fail in nres["failures"]), nres["failures"]
+
+        # Missing log path -> structured failure, no traceback.
+        missing_log = tmp_dir / "definitely-missing.log"
+        assert not missing_log.exists()
+        mproc = _run_auditor(TEX, BIB, log_path=missing_log)
+        mout = mproc.stdout + mproc.stderr
+        assert mproc.returncode != 0, mout[-2000:]
+        assert "Traceback" not in mout, mout[-2000:]
+        assert "log_checks: error" in mout, mout[-2000:]
+        assert "log file not found" in mout, mout[-2000:]
+        assert "PHASE5B_TEX_AUDIT: FAIL (" in mout, mout[-2000:]
+        assert "PHASE5B_TEX_AUDIT: PASS" not in mout
+
+        mjproc = _run_auditor(TEX, BIB, json_mode=True,
+                              log_path=missing_log)
+        assert mjproc.returncode != 0, mjproc.stdout[-2000:]
+        assert "Traceback" not in mjproc.stdout, mjproc.stdout[-2000:]
+        mres = json.loads(mjproc.stdout)
+        assert mres["verdict"] == "FAIL"
+        assert mres["log_checks"] == "error", mres["log_checks"]
+        assert "log file not found" in mres["log_error"], mres["log_error"]
+        assert str(missing_log) in mres["log_error"]
+        assert any(
+            fail.startswith("log hygiene: log file not found")
+            for fail in mres["failures"]), mres["failures"]
+        assert mres["log_total_pages"] is None
+
+
+def test_phase6_jargon_tex_spacing_variants():
+    with tempfile.TemporaryDirectory(prefix="og_phase6_jargon_tilde_") as tmp:
+        tmp_dir = Path(tmp)
+        tex = tmp_dir / "main.tex"
+        bib = tmp_dir / "refs.bib"
+        bib.write_text(
+            "@misc{ref2020,\n  title = {Ref},\n  year = {2020}\n}\n",
+            encoding="utf-8")
+        for literal, canonical in (
+                ("Phase~4A", "Phase 4A"),
+                ("Phase~5A", "Phase 5A"),
+                ("Phase\\ 4B", "Phase 4B"),
+                ("Phase\\,4C", "Phase 4C")):
+            tex.write_text(
+                _minimal_tex(before="Prose " + literal + " mention.\n"),
+                encoding="utf-8")
+            proc = _run_auditor(tex, bib, json_mode=True, cwd=tmp_dir)
+            assert proc.returncode != 0, (
+                literal, proc.stdout[-2000:])
+            assert "Traceback" not in proc.stderr, proc.stderr[-2000:]
+            data = json.loads(proc.stdout)
+            occs = data["main_body_jargon_occurrences"]
+            assert data["main_body_jargon_count"] == 1, (literal, occs)
+            assert len(occs) == 1, (literal, occs)
+            assert occs[0].startswith(canonical + " at line 5:"), (
+                literal, occs[0])
+            assert any(
+                fail.startswith("main-body internal jargon: ")
+                and canonical in fail for fail in data["failures"]), (
+                literal, data["failures"])
+
+        # Text mode reports the spaced occurrence too.
+        tex.write_text(
+            _minimal_tex(before="Prose Phase~4A leak.\n"), encoding="utf-8")
+        text_proc = _run_auditor(tex, bib, cwd=tmp_dir)
+        text_out = text_proc.stdout + text_proc.stderr
+        assert text_proc.returncode != 0, text_out[-2000:]
+        assert "Phase 4A at line 5:" in text_out, text_out[-2000:]
+
+
+def test_phase6_main_body_bounds_ignore_preamble():
+    mod = _load_auditor_module()
+
+    # Preamble \bibliographystyle and a macro definition that expands to a
+    # cutoff token must not truncate the main body.
+    tex_clean = (
+        "\\documentclass{article}\n"
+        "\\bibliographystyle{plain}\n"
+        "\\newcommand{\\appmarker}{\\appendices}\n"
+        "\\begin{document}\n"
+        "Body prose mentions Phase 4C here.\n"
+        "\\end{document}\n")
+    start, end, label = mod.main_body_bounds(tex_clean)
+    assert start == tex_clean.index("\\begin{document}"), (start, end, label)
+    assert end == len(tex_clean), (start, end, label)
+    assert label == "whole file (no cutoff found)", label
+    occs, _cut = mod.scan_main_body_jargon(tex_clean)
+    assert len(occs) == 1, occs
+    assert "Phase 4C" in occs[0]
+
+    # With preamble cutoffs and a real body cutoff, the body cutoff wins and
+    # jargon before it is still flagged.
+    tex_with_body_cut = (
+        "\\documentclass{article}\n"
+        "\\bibliographystyle{plain}\n"
+        "\\newcommand{\\appmarker}{\\appendices}\n"
+        "\\begin{document}\n"
+        "Body prose mentions Phase 5A here.\n"
+        "\\bibliographystyle{plain}\n"
+        "Reference list prose.\n"
+        "\\end{document}\n")
+    start, end, label = mod.main_body_bounds(tex_with_body_cut)
+    assert start == tex_with_body_cut.index("\\begin{document}")
+    assert end == tex_with_body_cut.index(
+        "\\bibliographystyle{plain}", start)
+    assert label == "\\bibliographystyle{", label
+    occs, _cut = mod.scan_main_body_jargon(tex_with_body_cut)
+    assert len(occs) == 1, occs
+    assert "Phase 5A" in occs[0]
+
+    # End-to-end through the CLI on a temp manuscript with a preamble that
+    # contains \bibliographystyle and body jargon: still flagged.
+    with tempfile.TemporaryDirectory(prefix="og_phase6_preamble_") as tmp:
+        tmp_dir = Path(tmp)
+        tex = tmp_dir / "main.tex"
+        bib = tmp_dir / "refs.bib"
+        bib.write_text(
+            "@misc{ref2020,\n  title = {Ref},\n  year = {2020}\n}\n",
+            encoding="utf-8")
+        tex.write_text(
+            "\\documentclass{article}\n"
+            "\\bibliographystyle{plain}\n"
+            "\\newcommand{\\appmarker}{\\appendices}\n"
+            "\\begin{document}\n"
+            "Body prose mentions Phase 4A here.\n"
+            "\\end{document}\n",
+            encoding="utf-8")
+        proc = _run_auditor(tex, bib, json_mode=True, cwd=tmp_dir)
+        assert proc.returncode != 0, proc.stdout[-2000:]
+        assert "Traceback" not in proc.stderr, proc.stderr[-2000:]
+        data = json.loads(proc.stdout)
+        assert data["main_body_cutoff"] == "whole file (no cutoff found)", (
+            data["main_body_cutoff"])
+        assert data["main_body_jargon_count"] == 1, (
+            data["main_body_jargon_occurrences"])
+        assert "Phase 4A at line 5:" in data["main_body_jargon_occurrences"][0], (
+            data["main_body_jargon_occurrences"])
+        assert any(
+            fail.startswith("main-body internal jargon: ")
+            and "Phase 4A" in fail for fail in data["failures"]), (
+            data["failures"])
+
+
+def test_phase6_log_hygiene_page_count_requirements():
+    mod = _load_auditor_module()
+    with tempfile.TemporaryDirectory(prefix="og_phase6_logpages_") as tmp:
+        tmp_dir = Path(tmp)
+
+        def inspect(name, text):
+            path = tmp_dir / name
+            path.write_text(text, encoding="utf-8")
+            return mod.inspect_latex_log(path)
+
+        # Missing "Output written" line -> failure (not a warning).
+        metrics, failures, warnings, error = inspect(
+            "missing_total.log",
+            "This is pdfTeX\n"
+            "PHASE6_REFERENCES_START_PAGE: 11\n")
+        assert error is None
+        assert metrics["total_pages"] is None
+        assert metrics["references_start_page"] == 11
+        assert any("total pages line not found" in f for f in failures), (
+            failures)
+        assert not any("total pages" in w for w in warnings), warnings
+
+        # Zero total pages -> failure.
+        metrics, failures, warnings, error = inspect(
+            "zero_total.log",
+            "Output written on main.xdv (0 pages, 1 byte).\n"
+            "PHASE6_REFERENCES_START_PAGE: 11\n")
+        assert metrics["total_pages"] == 0
+        assert any("total_pages=0 (expected >= 1)" in f for f in failures), (
+            failures)
+
+        # Marker page beyond total pages -> failure even if <= 14.
+        metrics, failures, warnings, error = inspect(
+            "marker_over_total.log",
+            "Output written on main.xdv (12 pages, 1 byte).\n"
+            "PHASE6_REFERENCES_START_PAGE: 13\n")
+        assert metrics["total_pages"] == 12
+        assert metrics["references_start_page"] == 13
+        assert metrics["main_body_pages"] == 12
+        assert any(
+            "references_start_page=13 exceeds total_pages=12" in f
+            for f in failures), failures
+        assert not any("exceeds limit" in f for f in failures), failures
+
+        # Marker page 0 -> failure (marker >= 1 and main_body_pages >= 0).
+        metrics, failures, warnings, error = inspect(
+            "marker_zero.log",
+            "Output written on main.xdv (12 pages, 1 byte).\n"
+            "PHASE6_REFERENCES_START_PAGE: 0\n")
+        assert metrics["references_start_page"] == 0
+        assert metrics["main_body_pages"] == -1
+        assert any(
+            "references_start_page=0 (expected >= 1)" in f
+            for f in failures), failures
+        assert any(
+            "main_body_pages=-1 (expected >= 0)" in f for f in failures), (
+            failures)
+
+        # A well-formed log still yields no failures.
+        metrics, failures, warnings, error = inspect(
+            "ok.log",
+            "Output written on main.xdv (12 pages, 1 byte).\n"
+            "PHASE6_REFERENCES_START_PAGE: 11\n")
+        assert error is None
+        assert failures == [], failures
+        assert warnings == [], warnings
+        assert metrics["main_body_pages"] == 10
 
 
 # --------------------------------------------------------------------------

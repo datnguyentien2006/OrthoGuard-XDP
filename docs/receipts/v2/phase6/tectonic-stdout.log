@@ -1,0 +1,38 @@
+note: Running TeX ...
+tectonic.exe : Fontconfig error: Cannot load default config file: No such file: (null)
+At line:1 char:196
++ ... Out-Null; $log = & tectonic --keep-logs -o $out main.tex 2>&1 | Out-S ...
++                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Fontconfig erro...ch file: (null):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+warning: main.tex:90: Underfull \hbox (badness 1533) in paragraph at lines 59--90
+warning: main.tex:118: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: main.tex:324: Underfull \hbox (badness 1789) in paragraph at lines 314--324
+warning: main.tex:324: Underfull \hbox (badness 2644) in paragraph at lines 314--324
+warning: main.tex:324: Underfull \hbox (badness 3919) in paragraph at lines 314--324
+warning: main.tex:477: Underfull \hbox (badness 2401) in paragraph at lines 465--477
+warning: main.tex:883: Underfull \hbox (badness 2126) in paragraph at lines 875--883
+note: Running BibTeX on main.aux ...
+note: Rerunning TeX because bibtex was run ...
+warning: main.tex:90: Underfull \hbox (badness 1533) in paragraph at lines 59--90
+warning: main.tex:118: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: main.tex:324: Underfull \hbox (badness 1789) in paragraph at lines 314--324
+warning: main.tex:324: Underfull \hbox (badness 2644) in paragraph at lines 314--324
+warning: main.tex:324: Underfull \hbox (badness 3919) in paragraph at lines 314--324
+warning: main.tex:883: Underfull \hbox (badness 2126) in paragraph at lines 875--883
+warning: main.tex:1110: Underfull \vbox (badness 10000) has occurred while \output is active
+note: Rerunning TeX because "main.out" changed ...
+warning: main.tex:90: Underfull \hbox (badness 1533) in paragraph at lines 59--90
+warning: main.tex:118: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: main.tex:324: Underfull \hbox (badness 1789) in paragraph at lines 314--324
+warning: main.tex:324: Underfull \hbox (badness 2644) in paragraph at lines 314--324
+warning: main.tex:324: Underfull \hbox (badness 3919) in paragraph at lines 314--324
+warning: main.tex:883: Underfull \hbox (badness 2126) in paragraph at lines 875--883
+warning: main.tex:1110: Underfull \vbox (badness 10000) has occurred while \output is active
+warning: warnings were issued by the TeX engine; use --print and/or --keep-logs for details.
+note: Running xdvipdfmx ...
+note: Writing `C:\Users\USER\AppData\Local\Temp\opencode\og_v2_p6_build\main.pdf` (326.251953125 KiB)
+note: Writing `C:\Users\USER\AppData\Local\Temp\opencode\og_v2_p6_build\main.blg` (379 B)
+note: Writing `C:\Users\USER\AppData\Local\Temp\opencode\og_v2_p6_build\main.log` (14.8427734375 KiB)
+note: Skipped writing 3 intermediate files (use --keep-intermediates to keep them)

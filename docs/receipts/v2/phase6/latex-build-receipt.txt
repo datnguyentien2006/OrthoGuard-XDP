@@ -1,0 +1,14 @@
+OrthoGuard-XDP v2 Phase 6 LaTeX build receipt (Tectonic 0.17.0, Windows host)
+date_utc: 2026-12-26T04:22:28Z
+compiler: Tectonic 0.17.0 (present on Windows host PATH; no TeX Live/pdflatex/bibtex/latexmk on WSL2 Ubuntu-24.04)
+class: IEEEtran.cls (conference option), bibliography style IEEEtran.bst (Tectonic bundle; IEEEtran.bst version 1.14)
+command: tectonic --keep-logs -o C:\Users\USER\AppData\Local\Temp\opencode\og_v2_p6_build main.tex
+working_dir: C:\OrthoGuard-XDP\paper_v2
+rc: 0
+main.pdf: 334082 bytes, sha256=f6174ead78d40c9a45b9b74ff30b5137d388b3775b51e60b78a1386fb9e685c5, pages=16
+PHASE6_REFERENCES_START_PAGE: 11
+references_start_page: 11 (<= 14 target; main_body_pages_before_references=10)
+main.log: errors=0 undefined_ref_or_cite=0 overfull_hbox=0 font_shape_undefined=0 underfull_hbox_lines=5
+tectonic stdout: overfull_mentions=0 fontshape_mentions=0 underfull_mentions=21
+bibliography: main.blg present=True; IEEEtran.bst Done
+notes: 0 LaTeX errors, 0 undefined references/citations, 0 Overfull hbox, 0 font-shape warnings. Build output stayed in a temp directory outside git; copies of main.log and Tectonic stdout are saved here as receipts; paper_v2 contains source only.
