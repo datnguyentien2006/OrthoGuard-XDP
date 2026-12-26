@@ -1,0 +1,126 @@
+OrthoGuard-XDP v2 Phase 5B automated TeX traceability audit receipt
+date_utc:
+2026-12-26T02:29:05Z
+command: python3 scripts/v2_phase5b_audit_tex.py --tex paper_v2/main.tex --bib paper_v2/references.bib
+== phase5b static TeX audit ==
+tex: paper_v2/main.tex
+bib: paper_v2/references.bib
+-- labels and refs --
+labels: 60 (unique 60)
+refs: 73 (unique 39)
+duplicate labels (0): []
+dangling refs (0): []
+-- citations --
+cite keys: 40 (unique 32)
+bib entries: 32
+missing cite keys (0): []
+uncited bib entries (0): []
+duplicate bib keys (0): []
+-- figures --
+includegraphics: 6
+missing figure files (0): []
+required figure stems present: 6/6
+-- lexical --
+lexical violations (0): []
+forbidden markers (0): []
+-- receipts --
+required receipts readable: 6/6
+-- numerical tokens --
+[PASS] required literal 202.5: literal token '202.5' found
+[PASS] required literal 1206.0: literal token '1206.0' found
+[PASS] required literal 5.9556: literal token '5.9556' found
+[PASS] required literal 5.96: literal token '5.96' found
+[PASS] required literal 43: literal token '43' found
+[PASS] required literal 46.55: literal token '46.55' found
+[PASS] required literal 1.5: literal token '1.5' found
+[PASS] required literal 47: literal token '47' found
+[PASS] required literal 1027: literal token '1027' found
+[PASS] required literal 1509.45: literal token '1509.45' found
+[PASS] required literal 108: literal token '108' found
+[PASS] required literal 1698: literal token '1698' found
+[PASS] required literal 26: literal token '26' found
+[PASS] required literal 29: literal token '29' found
+[PASS] required literal 31: literal token '31' found
+[PASS] required literal 2.75: literal token '2.75' found
+[PASS] required literal 8,109: literal token '8,109' found
+[PASS] required literal 24/24: literal token '24/24' found
+[PASS] required literal 0/24: literal token '0/24' found
+[PASS] required literal 16,534: literal token '16,534' found
+[PASS] required literal 268,990: literal token '268,990' found
+[PASS] required literal 252,456: literal token '252,456' found
+[PASS] required literal 50,491.2: literal token '50,491.2' found
+[PASS] required literal 131: literal token '131' found
+[PASS] required literal -2965: literal token '-2965' found
+[PASS] required literal 558: literal token '558' found
+[PASS] required literal 599: literal token '599' found
+[PASS] required literal 0.648641: literal token '0.648641' found
+[PASS] required literal 0.784707: literal token '0.784707' found
+[PASS] required literal 0.031073: literal token '0.031073' found
+[PASS] required literal 0.996316: literal token '0.996316' found
+[PASS] required literal 0.103628: literal token '0.103628' found
+[PASS] required literal 16.67: literal token '16.67' found
+[PASS] required literal 0.16: literal token '0.16' found
+[PASS] required literal 4,614: literal token '4,614' found
+[PASS] required literal 32,361: literal token '32,361' found
+[PASS] required literal 5,264: literal token '5,264' found
+[PASS] required literal 483: literal token '483' found
+[PASS] required literal 487: literal token '487' found
+[PASS] required literal 200,000: literal token '200,000' found
+[PASS] latency median entry_cached_drop: receipt value 45.0 matched token '45'
+[PASS] latency median entry_cached_pass(amortized): receipt value 53.5 matched token '53.5'
+[PASS] latency median tier05: receipt value 44.5 matched token '44.5'
+[PASS] latency median tier1_clear_benign: receipt value 26.0 matched token '26'
+[PASS] latency median tier1_to_t2_gbdt_mtd: receipt value 202.5 matched token '202.5'
+[PASS] latency median tier1_to_t2_tinymlp: receipt value 1206.0 matched token '1206.0'
+[PASS] latency median tc_egress: receipt value 29.0 matched token '29'
+[PASS] latency entry_cached_drop.min: receipt value 43.0 matched token '43'
+[PASS] latency entry_cached_drop.p95: receipt value 46.55 matched token '46.55'
+[PASS] latency entry_cached_drop.iqr: receipt value 1.5 matched token '1.5'
+[PASS] latency entry_cached_drop.max: receipt value 47.0 matched token '47'
+[PASS] latency tc_egress.min: receipt value 26.0 matched token '26'
+[PASS] latency tc_egress.median: receipt value 29.0 matched token '29'
+[PASS] latency tc_egress.p95: receipt value 31.0 matched token '31'
+[PASS] latency tc_egress.iqr: receipt value 2.75 matched token '2.75'
+[PASS] latency tier1_to_t2_tinymlp.min: receipt value 1027.0 matched token '1027'
+[PASS] latency tier1_to_t2_tinymlp.p95: receipt value 1509.45 matched token '1509.45'
+[PASS] latency tier1_to_t2_tinymlp.iqr: receipt value 108.0 matched token '108'
+[PASS] latency tier1_to_t2_tinymlp.max: receipt value 1698.0 matched token '1698'
+[PASS] latency median ratio (4dp): receipt value 5.9556 matched token '5.9556'
+[PASS] latency median ratio (2dp): receipt value 5.96 matched token '5.96'
+[PASS] T4 trial 5 bytes_sent: receipt value 16534 matched token '16,534'
+[PASS] T4 completed bytes_sent: receipt value 268990 matched token '268,990'
+[PASS] T4 paired diff max: receipt value 252456.0 matched token '252,456'
+[PASS] T4 paired diff mean: receipt value 50491.2 matched token '50,491.2'
+[PASS] T4 bidir egress_bytes median: receipt value 131.0 matched token '131'
+[PASS] live R2 verdict_block_delta: receipt value 8109 matched token '8,109'
+[PASS] live R2 pkts_seen_delta: receipt value 18408 matched token '18,408'
+[PASS] live R3 tunnel blocked/seen: literal token '24/24' found
+[PASS] live R3 CDN blocked/seen: literal token '0/24' found
+[PASS] rescore tau_05: receipt value -2965 matched token '-2965'
+[PASS] rescore tau_2: receipt value 558 matched token '558'
+[PASS] rescore tau_2_mlp: receipt value 599 matched token '599'
+[PASS] rescore headline flows: receipt value 200051 matched token '200,051'
+[PASS] rescore headline recall: receipt value 0.648641 matched token '0.648641'
+[PASS] rescore headline f1: receipt value 0.784707 matched token '0.784707'
+[PASS] rescore headline fpr: receipt value 0.031073 matched token '0.031073'
+[PASS] rescore headline pr_auc: receipt value 0.996316 matched token '0.996316'
+[PASS] rescore headline clean_non_mawi_fpr: receipt value 0.103628 matched token '0.103628'
+[PASS] Tier-1 all-stage offload percent: literal token '0.16' found
+[PASS] Tier-1 eligible stage-3/4 offload percent: literal token '16.67' found
+[PASS] verifier program[0] verified insns: receipt value 37729 matched token '37,729'
+[PASS] verifier program[1] verified insns: receipt value 1925 matched token '1,925'
+[PASS] verifier program[2] verified insns: receipt value 483 matched token '483'
+[PASS] verifier program[3] verified insns: receipt value 4614 matched token '4,614'
+[PASS] verifier program[4] verified insns: receipt value 32361 matched token '32,361'
+[PASS] verifier program[5] verified insns: receipt value 487 matched token '487'
+[PASS] harness checks: receipt value 5264 matched token '5,264'
+[PASS] harness failure count literal: literal token '0 failures' found
+[PASS] harness failures == 0: receipt reports 0 failures
+[PASS] C parity comparisons: receipt value 200000 matched token '200,000'
+[PASS] C parity mismatch count literal: literal token '0 mismatches' found
+[PASS] C parity mismatches == 0: receipt reports 0 mismatches
+numeric token checks: 93 passed, 0 failed
+-- summary --
+failures: 0
+PHASE5B_TEX_AUDIT: PASS
+rc=0

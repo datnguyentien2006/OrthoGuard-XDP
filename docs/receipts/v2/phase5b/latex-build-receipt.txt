@@ -1,0 +1,13 @@
+OrthoGuard-XDP v2 Phase 5B LaTeX build receipt (Tectonic 0.17.0, Windows host)
+date_utc: 2026-12-26T02:29:15Z
+compiler: Tectonic 0.17.0 (present on Windows host PATH; no TeX Live/pdflatex/bibtex/latexmk on WSL2 Ubuntu-24.04)
+class: IEEEtran.cls (conference option), bibliography style IEEEtran.bst (resolved by Tectonic bundle; IEEEtran.bst version 1.14)
+command: tectonic --keep-logs -o C:\Users\USER\AppData\Local\Temp\opencode\og_v2_p5b_build main.tex
+working_dir: C:\OrthoGuard-XDP\paper_v2
+rc: 0
+main.pdf: 346185 bytes, sha256=3bcc945bd7f5fd8a6f7f5d303dbe145e8c86cc5c236b68a3b7bf8786df9c7300
+main.pdf pages: 18
+log scan (main.log): errors=0 undefined_ref_or_cite=0 font_shape_undefined_lines=58
+tectonic stdout scan: underfull_hbox_mentions=242 overfull_hbox_mentions=3 undefined_ref_or_cite_lines=0
+bibliography: main.blg present=True; tail: -- See the "IEEEtran_bst_HOWTO.pdf" manual for usage information. |  | Done.
+notes: 0 LaTeX errors; 0 undefined references/citations; warnings are font-shape substitution (TU/ptm unavailable shapes defaulted) and underfull hbox warnings in the wide appendix table. No generated .aux/.log/.bbl/.pdf files were written into the repository (build output under temp dir only; paper_v2 contains source only).

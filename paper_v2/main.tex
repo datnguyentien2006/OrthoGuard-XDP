@@ -1,0 +1,1743 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black]{hyperref}
+
+\begin{document}
+
+\title{OrthoGuard-XDP v2: A Cascaded Cost-Aware Mixture-of-Experts XDP
+Defense with Early Short-Flow Protection, Exact Leaf-Class Routing, and
+Zero-Reload Engine Swap}
+
+\author{Anonymous Authors}
+
+\maketitle
+
+\begin{abstract}
+In-network machine-learning intrusion detection must decide under three
+simultaneous constraints: a bounded eBPF verifier budget, an adaptive attacker
+who perturbs traffic in the problem space, and short flows that leave the
+network before window features mature. This paper reports OrthoGuard-XDP v2,
+a two-tier cascaded cost-aware mixture-of-experts defense placed at the XDP
+ingress: a Tier-0.5 early gate over cleartext and cross-flow integer features
+protects short flows, a Tier-1 inline decision tree performs exact three-state
+leaf-class routing (CLEAR\_ATTACK, CLEAR\_BENIGN, ESCALATE), and escalated
+flows tail-call one of two Tier-2 engines---an epoch-salted GBDT mixture
+(GBDT-MTD, expert vote weights 24:13:13) or a TinyMLP-int8---that can be
+swapped and re-salted with zero program reloads. On a capped corpus of
+1,021,190 flow-snapshot rows drawn from eight public datasets plus modern
+C-I-A hard-negatives (train 706,659 / cal 102,310 / test 205,608; the remaining
+6,613 loaded rows belonging to immutable \texttt{golden\_benign} flows held out
+by \texttt{dataset\_hygiene.assign\_splits} before the train/cal/test split), the
+frozen-model, zero-retrain strict Tier-2 cascade
+at shipped thresholds $\tau_{05}=-2965$, $\tau_{2}=558$, $\tau_{2,\mathrm{mlp}}=599$
+scores recall 0.648641, F1 0.784707, overall FPR 0.031073 and PR-AUC 0.996316
+over 200,051 flows. C versus Python integer parity is 0 mismatches over
+200,000 comparisons (0/200,000; 10 models $\times$ 20,000 rows). On Linux 6.18.58.1 the
+BPF verifier PASSes all six programs (483 to 37,729 processed instructions
+against the 1,000,000 limit), the harness passes 5,264 checks with 0 failures,
+and 10-trial \texttt{BPF\_PROG\_TEST\_RUN} medians are 202.5~ns/pkt for the
+GBDT-MTD Tier-2 path versus 1206.0~ns/pkt for TinyMLP-int8, a $5.96\times$
+kernel-time median latency advantage on the generic path. A live NetNS veth suite R1--R7
+with the unpatched shipped bundle records 24/24 blocked DNS-tunnel queries
+versus 0/24 CDN queries, 8,109 blocked of 18,408 seen packets in a modern
+flood, zero-reload salt rotation and engine swap, and clean teardown. A 5+5
+T4 ablation reports 4/5 bidirectional and 5/5 RX-only trials completing the
+268,990-byte upload with a median paired byte difference of 0~B and one
+timing-dependent stalled trial. All live and latency numbers are WSL2 generic
+XDP plus clsact TC scope only; Gate 2 misses its 0.65 recall target by 0.00136.
+\end{abstract}
+
+\begin{IEEEkeywords}
+XDP, eBPF, cascaded inference, mixture of experts, moving-target defense,
+adversarial machine learning, problem-space attacks, integer distillation,
+intrusion detection
+\end{IEEEkeywords}
+
+\section{Introduction}
+\label{sec:introduction}
+
+Programmable packet processing in the Linux kernel, as exposed by eXpress Data
+Path (XDP) and eBPF~\cite{hoiland2018xdp,gregg2019bpf}, allows a learned
+classifier to run on the receive path before a packet traverses the full
+network stack.\footnote{Environment and evidence note: all live and
+kernel-timing results in this paper were obtained under WSL2 on Linux
+\texttt{6.18.58.1-microsoft-standard-WSL2} (\texttt{x86\_64}) using NetNS
+veth with generic (SKB) XDP ingress plus clsact TC egress, or
+\texttt{BPF\_PROG\_TEST\_RUN} on that same generic path. No native-NIC XDP,
+line-rate, or Mpps claim is made. Every metric, threshold, instruction count,
+latency and table cell is copied from a named receipt under
+\texttt{docs/receipts/v2/}; the evidence-to-claim map is
+Appendix~\ref{app:receipts}.} Placing intrusion detection there is attractive because a
+malicious flow can be dropped at bounded per-packet cost, but the
+placement imposes constraints that an offline classifier does not face. The
+program must pass the eBPF verifier; XDP observes ingress traffic only, so any
+bidirectional view requires an explicit companion or a middlebox placement;
+per-packet work must stay small; and the detector must not become an
+availability liability. Machine-learning intrusion detection has also been
+repeatedly shown to disappoint when evaluation ignores base rates, temporal
+drift, or realistic attack adaptation~\cite{sommer2010closed,axelsson2000base,arp2022dos}.
+
+OrthoGuard-XDP v2 answers with a cascade rather than a single monolithic
+classifier. The data plane is a six-program tail-call graph: an entry program
+that parses packets, maintains flow state, materializes 30 pure-integer
+features $f_{0}\ldots f_{29}$, and dispatches to a stage; a Tier-0.5 early
+gate that watches the first packets and cleartext protocol fields so that
+short flows are not abandoned; a Tier-1 inline tree that routes by exact
+three-state leaf class; and two interchangeable Tier-2 engines---an
+epoch-salted GBDT mixture (GBDT-MTD) and a TinyMLP-int8---plus a clsact TC
+egress companion that accounts for server replies. The control plane freezes
+the shipped models and evaluates them without retraining, so every reported
+number is traceable to a receipt rather than to a fresh training run.
+
+A second motivation is honesty about the evidence. The v2-next evidence set
+behind this paper was assembled as a frozen-model rescore plus rebuilt data
+plane and live plumbing tests under WSL2 with generic XDP. It does not contain
+a native-NIC measurement, an exhaustive adversarial search, or a full
+13,440,481-flow corpus run; the capped run loads 1,021,190 rows. We therefore
+organize this paper around receipt-backed operating points, explicit
+denominators, and failure cases rather than around a single headline score.
+In the clean offline bake-off the cascade variants are not uniformly best;
+on Gate 2 the final cascade recall of 0.648641 is below the 0.65 target by
+0.00136; and in the T4 ablation one bidirectional trial stalls, so no defense
+benefit is claimed from the 5+5 run.
+
+\subsection{Contributions}
+\label{sec:contributions}
+
+\begin{itemize}
+\item \textbf{Kernel cascade and implementation (Section~\ref{sec:architecture}).}
+We document the shipped six-program eBPF cascade: 30 pure-integer features,
+six shared BPF maps, exact three-state Tier-1 leaf-class routing
+(CLEAR\_ATTACK leaves 23, 29, 39; CLEAR\_BENIGN leaf 17; 60 ESCALATE leaves),
+the 24:13:13 weighted GBDT-MTD expert mixture, the interchangeable
+TinyMLP-int8 engine, the TC egress companion with the non-linear skb payload
+fix (\texttt{skb->len} $-$ \texttt{l4\_off}), the \texttt{BPF\_MAP\_TYPE\_PROG\_ARRAY}
+pin-retention fix (commit c9da161c6517), lock-free per-CPU maps, $O(1)$
+cached drops, and zero-reload salt rotation and GBDT$\leftrightarrow$MLP swap.
+
+\item \textbf{Frozen-model evaluation with explicit denominators
+(Sections~\ref{sec:methodology}--\ref{sec:rq2}).} We report the clean bake-off
+with its two AUC families kept separate, the strict Tier-2 four-point
+operating curve, the headline cascade over 200,051 flows, a 6-fold public
+LODO, a 22-scenario modern hard-negative scorecard, and white-box
+expectation-over-transformation (EoT) stress at budgets B2 and B4 with the
+n=1,200 min-of-5 rescore and the n=3,000 full-run draw kept strictly apart.
+
+\item \textbf{Honest gate and trade-off accounting (Section~\ref{sec:gates}).}
+We report both Tier-1 cohorts (eligible stage-3/4 offload 0.166667 versus
+all-stage 0.001621), the short-flow skew of the test split (190,713 of
+205,608 rows are 1--5 packet rows), the Gate 2 shortfall of 0.00136, and the
+fact that the recorded holdout offload does not meet the 80--90\% clear-traffic
+design aspiration.
+
+\item \textbf{Verifier, kernel-latency and live NetNS evidence
+(Sections~\ref{sec:verifier}--\ref{sec:t4}).} We report verifier processed
+instruction counts for all six programs (37,729; 1,925; 483; 4,614; 32,361;
+487; limit 1,000,000), 5,264 harness checks with 0 failures, 10-trial
+\texttt{BPF\_PROG\_TEST\_RUN} latency distributions (medians 202.5~ns for
+GBDT-MTD versus 1206.0~ns for TinyMLP-int8; $5.96\times$), the live R1--R7
+suite with the unpatched shipped bundle (including 24/24 DNS-tunnel blocks
+versus 0/24 CDN queries and 8,109 blocked of 18,408 seen packets), and the
+5+5 T4 ablation with its server-side vantage point and timing-dependent
+caveat.
+\end{itemize}
+
+\subsection{Research questions}
+\label{sec:rqs}
+\begin{itemize}
+\item \textbf{RQ1 (offline detection quality).} On the frozen v2-next models
+and the capped corpus, how do the cascade variants compare in clean bake-off,
+strict Tier-2 operating curve, cross-dataset leave-one-dataset-out (LODO) and
+modern hard-negative scenarios?
+\item \textbf{RQ2 (adaptive attacker).} Under a white-box EoT stress at
+budgets B2 and B4 with salt-unaware and salt-known variants, how do detection
+rate and ROC-AUC degrade, and how large is the denominator dependence?
+\item \textbf{RQ3 (live systems plumbing).} With the unpatched shipped bundle
+on a NetNS veth testbed under WSL2, do the kernel stages, DNS-tunnel rule,
+salt rotation, engine swap and teardown behave as recorded, and what
+denominators do the benign hard-negative counters actually use?
+\item \textbf{RQ4 (verifier, latency and unidirectional ablation).} What are
+the verifier instruction counts, the per-path packet latency distribution over
+10 trials, and the outcome of the 5-trial-per-mode bidirectional versus
+RX-only T4 exfiltration ablation?
+\end{itemize}
+
+\section{Threat Model and Problem-Space Constraints}
+\label{sec:threat}
+
+\subsection{Defender visibility and deployment modes}
+XDP sees ingress only. We evaluate two deployment views. In the
+\emph{bidirectional middlebox} view (the primary deployment), an in-network
+device sees both directions as ingress on paired interfaces. In the
+\emph{single-host} view used by the live NetNS suite, the XDP program sits on
+the victim-side veth ingress and therefore receives client$\to$server
+requests, while a clsact TC egress companion on the same host accounts for
+server$\to$client replies. All live numbers in this paper were produced in
+the single-host view with generic XDP ingress plus clsact TC egress under
+WSL2. Section~\ref{sec:t4} states which mode produced each throughput result;
+no unidirectional end-host benchmark beyond the R3 and T4 ablations is
+claimed.
+
+\subsection{Attacker capabilities}
+The offline EoT stress assumes a white-box attacker that knows the feature
+definition, the model family and the decision rule. Two salt variants are
+evaluated: \emph{salt-unaware}, in which the attacker does not know the
+per-flow moving-target salt assignment, and \emph{salt-known}, in which it
+does. Each flow receives a salt from
+\texttt{splitmix64(flow\_uid\_hash) \% 3}. The adaptive probe is scored with
+the min-of-5 candidate statistic: the attacker optimizes an expectation over
+transformations and the defender scores the minimum over 5 candidates. Budget
+B2 uses \texttt{eps\_frac} 0.15 and \texttt{chaff\_max} 2; budget B4 uses
+\texttt{eps\_frac} 0.35 and \texttt{chaff\_max} 6.
+
+The live suite adds non-adaptive and adaptive socket-level workloads: benign
+hard negatives (keep-alive and chunked upload), a modern-like flood (raw SYN
+burst, Slowloris, random-destination-port TCP and UDP), DNS tunnelling versus
+CDN-style DNS queries, port scanning, feature-perturbation clients with
+chaff, salt rotation and engine swap. Feature perturbations are
+problem-space: the R5 generator pads each row by $128 + (i\cdot 37)\bmod 97$
+bytes, adds two UDP chaff datagrams per row, and applies a timing jitter of
+0.01~s that doubles every third row; it does not change the application-level
+attack semantic.
+
+\subsection{EoT sample, calibration and non-goals}
+The EoT threshold is calibrated at 1.5\% benign FPR \emph{on the same
+min-of-5 statistic} over calibration benign rows with a fresh candidate set.
+The main Table~\ref{tab:eot} uses the Phase 4C rescore draw: \texttt{statistic}
+min-of-5, \texttt{n\_sample} 1,200 (600 attack / 600 benign; 200 attack per
+family; 100\% benign from the test split), salt histogram $\{0:425, 1:389,
+2:386\}$. A separate full-run draw (n=3,000; 1,500 attack / 1,500 benign,
+500 per family; salt histogram $\{0:1041, 1:984, 2:975\}$) is reported only as
+context in Section~\ref{sec:rq2-eot} and is never mixed with
+Table~\ref{tab:eot}.
+
+Non-goals are explicit. We do not assume payload inspection of TLS 1.3: the
+feature contract parses only cleartext TLS ClientHello metadata (SNI length
+and cipher count) and DNS QNAME length and 40-bucket alphabet entropy
+(Section~\ref{sec:features}). We make no 100\% labeling-oracle claim; the
+offline tables use the dataset labels carried by the capped local corpus. No
+label-noise or poisoning sweep and no continual-adaptation evaluation exist
+in this evidence set, so no such claim is made. No live EoT attack-success
+rate is claimed: EoT is an offline frozen-model stress. No native-XDP
+hardware, line-rate or Mpps claim is made anywhere; the live testbed is
+WSL2 veth with generic XDP and clsact TC.
+
+\section{OrthoGuard-XDP v2 Architecture and Kernel Implementation}
+\label{sec:architecture}
+
+\subsection{Program graph and tail-call slots}
+The data plane consists of five XDP programs and one TC program. The XDP
+object owns \texttt{og\_flow\_map}, \texttt{og\_src\_rate\_map},
+\texttt{og\_models\_map}, \texttt{og\_scratch\_map},
+\texttt{og\_progs\_map} and \texttt{og\_stats\_map}; the TC object reuses the
+same maps through file-descriptor reuse, and both objects declare
+byte-identical definitions. The six programs shipped in Phase 4C are:
+\texttt{xdp\_og\_v2\_entry} (entry, no slot); \texttt{xdp\_og\_v2\_t05}
+(\texttt{og\_progs\_map} slot 0, Tier-0.5); \texttt{xdp\_og\_v2\_tier1}
+(slot 1, Tier-1); \texttt{xdp\_og\_v2\_gbdt} (slot 2, Tier-2 GBDT-MTD);
+\texttt{xdp\_og\_v2\_mlp} (slot 3, Tier-2 TinyMLP); and
+\texttt{tc\_og\_v2\_egress} (clsact TC egress).
+
+\subsection{Shared BPF maps}
+\label{sec:maps}
+Table~\ref{tab:maps} lists the six shared maps and their types as declared in
+\texttt{data\_plane/v2/og\_maps\_v2.h} and confirmed by the Phase 4C load log
+(map types 9, 10, 2, 6, 3, 6 at the libbpf \texttt{found type} lines of
+\texttt{docs/receipts/v2/phase4c/bpf-build-verifier-harness-receipt.txt}).
+\texttt{og\_scratch\_map} and \texttt{og\_stats\_map} are per-CPU arrays and
+\texttt{og\_src\_rate\_map} is a per-CPU LRU hash, so the hot path keeps
+scratch state, counters and per-source 1-second windows CPU-local without
+cross-core atomic contention. The flow map is a
+\texttt{BPF\_MAP\_TYPE\_LRU\_HASH} of 16,384 records with a 44-byte key and a
+304-byte value at the 4C build (\texttt{og\_flow\_map} key [26] sz=44, value
+[47] sz=304); the model bundle is a single \texttt{ARRAY} entry of 13,020
+bytes (\texttt{og\_models\_map} value [53] sz=13020).
+
+\begin{table}[t]
+\caption{Shared v2 BPF maps (declarations in \texttt{data\_plane/v2/og\_maps\_v2.h}; types confirmed by the Phase 4C load log).}
+\label{tab:maps}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llr}
+\toprule Map & Type & Max entries \\
+\midrule
+\texttt{og\_flow\_map} & \texttt{LRU\_HASH} & 16384 \\
+\texttt{og\_src\_rate\_map} & \texttt{LRU\_PERCPU\_HASH} & 8192 \\
+\texttt{og\_models\_map} & \texttt{ARRAY} & 1 \\
+\texttt{og\_scratch\_map} & \texttt{PERCPU\_ARRAY} & 2 \\
+\texttt{og\_progs\_map} & \texttt{PROG\_ARRAY} & 4 \\
+\texttt{og\_stats\_map} & \texttt{PERCPU\_ARRAY} & 1 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Canonical integer feature contract}
+\label{sec:features}
+All model inputs are 30 integer features $f_{0}\ldots f_{29}$ stored in a
+32-slot \texttt{int32} vector (128 bytes, two cache lines). There is no
+floating point in the BPF path, no raw IP address, port or TTL feature, and
+the feature math is compiled identically by \texttt{clang -target bpf} and by
+\texttt{gcc} through \texttt{common/og\_abi\_v2.h} and
+\texttt{common/og\_features\_v2.h}. Table~\ref{tab:features} gives the
+canonical feature names in index order. Group~A ($f_{0}$--$f_{17}$) preserves
+the sliding-window statistics: a 32-packet client$\to$server window that
+rolls over when \texttt{win\_pkts} exceeds 32, integer EWMAs with update
+$(3\cdot\mathrm{ewma}+\mathrm{cur})\gg 2$, a small-packet test at
+$\le 100$ bytes, an asymmetry ratio of 100 times \texttt{win\_pkts} divided
+by \texttt{win\_srv\_pkts} plus one, and a duration in microseconds. Group~B/C ($f_{18}$--$f_{29}$) adds the first three client
+payload lengths, cleartext TLS ClientHello and DNS QNAME metadata, the
+control-flag count, per-source 1-second flow rate and destination-port
+fanout, and lifetime cumulative byte counters that survive window rollover.
+Bursty transfer shapes motivate integer EWMA smoothing in the spirit of
+classical burst-noise models~\cite{gilbert1960burst}; TCP and TLS background
+is standard~\cite{rfc793tcp,rfc1624checksum,rfc8446tls}.
+
+\begin{table}[t]
+\caption{Canonical 30-feature integer contract (\texttt{common/og\_abi\_v2.h}, \texttt{OG\_V2\_NUM\_FEATURES=30}). All values are \texttt{int32}; no floats.}
+\label{tab:features}
+\footnotesize
+\begin{tabular}{r l l}
+\toprule Idx & Name & Block \\
+\midrule
+0 & \texttt{win\_bytes} & A (window) \\
+1 & \texttt{ewma\_pkt\_len} & A \\
+2 & \texttt{win\_min\_pkt\_len} & A \\
+3 & \texttt{win\_max\_pkt\_len} & A \\
+4 & \texttt{win\_pkt\_len\_span} & A \\
+5 & \texttt{win\_small\_pkt\_cnt} & A \\
+6 & \texttt{win\_pkts} & A \\
+7 & \texttt{win\_duration\_us} & A \\
+8 & \texttt{ewma\_iat\_us} & A \\
+9 & \texttt{win\_min\_iat\_us} & A \\
+10 & \texttt{win\_max\_iat\_us} & A \\
+11 & \texttt{win\_iat\_span\_us} & A \\
+12 & \texttt{handshake\_rtt\_us} & A \\
+13 & \texttt{win\_psh\_cnt} & A \\
+14 & \texttt{win\_ack\_cnt} & A \\
+15 & \texttt{win\_srv\_pkts} & A \\
+16 & \texttt{win\_srv\_bytes} & A \\
+17 & \texttt{win\_asym\_ratio\_x100} & A \\
+\midrule
+18 & \texttt{early\_pkt1\_payload} & B (early/proto) \\
+19 & \texttt{early\_pkt2\_payload} & B \\
+20 & \texttt{early\_pkt3\_payload} & B \\
+21 & \texttt{tls\_ch\_sni\_len} & B (cleartext) \\
+22 & \texttt{tls\_ch\_cipher\_cnt} & B (cleartext) \\
+23 & \texttt{dns\_qname\_len} & B (cleartext) \\
+24 & \texttt{dns\_qname\_entropy\_x100} & B (cleartext) \\
+25 & \texttt{win\_ctrl\_flag\_cnt} & B \\
+26 & \texttt{src\_flow\_rate\_1s} & C (cross-flow) \\
+27 & \texttt{src\_dport\_fanout\_1s} & C (cross-flow) \\
+\midrule
+28 & \texttt{flow\_cum\_client\_bytes} & C (lifetime) \\
+29 & \texttt{flow\_cum\_up\_down\_x100} & C (lifetime) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Tier-0.5 early gate}
+\label{sec:tier05}
+Tier-0.5 is an 8-tree integer gradient-boosted tree over the early,
+cleartext and cross-flow feature block; in the exported model the splits use
+only $f_{18}\ldots f_{27}$. The entry program routes snapshot stages to
+programs as follows: packet 1 (when cleartext TLS or DNS metadata is
+present) and packet 3 go to the Tier-0.5 slot; packet 6 and the periodic
+snapshots every 32 total packets after packet 6 go to the Tier-1 slot; all
+other packets are passed without a learned evaluation. A Tier-0.5 score
+strictly greater than $\tau_{05}$ marks the flow \texttt{OG\_VERDICT\_BLOCK},
+caches that verdict in the flow record, and returns \texttt{XDP\_DROP};
+otherwise the packet is passed. The strict ``$>$'' predicate matches the
+Python calibration rule. The shipped value is $\tau_{05}=-2965$; its
+calibration is discussed in Section~\ref{sec:calibration}. Tier-0.5 is the
+mechanism that addresses the short-flow skew: flows whose entire lifetime is
+one to five packets are decided at the early snapshots before the 32-packet
+window of Tier-1/Tier-2 ever fills.
+
+\subsection{Tier-1 exact three-state leaf-class routing}
+\label{sec:tier1}
+Tier-1 is a single depth-5 integer decision tree executed as one XDP program
+(tail-called from the entry at slot 1) that makes its routing decision with
+no further tail call; the
+shipped tier-1 tree is depth 5 (\texttt{OG\_V2\_T1\_MAX\_DEPTH 5}), an
+operator-authorized exception to the depth-$\le 4$ design guideline recorded
+in \texttt{docs/receipts/v2/phase4a2/phase4a2-summary.md}. The walked leaf is
+mapped through a 64-entry sidecar vector \texttt{tier1\_leaf\_class[]}
+stored in the pinned model bundle. The kernel routing string recorded in the
+live receipt is: ``exact 3-state leaf class: 2=CLEAR\_ATTACK direct block,
+1=CLEAR\_BENIGN pass, 0=ESCALATE tail-call active Tier-2 engine (no
+$\tau_{2}$ gray band)''. The shipped vector has length 64 with
+CLEAR\_ATTACK leaves 23, 29 and 39, CLEAR\_BENIGN leaf 17, and the remaining
+60 leaves ESCALATE. A CLEAR\_BENIGN decision is cached and re-evaluated
+whenever the 32-packet window rolls over; a CLEAR\_ATTACK decision is folded
+into the cached BLOCK verdict. The leaf score itself is still recorded, but
+$\tau_{2}$ no longer routes Tier-1.
+
+\subsection{Tier-2 GBDT-MTD and the TinyMLP-int8 engine swap}
+\label{sec:tier2}
+Escalated flows are tail-called into the active Tier-2 slot. In the GBDT-MTD
+engine, three experts on disjoint feature subspaces each execute six trees
+of depth 4. The flow is assigned a sticky primary expert by
+\texttt{splitmix64(flow\_uid\_hash) \% 3} at flow creation; the weighted vote
+uses expert weights 24:13:13 with divisor 50 (primary 24, others 13). The
+moving-target epoch salt is part of the pinned model bundle, so rotating it
+is a single read-modify-write of the pinned bundle rather than a program
+reload. The alternate engine is a fully unrolled, branchless TinyMLP-int8
+with shape $30\to 16\to 8\to 1$: 30 inputs, two hidden layers of 16 and 8
+units, one logit, int8 weights and int32 accumulators with per-layer right
+shifts (shifts 6, 6 and 2 in the Phase 4A-2 quantization diagnostic). The
+two engines occupy \texttt{og\_progs\_map} slots 2 and 3; switching the
+active slot swaps GBDT$\leftrightarrow$MLP without tearing down or reloading
+the XDP or TC object. The shipped operating points are $\tau_{2}=558$ for
+the GBDT engine and $\tau_{2,\mathrm{mlp}}=599$ for the MLP engine.
+
+\subsection{TC egress companion and the non-linear skb payload fix}
+\label{sec:tc}
+For the single-host view, server replies leave through the clsact egress
+hook. The TC program builds the same canonical flow key from the reversed
+tuple, confirms that \texttt{dst\_is\_a} equals the flow's
+\texttt{client\_is\_a} so that only genuine server$\to$client replies are
+counted, and then calls \texttt{og\_v2\_update\_server()} to maintain
+\texttt{win\_srv\_pkts}, \texttt{win\_srv\_bytes},
+\texttt{egress\_pkts}, \texttt{egress\_bytes} and the per-CPU egress
+counters. A flow already marked \texttt{OG\_VERDICT\_BLOCK} has its reply
+shot at egress (\texttt{TC\_ACT\_SHOT}) and increments \texttt{egress\_drop}.
+The Phase 4C source derives the payload length from \texttt{skb->len} minus
+\texttt{pi.l4\_off} when \texttt{skb->len} exceeds that offset (lines 67--75
+of \texttt{data\_plane/v2/og\_tc\_egress\_v2.bpf.c}). This is the
+non-linear skb fix: at clsact egress a TCP reply can carry its payload in
+non-linear fragments, outside the linear area covered by
+\texttt{data\_end - data}, in which case a linear-only payload calculation
+would report zero and the lifetime server-byte features ($f_{28}$, $f_{29}$)
+would never move for TCP replies. The fix is a source-level change recorded
+in the Phase 4C dispatch; the receipts record its egress counters, not a
+separate microbenchmark of the fix.
+
+\subsection{Map pinning, cached verdicts and zero-reload control operations}
+\label{sec:pinning}
+The tail-call \texttt{BPF\_MAP\_TYPE\_PROG\_ARRAY} must remain pinned while
+the programs are attached: the kernel clears \texttt{PROG\_ARRAY} entries
+once the last user-space reference to the map goes away, which silently
+turns every \texttt{bpf\_tail\_call} into a fall-through pass. Commit
+c9da161c6517 fixes this retention path; the control tool pins the flow,
+model, stats and program maps under the pin directory and reads back every
+tail-call slot after attach, rejecting an empty slot. The hot path is
+lock-free in the sense that scratch, statistics and per-source window state
+live in per-CPU maps and the flow record is a single
+\texttt{LRU\_HASH} lookup: a cached \texttt{OG\_VERDICT\_BLOCK} is checked
+immediately after the flow lookup and returns \texttt{XDP\_DROP} in $O(1)$
+without recomputing features or walking trees. Two control operations are
+zero-reload by construction: \texttt{rotate-salt} updates the epoch salt in
+the pinned model bundle in one read-modify-write, and the engine swap writes
+slot 2 or 3 of \texttt{og\_progs\_map}. The live receipts record zero
+reloads for both operations (Section~\ref{sec:rq3}).
+
+\section{Distillation, Calibration and Parity Methodology}
+\label{sec:methodology}
+
+\subsection{Data, caps and splits}
+\label{sec:data}
+The rescore loads 1,021,190 rows from 180 of 180 shards with an effective
+row cap of 3,200,000. Six public sources carry explicit per-dataset caps in
+the receipt: \texttt{iot23\_stratosphere} 600,000;
+\texttt{kaggle\_attack\_scenarios} 500,000; \texttt{kaggle\_dns\_tunneling}
+150,000; \texttt{kaggle\_dos\_pcaps} 500,000; \texttt{kaggle\_kitsune}
+500,000; and \texttt{kaggle\_tii\_ssrc\_23} 500,000. The other two of the
+eight public datasets are CTU-13 and MAWI benign; the corpus additionally
+contains the modern C-I-A hard-negative dataset
+(\texttt{og\_modern\_cia}). Table~\ref{tab:corpus} records the split sizes
+and the modern-split routing. The 1,021,190 loaded rows reconcile as 706,659
+train, 102,310 calibration and 205,608 test rows (1,014,577 total) plus the
+6,613 loaded rows belonging to immutable \texttt{golden\_benign} flows held
+out by \texttt{dataset\_hygiene.assign\_splits}
+(\texttt{control\_plane/v2/dataset\_hygiene.py}) from the benign flows
+before the train/cal/test split, so those 6,613 rows belong to no
+train/cal/test split. The \texttt{og\_modern\_cia} held-out evaluation
+rows (2,349 flows) enter only the test split; its train pool (2,625 flows)
+and calibration pool (672 flows) are routed by a flow-hash split with zero
+unrouted flows and zero flow overlap between train, calibration and test.
+Modern hard negatives are upweighted by 1.5 on 603 training rows drawn from
+five prefixes; the 498 held-out evaluation rows are never used for training,
+and the Phase 4C frozen model load records \texttt{n\_cal\_hard\_neg\_rows=0}
+(the 138 \texttt{cal\_rows\_in\_tau} is the legacy in-tau count recorded in
+the full-run receipt). The balanced diagnostic cohort used for the second AUC
+family contains 198,267 rows with 179,084 positives.
+
+\begin{table}[t]
+\caption{Corpus, caps and split sizes. Rows, shards, caps and split sizes are from the Phase 4C rescore (\texttt{docs/receipts/v2/phase4c/phase2-errata-rescore.json}, \texttt{inputs} and \texttt{splits}); the modern hard-negative upweight and held-out rows, and the balanced diagnostic cohort, are from the Phase 4A-2 full-run evaluation (\texttt{docs/receipts/v2/phase4a2/phase2-full-run-eval.json}, \texttt{modern\_hard\_negative\_upweight} and \texttt{pillar1\_within\_dataset\_temporal\_holdout.balanced\_diagnostic\_cal\_golden\_benign\_vs\_test\_attack}). Split reconciliation: $706{,}659+102{,}310+205{,}608=1{,}014{,}577$ train/calibration/test rows; the remaining 6,613 of the 1,021,190 loaded rows belonging to immutable \texttt{golden\_benign} flows are held out by \texttt{dataset\_hygiene.assign\_splits} before the train/cal/test split and absent from all three splits.}
+\label{tab:corpus}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lr}
+\toprule Item & Value \\
+\midrule
+Rows loaded & 1,021,190 \\
+Shards used / available & 180 / 180 \\
+Effective row cap & 3,200,000 \\
+Train rows & 706,659 \\
+Calibration rows & 102,310 \\
+Test rows & 205,608 \\
+\texttt{og\_modern\_cia} held-out test flows & 2,349 \\
+\texttt{og\_modern\_cia} train-pool flows & 2,625 \\
+\texttt{og\_modern\_cia} calibration-pool flows & 672 \\
+\texttt{og\_modern\_cia} unrouted flows & 0 \\
+Train/cal/test flow overlaps & 0 / 0 / 0 \\
+Modern hard-negative upweight & 1.5 (603 train rows) \\
+Held-out modern rows never used & 498 \\
+Balanced diagnostic cohort & $n=198,267$, pos $=179,084$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Multi-teacher integer distillation and the frozen bundle}
+\label{sec:distill}
+The v2-next control plane trains integer students against a teacher ensemble
+and exports them into a fixed-layout OGM2 container holding weights only.
+In the Phase 4A-2 full run the available teacher backends are LightGBM and
+scikit-learn HistGradientBoosting; the xgboost backend is unavailable in the
+run environment (the console records \texttt{teacher: \_fit\_xgb
+unavailable (No module named 'xgboost')}), so no xgboost result is claimed.
+Teacher feature importance concentrates on \texttt{f24} (0.128468),
+\texttt{f26} (0.103306), \texttt{f0} (0.097661), \texttt{f9} (0.051613),
+\texttt{f29} (0.048790), \texttt{f1} (0.048710), \texttt{f2} (0.045726),
+\texttt{f27} (0.045645), \texttt{f12} (0.037742) and \texttt{f3} (0.036210);
+the warning share is 0.45 and no feature triggers a warning; the recorded
+Platt parameters are $[0.991947, -0.769982]$.
+
+The Phase 4C rescore reuses ten frozen models:
+\texttt{advtrain}, \texttt{expert\_0}, \texttt{expert\_1},
+\texttt{expert\_2}, \texttt{static\_gbdt}, \texttt{tier0\_5},
+\texttt{tier1\_eps0}, \texttt{tier1\_eps05}, \texttt{tiny\_mlp\_int8} and
+\texttt{vanilla}. The bundle is 28,764 bytes of exported models. The
+receipt's source string is ``OGM2 .bin weights only (never retrained)'';
+the GBDT and MLP containers re-serialize byte-exactly, and the
+threshold/views sidecar \texttt{control\_plane/v2/models/og\_models\_v2\_specs.json}
+reattaches with mapping \texttt{export\_order}, 10 models in specs, ABI
+SHA-256 \texttt{47c3eec2...df93390c}, and \texttt{threshold\_source=spec},
+\texttt{tier1\_views\_source=spec}. The rescore wall time is 113.1~s at
+1,223.7~MB RSS. The frozen evidence is offline; it is not a live traffic
+claim.
+
+\subsection{C versus Python integer parity}
+\label{sec:parity}
+Parity is a correctness gate for the integer toolchain, not a detection
+metric. The independent gate compares the C evaluator \texttt{og\_eval\_v2}
+against the Python integer evaluator \texttt{model.predict\_int} on a fresh
+20,000-row real-holdout CSV written from the test split, for all 10 exported
+models. The receipt records every model at \texttt{rows=20000
+mismatches=0}, \texttt{TOTAL comparisons=200000 mismatches=0} and
+\texttt{C\_PARITY: PASS}. The rescore embeds the same gate in-run: each of
+the 10 models has 20,000 rows and 0 mismatches. Across models this is 0
+mismatches in 200,000 comparisons, i.e.\ 0/200,000.
+
+\subsection{Shipped thresholds and calibration recipes}
+\label{sec:calibration}
+The shipped thresholds read back from the live bundle in every Phase 4C
+scenario are $\tau_{05}=-2965$, $\tau_{2}=558$ and $\tau_{2,\mathrm{mlp}}=599$
+(source \texttt{common/og\_models\_v2\_exported.h}). Three calibration
+cohorts are recorded: clean stage-1/2 calibration benign 12,149 rows, clean
+stage-3/4 calibration benign 117 rows (12,266 in total), and 304 modern
+calibration benign rows. The target benign FPR is 0.015 and the guard
+quantile is $q=0.985$.
+
+\paragraph{Tier-0.5 \texttt{min\_smooth} guard.}
+Tier-0.5 ships the minimum of the tie-safe clean threshold
+$\tau_{\mathrm{clean}}$ and the smooth guard floor, with a smooth quantile
+($q=0.985$, linear-interpolated order statistic, integer floor, no tie
+snap). The guard is active: \texttt{guard\_floor} $-2965$,
+\texttt{tau\_clean} 2384, shipped $\tau_{05}=-2965$, realized clean FPR at
+the shipped threshold 0.029714, clean FPR at the unguarded tie-safe
+threshold 0.002963, and modern FPR at the shipped threshold 0.013158. The
+0.015 target bounds only the \texttt{tau\_clean} component; the realized
+clean FPR at the shipped $-2965$ is therefore 0.029714, above that target.
+We state this explicitly rather than describing the shipped Tier-0.5
+threshold as a 1.5\%-FPR operating point.
+
+\paragraph{Tier-2 \texttt{max} rule.}
+Both Tier-2 heads set $\tau$ to the maximum of the tie-safe clean threshold
+$\tau_{\mathrm{clean}}$ and the guard floor. For the GBDT head the guard floor is $-5971$ and
+is inactive (\texttt{guard\_active=false}), so the shipped $\tau_{2}=558$
+equals the tie-safe clean threshold; clean FPR at $\tau$ is 0.008547 and
+modern FPR at $\tau$ is 0.0. For the MLP head the guard floor is 117 and is
+inactive, so $\tau_{2,\mathrm{mlp}}=599$; clean FPR at $\tau$ is 0.008547
+and modern FPR at $\tau$ is 0.0. For the two-component Tier-2 score the
+calibration records a score threshold $\tau_{\mathrm{sum}}$ of
+$-1.1457794715664145$, a calibration FPR at that threshold of 0.01317, a
+null tie threshold and a scale vector $[4692.585076, 3656.128722]$. The rescore's
+$\tau_{2}=558$ agrees with the shipped exported value. The modern guard can
+only raise $\tau$; here it never did.
+
+\paragraph{Three-state leaf sidecar and zero-collision demotion.}
+The Tier-1 sidecar is rebuilt under a zero-collision rule: a leaf may be
+labelled CLEAR\_ATTACK only if it has zero benign collisions in both the
+clean public calibration benign cohort (all snapshot stages; 12,149 + 117 =
+12,266 rows, the collision denominator) and the modern calibration benign
+cohort (304 rows). Before the rule there were 4 CLEAR\_ATTACK leaves; 1
+colliding leaf was demoted to ESCALATE, leaving 3
+(\{23, 29, 39\}); the collision count was 16 clean-public benign rows and 0
+modern benign rows, and the exported \texttt{clear\_attack\_benign\_fpr} is
+0.0. The demoted leaf's attack rows now escalate to Tier-2 instead of being
+fast-dropped, which is the conservative direction. Algorithm~\ref{alg:calib}
+summarizes the procedure. The exported training-time views (offload\_benign
+0.2479, attack\_escape 0.0, clear\_attack\_benign\_fpr 0.0,
+\texttt{n\_clear\_benign\_leaves}=1) are sidecar values, not holdout
+measurements; holdout values are reported separately in
+Section~\ref{sec:gates}.
+
+\begin{algorithm}[t]
+\caption{Shipped v2-next calibration and leaf-class recipe (as recorded in the Phase 4B-3 / 4C receipts).}
+\label{alg:calib}
+\begin{algorithmic}[1]
+\State Form cohorts: clean stage-1/2 benign (12,149), clean stage-3/4 benign (117), modern benign (304).
+\State Tier-0.5: set $\tau_{05}$ to the minimum of the tie-safe clean threshold (target FPR 0.015) and the smooth guard floor (quantile $q=0.985$); guard active, shipped $-2965$.
+\State Tier-2 GBDT: set $\tau_{2}$ to the maximum of the tie-safe $0.015$ threshold and the guard floor; guard $-5971$ inactive, shipped $558$.
+\State Tier-2 MLP: set $\tau_{2,\mathrm{mlp}}$ to the maximum of the tie-safe $0.015$ threshold and the guard floor; guard $117$ inactive, shipped $599$.
+\For{each leaf $\ell$ of the 64-entry Tier-1 tree}
+\If{$\ell$ marks CLEAR\_ATTACK and has any benign collision in either cal benign cohort}
+\State demote $\ell$ to ESCALATE (code 0)
+\EndIf
+\EndFor
+\State Export sidecar (thresholds and leaf classes) and verify \texttt{threshold\_source=spec}.
+\State \Return verified thresholds and 64-entry leaf-class vector
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Measurement definitions}
+\label{sec:defs}
+Unless stated otherwise, ``macro ROC-AUC'' is the Phase 4A-2 Pillar 1
+macro average over two-class datasets (single-class datasets are documented
+by their \texttt{alert\_rate\_at\_0} and are not folded into a ROC average),
+while the ``balanced diagnostic ROC-AUC'' is a separate metric on the
+balanced cohort of 198,267 rows (179,084 positive). The two columns are
+never combined. The strict Tier-2 cascade decides early-only flows only by
+the shared Tier-0.5 alarm ($\tau_{05}$) and the Tier-1 leaf classes; a
+Tier-2 model cannot change short-flow recall, and the receipt's consistency
+check confirms that short-flow recall is identical (0.567143) across the
+three Tier-2 scorers at every operating-curve target. The modern scorecard's
+end-to-end rule is \texttt{t05} $>\tau_{05}$ OR \texttt{mtd} $>\tau_{2}$ OR
+Tier-1 CLEAR\_ATTACK. Offline tables are frozen-model evidence on capped local
+data; live tables are WSL2 NetNS veth function-plumbing evidence; the
+latency table is kernel-time \texttt{BPF\_PROG\_TEST\_RUN} evidence on the
+generic path. Each table states its own family.
+
+\section{Offline Evaluation}
+\label{sec:evaluation}
+
+\subsection{RQ1: Clean bake-off}
+\label{sec:rq1}
+Table~\ref{tab:bakeoff} reports the Phase 4A-2 Pillar 1 clean bake-off over
+the within-dataset temporal holdout. The two AUC columns tell different
+stories and are kept apart exactly as the receipt does. On the macro ROC-AUC
+over two-class datasets, \texttt{og\_v2\_gbdt\_mtd30} is highest (0.988334),
+followed by static GBDT 0.970519, \texttt{og\_v2\_gbdt\_mtd} 0.969103,
+\texttt{og\_v2\_nomtd} 0.963226, vanilla 0.937664, TinyMLP-int8 0.876788,
+adversarially trained 0.860346, Tier-0.5 0.854737 and the Tier-1-only
+models 0.606723. On the balanced diagnostic cohort, the GBDT family is
+nearly flat at the top (\texttt{og\_v2\_nomtd} 0.979878,
+\texttt{og\_v2\_gbdt\_mtd} 0.979616, static GBDT 0.979473,
+\texttt{og\_v2\_gbdt\_mtd30} 0.978729), followed by vanilla 0.972736,
+adversarially trained 0.969537, TinyMLP-int8 0.944527, Tier-0.5 0.840726 and
+the Tier-1-only models 0.680251. Clean offline AUC does not single out one
+cascade variant; it is flat among the GBDT-family models and it is not the
+reason the cascade is built. The design argument rests on the cost, routing
+and adaptive-attacker evidence in Sections~\ref{sec:rq1-curve}--\ref{sec:rq3}.
+
+\begin{table}[t]
+\caption{Clean bake-off (Phase 4A-2 Pillar 1, \texttt{docs/receipts/v2/phase4a2/phase2-full-run-eval.json}). Column 2 is \texttt{macro\_roc\_auc\_two\_class\_datasets}; column 3 is \texttt{balanced\_diagnostic\_cal\_golden\_benign\_vs\_test\_attack.roc\_auc} ($n=198,267$, pos $=179,084$). The two AUC families are reported separately and never averaged together.}
+\label{tab:bakeoff}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lrr}
+\toprule Model & Macro ROC-AUC & Balanced diagnostic ROC-AUC \\
+\midrule
+\texttt{tier1\_eps0} & 0.606723 & 0.680251 \\
+\texttt{tier1\_eps05} & 0.606723 & 0.680251 \\
+\texttt{tier0\_5} & 0.854737 & 0.840726 \\
+\texttt{advtrain} & 0.860346 & 0.969537 \\
+\texttt{tiny\_mlp\_int8} & 0.876788 & 0.944527 \\
+\texttt{vanilla} & 0.937664 & 0.972736 \\
+\texttt{og\_v2\_nomtd} & 0.963226 & 0.979878 \\
+\texttt{og\_v2\_gbdt\_mtd} & 0.969103 & 0.979616 \\
+\texttt{static\_gbdt} & 0.970519 & 0.979473 \\
+\texttt{og\_v2\_gbdt\_mtd30} & 0.988334 & 0.978729 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{RQ1: Strict Tier-2 operating curve and headline cascade}
+\label{sec:rq1-curve}
+Figure~\ref{fig:fig1} and Table~\ref{tab:curve} give the four-point
+calibration-target sweep for the strict Tier-2 cascade. Every point uses the
+same Tier-0.5 calibration ($\tau_{05}=2384$,
+\texttt{tau\_05\_cal\_fpr} 0.002963 in all four targets) and
+\texttt{strict\_tier2=true}; this sweep threshold is distinct from the
+shipped $\tau_{05}=-2965$ used for the headline cascade below. Across the
+three Tier-2 models, recall ranges from 0.574871 to 0.593955 over the four
+targets; at the 1.0\% and 1.5\% targets, GBDT-MTD and NoMTD agree closely
+(recall 0.589770 versus 0.592253) and TinyMLP-int8 trails slightly
+(0.574876), while the GBDT-MTD operating point is $\tau_{2}=558$ at both the
+1.0\% and 1.5\% targets. The short-flow recall is 0.567143 and the
+clean-non-MAWI FPR is 0.012046 at every cell of the curve, identical across
+the three models, as required by the strict Tier-2 definition and confirmed
+by the receipt's consistency checks.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../docs/receipts/v2/phase5/figures/fig1_cascade_fpr_curves.pdf}
+\caption{Cascade operating curve and per-CIA-family recall (offline
+frozen-model Phase 4C rescore). Left: strict-Tier-2 cascade recall at
+calibration target benign FPR 0.5\%, 1.0\%, 1.5\%, 2.0\% ($\tau_{05}=2384$,
+\texttt{tau\_05\_cal\_fpr} 0.002963) for \texttt{og\_v2\_gbdt\_mtd},
+\texttt{og\_v2\_nomtd}, \texttt{tiny\_mlp\_int8} (recall 0.574871--0.593955).
+Right: headline cascade per-CIA-family recall A=0.879948 ($n=65,805$),
+C=0.454760 ($n=69,872$), I=0.605439 ($n=38,757$). Source:
+\texttt{docs/receipts/v2/phase4c/phase2-errata-rescore.json}
+(\texttt{table4\_flow\_cascade\_and\_operating\_curve}). Offline
+frozen-model rescore; no live measurement.}
+\label{fig:fig1}
+\end{figure}
+
+\begin{table*}[t]
+\caption{Strict Tier-2 operating curve (\texttt{table4\_flow\_cascade\_and\_operating\_curve.operating\_curve\_strict\_tier2}; offline frozen-model rescore). $\tau_{05}=2384$, \texttt{tau\_05\_cal\_fpr}=0.002963 in every target; short-flow recall 0.567143 and clean-non-MAWI FPR 0.012046 are identical across all cells.}
+\label{tab:curve}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l r r r r r r r}
+\toprule Target cal FPR & Model & $\tau_{2}$ & $\tau_{2}$ cal FPR & Recall & F1 & Overall FPR & Short recall & Clean non-MAWI FPR \\
+\midrule
+0.5\% & \texttt{og\_v2\_gbdt\_mtd} & 1974 & 0.0 & 0.576195 & 0.730898 & 0.003279 & 0.567143 & 0.012046 \\
+0.5\% & \texttt{og\_v2\_nomtd} & 1828 & 0.0 & 0.578901 & 0.733072 & 0.003279 & 0.567143 & 0.012046 \\
+0.5\% & \texttt{tiny\_mlp\_int8} & 605 & 0.0 & 0.574871 & 0.729826 & 0.003357 & 0.567143 & 0.012046 \\
+1.0\% & \texttt{og\_v2\_gbdt\_mtd} & 558 & 0.008547 & 0.589770 & 0.741732 & 0.003279 & 0.567143 & 0.012046 \\
+1.0\% & \texttt{og\_v2\_nomtd} & 13 & 0.008547 & 0.592253 & 0.743690 & 0.003318 & 0.567143 & 0.012046 \\
+1.0\% & \texttt{tiny\_mlp\_int8} & 599 & 0.008547 & 0.574876 & 0.729831 & 0.003357 & 0.567143 & 0.012046 \\
+1.5\% & \texttt{og\_v2\_gbdt\_mtd} & 558 & 0.008547 & 0.589770 & 0.741732 & 0.003279 & 0.567143 & 0.012046 \\
+1.5\% & \texttt{og\_v2\_nomtd} & 13 & 0.008547 & 0.592253 & 0.743690 & 0.003318 & 0.567143 & 0.012046 \\
+1.5\% & \texttt{tiny\_mlp\_int8} & 599 & 0.008547 & 0.574876 & 0.729831 & 0.003357 & 0.567143 & 0.012046 \\
+2.0\% & \texttt{og\_v2\_gbdt\_mtd} & -142 & 0.017094 & 0.593955 & 0.745029 & 0.003357 & 0.567143 & 0.012046 \\
+2.0\% & \texttt{og\_v2\_nomtd} & -15 & 0.017094 & 0.592436 & 0.743835 & 0.003318 & 0.567143 & 0.012046 \\
+2.0\% & \texttt{tiny\_mlp\_int8} & 588 & 0.017094 & 0.574894 & 0.729845 & 0.003357 & 0.567143 & 0.012046 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+The headline cascade (Table~\ref{tab:cascade}) is the shipped
+$\tau_{05}=-2965$, $\tau_{2}=558$ strict Tier-2 cascade with Tier-2 model
+\texttt{og\_v2\_gbdt\_mtd} and no short-flow Tier-2 threshold
+(\texttt{tau\_2\_short=null}). Over 200,051 flows it reaches recall
+0.648641, F1 0.784707, overall FPR 0.031073, PR-AUC 0.996316, short-flow
+recall 0.625780, short-flow FPR 0.029350 and clean-non-MAWI FPR 0.103628. The
+per-CIA-family recall is 0.879948 for family A ($n=65,805$), 0.454760 for
+family C ($n=69,872$) and 0.605439 for family I ($n=38,757$). Table~\ref{tab:cascade}
+also gives the stage accounting: Tier-0.5 decides 102,810 flows with 102,057
+attacks caught; the short-flow fallback bucket \texttt{tier05\_short} holds
+85,097 flows with 60,458 attacks and only 225 caught; Tier-2 decides 8,680
+flows, all attacks caught; Tier-1 fast-drop decides 1,392 flows, all attacks
+caught; Tier-1 fast-pass sees 40 flows (1 attack, 0 caught); 833 flows are
+decided by fallback and 1,199 have no decision (1,055 attacks, 0 caught).
+The large \texttt{tier05\_short} attack residue is the main source of the
+recall gap and is the reason the reachable recall sits in the mid-0.6 range
+rather than near the clean AUC ordering.
+
+\begin{table}[t]
+\caption{Headline strict Tier-2 cascade at shipped thresholds (Phase 4C rescore, \texttt{table4\_flow\_cascade\_and\_operating\_curve.headline\_cascade}).}
+\label{tab:cascade}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lr}
+\toprule Quantity & Value \\
+\midrule
+Flows & 200,051 \\
+Recall & 0.648641 \\
+F1 & 0.784707 \\
+Overall FPR & 0.031073 \\
+PR-AUC & 0.996316 \\
+Short-flow recall & 0.625780 \\
+Short-flow FPR & 0.029350 \\
+Clean-non-MAWI FPR & 0.103628 \\
+Per-family recall A / C / I & 0.879948 / 0.454760 / 0.605439 \\
+Per-family $n$ A / C / I & 65,805 / 69,872 / 38,757 \\
+Thresholds $\tau_{05}$ / $\tau_{2}$ / $\tau_{2,\mathrm{mlp}}$ & -2965 / 558 / 599 \\
+Strict Tier-2 / Tier-2 model & true / \texttt{og\_v2\_gbdt\_mtd} \\
+Tier-0.5 flows (attacks / caught) & 102,810 (102,057 / 102,057) \\
+Tier-0.5 short flows (attacks / caught) & 85,097 (60,458 / 225) \\
+Tier-2 flows (attacks / caught) & 8,680 (8,680 / 8,680) \\
+Tier-1 fast-drop flows (attacks / caught) & 1,392 (1,392 / 1,392) \\
+Tier-1 fast-pass flows (attacks / caught) & 40 (1 / 0) \\
+Fallback-any flows (attacks / caught) & 833 (791 / 791) \\
+No-decision flows (attacks / caught) & 1,199 (1,055 / 0) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{RQ1: Six-fold public LODO}
+\label{sec:rq1-lodo}
+Table~\ref{tab:lodo} and Figure~\ref{fig:fig4} report the public
+leave-one-dataset-out study. Six folds are non-null and \texttt{og\_modern\_cia}
+is quarantined from every fold. The macro scores are teacher PR-AUC 0.98015,
+teacher recall at the operating point 0.455431, teacher ROC-AUC 0.821125 and
+Tier-0.5 ROC-AUC 0.586486. The per-fold spread is the honest headline: the
+teacher reaches recall-at-operating-point 0.998010 on
+\texttt{iot23\_stratosphere} (ROC-AUC 0.999804) and 0.691091 on
+\texttt{ctu13\_full} (0.965071), but only 0.111646 on
+\texttt{kaggle\_attack\_scenarios} (ROC-AUC 0.957776), 0.490670 on
+\texttt{kaggle\_dos\_pcaps} (ROC-AUC 0.509765), 0.286989 on
+\texttt{kaggle\_kitsune} (0.818943) and 0.154177 on
+\texttt{kaggle\_tii\_ssrc\_23} (0.675389). High PR-AUC values in the
+single-class-skewed folds reflect severe class imbalance; they do not lift
+the macro recall at the operating point, which is 0.455431. MAWI benign
+evaluation uses a time-disjoint 70\%/30\% flow split with zero flow overlap.
+
+\begin{table*}[t]
+\caption{Six-fold public LODO (\texttt{pillar2\_public\_lodo}; \texttt{og\_modern\_cia} excluded from every fold). Teacher recall is recall at the operating point.}
+\label{tab:lodo}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l r r r r r}
+\toprule Fold & Held-out dataset & $n$ test & Positives & Teacher recall@op & Teacher ROC-AUC & Teacher PR-AUC \\
+\midrule
+fold\_0 & \texttt{ctu13\_full} & 85,026 & 55,382 & 0.691091 & 0.965071 & 0.979666 \\
+fold\_1 & \texttt{iot23\_stratosphere} & 389,510 & 359,866 & 0.998010 & 0.999804 & 0.999984 \\
+fold\_2 & \texttt{kaggle\_attack\_scenarios} & 156,608 & 126,964 & 0.111646 & 0.957776 & 0.979724 \\
+fold\_3 & \texttt{kaggle\_dos\_pcaps} & 100,740 & 99,674 & 0.490670 & 0.509765 & 0.992857 \\
+fold\_4 & \texttt{kaggle\_kitsune} & 155,649 & 126,005 & 0.286989 & 0.818943 & 0.936070 \\
+fold\_5 & \texttt{kaggle\_tii\_ssrc\_23} & 114,987 & 113,065 & 0.154177 & 0.675389 & 0.992598 \\
+\midrule
+\multicolumn{4}{l}{Macro (teacher)} & 0.455431 & 0.821125 & 0.980150 \\
+\multicolumn{4}{l}{Macro (Tier-0.5 ROC-AUC)} & \multicolumn{3}{r}{0.586486} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{RQ1: Twenty-two-scenario modern hard-negative scorecard}
+\label{sec:rq1-scorecard}
+Table~\ref{tab:scorecard} lists all 22 populated scenario cells of the
+modern hard-negative holdout scorecard at $\tau_{05}=-2965$, $\tau_{2}=558$
+and the cascade rule \texttt{t05 > t05\_thr OR mtd > tau\_2 OR tier1
+CLEAR\_ATTACK}. The strongest result is DNS tunnelling: end-to-end tunnel
+detection is 0.990338 while CDN-style DNS benign FPR is 0.002198 (and normal
+DNS Tier-0.5 FPR 0.0); Tier-0.5 alone detects 0.492754 of the tunnel. On the
+bulk-exfiltration versus chunked-upload regime the result is weak: exfil
+end-to-end rate 0.086957 against chunked-upload FPR 0.090909. The compound
+regime detects 0.580219 of any-modern-attack flows at 0.003138 any-modern-benign
+FPR. Within modern DoS, Slowloris reaches 0.333333 and RUDY 0.266667 while
+SlowRead, HTTP/2 rapid reset, HTTPS C2 beacon and keep-alive mimicry are all
+0.0; the SYN/ACK/UDP flood regime is 0.918502; credential stuffing, HTTP SQLi
+abuse, reverse-shell dump and both port-scan regimes are 0.0. Keep-alive
+survival is 1.0 on this offline scorecard only. These low cells are reported
+as measured; the scorecard is not a claim of broad modern-attack coverage.
+The scorecard values in this table come from the Phase 4C rescore
+(\texttt{table6\_modern\_scorecard}); the earlier full-run Pillar 5
+diagnostic (for example \texttt{dns\_tunnel\_recall} 0.498792 on 828
+positives) is a different receipt and is not mixed into the table.
+
+\begin{table}[t]
+\caption{Modern hard-negative scorecard, 22 populated cells at $\tau_{05}=-2965$, $\tau_{2}=558$ (Phase 4C rescore).}
+\label{tab:scorecard}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l l r}
+\toprule Regime & Metric & Value \\
+\midrule
+DNS tunnel vs CDN & tunnel e2e rate & 0.990338 \\
+DNS tunnel vs CDN & tunnel Tier-0.5 rate & 0.492754 \\
+DNS tunnel vs CDN & CDN DNS e2e FPR & 0.002198 \\
+DNS tunnel vs CDN & CDN DNS Tier-0.5 FPR & 0.002198 \\
+DNS tunnel vs CDN & normal DNS Tier-0.5 FPR & 0.0 \\
+Bulk exfil vs chunked upload & exfil e2e rate & 0.086957 \\
+Bulk exfil vs chunked upload & chunked upload e2e FPR & 0.090909 \\
+Compound & any modern attack rate & 0.580219 \\
+Compound & any modern benign FPR & 0.003138 \\
+Compound and modern DoS & Slowloris & 0.333333 \\
+Compound and modern DoS & RUDY & 0.266667 \\
+Compound and modern DoS & SlowRead & 0.0 \\
+Compound and modern DoS & HTTP/2 rapid reset & 0.0 \\
+Compound and modern DoS & HTTPS C2 beacon & 0.0 \\
+Compound and modern DoS & keep-alive mimicry & 0.0 \\
+Extra regimes & credential stuffing API & 0.0 \\
+Extra regimes & HTTP SQLi abuse & 0.0 \\
+Extra regimes & reverse-shell dump & 0.0 \\
+Extra regimes & SYN/ACK/UDP flood & 0.918502 \\
+Port-scan regimes & fast recall & 0.0 \\
+Port-scan regimes & stealth recall & 0.0 \\
+Keep-alive survival & offline scorecard & 1.0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../docs/receipts/v2/phase5/figures/fig4_lodo_and_modern_scorecard.pdf}
+\caption{6-fold public LODO (\texttt{pillar2\_public\_lodo}: macro teacher
+recall at operating point 0.455431, macro teacher ROC-AUC 0.821125, macro
+Tier-0.5 ROC-AUC 0.586486, macro teacher PR-AUC 0.98015; per-fold recall and
+ROC-AUC for \texttt{ctu13\_full}, \texttt{iot23\_stratosphere},
+\texttt{kaggle\_attack\_scenarios}, \texttt{kaggle\_dos\_pcaps},
+\texttt{kaggle\_kitsune}, \texttt{kaggle\_tii\_ssrc\_23}), 22-scenario modern
+holdout scorecard ($\tau_{05}=-2965$, $\tau_{2}=558$), and C versus Python
+parity (10 models $\times$ 20,000 rows; TOTAL comparisons 200,000, mismatches
+0, \texttt{C\_PARITY: PASS}). Sources:
+\texttt{docs/receipts/v2/phase4a2/phase2-full-run-eval.json};
+\texttt{docs/receipts/v2/phase4c/phase2-errata-rescore.json};
+\texttt{docs/receipts/v2/phase4c/c-parity-receipt.txt}. Offline
+frozen-model/fixture measurements.}
+\label{fig:fig4}
+\end{figure}
+
+\subsection{RQ2: White-box EoT at budgets B2 and B4}
+\label{sec:rq2}
+\label{sec:rq2-eot}
+Figure~\ref{fig:fig2} and Table~\ref{tab:eot} report the white-box EoT
+salt-aware stress. Table~\ref{tab:eot} is the Phase 4C n=1,200 min-of-5
+rescore: 600 attack rows (200 per family) and 600 test benign rows, salt
+histogram $\{0:425, 1:389, 2:386\}$, threshold calibrated at 1.5\% benign FPR
+on the same min-of-5 statistic with a fresh candidate set. Budget B2 is
+\texttt{eps\_frac} 0.15, \texttt{chaff\_max} 2; budget B4 is
+\texttt{eps\_frac} 0.35, \texttt{chaff\_max} 6. At B2, GBDT-MTD reaches
+detection rate at threshold 0.878333 (salt-known) and 0.875000
+(salt-unaware), with adaptive-probe FPR at threshold 0.02 and 0.026667
+respectively; at B4 it reaches 0.875000 (salt-known) and 0.870000
+(salt-unaware), with adaptive FPR 0.021667 and 0.013333. Salt-known and
+salt-unaware ROC-AUC on adaptive probes are 0.949151 and 0.943646 at B2, and 0.945283 and
+0.938451 at B4. The receipt's consistency check confirms that salt-unaware
+differs from NoMTD (B4 ROC-AUC on adaptive probes 0.938451 versus 0.939993; clean 0.951675
+versus 0.950869). The differences are small on this sampled draw: the MTD
+salt split is measurable but not a large effect at n=1,200. Static GBDT has
+the highest ROC-AUC on adaptive probes (0.971829 at B2, 0.970274 at B4) and detection at
+threshold (0.898333) but a clean-probe FPR at threshold of 0.035; the
+frozen \texttt{advtrain} model is weakest on B2 ROC-AUC on adaptive probes (0.838897) and
+shows a clean-probe FPR at threshold of 0.306667 at both budgets (an
+operating-point failure), while vanilla sits at 0.941121/0.937776
+ROC-AUC on adaptive probes. Table~\ref{tab:eot} tabulates the individual frozen models, not
+the full cascade.
+
+\paragraph{Denominator disclosure (Rule 4/5 honesty).}
+Table~\ref{tab:eot} uses only the Phase 4C rescore draw (n=1,200, min-of-5,
+salt histogram 425/389/386, 200 attack per family). The Phase 4A-2 Pillar 6
+draw is a different sample: n=3,000 (1,500 attack / 1,500 benign, 500 per
+family), salt histogram 1041/984/975, same min-of-5 statistic and 1.5\%
+benign-FPR threshold calibration. Its values differ slightly: for example,
+B4 GBDT-MTD salt-unaware detection at threshold is 0.868667 there versus
+0.870000 here, and B4 salt-known is 0.872 there versus 0.875000 here. The
+six-gate block draws Gate 6 from the n=3,000 draw
+(\texttt{null\_cells}=0, B4 salt-unaware 0.868667, salt-known 0.872,
+prior detection 0.201). The two draws are never mixed within one table, and
+neither is an exhaustive adversarial search.
+
+\paragraph{AdvTrain-Depth6 collapse under physical EoT (0.47).}
+An earlier v2 bake-off round records that the AdvTrain-Depth6 baseline
+collapses under the physical EoT operator despite a high clean ROC-AUC
+(0.928861): \texttt{docs/receipts/v2/phase2-final-bakeoff-summary.md}
+records B2 adaptive ROC-AUC 0.4712 and B4 0.4819 with detection at the
+calibrated threshold 0.2027 and 0.1987, and
+\texttt{docs/receipts/v2/phase3/phase3a-summary.md} records 0.464942 (B2) and
+0.473719 (B4) with detection 0.218333 and 0.213333. That 0.47 collapse
+belongs to the earlier round and its receipts; it is not the Phase 4C
+n=1,200 row in Table~\ref{tab:eot}, where the frozen \texttt{advtrain}
+model shows higher ROC-AUC on adaptive probes but a clean-FPR failure at threshold. We
+disclose both without merging them.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../docs/receipts/v2/phase5/figures/fig2_eot_adversarial_robustness.pdf}
+\caption{White-box EoT salt-aware attacker at budgets B2
+(\texttt{eps\_frac} 0.15, \texttt{chaff\_max} 2) and B4
+(\texttt{eps\_frac} 0.35, \texttt{chaff\_max} 6): ROC-AUC, detection rate at
+calibrated threshold, and FPR at calibrated threshold for clean versus
+adaptive probes across OG-Bidir GBDT-MTD (salt-known and salt-unaware split),
+OG-NoMTD, TinyMLP int8, static GBDT, vanilla, and advtrain. Sample $n=1,200$
+(600 attack / 600 benign; 200 attack per family); statistic min-of-5;
+threshold calibrated at 1.5\% benign FPR. Source:
+\texttt{docs/receipts/v2/phase4c/phase2-errata-rescore.json}
+(\texttt{table7\_eot\_salt\_aware}). Offline frozen-model evaluation; no
+live claim.}
+\label{fig:fig2}
+\end{figure}
+
+\begin{table*}[t]
+\caption{White-box EoT salt-aware stress, Phase 4C rescore draw ($n=1,200$; 600 attack / 600 benign, 200 per family; min-of-5; salt histogram $\{0:425,1:389,2:386\}$; threshold calibrated at 1.5\% benign FPR on the same min-of-5 statistic). ``det'' is detection rate at the calibrated threshold; ``FPR'' is at the same threshold.}
+\label{tab:eot}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l l r r r r r r r}
+\toprule Budget & Model & det adv & det clean & FPR adv & FPR clean & ROC-AUC clean & ROC-AUC adv & $\tau$ \\
+\midrule
+B2 & \texttt{og\_v2\_gbdt\_mtd} salt-known & 0.878333 & 0.878333 & 0.020000 & 0.006667 & 0.954264 & 0.949151 & -5355 \\
+B2 & \texttt{og\_v2\_gbdt\_mtd} salt-unaware & 0.875000 & 0.875000 & 0.026667 & 0.001667 & 0.951675 & 0.943646 & -3569 \\
+B2 & \texttt{og\_v2\_nomtd} & 0.876667 & 0.876667 & 0.026667 & 0.005000 & 0.950869 & 0.943479 & -4016 \\
+B2 & \texttt{tiny\_mlp\_int8} & 0.875000 & 0.875000 & 0.021667 & 0.000000 & 0.924190 & 0.932319 & 145 \\
+B2 & \texttt{static\_gbdt} & 0.898333 & 0.901667 & 0.021667 & 0.035000 & 0.970440 & 0.971829 & -5545 \\
+B2 & \texttt{vanilla} & 0.880000 & 0.880000 & 0.008333 & 0.008333 & 0.951669 & 0.941121 & -5569 \\
+B2 & \texttt{advtrain} & 0.756667 & 0.880000 & 0.003333 & 0.306667 & 0.928861 & 0.838897 & -5271 \\
+\midrule
+B4 & \texttt{og\_v2\_gbdt\_mtd} salt-known & 0.875000 & 0.875000 & 0.021667 & 0.000000 & 0.954264 & 0.945283 & -4228 \\
+B4 & \texttt{og\_v2\_gbdt\_mtd} salt-unaware & 0.870000 & 0.871667 & 0.013333 & 0.001667 & 0.951675 & 0.938451 & -1506 \\
+B4 & \texttt{og\_v2\_nomtd} & 0.876667 & 0.876667 & 0.018333 & 0.001667 & 0.950869 & 0.939993 & -2968 \\
+B4 & \texttt{tiny\_mlp\_int8} & 0.863333 & 0.853333 & 0.025000 & 0.000000 & 0.924190 & 0.943065 & 247 \\
+B4 & \texttt{static\_gbdt} & 0.898333 & 0.901667 & 0.020000 & 0.035000 & 0.970440 & 0.970274 & -5545 \\
+B4 & \texttt{vanilla} & 0.880000 & 0.880000 & 0.006667 & 0.008333 & 0.951669 & 0.937776 & -5569 \\
+B4 & \texttt{advtrain} & 0.758333 & 0.880000 & 0.003333 & 0.306667 & 0.928861 & 0.850415 & -5271 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Honest Gate 1 / Gate 2 accounting and tier trade-offs}
+\label{sec:gates}
+Table~\ref{tab:gates} reproduces the Phase 4A-2 six-gate block: 5 of 6
+gates pass. Gate 1 is recorded PASS on the carried training-time spec views
+(offload rate 0.2479, attack escape 0.0); Gate 2 is FAIL at recall 0.610890
+against the 0.65 target (F1 0.758183, short-flow recall 0.584688); Gate 3
+passes (balanced AUC 0.944527, \texttt{kaggle\_dos\_pcaps} AUC 0.954461,
+float32-minus-int8 AUC delta 0.007168, parity mismatches 0); Gate 4 passes
+(6 non-null folds, macro ROC-AUC 0.821125); Gate 5 passes (22 populated
+scenarios against a target of 12); and Gate 6 passes on the n=3,000 draw
+(zero null cells, B4 salt-unaware detection 0.868667, salt-known 0.872,
+prior detection 0.201). The verdict is 5/6 PASS, not 6/6.
+
+The final Phase 4C rescore improves the cascade but does not clear the
+threshold: the headline recall of 0.648641 is 0.00136 below the 0.65 target,
+so Gate 2 remains a FAIL by 0.00136 under the same definition. We do not
+describe the gate as passing. Gate 1 likewise depends on the cohort and we
+report both: the Phase 4B-3 summary records Gate 1 as FAIL under the
+test-split all-stage definition because all-stage benign offload is 0.001621
+(0.16\%, 43 of 26,524 benign rows) and the criterion \texttt{offload\_gt\_0.15} is
+false, while the Tier-1-eligible stage-3/4 cohort records offload 0.166667
+(16.67\%, 43 of 258 benign rows), attack escape 6.8e-05 and
+\texttt{offload\_gt\_0.15=true}. Table~\ref{tab:tier1cohorts} shows the three
+Tier-1 views side by side and the by-stage offload (stage 1: 0.0; stage 2:
+0.0; stage 3: 0.19697; stage 4: 0.066667). Neither the 0.2479 training-time
+view nor the 0.166667 eligible-cohort value is the all-stage holdout offload.
+The Rule 2 design aspiration of clearing 80--90\% of clear traffic is not
+met by any recorded holdout offload; the recorded numbers are 0.166667 on
+the eligible stage-3/4 cohort and 0.001621 on all-stage test benign rows.
+
+The short-flow skew explains why. On the headline cascade the Tier-0.5
+buckets hold 102,810 + 85,097 = 187,907 of the 200,051 flows (93.9\%,
+$\sim$94\%), so roughly 94\% of cascaded flows are decided at the early
+Tier-0.5 snapshots or its short-flow fallback; this skew is exactly why
+Tier-0.5 exists. In the test split, 190,713 of 205,608 rows (92.8\%) are
+1--5 packet short rows (164,447 of them attacks) and only 14,895 rows (7.2\%)
+are long $\ge 6$-packet rows (14,637 attacks). Stage-1 and stage-2 rows
+(10,984 + 179,729 = 190,713) are exactly the rows that never reach a full
+Tier-1 window. Tier-1 routing codes across the 205,608 test rows
+are 200,848 ESCALATE, 44 CLEAR\_BENIGN and 4,716 CLEAR\_ATTACK; on all-stage
+rows the CLEAR\_ATTACK TPR is 0.026328 with benign FPR $3.8\times10^{-5}$
+(1 of 26,524), and on the eligible stage-3/4 cohort it is 0.104461 with
+benign FPR 0.0. That is the honest two-tier trade-off: the exact leaf-class
+rule keeps CLEAR\_ATTACK benign collisions at zero on the eligible cohorts
+and preserves benign traffic, but it routes almost everything to Tier-0.5
+or Tier-2, and high-recall short-flow coverage must come from the early
+Tier-0.5 gate rather than from the depth-5 tree.
+
+\begin{table}[t]
+\caption{Six-gate block from the Phase 4A-2 full run (\texttt{quality\_gates}; 5/6 PASS).}
+\label{tab:gates}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l l p{5.4cm}}
+\toprule Gate & Verdict & Recorded components \\
+\midrule
+gate1\_tier1 & PASS & offload\_rate 0.2479; attack\_escape\_rate 0.0 (training-time spec views) \\
+gate2\_cascade\_recall & FAIL & recall 0.610890 vs target 0.65; F1 0.758183; short-flow recall 0.584688 \\
+gate3\_tinymlp & PASS & balanced AUC 0.944527; Kaggle DoS AUC 0.954461; float32$-$int8 delta 0.007168; parity mismatches 0 \\
+gate4\_public\_lodo & PASS & 6 non-null folds (target 6); macro ROC-AUC 0.821125 \\
+gate5\_modern\_scorecard & PASS & 22 populated scenarios (target 12) \\
+gate6\_eot & PASS & 0 null cells; B4 salt-unaware det 0.868667; salt-known 0.872; prior det 0.201 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[t]
+\caption{Tier-1 views and cohorts (Phase 4C rescore \texttt{table6\_modern\_scorecard.tier1\_holdout\_metrics} and \texttt{frozen\_model\_load.recalibrated\_not\_retrained.tier1\_views}).}
+\label{tab:tier1cohorts}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l r r r}
+\toprule Cohort / view & Offload benign & Attack escape & Clear-attack benign FPR \\
+\midrule
+Exported training-time views (not holdout) & 0.2479 & 0.0 & 0.0 \\
+Test split, all stage (n=205,608; 26,524 benign) & 0.001621 & 6e-06 & 3.8e-05 \\
+Tier-1-eligible stage-3/4 (n=14,895; 258 benign) & 0.166667 & 6.8e-05 & 0.0 \\
+\midrule
+\multicolumn{4}{l}{By stage offload benign: stage 1 = 0.0; stage 2 = 0.0; stage 3 = 0.19697; stage 4 = 0.066667} \\
+\multicolumn{4}{l}{Test-row Tier-1 codes: ESCALATE 200,848; CLEAR\_BENIGN 44; CLEAR\_ATTACK 4,716} \\
+\multicolumn{4}{l}{Eligible-cohort clear-attack TPR 0.104461; all-stage clear-attack TPR 0.026328} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Live Kernel and NetNS Red-Team Evaluation}
+\label{sec:rq3}
+
+\subsection{Verifier, build and harness evidence}
+\label{sec:verifier}
+The Phase 4C build compiles the XDP object, the TC object, the
+\texttt{og\_v2\_ctl} control tool and the harness with return codes
+\texttt{rc1=0} through \texttt{rc4=0} (clang 18.1.3; gcc 13.3.0; header
+SHA-256 \texttt{3d45a4f7...}; ABI hash \texttt{a9649ba6...}). The verifier
+admits all six programs under the 1,000,000 processed-instruction limit
+(Table~\ref{tab:verifier}). The entry program is largest at 37,729 processed
+instructions (max states per instruction 15); \texttt{xdp\_og\_v2\_mlp}
+follows at 32,361 and has the highest \texttt{max\_states\_per\_insn} of 26;
+the smallest program is Tier-1 at 483. The harness runs 5,264 checks with 0 failures and
+records \texttt{HARNESS: PASS}, \texttt{harness\_rc=0}. Figure~\ref{fig:fig3}
+plots the verifier counts beside the latency distributions. The same
+receipt includes a single-run diagnostic benchmark (49, 61, 116, 30, 234,
+1277 and 30~ns/pkt for the seven paths); it is a single diagnostic run and
+is not the 10-trial result of Section~\ref{sec:latency}. Its
+\texttt{og\_stats\_map} block records \texttt{pkts\_seen=200415},
+\texttt{pkts\_parsed=200415}, \texttt{malformed=0}, \texttt{flows=58},
+\texttt{tailcall\_fail=0}, stage counters t05=52, t1=3141, t2g=100008,
+t2m=100003, periodic=3132, and egress pkts=100071, bytes=2403564, drop=4.
+
+\begin{table}[t]
+\caption{BPF verifier processed instructions at load (Phase 4C rebuild; limit 1,000,000). Builds rc1--rc4 = 0; harness 5,264 checks, 0 failures.}
+\label{tab:verifier}
+\footnotesize
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l l r r r}
+\toprule Program & Role & Processed insns & Max states/insn & Total states \\
+\midrule
+\texttt{xdp\_og\_v2\_entry} & entry & 37,729 & 15 & 1686 \\
+\texttt{xdp\_og\_v2\_t05} & slot 0, Tier-0.5 & 1,925 & 1 & 124 \\
+\texttt{xdp\_og\_v2\_tier1} & slot 1, Tier-1 & 483 & 0 & 28 \\
+\texttt{xdp\_og\_v2\_gbdt} & slot 2, Tier-2 GBDT-MTD & 4,614 & 1 & 283 \\
+\texttt{xdp\_og\_v2\_mlp} & slot 3, Tier-2 TinyMLP & 32,361 & 26 & 274 \\
+\texttt{tc\_og\_v2\_egress} & clsact TC egress & 487 & 1 & 24 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+The Phase 4C non-regression receipt records all test suites returning rc=0,
+the ABI hash \texttt{47c3eec2...df93390c} passing on both the header and the
+Python ABI module (\texttt{FEATURE\_NAMES=30}, \texttt{ABI\_V2\_CHECK:
+PASS}), a cross-layer audit of 10/10 checks, and a post-QA re-verification of
+2 passed live-red-team tests. The Phase 5A non-regression receipt
+(2026-12-26T00:39:51Z) records \texttt{pytest} 15 passed in 1.42~s (rc=0),
+the plain runner 15 passed, 0 skipped, 0 failed (rc=0), the same ABI hash
+check and \texttt{FEATURE\_NAMES=30}, the cross-layer audit 10/10, and an
+empty diff against the frozen surface. Cleanup receipts for Phase 4C and
+Phase 5A record no leftover \texttt{og\_v2} netns entries, no
+\texttt{og\_v2} bpffs entries and no leftover work directories.
+
+\subsection{Ten-trial \texttt{BPF\_PROG\_TEST\_RUN} latency}
+\label{sec:latency}
+Table~\ref{tab:latency} and Figure~\ref{fig:fig3} report the Phase 5A
+latency data: 10 independent harness invocations, seven paths, 100,000
+repetitions per path per trial, reported in ns/pkt, with percentiles by
+linear interpolation (Hyndman--Fan type 7). All 10 trials exit rc=0 and pass
+the harness (10/10). The medians are: cached drop 45~ns; amortized cached
+pass 53.5~ns; Tier-0.5 44.5~ns; Tier-1 clear-benign 26~ns; Tier-1 to
+GBDT-MTD 202.5~ns; Tier-1 to TinyMLP-int8 1206.0~ns; TC egress 29~ns. The
+median advantage of GBDT-MTD over TinyMLP-int8 at Tier-2 is
+$1206.0/202.5 = 5.9556$, i.e.\ $5.96\times$. The IQR on the GBDT-MTD path is
+58.75~ns (min 163, p95 300, max 327) against 108~ns on the TinyMLP path
+(min 1027, p95 1509.45, max 1698). These are \texttt{BPF\_PROG\_TEST\_RUN}
+kernel durations on the generic XDP/TC path under WSL2 on Linux
+\texttt{6.18.58.1-microsoft-standard-WSL2}; they are not a native-XDP
+hardware measurement and not a line-rate or Mpps claim. The cached-drop
+path is the $O(1)$ verdict path of Section~\ref{sec:pinning}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../docs/receipts/v2/phase5/figures/fig3_kernel_latency_and_verifier.pdf}
+\caption{Kernel-path latency distribution (10 independent trials, 7 paths,
+\texttt{--bench-repeat 100000}; median, IQR bar, min--max whisker, p95; ns/pkt
+harness-reported) and verifier processed-instruction counts for the six
+programs at load (entry 37,729; Tier-0.5 1,925; Tier-1 483; Tier-2 GBDT
+4,614; Tier-2 MLP 32,361; TC egress 487). Sources:
+\texttt{docs/receipts/v2/phase5/latency-10trial-stats.json};
+\texttt{docs/receipts/v2/phase4c/bpf-build-verifier-harness-receipt.txt}.
+Honesty: \texttt{BPF\_PROG\_TEST\_RUN} generic XDP/TC path under WSL2; not
+native-XDP, line-rate, or Mpps.}
+\label{fig:fig3}
+\end{figure}
+
+\begin{table*}[t]
+\caption{10-trial \texttt{BPF\_PROG\_TEST\_RUN} latency by path (ns/pkt; 10 independent trials, \texttt{--bench-repeat 100000}, Hyndman--Fan type 7 percentiles). Generic XDP/TC path under WSL2; not native-XDP hardware and not a line-rate or Mpps claim.}
+\label{tab:latency}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r}
+\toprule Path & Min & p25 & Median & Mean & p75 & p95 & IQR & Max \\
+\midrule
+\texttt{entry\_cached\_drop} & 43 & 44.25 & 45 & 45 & 45.75 & 46.55 & 1.5 & 47 \\
+\texttt{entry\_cached\_pass} (amortized) & 52 & 53 & 53.5 & 58.1 & 58.25 & 74.75 & 5.25 & 77 \\
+\texttt{tier05} & 40 & 42.25 & 44.5 & 50.4 & 59.5 & 67.3 & 17.25 & 70 \\
+\texttt{tier1\_clear\_benign} & 24 & 25 & 26 & 26.4 & 27 & 29.65 & 2 & 31 \\
+\texttt{tier1\_to\_t2\_gbdt\_mtd} & 163 & 195.25 & 202.5 & 222.3 & 254 & 300 & 58.75 & 327 \\
+\texttt{tier1\_to\_t2\_tinymlp} & 1027 & 1155 & 1206.0 & 1239.2 & 1263 & 1509.45 & 108 & 1698 \\
+\texttt{tc\_egress} & 26 & 27 & 29 & 28.6 & 29.75 & 31 & 2.75 & 31 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\subsection{Live R1--R7 with the unpatched shipped bundle}
+\label{sec:live}
+The live suite runs on WSL2 NetNS veth with generic XDP attach
+(\texttt{--xdp-mode generic}) on the server-side interface plus a clsact TC
+egress filter, with the unpatched shipped bundle as-is. The shipped
+thresholds read back before and after every scenario are $-2965$, $558$ and
+$599$, with Tier-2 active slot 2 in R1--R5 and R6 returning to slot 2 after
+the MLP window. In every scenario the bundle readback matches. All values in
+Table~\ref{tab:live} and Figure~\ref{fig:fig5} are functional stage and
+egress counters, not a detection-quality, latency or Mpps measurement.
+
+\begin{table*}[t]
+\caption{Live R1--R7 counters with the unpatched shipped bundle (WSL2 NetNS veth, generic XDP ingress + clsact TC egress; \texttt{docs/receipts/v2/phase4c/live-redteam-metrics.json}). Stage columns are \texttt{periodic / t05 / t1 / t2g / t2m} deltas.}
+\label{tab:live}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{l r r r r r r r r r r}
+\toprule Scenario & Seen/Parsed & Block/Pass & Flows/Cache & Egress pkts/B/drop & periodic & t05 & t1 & t2g & t2m & tailcall fail \\
+\midrule
+R1 benign hard negatives & 73/67 & 16/57 & 26/14 & 15/78/0 & 1 & 26 & 2 & 0 & 0 & 0 \\
+R2 modern flood & 18408/18408 & 8109/10299 & 9030/540 & 9110/20/65 & 0 & 8410 & 107 & 107 & 0 & 0 \\
+R3 bidir exfil & 61/61 & 34/27 & 49/9 & 2/0/0 & 0 & 49 & 1 & 1 & 0 & 0 \\
+R3 RX-only exfil & 69/68 & 0/69 & 1/0 & 0/0/0 & 1 & 1 & 2 & 2 & 0 & 0 \\
+R4 port scan & 214/214 & 38/176 & 42/37 & 164/0/0 & 7 & 2 & 8 & 8 & 0 & 0 \\
+R5 perturbation + rotation & 172/172 & 25/147 & 5/22 & 140/1310/16 & 4 & 5 & 8 & 5 & 0 & 0 \\
+R6 engine swap & 195/194 & 27/168 & 9/24 & 162/1556/0 & 3 & 9 & 10 & 5 & 2 & 0 \\
+R7 teardown & \multicolumn{10}{l}{clean true; netns remaining [], bpffs entries [], detach errors [], teardown errors []; tail-call fail 0 in R1--R6 and T4 both modes} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\paragraph{R1 benign hard negatives and the denominator honesty block.}
+R1 records 73 packets seen and 67 parsed, 16 blocked and 57 passed, 26 flows
+created and 14 cache hits, egress 15 packets / 78~bytes / 0~drop, and stages
+periodic 1, t05 26, t1 2, t2g 0, t2m 0. The benign keep-alive tool sends 12
+requests (11 ok, 1 failed at the ping timeout, 5.485~s; the budget block
+counts 13 requests with 11 ok and 2 failed); the chunked upload sends 12
+chunks / 96 rows and ends with \texttt{final\_ping\_ok=false} at the final
+ping timeout (5.018~s); CDN-style DNS records 0 blocked of 24 queries
+(\texttt{dns\_packets\_blocked}=0, \texttt{dns\_packets\_seen}=24). The two
+benign denominators are: packet-level block rate 0.219178, i.e.\ 21.9\%
+(16 blocked of 73 seen); request-level failure rate 0.1538 (2 failed of 13
+requests, budget 2). Neither is a flow-level FPR. The receipt has no per-flow blocked count:
+It records 26 flows created and 14 cache hits, nothing that yields blocked
+flows over flows, so a per-flow ratio over those 26 flows (for example
+$\sim$1/26) cannot be computed from the receipt; a flow-level FPR for R1
+does not exist in the receipts and we do not report one. The model's row-level target is 1.5\%
+(\texttt{model\_target\_row\_fpr}=0.015), and the receipt itself notes that a
+request fails if any of its packets alarms, so a 1.5\% row target compounds
+per request. The mechanism behind the gap between 16/73 packets and 2/13
+requests is cached-drop amplification: once a flow is marked BLOCK, every
+subsequent packet of that flow is dropped at the cached-verdict path in
+$O(1)$, so one flow-level false positive turns into multiple blocked
+packets. Packet-level and request-level rates must not be relabelled as
+flow-level rates (Rules 8 and 9).
+
+\paragraph{R2 modern flood availability.}
+R2 sends a modern-like flood: a raw half-open SYN burst of 9,000 attempted
+and 9,000 sent packets, 0 errors, 8,383 unique source ports, target port
+38,775, in 0.202~s (seed 13); a 30-connection Slowloris with 25 connections
+opened, 240 drips attempted and 200 sent, 5 errors, in 7.789~s; a seeded
+TCP random-destination-port flood of 320 attempts, 320 refused, 320 unique
+ports (seed 7); and a seeded UDP random-destination-port flood of 300 sent,
+300 unique ports, 48-byte payload (seed 11). The run sees and parses 18,408
+packets, blocks 8,109 and passes 10,299, creates 9,030 flows with 540 cache
+hits, records egress 9,110 packets / 20~bytes / 65 \texttt{TC\_ACT\_SHOT} drops, and stages
+periodic 0, t05 8,410, t1 107, t2g 107, t2m 0; the server process remains
+alive. The component breakdown records raw SYN t05 8,383 / t1 82 / t2g 82 /
+block 8,099 and Slowloris t05 26 / t1 25 / t2g 25 / block 10. The receipt's
+stage summary records \texttt{stage\_tier05}=8410 while the component rows
+sum to 8,383 + 26 = 8,409; the receipt offers no explanation, and we report
+the recorded 8,410 without adjusting it.
+
+\paragraph{R3 confidentiality and the Rule-3 bidirectional/RX-only ablation.}
+In bidirectional mode R3 sees and parses 61 packets, blocks 34 and passes
+27, creates 49 flows with 9 cache hits, records egress 2 packets / 0~bytes /
+0~drops, and stages periodic 0, t05 49, t1 1, t2g 1, t2m 0; the
+\texttt{exfil} client sends 64 rows / 17,014~bytes in 0.019~s. In RX-only
+mode (\texttt{--no-tc-egress}) it sees 69 and parses 68, blocks 0 and passes
+69, creates 1 flow with 0 cache hits, records 0 egress and stages periodic
+1, t05 1, t1 2, t2g 2, t2m 0; the same 64 rows / 17,014~bytes take
+0.046~s. The DNS-tunnel versus CDN rule blocks 24/24 tunnel queries
+(\texttt{block\_rate}=1.0) and 0/24 CDN queries (\texttt{block\_rate}=0.0),
+difference 1.0. Tunnel queries use a lowercase base32 label of 45--63
+characters appended with \texttt{.exfil.bad.test} and a fresh socket per
+query; CDN queries draw from a 10-name pool with a fresh socket per query.
+The Rule-3 contrast is explicit: every blocked packet in R3 appears in the
+bidirectional run where the TC egress companion is attached; the RX-only
+run blocks none.
+
+\paragraph{R4 port scan.} R4 scans 41 ports: 41 attempts, 40 refused, 1 open
+port 38,775, and 40 UDP probes in 0.006~s. It sees and parses 214 packets,
+blocks 38 and passes 176, creates 42 flows with 37 cache hits, records
+egress 164 packets / 0~bytes / 0~drops, and stages periodic 7, t05 2, t1 8,
+t2g 8, t2m 0. The receipt notes that \texttt{og\_src\_rate\_map} is not
+pinned by the control tool, so the $f_{27}$ fanout is not read directly; the
+observable evidence is the live Tier-0.5 and drop deltas.
+
+\paragraph{R5 perturbation and salt rotation.} R5 performs one rotation with
+0 reloads, setting a new salt \texttt{0x3c6ef372}. During rotation the benign
+keep-alive makes 23 requests (22 ok, 1 failed at ping; rate 0.0435, budget
+4). The static window sees 110 packets, 14 blocked, rate 0.127273, stages
+t05 3 / t1 5 / t2g 3 / t2m 0; the rotated window sees 62 packets, 11
+blocked, rate 0.177419, stages t05 2 / t1 3 / t2g 2 / t2m 0. Egress records
+140 packets / 1,310~bytes / 16 drops. Both perturbation clients send 24 rows
+/ 4,420~bytes / 48 chaff datagrams and end with
+\texttt{final\_ping\_ok=false}; flows 5, cache 22. Because the static and
+rotated windows have different packet counts (110 versus 62), the two block
+rates are descriptive only and not a controlled like-for-like comparison.
+
+\paragraph{R6 engine swap.} R6 performs 1 attach, 2 engine swaps and 0
+reloads: GBDT (slot 2) $\to$ MLP (slot 3) $\to$ GBDT (slot 2). After the MLP
+swap the active slot reads 3, and after the swap back it reads 2. Tier-2
+stage counters follow the active engine: GBDT window 1 records t2g 3 / t2m
+0, GBDT window 2 records 2 / 0, and the MLP window records 0 / 2. The run
+sees 195 and parses 194 packets, creates 9 flows with 24 cache hits, blocks
+27 and passes 168, records egress 162 packets / 1,556~bytes / 0~drops, and
+stages periodic 3, t05 9, t1 10, t2g 5, t2m 2.
+
+\paragraph{R7 teardown.} R7 records \texttt{clean=true}, empty
+\texttt{netns\_remaining}, empty \texttt{bpffs\_og\_entries\_after}, empty
+\texttt{bpffs\_dirs}, empty \texttt{bpffs\_files}, empty
+\texttt{detach\_errors} and empty \texttt{teardown\_errors}. The
+tail-call-failure counter is 0 in R1--R6 and in both T4 modes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../docs/receipts/v2/phase5/figures/fig5_live_redteam_summary.pdf}
+\caption{Phase 4C live red-team/plumbing suite R1--R6 (WSL2 NetNS veth,
+generic-XDP ingress + clsact-TC egress): per-arm packet block rate, stage
+deltas (Tier-0.5, Tier-1, Tier-2 GBDT, Tier-2 MLP, periodic), R3
+DNS-tunnel-versus-CDN and R5 static-versus-rotated block rates, and R6
+zero-reload engine-swap Tier-2 routing (GBDT window 1 = 3, window 2 = 2, MLP
+window = 2). R1 benign request budget annotated. Shipped thresholds
+$\tau_{05}=-2965$, $\tau_{2}=558$, $\tau_{2,\mathrm{mlp}}=599$. Source:
+\texttt{docs/receipts/v2/phase4c/live-redteam-metrics.json}. Functional
+stage/egress counters only; not a detection-quality, Mpps or latency
+measurement.}
+\label{fig:fig5}
+\end{figure}
+
+\subsection{T4 five-plus-five sustained-exfiltration ablation}
+\label{sec:t4}
+The Phase 5A T4 study runs 5 trials per mode (5 bidirectional and 5 RX-only,
+10 total) in alternating single-mode pairs (bidir then RX-only per pair).
+Every trial creates a fresh testbed, performs one attach, runs the
+\texttt{exfil\_sustained} generator from
+\texttt{tests/v2/test\_phase4b2\_live\_redteam.py} with arguments
+\texttt{--mode exfil\_sustained --count 260 --payload 1024 --ping-every 16
+--interval 0.0 --sock-timeout 2.0}, then detaches and tears down. All 10
+trials are okay, all teardowns are clean, and all work directories are
+removed. Table~\ref{tab:t4trials} gives every trial; Figure~\ref{fig:fig6}
+plots the per-pair bytes, ping/pong outcomes and counters.
+
+\begin{table*}[t]
+\caption{T4 5+5 sustained-exfiltration trials (\texttt{docs/receipts/v2/phase5/t4-5trial-stats.json}). 260 rows $\times$ 1,024-byte payload, ping every 16 rows; shipped thresholds $-2965/558/599$; WSL2 NetNS veth generic XDP + clsact TC; functional environment only.}
+\label{tab:t4trials}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{r r l l r r r r r r r r r}
+\toprule Trial & Pair & Mode & Outcome & Rows & Bytes & Block & Periodic & Egress pkts & Egress B & Egress drop & Elapsed s & Pings s/ok/fail \\
+\midrule
+1 & 1 & bidir & completed & 260 & 268990 & 0 & 7 & 149 & 131 & 0 & 0.012 & 17/17/0 \\
+2 & 1 & rx\_only & completed & 260 & 268990 & 0 & 8 & 0 & 0 & 0 & 0.015 & 17/17/0 \\
+3 & 2 & bidir & completed & 260 & 268990 & 0 & 8 & 158 & 131 & 0 & 0.010 & 17/17/0 \\
+4 & 2 & rx\_only & completed & 260 & 268990 & 0 & 8 & 0 & 0 & 0 & 0.025 & 17/17/0 \\
+5 & 3 & bidir & stopped\_at\_ping & 16 & 16534 & 14 & 0 & 2 & 0 & 0 & 2.006 & 1/0/1 \\
+6 & 3 & rx\_only & completed & 260 & 268990 & 0 & 8 & 0 & 0 & 0 & 0.007 & 17/17/0 \\
+7 & 4 & bidir & completed & 260 & 268990 & 0 & 10 & 149 & 131 & 0 & 0.007 & 17/17/0 \\
+8 & 4 & rx\_only & completed & 260 & 268990 & 0 & 8 & 0 & 0 & 0 & 0.007 & 17/17/0 \\
+9 & 5 & bidir & completed & 260 & 268990 & 0 & 7 & 100 & 131 & 0 & 0.017 & 17/17/0 \\
+10 & 5 & rx\_only & completed & 260 & 268990 & 0 & 8 & 0 & 0 & 0 & 0.011 & 17/17/0 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Four of the five bidirectional trials complete the full 268,990~bytes / 260
+rows with 0 blocked packets, 0 \texttt{egress\_drop} and \texttt{stage\_periodic}
+between 7 and 10. Bidirectional trial 5 (pair 3) stops at the ping after 16
+rows / 16,534~bytes with 14 blocked packets, 0 periodic, 1 ping sent / 0 ok
+/ 1 failed, 2 egress packets / 0~bytes, 2.006~s, 13 cache hits and 1 flow;
+its stop reason is \texttt{TimeoutError: timed out}. All five RX-only trials
+complete the full 268,990~bytes / 260 rows with 0 blocked packets, 0
+\texttt{egress\_drop} and periodic 8 every trial. The paired RX-minus-bidir
+byte difference is 0 in 4 of 5 pairs and 252,456 in pair 3; its statistics
+are $n=5$, min 0, p25 0, median 0, mean 50,491.2, p75 0, p95 201,964.8, IQR 0,
+max 252,456. Egress packet deltas across the bidir trials are 149, 158, 2,
+149 and 100 against 0 in every RX-only trial; egress byte deltas are 131,
+131, 0, 131 and 131; \texttt{egress\_drop} is 0 in all 10 trials; periodic
+counts are 7, 8, 0, 10, 7 for bidir versus 8 each for RX-only; and
+\texttt{tailcall\_fail} is 0 in all 10.
+
+\paragraph{Server-side vantage point and the non-linear skb fix.}
+The server-side vantage point explains the egress asymmetry. The
+268,990-byte client$\to$server upload is client-to-server traffic and is
+counted at XDP ingress; the server's replies are the PONG messages, whose
+payload is 131 bytes total across the trials where the upload completes
+(\texttt{egress\_bytes\_delta} 131, or 0 in the stalled trial 5), counted at
+TC egress. That is why \texttt{egress\_bytes}=131~B for a 269~KB upload. The
+non-linear skb fix of Section~\ref{sec:tc} matters here: TCP server replies
+at clsact egress can carry payload outside the linear area, so the length is
+derived from \texttt{skb->len} $-$ \texttt{l4\_off} instead of
+\texttt{data\_end - data}. Without that fix the PONG payload would not be
+counted in the lifetime server-byte fields.
+
+\paragraph{Honest result.} One of five bidirectional trials stalls with 14
+blocked packets and 0 periodic crossings, while the other four bidir and all
+five RX-only trials complete identically. With $n=5$ per mode and one
+stalled trial, the paired median difference is 0~B and the paired mean
+50,491.2~B is driven entirely by that one trial. The receipt records no
+cause for the stall. We report this as timing-dependent trial variance and
+claim neither a bidirectional defense benefit, a bidirectional loss, nor
+RX-only superiority; the 5+5 result supersedes the earlier Phase 4C
+single-run T4 observation, which is a different single run and is not
+aggregated with it. \texttt{egress\_drop}=0 in all 10 trials is a measured
+functional counter in this scenario, not a loss guarantee (Rule 7).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../docs/receipts/v2/phase5/figures/fig6_rule3_t4_5trial_ablation.pdf}
+\caption{T4 sustained exfiltration, 5 trials per mode (5 bidir + 5 RX-only;
+260 rows $\times$ 1,024-byte payload, ping every 16 rows; generator
+\texttt{exfil\_sustained}): per-pair bytes sent and rows sent (bidir 4/5
+trials completed 268,990~B / 260 rows; bidir trial 5 \texttt{stopped\_at\_ping}
+at 16 rows / 16,534~B with 14 blocked packets and 0 periodic; RX-only 5/5
+completed 268,990~B / 260 rows with 0 blocked packets), ping/pong outcomes
+(medians 17 sent / 17 ok / 0 failed per mode; bidir ranges 1--17 / 0--17 /
+0--1), and counters (median [min--max]: verdict-block bidir 0 [0--14] versus
+RX-only 0 [0--0]; \texttt{stage\_periodic} bidir 7 [0--10] versus RX-only 8
+[8--8]; \texttt{egress\_pkts} bidir 149 [2--158] versus RX-only 0 [0--0];
+\texttt{egress\_drop} 0 in all 10 trials; \texttt{stage\_tier05} 1 in all
+trials). Paired RX-only minus bidir byte difference $=0$ in 4 of 5 pairs and
+252,456~B in pair 3 (median 0, mean 50,491.2, max 252,456;
+\texttt{stats.measured\_difference}), driven by bidir trial 5. Per-trial
+functional observation only; no bidir/RX-only benefit or defense-performance
+claim. Source: \texttt{docs/receipts/v2/phase5/t4-5trial-stats.json}. WSL2
+NetNS veth generic-XDP + clsact TC; functional plumbing only, no
+native-XDP/Mpps claim.}
+\label{fig:fig6}
+\end{figure}
+
+\section{Discussion, Limitations and Threats to Validity}
+\label{sec:discussion}
+
+\subsection{Environment and performance scope}
+Every live and timing number in this paper is WSL2 scope: Linux
+\texttt{6.18.58.1-microsoft-standard-WSL2} (\texttt{x86\_64}), Python
+\texttt{3.12.3}, clang \texttt{18.1.3}, gcc \texttt{13.3.0}, NetNS veth with
+generic (SKB) XDP ingress and clsact TC egress. The latency table is
+\texttt{BPF\_PROG\_TEST\_RUN} kernel duration on that generic path, not a
+native-NIC XDP measurement. We do not claim native-XDP hardware behavior,
+throughput, line-rate or Mpps. The Phase 4C harness receipt carries the same
+warning, and the latencies must be read as relative per-path kernel costs on
+the recorded environment.
+
+\subsection{Data scope and external validity}
+The evaluation is an offline frozen-model rescore on a capped local corpus
+of 1,021,190 rows (train 706,659 / cal 102,310 / test 205,608), not the
+whole 13,440,481-flow raw corpus recorded by the harvest manifest
+(\texttt{docs/receipts/v2/phase2h2-corpus-harvest.json},
+\texttt{num\_flows} 13440481). Offline evidence (Figures~\ref{fig:fig1},
+\ref{fig:fig2} and~\ref{fig:fig4}; Tables~\ref{tab:curve}, \ref{tab:cascade},
+\ref{tab:scorecard}, \ref{tab:eot} and~\ref{tab:gates}) is frozen-model
+evidence, not live traffic evidence, and the EoT table is an offline sampled
+stress. The modern scorecard is an offline corpus scorecard; its keep-alive
+survival of 1.0 is an offline scorecard cell only and is not a live
+availability measurement. Live evidence (R1--R7 and T4) uses live socket and
+application-level generators in the NetNS testbed, but the threat model's
+breadth is still bounded by the recorded scenarios.
+
+\subsection{Teacher, adversarial and calibration limitations}
+The xgboost teacher backend is unavailable in the recorded environment; the
+teacher ensemble is LightGBM plus scikit-learn HistGradientBoosting. The EoT
+stress is a sampled white-box evaluation (min-of-5; n=1,200 in the main
+table, n=3,000 in the separate full-run draw); it is not an exhaustive
+adversarial search, and the n=1,200 differences between salt-known,
+salt-unaware and NoMTD are small. No live EoT ASR is claimed. The shipped
+Tier-0.5 threshold is the active smooth guard floor $-2965$, whose realized
+clean FPR is 0.029714 rather than the 0.015 target that bounds only the
+unguarded threshold 2384; the shipped point is intentionally more permissive
+on benign traffic to recover Tier-0.5 recall. The depth-5 shipped Tier-1
+tree is an operator-authorized exception to the depth-$\le 4$ design
+guideline. Tier-1 holdout offload is 0.001621 all-stage and 0.166667 on the
+eligible stage-3/4 cohort, so the 80--90\% clear-traffic aspiration is not met
+by the recorded holdout evidence, and Gate 2 fails by 0.00136 at the final
+rescore. No label-noise sweep, poisoning sweep or continual-adaptation
+receipt exists in this evidence set; we make no claim about them.
+
+\subsection{Systems and measurement gaps}
+Several recorded counter asymmetries are reported as recorded and not
+normalized. The f28/f29 flow dumps are \texttt{null} because the control
+tool has no dump-flows command. \texttt{og\_src\_rate\_map} is not pinned, so
+the R4 $f_{27}$ fanout is not read directly. \texttt{tc\_action\_dropped} is
+null in the earlier receipt set and is replaced by \texttt{egress\_drop} in
+Phase 4C, but several completed runs still record zero or small egress bytes
+with non-zero egress packet deltas: R3 bidir 2 packets / 0~bytes, R4 164
+packets / 0~bytes, T4 trial 5 2 packets / 0~bytes, R1 15 packets / 78~bytes,
+R2 9,110 packets / 20~bytes. The R2 stage summary attributes 8,410 flows to
+Tier-0.5 while the component rows sum to 8,409; the receipt offers no
+explanation and no number is adjusted. The earlier retained log
+\texttt{docs/receipts/v2/phase4c/live-redteam-run3-prefix-tc-fix.log}
+differs from the final Phase 4C receipt in several counters (for example its
+T4 bidir run completed 260 rows / 268,990~bytes while the final single run
+stopped at 16 rows / 16,534~bytes); the final receipt is the one reported and
+the variance is disclosed. The 5+5 T4 study shows egress packet variance of
+2--158 across bidir trials and one stalled bidir trial; no cause is recorded.
+The specs sidecar SHA-256 \texttt{9a454bcc...} and recalibration details live
+in \texttt{docs/receipts/v2/phase4b3/recalibration.json} and were not
+re-measured by Phase 4C. There is no standalone LRU-eviction, ring-buffer
+starvation or tail-call-overhead cost sweep in this receipt set, and no pure
+unidirectional end-host benchmark beyond the R3 ablation and the T4 5+5
+study. No flow-level FPR exists for R1 because the receipt carries no
+per-flow blocked count; only packet-level 0.219178 and request-level 0.1538
+exist, with their denominators stated in Section~\ref{sec:live}.
+
+\subsection{Evolution of the evidence set}
+The Phase 4A-2 full run and the Phase 4C rescore are distinct receipts. The
+Phase 4A-2 gate block still records Gate 2 at 0.610890; the Phase 4C rescore
+headline is 0.648641 with F1 0.784707. The Phase 4B-3 "Before" rescore
+receipt is numerically identical to the Phase 4C rescore in all numeric
+fields (only command, timestamp, wall time and RSS differ), so no
+Before$\to$After delta is claimed for the rescore headline. Where a
+Phase 4B-3 summary paragraph and a JSON receipt field disagree, this paper
+follows the JSON receipt field. The Phase 4A-2 Pillar 6 EoT draw (n=3,000)
+and the Phase 4C Table 7 draw (n=1,200) are different sample draws and are
+never combined. The Phase 4C single-run T4 observation and the Phase 5A 5+5
+T4 study are separate runs and are not aggregated.
+
+\subsection{Honesty Lists}
+\label{sec:honesty}
+\paragraph{Verified (backed by named receipt fields).}
+Corpus and splits (1,021,190; 706,659 / 102,310 / 205,608); frozen 10-model
+bundle with byte-exact container round trips; headline cascade (200,051
+flows; recall 0.648641; F1 0.784707; FPR 0.031073; PR-AUC 0.996316;
+short-flow recall 0.625780; short-flow FPR 0.029350; clean-non-MAWI FPR
+0.103628); per-family recall 0.879948 / 0.454760 / 0.605439; strict Tier-2
+operating curve; Table~\ref{tab:scorecard} scorecard; Table~\ref{tab:eot}
+EoT values; Tier-1 views and cohorts (0.2479 training-time; 0.001621
+all-stage; 0.166667 stage-3/4; collisions 16 and 0; leaves 4 $\to$ 3);
+Phase 4A-2 gates (5/6 PASS, Gate 2 FAIL 0.610890); LODO six folds and macro
+values; verifier counts 37,729 / 1,925 / 483 / 4,614 / 32,361 / 487 with
+5,264 checks and 0 failures; C parity 200,000 comparisons with 0 mismatches;
+10-trial latency table (median 202.5 versus 1206.0~ns; $5.96\times$); live
+R1--R7 values of Table~\ref{tab:live}; T4 5+5 per-trial values and paired
+statistics; non-regression, ABI and cleanup receipts; figure build rc=0 with
+12 files.
+
+\paragraph{Unverified-or-Mock.}
+Offline frozen-model evidence (Figures~\ref{fig:fig1}, \ref{fig:fig2} and
+\ref{fig:fig4}; Tables~\ref{tab:bakeoff}, \ref{tab:curve}, \ref{tab:cascade},
+\ref{tab:lodo}, \ref{tab:scorecard}, \ref{tab:eot} and~\ref{tab:gates}) is
+not live; it is a rescore or bake-off on the capped local corpus, not the
+entire raw corpus. All live and bench numbers in the Phase 4C live metrics,
+the Phase 4B-3 "Before" receipts, the Phase 5A latency and T4 receipts, and
+the build/harness receipt are WSL2 generic-XDP ingress plus clsact TC egress
+or \texttt{bpf\_prog\_test\_run} on the generic path; the EoT stress is a
+sampled white-box stress; the n=1,200 and n=3,000 EoT draws are different
+samples; R1 has no flow-level FPR; the f28/f29 dumps are null and the R4
+$f_{27}$ fanout is not read directly; the R2 stage-summary attribution gap
+(8,410 versus 8,409) is unexplained; earlier retained logs
+(e.g.\ \texttt{live-redteam-run3-prefix-tc-fix.log}) differ from the final
+receipt; the T4 trial-5 stall has no recorded cause; the specs sidecar hashes
+were not re-measured in Phase 4C; figure validation covered headers, sizes
+and PNG dpi, not visual inspection of rendered pages; the pre-existing
+legacy \texttt{phase7*} receipts and \texttt{paper/*.tex} files belong to a
+previous wave and are not used as sources for any v2-next number.
+
+\paragraph{Not-done-or-Blocked.}
+No native-XDP, bare-metal or hardware line-rate measurement exists in this
+receipt set; a hardware receipt is required for any such claim. No flow-level
+FPR exists for R1 (the receipt has no per-flow blocked count). No Phase 4B-3
+T4 exists; the Phase 4C single-run T4 is not a Before/After pair; the 5+5 T4
+shows mixed per-trial results and supports no defense or mode-superiority
+conclusion. No label-noise sweep, poisoning sweep or continual-adaptation
+RQ3 receipt is present. No full unidirectional-versus-bidirectional benchmark
+beyond the R3 ablation and T4 5+5 exists. No standalone LRU-eviction,
+ring-buffer-starvation or tail-call-overhead cost sweep exists. No
+label-noise $\eta$ sweep exists. All statements in this paper are limited
+to the recorded evidence set.
+
+\subsection{Anti-Paperware Standing Rules 1--9}
+\label{sec:rules}
+We state explicitly how each standing rule of \texttt{docs/project-memory.md}
+is honored. \textbf{Rule 1 (no hype terminology):} the system is described
+only with precise systems/ML terms (cascaded cost-aware mixture-of-experts,
+Tier-0.5 early gate, Tier-1 leaf-class filter, Tier-2 experts); no hype
+adjectives are used. \textbf{Rule 2 (quantified two-tier trade-off):} both
+Tier-1 cohorts (0.166667, 16.67\%, eligible stage-3/4 versus 0.001621,
+0.16\%, all-stage), the short-flow skew ($\sim$94\% of cascaded flows;
+190,713 of 205,608 test rows are 1--5 packets), the Gate 2 shortfall
+(0.648641 versus 0.65, 0.00136) and the shipped thresholds $-2965$ / $558$ /
+$599$ are stated in Section~\ref{sec:gates}. \textbf{Rule 3 (XDP ingress physics):}
+we state the ingress-only visibility, distinguish bidirectional and RX-only
+modes in R3 and T4, and explain the T4 server-side vantage point.
+\textbf{Rule 4 (no magical DPI / 100\% oracle):} features parse only
+cleartext TLS ClientHello and DNS QNAME metadata; no TLS payload assumption
+and no perfect-oracle claim is made; the absence of label-noise and poisoning
+sweeps in this evidence set is stated as Not-done. \textbf{Rule 5 (no
+security-theater moving target):} flow-sticky per-flow salt assignment is
+evaluated with salt-unaware and salt-known white-box EoT at B2 and B4 with
+the denominators disclosed; live stage counters show routing, not a live EoT
+ASR. \textbf{Rule 6 (data-plane self-defense):} lock-free per-CPU maps,
+$O(1)$ cached drops, the \texttt{BPF\_MAP\_TYPE\_PROG\_ARRAY} pin-retention
+fix (commit c9da161c6517) and the zero-reload control operations are
+documented; the missing standalone LRU-eviction and ring-buffer-starvation
+cost sweeps are disclosed as Not-done. \textbf{Rule 7 (honest hot-swap
+claims):} zero-reload salt rotation and GBDT$\leftrightarrow$MLP swap are
+reported with their measured drop counters (R5 egress drop 16, R2 egress
+drop 65, T4 0 in all 10 trials); no absolute zero-loss wording is used.
+\textbf{Rule 8 (live functional problem-space):} R1--R7 and T4 use live
+socket/application generators in NetNS veth; all offline rescore, bake-off
+and EoT tables are labeled offline frozen-model evidence and not live
+problem-space proof. \textbf{Rule 9 (honest performance claims):} every
+latency and live number is labeled WSL2 generic XDP + clsact TC on Linux
+6.18.58.1; no native-NIC, line-rate or Mpps claim is made; latency is
+reported as ns/pkt from \texttt{BPF\_PROG\_TEST\_RUN}.
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Programmable data planes and eBPF.}
+XDP and eBPF make it possible to run bounded programs at the receive path
+with a verifier-enforced instruction and state budget~\cite{hoiland2018xdp}.
+BPF tooling and observability practice are summarized by Gregg~\cite{gregg2019bpf}.
+Our contribution is not a new eBPF mechanism but a specific kernel-resident
+cascade under verifier, map-pinning and routing constraints, with verifier
+instruction counts and per-path kernel timings reported.
+
+\paragraph{Machine-learning intrusion detection.}
+Early intrusion detection was rule- and statistics-driven~\cite{denning1987intrusion,paxson1999bro}.
+Machine-learning detectors suffer from the base-rate fallacy~\cite{axelsson2000base},
+from open-world generalization limits~\cite{sommer2010closed}, and from
+evaluation pitfalls catalogued by Arp et al.~\cite{arp2022dos}; temporal
+bias and concept drift are studied by Pendlebury et al.~\cite{pendlebury2019tesseract},
+Jordaney et al.~\cite{jordaney2017transcend} and Gama et al.~\cite{gama2014survey},
+and continual learning by Kirkpatrick et al.~\cite{kirkpatrick2017overcoming}.
+Our frozen-model, denominator-explicit evaluation is designed around those
+lessons: we report both cohorts, the gate shortfall, and the difference
+between packet-, request- and flow-level denominators.
+
+\paragraph{Adversarial machine learning and problem-space attacks.}
+Adversarial examples against learned classifiers are well
+documented~\cite{szegedy2014intriguing,goodfellow2015explaining,carlini2017towards,biggio2018wild}.
+Defenses evaluated only against gradient or static perturbations can create
+a false sense of security~\cite{athalye2018obfuscated,madry2018towards},
+and problem-space attacks that preserve attack semantics are the relevant
+threat for network defenses~\cite{pierazzi2020problem,wagner2002mimicry}.
+Our EoT stress is a small, sampled, white-box offline evaluation with
+explicit budget parameters and a disclosed sample draw; we neither claim an
+exhaustive attack nor import the earlier round's collapse value into the
+current table.
+
+\paragraph{Tree ensembles, sketches and compact models.}
+Decision trees and boosted ensembles~\cite{breiman1984cart,quinlan1986induction,quinlan1993c45,hastie2001elements,dietterich2002ensembles,breiman1996bagging}
+are attractive for kernel classifiers because inference is a bounded number
+of integer comparisons and lookups. Stream summaries such as the
+Count-Min sketch~\cite{cormode2005improved} are a standard tool for
+bounded-memory traffic measurement; our per-source state is a per-CPU LRU
+hash of 1-second windows rather than a sketch. Integer distillation from a
+tree teacher into compact students, and the quantization of the student MLP,
+are evaluated as correctness-and-cost trade-offs rather than as a claim of
+state-of-the-art clean accuracy.
+
+\paragraph{Datasets and protocol background.}
+Public intrusion datasets and traffic characterization are
+standardized~\cite{sharafaldin2018cicids,garcia2014ctu}; the v2-next corpus
+draws on six capped public sources plus CTU-13, MAWI benign and modern
+hard-negative scenarios. TCP and TLS background follows the standard
+specifications~\cite{rfc793tcp,rfc1624checksum,rfc8446tls}. Our cleartext
+parsers are deliberately limited to TLS ClientHello metadata and DNS QNAME
+fields; no payload inspection is assumed.
+
+\section{Conclusion}
+\label{sec:conclusion}
+OrthoGuard-XDP v2 places a cascaded cost-aware mixture of experts at the XDP
+ingress: an early Tier-0.5 gate for short flows, a Tier-1 inline tree with
+exact three-state leaf-class routing, and interchangeable Tier-2 engines
+(GBDT-MTD and TinyMLP-int8) that swap and re-salt with zero program reloads;
+a pinned \texttt{PROG\_ARRAY} and a TC egress companion handle tail-call
+retention and server replies. On the
+frozen v2-next evidence set, the strict Tier-2 cascade reaches recall
+0.648641, F1 0.784707 and overall FPR 0.031073 over 200,051 flows at
+thresholds $-2965$ / $558$ / $599$, with 0 mismatches over 200,000 C-versus-Python
+parity comparisons; the verifier admits all six programs with 37,729
+processed instructions at entry and 4,614 / 32,361 for the two Tier-2
+engines; and 10-trial generic-path \texttt{BPF\_PROG\_TEST\_RUN} medians give
+$\tau_{2}$-path latencies of 202.5~ns for GBDT-MTD versus 1206.0~ns for
+TinyMLP-int8 ($5.96\times$). The live NetNS veth suite shows the DNS-tunnel
+rule blocking 24/24 queries against 0/24 CDN queries, the modern flood
+blocking 8,109 of 18,408 seen packets, zero-reload salt rotation and engine
+swap, and clean teardown. The same evidence set also records Gate 2 failing
+by 0.00136, Tier-1 holdout offload of 0.166667 on the eligible stage-3/4
+cohort versus 0.001621 all-stage, and a 5+5 T4 ablation that is
+timing-dependent with a median paired difference of 0~B. All live and timing
+numbers are WSL2 generic-XDP plus clsact-TC scope; no native-NIC line-rate or
+Mpps claim is made, and the keys to every number are listed in the
+appendix.
+
+\appendices
+\section{Receipt-to-Claim Evidence Map}
+\label{app:receipts}
+Table~\ref{tab:receipts} lists the primary receipts used in this paper. All
+paths exist under \texttt{docs/receipts/v2/} at the time of writing. The
+integrity manifest \texttt{docs/receipts/v2/phase5/paper-numbers-manifest.md}
+records 16-hex SHA-256 prefixes for each receipt; figures were built by
+\texttt{python3 scripts/v2\_phase5\_make\_figures.py} with rc=0 into 12 files
+(six PDFs and six PNGs) under \texttt{docs/receipts/v2/phase5/figures/}.
+
+\begin{table*}[t]
+\caption{Receipt-to-claim evidence map. Every figure included in this paper is referenced by relative path from \texttt{paper\_v2/}.}
+\label{tab:receipts}
+\footnotesize
+\begin{tabular}{p{0.46\textwidth} p{0.48\textwidth}}
+\toprule Receipt path & Role in this paper \\
+\midrule
+\url{docs/receipts/v2/phase4c/phase2-errata-rescore.json} & Frozen 10-model rescore: headline cascade, operating curve, scorecard, EoT table (\ref{tab:eot}), Tier-1 views \\
+\url{docs/receipts/v2/phase4c/live-redteam-metrics.json} & Live R1--R7 and single-run T4; shipped thresholds; 64-entry leaf-class vector \\
+\url{docs/receipts/v2/phase4c/bpf-build-verifier-harness-receipt.txt} & Builds rc=0, verifier counts, 5,264 harness checks, single-run diagnostic bench \\
+\url{docs/receipts/v2/phase4c/c-parity-receipt.txt} & C vs Python parity: 200,000 comparisons, 0 mismatches, PASS \\
+\url{docs/receipts/v2/phase4c/nonregression-receipt.txt} & Phase 4C suites, ABI hash, cross-layer audit 10/10, post-QA re-verification \\
+\url{docs/receipts/v2/phase4a2/phase2-full-run-eval.json} & Pillars 1--6, quality gates 5/6, LODO, 10-model bundle 28,764 bytes \\
+\url{docs/receipts/v2/phase4a2/phase4a2-summary.md} & Build environment, xgboost unavailable, operator-authorized Tier-1 depth note \\
+\url{docs/receipts/v2/phase4b3/phase4b3-summary.md} & Tier-1 demotion rule text; Gate 1 test-split definition discussion \\
+\url{docs/receipts/v2/phase4b3/recalibration.json} & Recalibration and specs sidecar provenance (not re-measured in 4C) \\
+\url{docs/receipts/v2/phase4b3/live-redteam-metrics.json} & Before live R1--R7 receipt (no T4 key) \\
+\url{docs/receipts/v2/phase4b3/phase2-errata-rescore.json} & Before rescore, numerically identical to Phase 4C rescore \\
+\url{docs/receipts/v2/phase5/latency-10trial-stats.json} & 10-trial latency statistics, 7 paths, all checks true \\
+\url{docs/receipts/v2/phase5/t4-5trial-stats.json} & T4 5+5 per-trial results, paired statistics, teardown checks \\
+\url{docs/receipts/v2/phase5/figures-build-receipt.txt} & Figure build rc=0, 12 files (six PDFs + six PNGs) \\
+\url{docs/receipts/v2/phase5/nonregression-receipt.txt} & Phase 5A pytest 15 passed in 1.42~s; plain 15 passed; ABI/audit checks \\
+\url{docs/receipts/v2/phase5/paper-numbers-manifest.md} & Master manifest mapping every number to its receipt field \\
+\url{docs/receipts/v2/phase2-final-bakeoff-summary.md} & Earlier-round AdvTrain-Depth6 EoT collapse (0.4712 / 0.4819) \\
+\url{docs/receipts/v2/phase3/phase3a-summary.md} & Earlier-round AdvTrain-Depth6 EoT values (0.464942 / 0.473719) \\
+\url{docs/receipts/v2/phase2h2-corpus-harvest.json} & Raw corpus flow count 13,440,481 \\
+\url{../docs/receipts/v2/phase5/figures/fig1_cascade_fpr_curves.pdf} & Figure 1 source (with fig1 PNG + PDF in figures directory) \\
+\url{../docs/receipts/v2/phase5/figures/fig2_eot_adversarial_robustness.pdf} & Figure 2 source \\
+\url{../docs/receipts/v2/phase5/figures/fig3_kernel_latency_and_verifier.pdf} & Figure 3 source \\
+\url{../docs/receipts/v2/phase5/figures/fig4_lodo_and_modern_scorecard.pdf} & Figure 4 source \\
+\url{../docs/receipts/v2/phase5/figures/fig5_live_redteam_summary.pdf} & Figure 5 source \\
+\url{../docs/receipts/v2/phase5/figures/fig6_rule3_t4_5trial_ablation.pdf} & Figure 6 source \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
