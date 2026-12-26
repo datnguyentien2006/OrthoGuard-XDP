@@ -1,0 +1,46 @@
+OrthoGuard-XDP v2 Phase 7 v1/v2 non-regression + frozen-surface receipt
+date_utc:
+2026-12-26T09:17:03Z
+== python3 scripts/cross_layer_audit.py (note: overwrites tracked docs/receipts/phase7f-cross-layer-audit.json/.txt; restored immediately after) ==
+[PASS] physics_offload_hygiene: Physics offload hygiene - criteria_7a3b_port9443_eq_0=True curl6_http_code=200 ethtool_iface_count=4 load_error=None max_frame_len=1514 max_frame_len_le_1514_measured=True
+[PASS] single_host_teardown: Single-host teardown - attached_first_7b=veth_vic iface_7b=veth_vic load_error_7b=None load_error_7d1=None rescue_og_bidir_slowloris=1.0 rescue_og_bidir_slowloris_path=criteria.probe_ge_0p8_defended_og_models.values.rescue.og_bidir.slowloris
+[PASS] seed_split_hygiene: Seed split hygiene - load_error_phase7d2=None load_error_seed_hygiene=None seed_values_distinct=True source_phase7d2=docs/receipts/phase7d2-rq3-eval.json source_seed_hygiene=control_plane/seed_hygiene.py
+[PASS] feature_disjoint_mtd_parity: Feature-disjoint MTD parity - load_error_phase7b=None load_error_phase7c=None parse_method_phase7b=whole_file parse_method_phase7c=whole_file phase7b_feature_disjointness_pass=True phase7b_unit_pass=True
+[PASS] pcap_full_denominator: PCAP full denominator - evaluated_benign=407 evaluated_malware=1231 load_error=None load_error_phase7c_pcap=None replay_script=experiments/run_phase7c_pcap_rq1.py replay_script_load_error=None
+[PASS] no_hardcoded_port_oracle: No hardcoded port oracle - child_cpu_affinity_12_13_14_15_phase7d2_count=1 child_cpu_affinity_12_13_14_15_phase7f_count=38 load_error_phase7d2=None load_error_phase7f=None load_error_victim_telemetry=None oracle_segment_end_line=1451
+[PASS] circuit_breaker_live: Circuit breaker live - breaker_rollback_verified=True breaker_trip_detected_ms=1009.1164149998804 breaker_trip_reason=BENIGN HTTP ERROR RATE: err_rate=0.2 > err_rate_max 0.05 (5xx+499+benign-reset fraction of http outcomes) breaker_tripped=True exp7d2_c_criterion_breaker_trip_rollback_verified=True expC_criterion_pass=True
+[PASS] manuscript_receipt_consistency: Manuscript receipt consistency - pass_rule=required tokens present in tex, md and README, zero stale tokens in tex/md/ARTIFACT (README stale hits and ARTIFACT required-token misses are recorded only), no token-derivation failures, and every RQ4 methodology assertion from phase7f-rq4-eval.json holds (missing fields fail) required_all_in_md=True required_all_in_readme=True required_all_in_tex=True rq4_methodology_all_ok=True stale_zero_in_tex_md_artifact=True
+[PASS] figure_provenance: Figure provenance - figures_dir=paper/figures manifest_path_used=docs/receipts/phase7f-figures-manifest.txt
+[PASS] workspace_cleanliness: Workspace cleanliness - cr_violation_count=0 git_command=git ls-files git_error=None scanned_text_files=384 size_limit_bytes_exclusive=1000000 tracked_count=560
+OVERALL: PASS (10/10 checks passed)
+cross_layer_audit_rc=0
+== restore tracked phase7f receipts to HEAD ==
+git_checkout_rc=0
+== git diff --name-only docs/receipts/phase7f-cross-layer-audit.json docs/receipts/phase7f-cross-layer-audit.txt (must be empty) ==
+(empty above = restored)
+== python3 scripts/v2_gen_abi_hash.py --check ==
+canonical_sha256  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+og_abi_v2_hash.h  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+abi_v2.py         = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+ABI_HASH_CHECK: PASS
+abi_gen_rc=0
+== python3 control_plane/v2/abi_v2.py --check ==
+canonical_sha256 = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+ABI_SHA256       = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+header hash      = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+FEATURE_NAMES    = 30 OK
+TIER05_INDICES   = OK
+ABI_V2_CHECK: PASS
+abi_py_rc=0
+== frozen surface check vs c186605 (must be empty except protected paper/ untracked drafts) ==
+(empty above = frozen surfaces untouched)
+== git status --short ==
+ M README.md
+?? docs/receipts/v2/phase7/
+?? "paper/OrthoGuard_XDP (en).pdf"
+?? "paper/orthoguard_xdp (en).md"
+?? "paper/orthoguard_xdp (en).tex"
+?? "paper/orthoguard_xdp (vi).md"
+?? "paper/orthoguard_xdp (vi).tex"
+?? scripts/v2_phase7_audit_readme.py
+?? tests/v2/test_phase7_readme.py

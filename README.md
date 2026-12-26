@@ -1,3 +1,330 @@
+# OrthoGuard-XDP v2
+
+**Two-tier in-kernel eBPF/XDP + TC Egress intrusion detection with zero-reload Moving Target Defense (GBDT-MTD), bit-exact Python–C–BPF integer parity, and verifiable live Linux kernel receipts.**
+
+![Linux kernel 6.18.58.1 verifier PASS](https://img.shields.io/badge/Linux%20kernel-6.18.58.1%20verifier%20PASS-brightgreen)
+![C parity 0/200,000](https://img.shields.io/badge/C--parity-0%2F200%2C000-brightgreen)
+![BPF harness 5,264/5,264](https://img.shields.io/badge/BPF%20harness-5%2C264%2F5%2C264-brightgreen)
+![Paper audit 93/93](https://img.shields.io/badge/paper%20audit-93%2F93-brightgreen)
+![Scope WSL2 generic XDP + TC](https://img.shields.io/badge/scope-WSL2%20generic%20XDP%20%2B%20TC-blue)
+![Cross-layer audit 10/10 PASS](https://img.shields.io/badge/cross--layer%20audit-10%2F10%20PASS-brightgreen)
+
+> **Provenance:** branch `v2-next`, commit `c186605`. Frozen canonical ABI SHA-256
+> `47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c` (30 integer features `f0..f29`).
+
+---
+
+## Why OrthoGuard-XDP v2 Stands Out
+
+### 1. Three-stage in-kernel cascade (`Tier-0.5 -> Tier-1 -> Tier-2`)
+
+- **Tier-0.5 early gate:** median `44.5 ns/pkt` (IQR `17.25`), processed `1,925` verifier instructions.
+  Tier-0.5 buckets hold `102,810` Tier-0.5 flows + `85,097` Tier-0.5 short flows = `187,907`
+  of `200,051` flows (`93.9%`) — the short-flow-heavy regime.
+- **Tier-1:** exact 3-state leaf-class routing (64-entry vector; `CLEAR_ATTACK` leaves `[23,29,39]`,
+  `CLEAR_BENIGN` `[17]`, 60 `ESCALATE`); clear-benign fast-pass median `26.0 ns/pkt` (IQR `2`),
+  `483` verifier instructions.
+- **Tier-1 holdout offload:** all-stage `0.001621` (`0.16%`, `43/26,524` benign rows;
+  `attack_escape` `6e-06`) and Tier-1-eligible stage-3/4 cohort `0.166667` (`16.67%`, `43/258`;
+  `attack_escape` `6.8e-05`, `clear_attack_benign_fpr 0.0`). Exported training-time views
+  `offload_benign 0.2479` / `attack_escape 0.0` are **training-time**, NOT holdout.
+- **Epoch-salted Tier-2 (`GBDT-MTD`):** expert weights `24:13:13`, weighted vote divisor `50`.
+
+### 2. Zero-reload in-kernel Moving Target Defense (`GBDT-MTD` `24:13:13` vs `TinyMLP-int8`)
+
+- Atomic salt rotation and `GBDT <-> MLP` engine swap via pinned `og_models_map` / `PROG_ARRAY`:
+  live R5 `rotations 1, reloads 0` (new salt `0x3c6ef372`); live R6 `engine_swaps 2, reloads 0`,
+  history `gbdt(slot2) -> mlp(slot3) -> gbdt(slot2)`; live R7 `tailcall_fail` all `0`.
+- `GBDT-MTD` runs `5.96×` faster in-kernel (`202.5 ns/pkt` median, IQR `58.75`, `4,614` verifier
+  instructions) than `TinyMLP-int8` (`1206.0 ns/pkt`, IQR `108`, `32,361` verifier instructions);
+  ratio `1206.0 / 202.5 = 5.9556` (`5.96×`).
+- Outperforms `TinyMLP-int8` under offline white-box EoT B4 at threshold: detection `0.87`
+  (salt-unaware) vs `0.863333`; clean ROC-AUC `0.951675` vs `0.92419`. (Offline frozen-model
+  sampled stress, `n=1,200` min-of-5 — no live ASR claim.)
+
+### 3. Bidirectional visibility & two real kernel fixes
+
+- Shared `og_flow_map` updated by `tc_og_v2_egress` (clsact TC egress): median `29.0 ns/pkt`
+  (IQR `2.75`), `487` verifier instructions; egress raises `TC_ACT_SHOT` on flagged replies and
+  increments the egress-drop counter.
+- **Fix 1 — non-linear `skb` payload length:** TCP replies at clsact egress can carry payload in
+  non-linear fragments; the extractor uses `skb->len - l4_off` so payload length is correct.
+- **Fix 2 — `BPF_MAP_TYPE_PROG_ARRAY` pin retention:** upstream Linux commit `c9da161c6517`
+  (program-array pin-retention behaviour; source comments in `tools/og_v2_dataplane/og_v2_ctl.c`,
+  commit `af58d47`). Live `tailcall_fail` is `0` in R1–R7/T4 and was also `0` in the Before
+  4B-3 receipt, so no receipt shows a nonzero value driven to zero; the unpinned failure mode was
+  not re-tested ([`phase3b-summary.md`](docs/receipts/v2/phase3b/phase3b-summary.md)
+  Unverified-or-Mock).
+
+### 4. Bit-exact cross-layer determinism
+
+- Frozen canonical ABI `47c3eec2...`
+  (`47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c`), 30 integer features
+  (`f0..f29`), all `int32`, no floats.
+- `0 / 200,000` Python–C mismatches: 10 exported models × 20,000 rows (`C_PARITY: PASS`;
+  `TOTAL comparisons=200000 mismatches=0`).
+- `5,264 / 5,264` `BPF_PROG_TEST_RUN` harness checks, 0 failures (`HARNESS: PASS`); 6 BPF
+  programs build `rc1..rc4 = 0,0,0,0`, all verifier-loaded on Linux
+  `6.18.58.1-microsoft-standard-WSL2` (clang `18.1.3`, gcc `13.3.0`).
+
+### 5. Full evidence-to-manuscript traceability
+
+- Numeric claims trace to committed receipts under `docs/receipts/v2/` (master manifest
+  [`paper-numbers-manifest.md`](docs/receipts/v2/phase5/paper-numbers-manifest.md), plus the
+  Phase 5A/5B/6 summaries; see [`phase6-summary.md`](docs/receipts/v2/phase6/phase6-summary.md)).
+  Kernel-fix / root-cause provenance is source-inspected and partially dispatch-recorded: Fix 1
+  (`skb->len`) per [`phase4c-summary.md`](docs/receipts/v2/phase4c/phase4c-summary.md)
+  Unverified-or-Mock; Fix 2 (`PROG_ARRAY` pin retention) per
+  [`phase3b-summary.md`](docs/receipts/v2/phase3b/phase3b-summary.md) Unverified-or-Mock and
+  `og_v2_ctl.c` comments (commit `af58d47`). Neither is backed by a stored source diff or receipt
+  field.
+- 6 publication-grade 300-DPI figures under `docs/receipts/v2/phase5/figures/`; two previews are
+  embedded below.
+- Compiled LaTeX manuscript [`paper_v2/main.tex`](paper_v2/main.tex) (IEEEtran, Tectonic `0.17.0`
+  `rc=0`, 16 pages total, `334,082` bytes, SHA-256
+  `f6174ead78d40c9a45b9b74ff30b5137d388b3775b51e60b78a1386fb9e685c5`;
+  `PHASE6_REFERENCES_START_PAGE: 11`, 10 main-body pages; 8 main-body tables + 11 appendix
+  tables; 6 figures; 64 labels / 75 refs / 32 bib entries; 93/93 numeric token checks pass;
+  0 errors / 0 undefined refs-or-cites / 0 overfull / 0 font-shape warnings; 5 underfull log
+  lines / 21 stdout mentions) + reproducibility guide
+  [`paper_v2/REPRODUCIBILITY.md`](paper_v2/REPRODUCIBILITY.md).
+
+![Kernel latency and verifier instructions](docs/receipts/v2/phase5/figures/fig3_kernel_latency_and_verifier.png)
+
+*Figure 3 — verifier instructions at load and 10-trial WSL2 `BPF_PROG_TEST_RUN` latency (ns/pkt) for the
+7 paths. This is NOT a native-NIC, line-rate, or Mpps claim; the harness measures the generic XDP/TC path
+under WSL2 only.*
+
+![Live NetNS R1–R6 functional red-team summary](docs/receipts/v2/phase5/figures/fig5_live_redteam_summary.png)
+
+*Figure 5 — live NetNS R1–R6 functional red-team summary (WSL2 NetNS veth, generic XDP ingress + clsact
+TC egress; functional counters only; R7 is teardown and not plotted).*
+
+---
+
+## Architecture Pipeline
+
+`packet -> xdp_og_v2_entry (generic XDP ingress) -> Tier-0.5 / Tier-1 / Tier-2 tail-calls -> verdict block/pass + shared og_flow_map <-> tc_og_v2_egress (clsact TC egress) -> TC_ACT_SHOT / egress-drop`
+
+| Program | Slot | Role | Processed insns at load |
+|---|---|---|---:|
+| `xdp_og_v2_entry` | entry (no slot) | Packet parse, flow state, 30 integer features, stage dispatch | `37,729` |
+| `xdp_og_v2_t05` | 0 | Tier-0.5 early gate (short-flow / cleartext) | `1,925` |
+| `xdp_og_v2_tier1` | 1 | Tier-1 exact 3-state leaf-class filter | `483` |
+| `xdp_og_v2_gbdt` | 2 | Tier-2 `GBDT-MTD` (`24:13:13`, epoch-salted) | `4,614` |
+| `xdp_og_v2_mlp` | 3 | Tier-2 `TinyMLP-int8` (`OG_MLP_MAX_*` integer MLP) | `32,361` |
+| `tc_og_v2_egress` | clsact TC | Egress reply visibility into shared `og_flow_map`; `TC_ACT_SHOT` / egress-drop | `487` |
+
+---
+
+## At-a-Glance Verified Metrics
+
+### Table A — Kernel verifier & 10-trial WSL2 latency
+
+Measured with `BPF_PROG_TEST_RUN`, `--bench-repeat 100000`, 10 independent harness trials, WSL2
+generic XDP/TC path, units `ns/pkt`. **This is NOT a native-NIC, line-rate, or Mpps claim; all
+kernel numbers are generic XDP/TC `BPF_PROG_TEST_RUN` ns/pkt in WSL2.**
+
+| Program | Verifier processed insns at load (limit `1,000,000`) |
+|---|---:|
+| `xdp_og_v2_entry` | `37,729` |
+| `xdp_og_v2_t05` | `1,925` |
+| `xdp_og_v2_tier1` | `483` |
+| `xdp_og_v2_gbdt` | `4,614` |
+| `xdp_og_v2_mlp` | `32,361` |
+| `tc_og_v2_egress` | `487` |
+
+Builds `rc1..rc4 = 0,0,0,0`; harness `5,264` checks / 0 failures (`HARNESS: PASS`).
+
+| Path | Median (ns/pkt) | IQR (ns/pkt) |
+|---|---:|---:|
+| `entry_cached_drop` | `45` | `1.5` |
+| `entry_cached_pass` (amortized) | `53.5` | `5.25` |
+| `tier05` (Tier-0.5) | `44.5` | `17.25` |
+| `tier1_clear_benign` | `26.0` | `2` |
+| `tier1_to_t2_gbdt_mtd` | `202.5` | `58.75` |
+| `tier1_to_t2_tinymlp` | `1206.0` | `108` |
+| `tc_egress` | `29.0` | `2.75` |
+
+Speedup: `1206.0 / 202.5 = 5.9556` (`5.96×`). Source: verifier from
+[`bpf-build-verifier-harness-receipt.txt`](docs/receipts/v2/phase4c/bpf-build-verifier-harness-receipt.txt);
+10-trial latency from [`latency-10trial-stats.json`](docs/receipts/v2/phase5/latency-10trial-stats.json).
+
+### Table B — Offline detection, EoT & live NetNS R1–R7
+
+Shipped thresholds: `tau_05=-2965`, `tau_2=558`, `tau_2_mlp=599` (unpatched shipped bundle; source
+`common/og_models_v2_exported.h`).
+
+| Offline / evaluation item | Value |
+|---|---|
+| Corpus | `1,021,190` rows from `180/180` shards (train `706,659` / cal `102,310` / test `205,608`; effective cap `3,200,000`) |
+| Clean Balanced AUC (ROC-AUC, `og_v2_gbdt_mtd`, n `198,267`, pos `179,084`) | `0.979616` |
+| Macro ROC-AUC over two-class datasets | `0.969103` |
+| Headline cascade (strict Tier-2, flows `200,051`) | recall `0.648641`; F1 `0.784707`; overall FPR `0.031073`; PR-AUC `0.996316`; short-flow recall `0.625780`; short-flow FPR `0.029350`; clean-non-MAWI FPR `0.103628` |
+| EoT B4 (Table 7, `n=1,200`, min-of-5, offline frozen-model sampled stress) | GBDT-MTD salt-unaware detection at threshold `0.870000` (salt-known `0.875000`); B2 `0.875000` |
+| Modern scorecard | `22` populated scenarios; compound attack rate `0.580219`, compound benign FPR `0.003138` |
+| LODO | 6 folds, teacher macro ROC-AUC `0.821125`, PR-AUC `0.98015`, recall@op `0.455431` |
+
+Live NetNS R1–R7 (WSL2 NetNS veth, generic XDP ingress + clsact TC egress; functional counters
+only):
+
+| Scenario | Receipt-verbatim values |
+|---|---|
+| R1 benign hard negatives | seen/parsed `73/67`, block `16` / pass `57`, packet block rate `0.219178`; requests `13` (11 ok / 2 failed, failure rate `0.1538`); flows `26`, cache `14` |
+| R2 flood availability | seen/parsed `18,408/18,408`, blocked `8,109`, pass `10,299`, flows `9,030`, cache `540`; egress `9,110` pkts / `20` B / `65` drops (egress-drop counter, `TC_ACT_SHOT` path); stages t05 `8,410`, t1 `107`, t2g `107`, t2m `0`; server alive `true`; workload: 9,000 raw SYN (8,383 unique sports, 0 errors), 30-conn Slowloris, 320 TCP + 300 UDP random-dport |
+| R3 confidentiality | DNS tunnel `24/24` blocked (rate `1.0`) vs CDN DNS `0/24` (rate `0.0`, diff `1.0`); bidir exfil seen/parsed `61/61`, block `34`, pass `27`; rx-only `69/68`, block `0` (Rule-3 ablation: RX-only does not block) |
+| R4 portscan | seen/parsed `214/214`, block `38`, pass `176`, flows `42`, cache `37`; 41 attempts / 41 ports / 40 UDP probes |
+| R5 salt rotation | `rotations 1, reloads 0`, new salt `0x3c6ef372` |
+| R6 engine swap | `engine_swaps 2, reloads 0`, history `gbdt(slot2) -> mlp(slot3) -> gbdt(slot2)` |
+| R7 teardown | teardown clean, `netns_remaining []`, bpffs lists `[]`, `tailcall_fail` all `0` |
+| T4 5+5 (`exfil_sustained`) | bidir completed `4/5` (`268,990 B` / `260` rows, 0 blocked); trial 5 `stopped_at_ping` at `16` rows / `16,534 B` / `14` blocked; rx-only completed `5/5` (`268,990 B` / `260` rows, 0 blocked); paired RX-minus-bidir median `0 B`, mean `50,491.2 B`, max `252,456 B` (pair 3). No defense-benefit, loss, or mode-superiority claim. |
+
+Sources: [`phase2-errata-rescore.json`](docs/receipts/v2/phase4c/phase2-errata-rescore.json),
+[`live-redteam-metrics.json`](docs/receipts/v2/phase4c/live-redteam-metrics.json),
+[`phase2-full-run-eval.json`](docs/receipts/v2/phase4a2/phase2-full-run-eval.json),
+[`t4-5trial-stats.json`](docs/receipts/v2/phase5/t4-5trial-stats.json).
+
+---
+
+## Honest Scope & Limitations
+
+Receipt-audit gaps recorded in [`paper-numbers-manifest.md`](docs/receipts/v2/phase5/paper-numbers-manifest.md)
+§12 Honesty Lists and the Anti-Paperware Rules (no new measurements; receipt audit only):
+
+- **Scope:** all live/latency numbers are WSL2 (`Linux 6.18.58.1-microsoft-standard-WSL2`, x86_64)
+  NetNS veth generic XDP + clsact TC and `BPF_PROG_TEST_RUN` kernel durations; NOT native-XDP /
+  native-NIC hardware, NOT line-rate, NOT Mpps; live red-team counters are functional
+  stage/egress counters, not detection-quality measurements.
+- **Corpus cap:** `1,021,190` rows from `180/180` shards (effective cap `3,200,000`); train
+  `706,659` / cal `102,310` / test `205,608`; short-flow skew: `190,713` of `205,608` test rows
+  are 1–5 packets.
+- **Tier-1 offload cohorts & gate evaluation:** all-stage holdout offload `0.001621` (`0.16%`,
+  `43/26,524`) vs eligible stage-3/4 `0.166667` (`16.67%`, `43/258`); Gate-1 all-stage
+  `offload_gt_0.15=false`; quality gates `5/6 PASS` — R7 gate-2 cascade recall is `0.610890` vs
+  `0.65` target (FAIL; shortfall `0.03911`), while the final Phase 4C rescore headline is
+  `0.648641` vs `0.65` (short by `0.00136`; NOT the gate evaluation value; manifest cautions not
+  to mix the two).
+- **R1 denominators:** no flow-level FPR exists; only packet-level `0.219178` (`16/73`) and
+  request-level `0.1538` (`2/13`); the `26` flow-table entries cannot be turned into a per-flow
+  block ratio (no per-flow blocked count in receipt).
+- **Rule-3 / T4 ablation:** RX-only R3 exfil `0/69` blocked vs bidir `34/61`; T4 5+5 shows `4/5`
+  bidir completed vs `5/5` rx-only with paired median `0 B` (mean `50,491.2 B`, max
+  `252,456 B`) — timing-dependent, supports no defense-benefit/loss/superiority claim.
+- **EoT:** offline frozen-model sampled stress (`n=1,200`, min-of-5; separate full-run draw
+  `n=3,000`), not live ASR. Offline quality gates are `5/6 PASS`.
+- **Rule 2 (clear-traffic target):** the 80–90% clear-traffic target is NOT met — recorded holdout
+  offload is all-stage `0.001621` (eligible stage-3/4 `0.166667`) and training-time spec views
+  `0.2479`; shipped Tier-1 depth 5 vs the depth<=4 target (see design exception below).
+- **Rule 4 (continual adaptation):** no label-noise eta sweep, 10-wave active-poisoning, or RQ3
+  continual-adaptation receipts exist in this v2 evidence set (Not-done).
+- **Rule 6 (self-defense cost):** no standalone LRU-eviction, ringbuf/CPU-starvation, or
+  tail-call-overhead cost sweep (R2/R4/R5/R6/R7 give functional counters only).
+- **Rule 7 (hot-swap loss):** no 90–95% load drop-rate measurement during hot swap (R5/R6 give
+  functional counters only; no zero-loss claim).
+- **Rule 3 (unidirectional vs bidirectional):** no full unidirectional-vs-bidirectional benchmark
+  beyond the R3 ablation and T4 5+5.
+- **R2 stage-summary attribution gap:** `stage_summary.stage_tier05` `8,410` vs component rows
+  raw-SYN `8,383` + slowloris `26` = `8,409`; the receipt gives no explanation and the numbers are
+  not adjusted.
+- **Retained earlier-run variance:** `live-redteam-run3-prefix-tc-fix.log` differs from the final
+  4C receipt (e.g. T4 bidir run3 completed `260` rows / `268,990` B while the final stopped at
+  `16` / `16,534` B); the final receipt is reported and the variance is disclosed.
+- **Null/unreadable fields:** f28/f29 flow dumps are null (ctl has no dump-flows subcommand); f27
+  fanout is not read directly (`og_src_rate_map` not pinned); zero egress bytes with non-zero
+  egress packets are recorded (R3 `2` pkts, R4 `164`, T4 `2`; R1 `15` pkts/`78` B; R2 `9,110`
+  pkts/`20` B).
+- **Kernel-fix / root-cause provenance:** Fix 1 (`skb->len`) is dispatch-recorded per
+  [`phase4c-summary.md`](docs/receipts/v2/phase4c/phase4c-summary.md) Unverified-or-Mock; Fix 2
+  (`PROG_ARRAY` pin retention) is described in `tools/og_v2_dataplane/og_v2_ctl.c` (commit
+  `af58d47`) and its unpinned failure mode was not re-tested
+  ([`phase3b-summary.md`](docs/receipts/v2/phase3b/phase3b-summary.md) Unverified-or-Mock). Neither
+  is backed by a stored source diff or receipt field; live `tailcall_fail` is `0` in R1–R7/T4 and
+  was also `0` in the Before 4B-3 receipt, so no receipt shows a nonzero value driven to zero.
+- **Known design exception:** shipped Tier-1 tree depth is 5 (`OG_V2_T1_MAX_DEPTH 5`) vs the
+  original depth<=4 target; operator-authorized (documented in
+  [`phase4a2-summary.md`](docs/receipts/v2/phase4a2/phase4a2-summary.md)).
+
+---
+
+## Quickstart & 3-Tier Reproducibility Commands
+
+### Tier 1 (~30 s, no root, offline)
+
+From the repo root:
+
+```bash
+python3 scripts/v2_gen_abi_hash.py --check
+python3 control_plane/v2/abi_v2.py --check
+python3 -m pytest tests/v2/test_phase5b_paper.py tests/v2/test_phase5_figures.py -q
+python3 scripts/v2_phase5b_audit_tex.py --tex paper_v2/main.tex --bib paper_v2/references.bib
+python3 scripts/cross_layer_audit.py   # OVERALL: PASS (10/10 checks passed)
+```
+
+> **Warning:** `cross_layer_audit.py` is not read-only — it overwrites the tracked receipts
+> `docs/receipts/phase7f-cross-layer-audit.json` and `.txt`. Restore them with
+> `git checkout -- docs/receipts/phase7f-cross-layer-audit.json docs/receipts/phase7f-cross-layer-audit.txt`.
+
+### Tier 2 (~2 min, Linux root / WSL2, libbpf 1.3, clang 18.1.3, gcc 13.3.0)
+
+Exact build commands from the Phase 4C receipt:
+
+```bash
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -I common -I data_plane/v2 -Wall -Wextra -Werror -c data_plane/v2/og_xdp_v2.bpf.c -o data_plane/v2/og_xdp_v2.bpf.o
+clang -O2 -g -target bpf -D__TARGET_ARCH_x86 -I/usr/include/x86_64-linux-gnu -I common -I data_plane/v2 -Wall -Wextra -Werror -c data_plane/v2/og_tc_egress_v2.bpf.c -o data_plane/v2/og_tc_egress_v2.bpf.o
+gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 tools/og_v2_dataplane/og_v2_ctl.c -o tools/og_v2_dataplane/og_v2_ctl -lbpf -lelf -lz
+gcc -O2 -std=gnu11 -Wall -Wextra -Werror -I common -I data_plane/v2 tools/og_v2_dataplane/og_v2_test_harness.c -o /tmp/og_4c_harness -lbpf -lelf -lz
+sudo python3 -B tests/v2/test_phase4b2_live_redteam.py
+```
+
+### Tier 3 (manuscript PDF build, Tectonic 0.17.0)
+
+```bash
+cd paper_v2 && tectonic --keep-logs -o "$TEMP\og_v2_build" main.tex   # Windows/PowerShell
+cd paper_v2 && tectonic --keep-logs -o /tmp/og_v2_build main.tex     # bash with Tectonic on PATH
+```
+
+Build output stays outside `paper_v2/` (source-only); see
+[`paper_v2/REPRODUCIBILITY.md`](paper_v2/REPRODUCIBILITY.md).
+
+---
+
+## Repository Layout
+
+| Path | Contents |
+|---|---|
+| `common/` | Frozen canonical ABI headers (`og_abi_v2.h`, `og_abi_v2_hash.h`), exported model header `og_models_v2_exported.h` |
+| `data_plane/v2/` | BPF C sources: `og_xdp_v2.bpf.c` (entry, Tier-0.5, Tier-1, GBDT, MLP), `og_tc_egress_v2.bpf.c`, `og_maps_v2.h` |
+| `tools/og_v2_dataplane/` | `og_v2_ctl.c` (`attach`/`detach`/`stats`/`rotate-salt`; `rotate-salt --tier2` performs the engine swap), `og_v2_test_harness.c` (`BPF_PROG_TEST_RUN` + parity harness) |
+| `control_plane/v2/` | Python v2: ABI check, dataset hygiene, feature pipeline, distillation/export, integer parity |
+| `tests/v2/` | Phase 0–6 test suites incl. `test_phase4b2_live_redteam.py`, `test_phase5_figures.py`, `test_phase5b_paper.py` |
+| `docs/receipts/v2/` | Committed receipts: `phase{2..6}/` incl. `phase4c/`, `phase5/` manifest + figures, `phase6/` manuscript build/audit |
+| `paper_v2/` | `main.tex`, `references.bib`, `REPRODUCIBILITY.md` (source only; no build clutter) |
+| `paper/` | Frozen v1 manuscript and figures preserved for provenance |
+
+---
+
+## Citation
+
+```bibtex
+@misc{orthoguardxdpv2_2026,
+  title        = {OrthoGuard-XDP v2: Two-Tier In-Kernel eBPF/XDP + TC Egress
+                  Intrusion Detection with Zero-Reload Moving Target Defense},
+  author       = {OrthoGuard-XDP Project},
+  year         = {2026},
+  howpublished = {Artifact repository, v2-next branch},
+  note         = {Commit c186605; ABI SHA-256
+                  47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c},
+  url          = {https://github.com/datnguyentien2006/OrthoGuard-XDP}
+}
+```
+
+---
+
+## Legacy v1 Frozen Provenance
+
+<details>
+<summary>OrthoGuard-XDP v1 README (frozen historical record — click to expand)</summary>
+
 # OrthoGuard-XDP
 
 **A Cascaded Cost-Aware Mixture-of-Experts Defense at the XDP Ingress Point with Guarded Continual Adaptation.**
@@ -369,3 +696,5 @@ reproduction contract.
 
 *Built to be audited, not admired: every claim above traces to a receipt, and
 the limitations are part of the deliverable.*
+
+</details>
