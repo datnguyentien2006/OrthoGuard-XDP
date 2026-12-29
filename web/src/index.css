@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+/*
+ * OrthoGuard-XDP — Kernel Telemetry theme (Tailwind v4).
+ * Canvas #0B0F19 · panels #111827 · borders #1F2937.
+ * Type: Inter (UI sans) + JetBrains Mono (numbers / telemetry).
+ * Semantics: emerald = benign/pass · amber = caution/reloads ·
+ *            red = attack/drop · violet = ABI/engine accents.
+ */
+@theme {
+  --color-canvas: #0b0f19;
+  --color-panel: #111827;
+  --color-panel-raised: #151d2e;
+  --color-line: #1f2937;
+  --color-ok: #10b981;
+  --color-warn: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #8b5cf6;
+
+  --font-sans: Inter, ui-sans-system, system-ui, -apple-system, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "Liberation Mono", monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    color: #e5e7eb;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: rgb(16 185 129 / 0.35);
+    color: #ecfdf5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ok);
+    outline-offset: 2px;
+  }
+
+  /* Slim dark scrollbars, matched to the panel/border tokens. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) var(--color-canvas);
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-canvas);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-line);
+    border: 2px solid var(--color-canvas);
+    border-radius: 8px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #374151;
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: var(--color-canvas);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Reusable telemetry surfaces — same look as the Tailwind utilities. */
+  .og-panel {
+    background-color: var(--color-panel);
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+  }
+
+  .og-panel-raised {
+    background-color: var(--color-panel-raised);
+    border: 1px solid var(--color-line);
+    border-radius: 0.5rem;
+  }
+
+  .og-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .og-text-ok {
+    color: var(--color-ok);
+  }
+
+  .og-text-warn {
+    color: var(--color-warn);
+  }
+
+  .og-text-danger {
+    color: var(--color-danger);
+  }
+
+  .og-text-info {
+    color: var(--color-info);
+  }
+
+  /* Thin horizontal rule / section divider in the border token. */
+  .og-divider {
+    border-color: var(--color-line);
+  }
+}

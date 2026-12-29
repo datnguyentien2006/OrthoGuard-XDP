@@ -1,0 +1,117 @@
+OrthoGuard-XDP v2 - Phase W2 web build + test receipt
+branch: web-v2
+head: 83422edc0b0081cd1de150427f996a34402a0eb0
+
+=== node/npm versions ===
+$ node --version && npm --version
+v24.21.0
+11.19.0
+rc=0
+
+=== npm run typecheck (in web/) ===
+$ npm run typecheck
+
+> orthoguard-xdp-web@0.1.0 typecheck
+> tsc --noEmit
+rc=0
+
+=== npm test -- --reporter=verbose (in web/) ===
+$ npm test -- --reporter=verbose
+
+> orthoguard-xdp-web@0.1.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v5.1.2 C:/OrthoGuard-XDP/web
+
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade)
+PARITY_SUMMARY: vectors=500 salts=4 comparisons=61000 mismatches=0
+
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle
+SAMPLE_FLOW_PARITY: snapshots=11 salt_runs=22 comparisons=418 mismatches=0
+
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade) 59ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle 2ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > glass-box traces + kernel reference-cost mapping from receipts JSON 3ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > threshold boundary semantics: strict > (equal threshold passes) 1ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > hash/selection: ogV2HashKey + selectMtdVariantIndices vs fixture 2ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > strict flow-key validation: malformed hex and wrong byte lengths throw 2ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > feature-vector length: public entry points throw unless exactly 30 features 1ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > C fail-safe tree walk: feature>=32, out-of-bounds child, and cycle map Tier-1 to ESCALATE sentinel 3ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > active slot normalization: bogus runtime slot defaults to GBDT-MTD 0ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > bundle gbdt_mtd field mirror: frozen constants present, mismatch throws 6ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > all six modules render with the DNS Tunnel last snapshot, and App shows its loading state 186ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > DNS Tunnel quick-launch lands on the last snapshot and drops; CDN DNS passes 24ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > salt rotation 0 -> 0x3c6ef372 shifts the primary expert with 0 reloads 19ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > GBDT <-> TinyMLP slot swap flips the active engine with 0 reloads 36ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > TreeInspector parity strip: enabled only for the pristine shipped-salt snapshot; counters verbatim 38ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > EN/VI copy switches 21ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > JSON shape validators accept the real artifacts and reject malformed payloads 3ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > model validators reject malformed tree-node and MLP fields 4ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > sample-flows validator rejects malformed oracle inner fields and flow_key_hex 2ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > TreeInspector flowKey=null / modifiedIndices=null and EngineArena flowKey=null SSR-disable parity and GBDT detail 12ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > initial render lands on the DNS Tunnel last snapshot with XDP_DROP 192ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > quick-launch: CDN DNS -> XDP_PASS, Fast Portscan -> XDP_PASS (honest oracle), DNS Tunnel -> XDP_DROP 391ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > Rotate Epoch Salt: 0 -> 0x3c6ef372 (primary shifts, 0 reloads) -> random; custom valid/invalid hex 300ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > TinyMLP slot click activates the MLP engine, pipeline terminates at tier2_mlp, 0 reloads 133ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > feature edit increments the override/modified counts and Reset clears them 353ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > EN/VI toggle changes visible copy and document.documentElement.lang 212ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > MTD sandbox keep-alive rows are present for every benign_http_keepalive snapshot 62ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > ErrorBoundary shows the honest localized fallback on a render error 5ms
+
+ Test Files  3 passed (3)
+      Tests  28 passed (28)
+   Start at  20:53:38
+   Duration  3.14s (tests 54%, environment 26%, import 13%, transform 6%)
+rc=0
+
+=== npm run build (in web/) ===
+$ npm run build
+
+> orthoguard-xdp-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 2252 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.27 kB
+dist/assets/index-Do2iiQYK.css   35.85 kB │ gzip:   7.01 kB
+dist/assets/index-P7josgBs.js   376.23 kB │ gzip: 107.99 kB
+
+✓ built in 344ms
+rc=0
+
+=== web/dist inventory (post-build) ===
+f8ab8fa3f50768622e0eeb0b54887fabeabfcfaa88e3189fc2f42fddd75375f9  35855 bytes  dist/assets/index-Do2iiQYK.css
+5ec7bdc4055efdc6d7aee4f294922ed00c26228d4fe70003e8a0a59cb4686e05  376233 bytes  dist/assets/index-P7josgBs.js
+7271e5af412e55c59b9ceb22f34241ab0020975ce51c7c38ff0530972c89ccbd  268715 bytes  dist/data/models_v2_bundle.json
+1182010319f02244a86bdb0a061ebb1a015ac67b41c9ee1aee5b1494c15032c3  93626 bytes  dist/data/receipts_summary.json
+dc29dfad3277d363c18d796b3adca132d40ecf3ae151decfc82a2181124f4377  35242 bytes  dist/data/sample_flows.json
+89c36a837777e373ea68edd0954a8e9218f7358250ad42711b8c7e7f119e1f0b  429 bytes  dist/index.html
+total_bytes=810100
+
+=== fixture isolation check (web/tests/fixtures/parity_vectors_500.json) ===
+parity_vectors_500 present_in_dist_js=False
+threshold_exact present_in_dist_js=False
+cascade_gbdt_verdict_counts present_in_dist_js=False
+"coverage" present_in_dist_js=False
+dist_data_files=models_v2_bundle.json,receipts_summary.json,sample_flows.json
+
+=== git ignore / status checks ===
+check-ignore web/dist: rc=0 out=web/.gitignore:2:dist/	web/dist
+check-ignore web/node_modules: rc=0 out=web/.gitignore:1:node_modules/	web/node_modules
+git status web (porcelain, ignored matching):
+ M web/package-lock.json
+ M web/package.json
+ M web/src/main.tsx
+?? web/src/App.tsx
+?? web/src/components/
+?? web/src/hooks/
+?? web/src/i18n/
+?? web/src/index.css
+?? web/src/receiptCounters.ts
+?? web/src/vite-env.d.ts
+!! web/dist/
+!! web/node_modules/
