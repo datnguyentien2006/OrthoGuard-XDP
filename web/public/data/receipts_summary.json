@@ -245,6 +245,7 @@
       }
     }
   },
+  "cascade_headline_source": "docs/receipts/v2/phase4c/phase2-errata-rescore.json",
   "eot_salt_aware": {
     "B2": {
       "chaff_max": 2,
@@ -2504,6 +2505,29 @@
       "sha256": "36ce3764d2d5cd57c18484a666cb35360e37847bfebc45115dc9da9bbfdfc752"
     }
   ],
+  "quality_gates": {
+    "gates": {
+      "gate2_cascade_recall": {
+        "f1": 0.758183,
+        "gap": 0.03911,
+        "recall": 0.61089,
+        "short_flow_recall": 0.584688,
+        "source": "docs/receipts/v2/phase4a2/phase2-full-run-eval.json",
+        "target": 0.65,
+        "tiers": {
+          "fallback_any": 0.002,
+          "no_decision": 0.0061,
+          "tier05": 0.4573,
+          "tier05_short": 0.4795,
+          "tier1_fastdrop": 0.0393,
+          "tier1_fastpass": 0.0002,
+          "tier2": 0.0157
+        },
+        "verdict": "FAIL"
+      }
+    },
+    "source": "docs/receipts/v2/phase4a2/phase2-full-run-eval.json"
+  },
   "schema": "orthoguard-v2-web-receipts/1",
   "scope": {
     "latency": {

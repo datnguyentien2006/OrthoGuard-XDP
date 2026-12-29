@@ -62,7 +62,10 @@
             0,
             0
           ],
+          "is_live_kernel_eval_point": true,
+          "kernel_dispatch_stage": "early_pkt3",
           "label": "pkt 3, stage 2",
+          "offline_short_flow_flush": false,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -122,6 +125,124 @@
                 "weighted_numerator": -299992
               }
             },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 3778126320,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 3778126320,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 121570202,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 121570202,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
             "tier05": {
               "score": -7621,
               "verdict": "PASS_TO_NEXT"
@@ -173,7 +294,10 @@
             1054,
             66
           ],
+          "is_live_kernel_eval_point": true,
+          "kernel_dispatch_stage": "window_periodic",
           "label": "pkt 38, stage 4",
+          "offline_short_flow_flush": false,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -233,6 +357,128 @@
                 "weighted_numerator": -620539
               }
             },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 3778126320,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": true,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_gbdt"
+                  ],
+                  "terminal_stage": "tier2_gbdt",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -10733,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 3778126320,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": true
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_mlp"
+                  ],
+                  "terminal_stage": "tier2_mlp",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -71,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 121570202,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": true,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_gbdt"
+                  ],
+                  "terminal_stage": "tier2_gbdt",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -12411,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 121570202,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": true
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_mlp"
+                  ],
+                  "terminal_stage": "tier2_mlp",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -71,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
             "tier05": {
               "score": -11862,
               "verdict": "PASS_TO_NEXT"
@@ -284,7 +530,10 @@
             2109,
             62
           ],
+          "is_live_kernel_eval_point": true,
+          "kernel_dispatch_stage": "window_periodic",
           "label": "pkt 70, stage 4",
+          "offline_short_flow_flush": false,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -342,6 +591,128 @@
                 "score": -13651,
                 "verdict": "PASS",
                 "weighted_numerator": -682516
+              }
+            },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 3778126320,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 70,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": true,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_gbdt"
+                  ],
+                  "terminal_stage": "tier2_gbdt",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -13251,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 3778126320,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 70,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": true
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_mlp"
+                  ],
+                  "terminal_stage": "tier2_mlp",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -60,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 121570202,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 70,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": true,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_gbdt"
+                  ],
+                  "terminal_stage": "tier2_gbdt",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -13651,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 121570202,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 70,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": true
+                  },
+                  "stages_executed": [
+                    "tier1",
+                    "tier2_mlp"
+                  ],
+                  "terminal_stage": "tier2_mlp",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 0,
+                  "tier1_score": 2061,
+                  "tier1_verdict": "ESCALATE",
+                  "tier2_score": -60,
+                  "tier2_verdict": "PASS",
+                  "verdict": "XDP_PASS"
+                }
               }
             },
             "tier05": {
@@ -427,7 +798,10 @@
             47,
             4700
           ],
+          "is_live_kernel_eval_point": true,
+          "kernel_dispatch_stage": "early_pkt1",
           "label": "pkt 1, stage 1",
+          "offline_short_flow_flush": false,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -487,6 +861,124 @@
                 "weighted_numerator": -519147
               }
             },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 3593754063,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -13744,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 3593754063,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -13744,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 1093164106,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -13744,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 1093164106,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -13744,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
             "tier05": {
               "score": -13744,
               "verdict": "PASS_TO_NEXT"
@@ -538,7 +1030,10 @@
             47,
             73
           ],
+          "is_live_kernel_eval_point": false,
+          "kernel_dispatch_stage": "none_unevaluated",
           "label": "pkt 2, stage 2",
+          "offline_short_flow_flush": true,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -596,6 +1091,116 @@
                 "score": -12025,
                 "verdict": "PASS",
                 "weighted_numerator": -601232
+              }
+            },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 3593754063,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 3593754063,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 1093164106,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 1093164106,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
               }
             },
             "tier05": {
@@ -681,7 +1286,10 @@
             80,
             8000
           ],
+          "is_live_kernel_eval_point": true,
+          "kernel_dispatch_stage": "early_pkt1",
           "label": "pkt 1, stage 1",
+          "offline_short_flow_flush": false,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -741,6 +1349,124 @@
                 "weighted_numerator": -314705
               }
             },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 319801368,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -2447,
+                  "tier05_verdict": "DROP",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 319801368,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -2447,
+                  "tier05_verdict": "DROP",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 1568725612,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -2447,
+                  "tier05_verdict": "DROP",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt1",
+                  "flow_hash_u32": 1568725612,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 1,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -2447,
+                  "tier05_verdict": "DROP",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                }
+              }
+            },
             "tier05": {
               "score": -2447,
               "verdict": "DROP"
@@ -792,7 +1518,10 @@
             80,
             82
           ],
+          "is_live_kernel_eval_point": false,
+          "kernel_dispatch_stage": "none_unevaluated",
           "label": "pkt 2, stage 2",
+          "offline_short_flow_flush": true,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -850,6 +1579,116 @@
                 "score": 1503,
                 "verdict": "DROP",
                 "weighted_numerator": 75151
+              }
+            },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 319801368,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "BLOCK",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_cached_drop",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 319801368,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "BLOCK",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_cached_drop",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 1568725612,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "BLOCK",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_cached_drop",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 1568725612,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "BLOCK",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_cached_drop",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                }
               }
             },
             "tier05": {
@@ -935,7 +1774,10 @@
             0,
             0
           ],
+          "is_live_kernel_eval_point": false,
+          "kernel_dispatch_stage": "none_unevaluated",
           "label": "pkt 2, stage 2",
+          "offline_short_flow_flush": true,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -993,6 +1835,116 @@
                 "score": -4563,
                 "verdict": "PASS",
                 "weighted_numerator": -228128
+              }
+            },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 3246925532,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 3246925532,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 451850173,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 451850173,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
               }
             },
             "tier05": {
@@ -1078,7 +2030,10 @@
             0,
             0
           ],
+          "is_live_kernel_eval_point": false,
+          "kernel_dispatch_stage": "none_unevaluated",
           "label": "pkt 2, stage 2",
+          "offline_short_flow_flush": true,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -1136,6 +2091,116 @@
                 "score": -1232,
                 "verdict": "PASS",
                 "weighted_numerator": -61551
+              }
+            },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 3242044505,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 3242044505,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 2,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 4126178742,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "none_unevaluated",
+                  "flow_hash_u32": 4126178742,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": false,
+                  "offline_short_flow_flush": true,
+                  "pkt_idx": 2,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [],
+                  "terminal_stage": "entry_unevaluated_pass",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
               }
             },
             "tier05": {
@@ -1221,7 +2286,10 @@
             0,
             0
           ],
+          "is_live_kernel_eval_point": true,
+          "kernel_dispatch_stage": "early_pkt3",
           "label": "pkt 3, stage 2",
+          "offline_short_flow_flush": false,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -1281,6 +2349,124 @@
                 "weighted_numerator": -220078
               }
             },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 62798911,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 62798911,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 2733641880,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "dispatch_stage": "early_pkt3",
+                  "flow_hash_u32": 2733641880,
+                  "flow_verdict_after": "NONE",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 3,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": true,
+                    "tier1": false,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier05"
+                  ],
+                  "terminal_stage": "tier05",
+                  "tier05_score": -7621,
+                  "tier05_verdict": "PASS_TO_NEXT",
+                  "tier1_leaf_class": null,
+                  "tier1_score": null,
+                  "tier1_verdict": null,
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
             "tier05": {
               "score": -7621,
               "verdict": "PASS_TO_NEXT"
@@ -1332,7 +2518,10 @@
             279499,
             14702
           ],
+          "is_live_kernel_eval_point": true,
+          "kernel_dispatch_stage": "window_periodic",
           "label": "pkt 38, stage 4",
+          "offline_short_flow_flush": false,
           "oracle": {
             "cascade_by_salt": {
               "0x00000000": {
@@ -1390,6 +2579,124 @@
                 "score": -4562,
                 "verdict": "PASS",
                 "weighted_numerator": -228094
+              }
+            },
+            "kernel_live_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 62798911,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1"
+                  ],
+                  "terminal_stage": "tier1",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 2,
+                  "tier1_score": 3015,
+                  "tier1_verdict": "DROP",
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 62798911,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 1,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1"
+                  ],
+                  "terminal_stage": "tier1",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 2,
+                  "tier1_score": 3015,
+                  "tier1_verdict": "DROP",
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 2733641880,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1"
+                  ],
+                  "terminal_stage": "tier1",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 2,
+                  "tier1_score": 3015,
+                  "tier1_verdict": "DROP",
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "dispatch_stage": "window_periodic",
+                  "flow_hash_u32": 2733641880,
+                  "flow_verdict_after": "BLOCK",
+                  "flow_verdict_before": "NONE",
+                  "is_live_kernel_eval_point": true,
+                  "offline_short_flow_flush": false,
+                  "pkt_idx": 38,
+                  "primary_expert": 0,
+                  "reached": {
+                    "tier05": false,
+                    "tier1": true,
+                    "tier2_gbdt": false,
+                    "tier2_mlp": false
+                  },
+                  "stages_executed": [
+                    "tier1"
+                  ],
+                  "terminal_stage": "tier1",
+                  "tier05_score": null,
+                  "tier05_verdict": null,
+                  "tier1_leaf_class": 2,
+                  "tier1_score": 3015,
+                  "tier1_verdict": "DROP",
+                  "tier2_score": null,
+                  "tier2_verdict": null,
+                  "verdict": "XDP_DROP"
+                }
               }
             },
             "tier05": {

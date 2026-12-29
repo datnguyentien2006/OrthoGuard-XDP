@@ -24,11 +24,12 @@ import { RobustnessModernPanel } from './RobustnessModernPanel';
  * `bundle.source.abi_sha256`, the `receipts.thresholds` values and the
  * `receipts.provenance[]` path/SHA-256 pairs. The manifest caveats on this
  * tab reuse the typed `getCopy(...).receiptsDashboard.scopeNote`, take only
- * the corpus row count and Gate-2 target from the verified constants in
- * `receiptManifestCaveats.ts`, and derive every other caveat figure
- * (stage-3/4 offload, attack escape, all-stage share, headline recall and
- * the Gate-2 gap) live from the `receipts` prop; no latency/verifier/test/
- * build figure is baked in.
+ * the corpus row count and Gate-2 target fallback from the verified constants
+ * in `receiptManifestCaveats.ts`, and derive every other caveat figure
+ * (stage-3/4 offload, attack escape, all-stage share, recorded Gate-2
+ * verdict/gap from quality_gates, and the separate final R1 rescore headline
+ * from cascade_headline) live from the `receipts` prop; no latency/verifier/
+ * test/build figure is baked in.
  * Kernel Telemetry palette: panels #111827 · borders #1F2937 ·
  * emerald = pass/links · violet = ABI accents · amber = caveats/scope.
  */
@@ -90,7 +91,14 @@ interface DashboardCopy {
   caveatScopeSuffix: string;
   caveatCorpus: (rows: string) => string;
   caveatTier1: (offloadPct: string, escape: string, allStagePct: string) => string;
-  caveatGate2: (recall: string, target: string, gap: string) => string;
+  caveatGate2Recorded: (
+    recall: string,
+    target: string,
+    verdict: string,
+    gap: string,
+    source: string,
+  ) => string;
+  caveatHeadlineRescore: (recall: string, source: string) => string;
 }
 
 const COPY: Record<Locale, DashboardCopy> = {
@@ -130,15 +138,17 @@ const COPY: Record<Locale, DashboardCopy> = {
     shaColumn: 'SHA-256',
     caveatsTitle: 'Scope & limitations — manifest caveats',
     caveatsIntro:
-      'The scope caveat reuses the typed i18n scope note; the corpus row count and Gate-2 target come from the verified constants in receiptManifestCaveats.ts, while the Tier-1 offload/escape, all-stage share, headline recall and Gate-2 gap are derived live from the receipts prop (modern_scorecard.tier1_holdout_metrics and cascade_headline.recall) — the four caveats below must accompany any citation of this evidence.',
+      'The scope caveat reuses the typed i18n scope note; the corpus row count and Gate-2 target come from receiptManifestCaveats.ts, while the Tier-1 offload/escape, all-stage share, recorded Gate-2 verdict/gap and final R1 rescore headline are derived live from the receipts prop (modern_scorecard.tier1_holdout_metrics, quality_gates.gates.gate2_cascade_recall and cascade_headline.recall) — keep the recorded Gate-2 verdict separate from the later rescore — the caveats below must accompany any citation of this evidence.',
     caveatScopeSuffix:
       'every live/benched number was measured on the WSL2 generic XDP/TC path, so it licenses no native-NIC or hardware-throughput extrapolation.',
     caveatCorpus: (rows) =>
       `Capped corpus: offline evidence comes from a capped ${rows}-row corpus — not a full raw-corpus run and not live traffic.`,
     caveatTier1: (offloadPct, escape, allStagePct) =>
       `Tier-1-eligible cohort: stage-3/4 offload ${offloadPct} with escape ${escape}, versus the all-stage figure of ${allStagePct} — the two denominators answer different questions and must not be conflated.`,
-    caveatGate2: (recall, target, gap) =>
-      `Gate-2: recall ${recall} vs ${target} — a gap of ${gap} below the gate; do not read this value as meeting the gate.`,
+    caveatGate2Recorded: (recall, target, verdict, gap, source) =>
+      `Gate-2 — recorded Phase 4A2 / R7 gate receipt (${source}): recall ${recall} vs target ${target} → ${verdict}; gap ${gap} below the gate — the recorded gate verdict is FAIL and is never replaced by a later rescore.`,
+    caveatHeadlineRescore: (recall, source) =>
+      `Final R1 rescore headline — Phase 4C (${source}): recall ${recall} — not the Gate-2 evaluation value; shown separately from the recorded Gate-2 verdict.`,
   },
   vi: {
     title: 'Bảng Receipts',
@@ -176,15 +186,17 @@ const COPY: Record<Locale, DashboardCopy> = {
     shaColumn: 'SHA-256',
     caveatsTitle: 'Phạm vi & giới hạn — lưu ý trong manifest',
     caveatsIntro:
-      'Lưu ý phạm vi tái sử dụng scope note i18n đã gõ kiểu; số dòng corpus và target Gate-2 đến từ hằng số đã kiểm chứng trong receiptManifestCaveats.ts, còn offload/escape của Tier-1, tỉ lệ all-stage, recall headline và khoảng cách Gate-2 được suy ra trực tiếp từ prop receipts (modern_scorecard.tier1_holdout_metrics và cascade_headline.recall) — bốn lưu ý dưới đây phải đi kèm khi trích dẫn bộ bằng chứng này.',
+      'Lưu ý phạm vi tái sử dụng scope note i18n đã gõ kiểu; số dòng corpus và target Gate-2 đến từ receiptManifestCaveats.ts, còn offload/escape của Tier-1, tỉ lệ all-stage, phán quyết/khoảng cách Gate-2 đã ghi nhận và recall headline rescore R1 cuối cùng được suy ra trực tiếp từ prop receipts (modern_scorecard.tier1_holdout_metrics, quality_gates.gates.gate2_cascade_recall và cascade_headline.recall) — luôn tách phán quyết Gate-2 đã ghi nhận khỏi lần rescore sau — các lưu ý dưới đây phải đi kèm khi trích dẫn bộ bằng chứng này.',
     caveatScopeSuffix:
       'mọi số liệu live/bench đều đo trên đường generic XDP/TC của WSL2, nên không suy ra được native NIC hay thông lượng phần cứng.',
     caveatCorpus: (rows) =>
       `Corpus đã capped: bằng chứng offline đến từ corpus capped ${rows} dòng — không phải lượt chạy toàn bộ corpus thô và không phải lưu lượng trực tiếp.`,
     caveatTier1: (offloadPct, escape, allStagePct) =>
       `Cohort đủ điều kiện Tier-1: offload stage-3/4 là ${offloadPct} với escape ${escape}, so với con số all-stage là ${allStagePct} — hai mẫu số trả lời hai câu hỏi khác nhau và không được đánh đồng.`,
-    caveatGate2: (recall, target, gap) =>
-      `Gate-2: recall ${recall} so với ${target} — thấp hơn gate ${gap}; không được đọc giá trị này như là đạt gate.`,
+    caveatGate2Recorded: (recall, target, verdict, gap, source) =>
+      `Gate-2 — bản ghi gate Phase 4A2 / R7 (${source}): recall ${recall} so với target ${target} → ${verdict}; thấp hơn gate ${gap} — phán quyết gate đã ghi nhận là FAIL và không bao giờ bị thay thế bởi lần rescore sau.`,
+    caveatHeadlineRescore: (recall, source) =>
+      `Headline rescore R1 cuối cùng — Phase 4C (${source}): recall ${recall} — không phải giá trị đánh giá Gate-2; hiển thị tách biệt khỏi phán quyết Gate-2 đã ghi nhận.`,
   },
 };
 
@@ -305,12 +317,14 @@ export function ReceiptsDashboard({ lang, receipts, bundle }: ReceiptsDashboardP
   }, [receipts]);
 
   /*
-   * Manifest caveats — scope reuses the typed i18n note; corpus rows and
-   * the Gate-2 target are the only verified constants (receiptManifestCaveats.ts);
-   * offload / escape / all-stage / recall / gap are derived live from props:
+   * Manifest caveats — scope reuses the typed i18n note; corpus rows and the
+   * Gate-2 target constant (receiptManifestCaveats.ts) provide provenance
+   * anchors; every rendered figure is derived live from props:
    *  - modern_scorecard.tier1_holdout_metrics.gate1_eligible_stage34.{offload_benign,attack_escape}
    *  - modern_scorecard.tier1_holdout_metrics.all_stage_benign_share.all_stage_benign_share
-   *  - cascade_headline.recall, gap = GATE2_TARGET_RECALL − recall
+   *  - quality_gates.gates.gate2_cascade_recall.{recall,target,verdict}
+   *    (gap = target − recall) — recorded Gate-2 receipt, kept separate from:
+   *  - cascade_headline.recall — final R1 rescore headline (not a Gate-2 verdict)
    */
   const eligibleOffload = digNumber(
     receipts,
@@ -335,14 +349,40 @@ export function ReceiptsDashboard({ lang, receipts, bundle }: ReceiptsDashboardP
       'all_stage_benign_share',
     ) ??
     digNumber(receipts, 'modern_scorecard', 'tier1_holdout_metrics', 'offload_benign');
-  const headlineRecall = digNumber(receipts, 'cascade_headline', 'recall');
+  const gate2Recall = digNumber(
+    receipts,
+    'quality_gates',
+    'gates',
+    'gate2_cascade_recall',
+    'recall',
+  );
+  const gate2Target =
+    digNumber(receipts, 'quality_gates', 'gates', 'gate2_cascade_recall', 'target') ??
+    GATE2_TARGET_RECALL;
+  const gate2Verdict =
+    digString(receipts, 'quality_gates', 'gates', 'gate2_cascade_recall', 'verdict') ?? '—';
+  const gate2Source =
+    digString(receipts, 'quality_gates', 'source') ??
+    digString(receipts, 'quality_gates', 'gates', 'gate2_cascade_recall', 'source') ??
+    'docs/receipts/v2/phase4a2/phase2-full-run-eval.json';
   const gate2Gap =
-    headlineRecall !== null ? (GATE2_TARGET_RECALL - headlineRecall).toFixed(5) : '—';
+    gate2Recall !== null ? (gate2Target - gate2Recall).toFixed(5) : '—';
+  const headlineRecall = digNumber(receipts, 'cascade_headline', 'recall');
+  const headlineSource =
+    digString(receipts, 'cascade_headline_source') ??
+    'docs/receipts/v2/phase4c/phase2-errata-rescore.json';
   const caveats: readonly string[] = [
     `${scopeNote} — ${t.caveatScopeSuffix}`,
     t.caveatCorpus(MANIFEST_CORPUS_ROWS_FORMATTED),
     t.caveatTier1(formatPct2(eligibleOffload), formatScientific(eligibleEscape), formatPct2(allStageShare)),
-    t.caveatGate2(formatRecall(headlineRecall), String(GATE2_TARGET_RECALL), gate2Gap),
+    t.caveatGate2Recorded(
+      formatRecall(gate2Recall),
+      String(gate2Target),
+      gate2Verdict,
+      gate2Gap,
+      gate2Source,
+    ),
+    t.caveatHeadlineRescore(formatRecall(headlineRecall), headlineSource),
   ];
 
   const activateTab = (index: number) => {

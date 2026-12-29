@@ -571,6 +571,248 @@ def modern_structure_errors(modern):
     return errors
 
 
+KERNEL_REACHED_KEYS = ("tier05", "tier1", "tier2_gbdt", "tier2_mlp")
+
+
+def _kernel_dispatch_for_snapshot(snap):
+    """Independent mirror of the packet-stage dispatch in og_xdp_v2.bpf.c."""
+    features = snap.get("features")
+    pkt_idx = snap.get("pkt_idx")
+    eval_stage = snap.get("eval_stage")
+    if not isinstance(features, list) or len(features) != 30:
+        return None
+    has_meta = any(
+        isinstance(features[i], (int, float)) and not isinstance(features[i], bool)
+        and features[i] != 0
+        for i in (21, 22, 23))
+    if pkt_idx == 1 and has_meta:
+        dispatch = "early_pkt1"
+    elif pkt_idx == 3:
+        dispatch = "early_pkt3"
+    elif pkt_idx == 6:
+        dispatch = "window_first"
+    elif isinstance(pkt_idx, int) and pkt_idx > 6 and (pkt_idx - 6) % 32 == 0:
+        dispatch = "window_periodic"
+    else:
+        dispatch = "none_unevaluated"
+    return {
+        "dispatch": dispatch,
+        "is_live": dispatch != "none_unevaluated",
+        "flush": pkt_idx == 2 and eval_stage == 2,
+    }
+
+
+def _kernel_live_expected(snap, salt_hex, slot, state, thresholds):
+    """Expected kernel_live entry for one snapshot/salt/slot given cache state."""
+    oracle = snap.get("oracle") if isinstance(snap.get("oracle"), dict) else {}
+    meta = _kernel_dispatch_for_snapshot(snap)
+    dispatch = meta["dispatch"] if meta else "none_unevaluated"
+    pkt_idx = snap.get("pkt_idx")
+    periodic = (isinstance(pkt_idx, int) and pkt_idx > 6
+                and (pkt_idx - 6) % 32 == 0)
+    t05 = oracle.get("tier05", {}).get("score")
+    tier1 = oracle.get("tier1", {})
+    mlp = oracle.get("tiny_mlp_int8", {})
+    gbdt_entry = oracle.get("gbdt_mtd_by_salt", {}).get(salt_hex, {})
+    has_all = all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                  for v in (
+                      t05, tier1.get("score"), tier1.get("leaf_class"),
+                      mlp.get("score"), gbdt_entry.get("score"),
+                      gbdt_entry.get("primary_expert"),
+                      gbdt_entry.get("flow_hash_u32")))
+    if not meta or not has_all:
+        return None, state
+    tau05 = thresholds["tau_05"]
+    tau_gbdt = thresholds["tau_2_gbdt"]
+    tau_mlp = thresholds["tau_2_mlp"]
+    prior = state
+    reached = {key: False for key in KERNEL_REACHED_KEYS}
+    stages = []
+    tier2_score = None
+    tier2_verdict = None
+    if prior == "BLOCK":
+        verdict, terminal, state = "XDP_DROP", "entry_cached_drop", "BLOCK"
+    elif prior == "CLEAR_BENIGN" and not periodic:
+        verdict, terminal, state = "XDP_PASS", "entry_cached_pass", "CLEAR_BENIGN"
+    elif dispatch == "none_unevaluated":
+        verdict, terminal = "XDP_PASS", "entry_unevaluated_pass"
+    elif dispatch in ("early_pkt1", "early_pkt3"):
+        reached["tier05"] = True
+        stages.append("tier05")
+        if t05 > tau05:
+            verdict, terminal, state = "XDP_DROP", "tier05", "BLOCK"
+        else:
+            verdict, terminal = "XDP_PASS", "tier05"
+    else:
+        reached["tier1"] = True
+        stages.append("tier1")
+        leaf = tier1["leaf_class"]
+        if leaf == 2:
+            verdict, terminal, state = "XDP_DROP", "tier1", "BLOCK"
+        elif leaf == 1:
+            verdict, terminal, state = "XDP_PASS", "tier1", "CLEAR_BENIGN"
+        else:
+            terminal = "tier2_gbdt" if slot == "gbdt" else "tier2_mlp"
+            reached[terminal] = True
+            stages.append(terminal)
+            if slot == "gbdt":
+                tier2_score = gbdt_entry["score"]
+                tier2_verdict = ("DROP" if tier2_score > tau_gbdt else "PASS")
+            else:
+                tier2_score = mlp["score"]
+                tier2_verdict = ("DROP" if tier2_score > tau_mlp else "PASS")
+            if tier2_verdict == "DROP":
+                verdict, state = "XDP_DROP", "BLOCK"
+            else:
+                verdict = "XDP_PASS"
+    entry = {
+        "verdict": verdict,
+        "terminal_stage": terminal,
+        "stages_executed": stages,
+        "reached": reached,
+        "flow_verdict_before": prior,
+        "flow_verdict_after": state,
+        "dispatch_stage": dispatch,
+        "pkt_idx": pkt_idx,
+        "is_live_kernel_eval_point": meta["is_live"],
+        "offline_short_flow_flush": meta["flush"],
+        "primary_expert": gbdt_entry["primary_expert"],
+        "flow_hash_u32": gbdt_entry["flow_hash_u32"],
+        "tier05_score": t05 if reached["tier05"] else None,
+        "tier05_verdict": (
+            ("DROP" if t05 > tau05 else "PASS_TO_NEXT")
+            if reached["tier05"] else None),
+        "tier1_leaf_class": (
+            tier1["leaf_class"] if reached["tier1"] else None),
+        "tier1_verdict": (
+            {0: "ESCALATE", 1: "PASS", 2: "DROP"}[tier1["leaf_class"]]
+            if reached["tier1"] else None),
+        "tier1_score": tier1["score"] if reached["tier1"] else None,
+        "tier2_score": tier2_score,
+        "tier2_verdict": tier2_verdict,
+    }
+    return entry, state
+
+
+def sample_flows_provenance_errors(samples, thresholds):
+    """Validate snapshot provenance metadata and oracle.kernel_live_by_salt."""
+    errors = []
+    if not isinstance(samples, dict):
+        return ["sample_flows is not a JSON object"]
+    if not isinstance(thresholds, dict) or not all(
+            _is_finite_number(thresholds.get(key))
+            for key in ("tau_05", "tau_2_gbdt", "tau_2_mlp")):
+        return ["thresholds unavailable for kernel_live replay check"]
+    salts = samples.get("salts")
+    salt_hexes = (
+        [entry.get("hex") for entry in salts if isinstance(entry, dict)]
+        if isinstance(salts, list) else [])
+    flows = samples.get("flows")
+    if not isinstance(flows, list) or not flows:
+        return ["sample_flows.flows is missing or empty"]
+    for flow in flows:
+        if not isinstance(flow, dict):
+            errors.append("sample_flows contains a non-object flow")
+            continue
+        flow_id = flow.get("id", "<unknown>")
+        snapshots = flow.get("snapshots")
+        if not isinstance(snapshots, list) or not snapshots:
+            errors.append("flow %s has no snapshots" % flow_id)
+            continue
+        live_by_salt = {}
+        for snap_idx, snap in enumerate(snapshots):
+            label = "flow %s snapshots[%d]" % (flow_id, snap_idx)
+            if not isinstance(snap, dict):
+                errors.append("%s is not an object" % label)
+                continue
+            meta = _kernel_dispatch_for_snapshot(snap)
+            if meta is None:
+                errors.append("%s has malformed features" % label)
+                continue
+            if snap.get("kernel_dispatch_stage") != meta["dispatch"]:
+                errors.append(
+                    "%s kernel_dispatch_stage %r != expected %r"
+                    % (label, snap.get("kernel_dispatch_stage"),
+                       meta["dispatch"]))
+            if snap.get("is_live_kernel_eval_point") is not meta["is_live"]:
+                errors.append(
+                    "%s is_live_kernel_eval_point %r != expected %r"
+                    % (label, snap.get("is_live_kernel_eval_point"),
+                       meta["is_live"]))
+            if snap.get("offline_short_flow_flush") is not meta["flush"]:
+                errors.append(
+                    "%s offline_short_flow_flush %r != expected %r"
+                    % (label, snap.get("offline_short_flow_flush"),
+                       meta["flush"]))
+            if meta["dispatch"] in ("early_pkt1", "early_pkt3", "none_unevaluated"):
+                if snap.get("pkt_idx") in (1, 2, 3):
+                    oracle_live = (snap.get("oracle") or {}).get(
+                        "kernel_live_by_salt", {})
+                    for salt_hex in salt_hexes:
+                        for slot in ("gbdt", "mlp"):
+                            entry = (oracle_live.get(salt_hex) or {}).get(slot)
+                            if isinstance(entry, dict):
+                                reached = entry.get("reached") or {}
+                                if reached.get("tier2_gbdt") or reached.get("tier2_mlp"):
+                                    errors.append(
+                                        "%s salt %s slot %s reaches Tier-2 on pkt %r"
+                                        % (label, salt_hex, slot, snap.get("pkt_idx")))
+            oracle = snap.get("oracle")
+            if not isinstance(oracle, dict):
+                errors.append("%s.oracle is not an object" % label)
+                continue
+            live = oracle.get("kernel_live_by_salt")
+            if not isinstance(live, dict):
+                errors.append("%s.oracle.kernel_live_by_salt is not an object" % label)
+                continue
+            if sorted(live.keys()) != sorted(salt_hexes):
+                errors.append(
+                    "%s.oracle.kernel_live_by_salt salts %s != %s"
+                    % (label, sorted(live.keys()), sorted(salt_hexes)))
+            for salt_hex in salt_hexes:
+                for slot in ("gbdt", "mlp"):
+                    entry = (live.get(salt_hex) or {}).get(slot)
+                    if not isinstance(entry, dict):
+                        errors.append(
+                            "%s salt %s slot %s missing kernel_live entry"
+                            % (label, salt_hex, slot))
+                        continue
+                    live_by_salt.setdefault((salt_hex, slot), []).append(
+                        (snap, entry))
+    # Stateful replay cross-check for every flow/salt/slot.
+    for flow in flows:
+        if not isinstance(flow, dict):
+            continue
+        flow_id = flow.get("id", "<unknown>")
+        snapshots = flow.get("snapshots")
+        if not isinstance(snapshots, list):
+            continue
+        for salt_hex in salt_hexes:
+            for slot in ("gbdt", "mlp"):
+                state = "NONE"
+                for snap_idx, snap in enumerate(snapshots):
+                    if not isinstance(snap, dict):
+                        continue
+                    expected, state = _kernel_live_expected(
+                        snap, salt_hex, slot, state, thresholds)
+                    if expected is None:
+                        continue
+                    live = (snap.get("oracle") or {}).get(
+                        "kernel_live_by_salt", {})
+                    actual = (live.get(salt_hex) or {}).get(slot)
+                    label = "flow %s snapshots[%d] salt %s slot %s" % (
+                        flow_id, snap_idx, salt_hex, slot)
+                    if not isinstance(actual, dict):
+                        errors.append("%s missing kernel_live entry" % label)
+                        continue
+                    for key, value in expected.items():
+                        if actual.get(key) != value:
+                            errors.append(
+                                "%s kernel_live.%s %r != expected %r"
+                                % (label, key, actual.get(key), value))
+    return errors
+
+
 # ---------------------------------------------------------------------------
 # Exported-header parsing (mirrors the OGM2 layouts in og_model_v2_abi.h)
 # ---------------------------------------------------------------------------
@@ -878,6 +1120,13 @@ def run_audit(root, dist_path=None):
             drift.append("%s: %s != %s" % (
                 label, _short_repr(actual), _short_repr(expected)))
 
+    def require_finite(label, value):
+        checks_total[0] += 1
+        if not _is_finite_number(value):
+            checks_failed[0] += 1
+            drift.append("%s: required value %r is not finite"
+                         % (label, value))
+
     frozen_hashes = {}
     for rel in FROZEN_RELS:
         path = root / rel
@@ -909,6 +1158,9 @@ def run_audit(root, dist_path=None):
     full_run, err = _load_json_object(root / FULL_RUN_4A2_REL)
     if err is not None:
         add_drift("%s: %s" % (FULL_RUN_4A2_REL, err))
+    samples, err = _load_json_object(root / SAMPLE_FLOWS_REL)
+    if err is not None:
+        add_drift("%s: %s" % (SAMPLE_FLOWS_REL, err))
 
     # ---- exported header -------------------------------------------------
     exported_text = None
@@ -1265,14 +1517,51 @@ def run_audit(root, dist_path=None):
                     shipped.get("tau_2_mlp"),
                     header_thresholds.get("tau_2_mlp"))
 
-    # ---- caveats corpus / Gate-2 target vs rescore + full-run ------------
+    # ---- quality_gates (recorded Gate-2) + rescore headline separation ----
+    if isinstance(receipts, dict) and isinstance(full_run, dict) and isinstance(rescore_4c, dict):
+        source_gate = _dig(
+            full_run, "quality_gates", "gates", "gate2_cascade_recall")
+        source_gate = source_gate if isinstance(source_gate, dict) else {}
+        summary_gate = _dig(receipts, "quality_gates", "gates", "gate2_cascade_recall")
+        summary_gate = summary_gate if isinstance(summary_gate, dict) else {}
+        compare("receipts.quality_gates.source",
+                _dig(receipts, "quality_gates", "source"), FULL_RUN_4A2_REL)
+        compare("receipts.quality_gates.gates.gate2_cascade_recall.source",
+                summary_gate.get("source"), FULL_RUN_4A2_REL)
+        for key in ("recall", "target", "verdict", "f1", "short_flow_recall",
+                    "tiers"):
+            compare("receipts.quality_gates.gates.gate2_cascade_recall.%s" % key,
+                    summary_gate.get(key), source_gate.get(key))
+        if _is_finite_number(source_gate.get("recall")) and _is_finite_number(
+                source_gate.get("target")):
+            compare("receipts.quality_gates.gates.gate2_cascade_recall.gap",
+                    summary_gate.get("gap"),
+                    round(source_gate["target"] - source_gate["recall"], 6))
+        summary_headline = receipts.get("cascade_headline")
+        source_headline = _dig(
+            rescore_4c, "table4_flow_cascade_and_operating_curve",
+            "headline_cascade")
+        compare("receipts.cascade_headline vs rescore 4c headline",
+                summary_headline, source_headline)
+        compare("receipts.cascade_headline_source",
+                receipts.get("cascade_headline_source"), RESCORE_4C_REL)
+        require_finite("receipts.quality_gates.gates.gate2_cascade_recall.recall",
+                       summary_gate.get("recall"))
+        require_finite("receipts.quality_gates.gates.gate2_cascade_recall.target",
+                       summary_gate.get("target"))
+        require_finite("receipts.cascade_headline.recall",
+                       summary_headline.get("recall")
+                       if isinstance(summary_headline, dict) else None)
 
-    def require_finite(label, value):
-        checks_total[0] += 1
-        if not _is_finite_number(value):
-            checks_failed[0] += 1
-            drift.append("%s: required value %r is not finite"
-                         % (label, value))
+    # ---- sample_flows provenance metadata + kernel_live_by_salt ----------
+    if isinstance(samples, dict):
+        sample_thresholds = (
+            receipts.get("thresholds") if isinstance(receipts, dict) else None)
+        for message in sample_flows_provenance_errors(
+                samples, sample_thresholds):
+            add_drift("sample_flows %s" % message)
+
+    # ---- caveats corpus / Gate-2 target vs rescore + full-run ------------
 
     caveats = None
     caveats_path = root / CAVEATS_REL

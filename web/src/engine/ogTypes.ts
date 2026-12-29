@@ -151,7 +151,27 @@ export interface VerifierProgram {
   verified_insns: number;
 }
 
+export interface Gate2CascadeRecall {
+  recall: number;
+  target: number;
+  verdict: string;
+  gap?: number;
+  f1?: number;
+  short_flow_recall?: number;
+  tiers?: Record<string, number>;
+  source?: string;
+  [key: string]: unknown;
+}
+
 export interface ReceiptsSummary {
+  quality_gates?: {
+    source?: string;
+    gates?: {
+      gate2_cascade_recall?: Gate2CascadeRecall;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
   latency_10trial: {
     stats: Record<string, LatencyStats>;
     [key: string]: unknown;
@@ -197,6 +217,51 @@ export type Tier1Verdict = 'DROP' | 'PASS' | 'ESCALATE';
 export type Tier2Verdict = 'DROP' | 'PASS';
 export type ActiveSlot = 'gbdt' | 'mlp';
 export type TerminalStage = 'tier05' | 'tier1' | 'tier2_gbdt' | 'tier2_mlp';
+export type EvaluationMode = 'kernel_live' | 'offline_full_cascade';
+export type FlowVerdict = 'NONE' | 'BLOCK' | 'CLEAR_BENIGN';
+export type KernelTerminalStage =
+  | 'entry_cached_drop'
+  | 'entry_cached_pass'
+  | 'entry_unevaluated_pass'
+  | 'tier05'
+  | 'tier1'
+  | 'tier2_gbdt'
+  | 'tier2_mlp';
+export type KernelDispatchStage =
+  | 'early_pkt1'
+  | 'early_pkt3'
+  | 'window_first'
+  | 'window_periodic'
+  | 'none_unevaluated';
+export type KernelExecutedStage = 'tier05' | 'tier1' | 'tier2_gbdt' | 'tier2_mlp';
+export type KernelReachedStages = Record<KernelExecutedStage, boolean>;
+
+export interface KernelLiveEntry {
+  verdict: CascadeVerdict;
+  terminal_stage: KernelTerminalStage;
+  stages_executed: KernelExecutedStage[];
+  reached: KernelReachedStages;
+  flow_verdict_before: FlowVerdict;
+  flow_verdict_after: FlowVerdict;
+  dispatch_stage: KernelDispatchStage;
+  pkt_idx: number;
+  is_live_kernel_eval_point: boolean;
+  offline_short_flow_flush: boolean;
+  primary_expert: number | null;
+  flow_hash_u32: number | null;
+  tier05_score: number | null;
+  tier05_verdict: Tier05Verdict | null;
+  tier1_leaf_class: number | null;
+  tier1_verdict: Tier1Verdict | null;
+  tier1_score: number | null;
+  tier2_score: number | null;
+  tier2_verdict: Tier2Verdict | null;
+}
+
+export type KernelLiveBySalt = Record<
+  string,
+  { gbdt: KernelLiveEntry; mlp: KernelLiveEntry }
+>;
 
 export interface Tier05Oracle {
   score: number;
@@ -252,6 +317,7 @@ export interface FlowKeyObject {
 export interface SampleOracle {
   cascade_by_salt: CascadeBySalt;
   gbdt_mtd_by_salt: Record<string, GbdtMtdOracle>;
+  kernel_live_by_salt: KernelLiveBySalt;
   tier05: Tier05Oracle;
   tier1: Tier1Oracle;
   tiny_mlp_int8: TinyMlpOracle;
@@ -260,7 +326,10 @@ export interface SampleOracle {
 export interface SampleSnapshot {
   eval_stage: number;
   features: number[];
+  is_live_kernel_eval_point: boolean;
+  kernel_dispatch_stage: KernelDispatchStage;
   label: string;
+  offline_short_flow_flush: boolean;
   oracle: SampleOracle;
   pkt_idx: number;
 }
@@ -458,7 +527,9 @@ export interface CascadeOptions {
 export interface CascadeResult {
   activeSlot: ActiveSlot;
   epochSalt: number;
-  flowHashU32: number;
+  /** Creation/epoch flow hash, or null when neither flowKey nor flowHash was supplied. */
+  flowHashU32: number | null;
+  hasFlowKey: boolean;
   flowKeyHex: string | null;
   packetStage: number | string | null;
   verdict: CascadeVerdict;
@@ -468,6 +539,92 @@ export interface CascadeResult {
   gbdtMtd?: EvalGbdtMtdResult;
   tinyMlp?: EvalTinyMlpResult;
   kernelReferenceCost: KernelReferenceCost | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Kernel-faithful packet / flow replay                                */
+/* ------------------------------------------------------------------ */
+
+export interface KernelPacketOptions {
+  pktIdx: number;
+  evalStage?: number | null;
+  priorFlowVerdict?: FlowVerdict;
+  creationSalt?: number;
+  currentEpochSalt?: number;
+  stickyPrimaryExpert?: number;
+  activeSlot?: ActiveSlot;
+  flowKey?: FlowKeyInput;
+  flowHash?: FlowHashInput;
+  receipts?: ReceiptsSummary;
+}
+
+export interface KernelReferenceEval<T> {
+  reached: boolean;
+  reason: string | null;
+  result: T | null;
+}
+
+export interface KernelReferenceBundle {
+  tier05: KernelReferenceEval<EvalTier05Result>;
+  tier1: KernelReferenceEval<EvalTier1Result>;
+  gbdtMtd: KernelReferenceEval<EvalGbdtMtdResult>;
+  tinyMlp: KernelReferenceEval<EvalTinyMlpResult>;
+}
+
+export interface KernelPacketResult {
+  mode: 'kernel_live';
+  pktIdx: number;
+  evalStage: number | null;
+  activeSlot: ActiveSlot;
+  creationSalt: number;
+  currentEpochSalt: number;
+  priorFlowVerdict: FlowVerdict;
+  nextFlowVerdict: FlowVerdict;
+  dispatchStage: KernelDispatchStage;
+  isLiveKernelEvalPoint: boolean;
+  isPeriodic: boolean;
+  offlineShortFlowFlush: boolean;
+  verdict: CascadeVerdict;
+  terminalStage: KernelTerminalStage;
+  stagesExecuted: KernelExecutedStage[];
+  reached: KernelReachedStages;
+  hasFlowKey: boolean;
+  flowHashU32: number | null;
+  creationFlowHashU32: number | null;
+  stickyPrimaryExpert: number | null;
+  tier05?: EvalTier05Result;
+  tier1?: EvalTier1Result;
+  gbdtMtd?: EvalGbdtMtdResult;
+  tinyMlp?: EvalTinyMlpResult;
+  reference: KernelReferenceBundle;
+  kernelReferenceCost: KernelReferenceCost | null;
+}
+
+export interface KernelFlowSnapshot {
+  pkt_idx: number;
+  eval_stage: number;
+  features: readonly number[];
+}
+
+export interface KernelFlowSimulationOptions {
+  creationSalt?: number;
+  currentEpochSalt?: number;
+  stickyPrimaryExpert?: number;
+  activeSlot?: ActiveSlot;
+  flowKey?: FlowKeyInput;
+  flowHash?: FlowHashInput;
+  receipts?: ReceiptsSummary;
+  priorFlowVerdict?: FlowVerdict;
+}
+
+export interface KernelFlowSimulationResult {
+  creationSalt: number;
+  currentEpochSalt: number;
+  stickyPrimaryExpert: number | null;
+  creationFlowHashU32: number | null;
+  hasFlowKey: boolean;
+  steps: KernelPacketResult[];
+  finalFlowVerdict: FlowVerdict;
 }
 
 /** A cascade verdict annotated with its kernel reference cost. */

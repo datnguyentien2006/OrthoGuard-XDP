@@ -118,6 +118,7 @@ function renderPipeline(
   snapshotIdx: number,
   slot: ActiveSlot,
   lang: Locale = 'en',
+  evalMode: 'kernel_live' | 'offline_full_cascade' = 'offline_full_cascade',
 ): string {
   const flow = flowById(flowId);
   const snap = snapshotAt(flow, snapshotIdx);
@@ -132,6 +133,7 @@ function renderPipeline(
       features={snap.features}
       epochSalt={SALT_ZERO}
       activeSlot={slot}
+      evalMode={evalMode}
       selectFlow={noop}
       selectSnapshot={noop}
       resetOverrides={noop}
@@ -287,10 +289,11 @@ describe('W2 modules render (react-dom/server + real JSON)', () => {
     expect(appLoaded).toContain('paper_v2/REPRODUCIBILITY.md');
   });
 
-  it('DNS Tunnel quick-launch lands on the last snapshot and drops; CDN DNS passes', () => {
+  it('DNS Tunnel quick-launch lands on its first (live eval) snapshot and drops; CDN DNS passes', () => {
     const tunnel = flowById('dns_tunneling_attack');
     const tunnelIdx = quickLaunchSnapshotIndex(tunnel);
-    expect(tunnelIdx).toBe(tunnel.snapshots.length - 1);
+    expect(tunnelIdx).toBe(0);
+    expect(snapshotAt(tunnel, tunnelIdx).is_live_kernel_eval_point).toBe(true);
 
     const tunnelSnap = snapshotAt(tunnel, tunnelIdx);
     // Shipped C-oracle expectation for this exact snapshot/salt/slot.

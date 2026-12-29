@@ -288,6 +288,28 @@ export function validateReceiptsSummary(value: unknown, url?: string): void {
   const scope = requireRecord(root.scope, file, url, 'scope');
   const scopeLatency = requireRecord(scope.latency, file, url, 'scope.latency');
   requireString(scopeLatency.honesty, file, url, 'scope.latency.honesty');
+
+  const qualityGates = requireRecord(root.quality_gates, file, url, 'quality_gates');
+  requireString(qualityGates.source, file, url, 'quality_gates.source');
+  const gates = requireRecord(qualityGates.gates, file, url, 'quality_gates.gates');
+  const gate2 = requireRecord(
+    gates.gate2_cascade_recall,
+    file,
+    url,
+    'quality_gates.gates.gate2_cascade_recall',
+  );
+  requireFiniteNumber(gate2.recall, file, url, 'quality_gates.gates.gate2_cascade_recall.recall');
+  requireFiniteNumber(gate2.target, file, url, 'quality_gates.gates.gate2_cascade_recall.target');
+  requireString(gate2.verdict, file, url, 'quality_gates.gates.gate2_cascade_recall.verdict');
+  if (gate2.gap !== undefined) {
+    requireFiniteNumber(gate2.gap, file, url, 'quality_gates.gates.gate2_cascade_recall.gap');
+  }
+  if (gate2.source !== undefined) {
+    requireString(gate2.source, file, url, 'quality_gates.gates.gate2_cascade_recall.source');
+  }
+  if (root.cascade_headline_source !== undefined) {
+    requireString(root.cascade_headline_source, file, url, 'cascade_headline_source');
+  }
 }
 
 export function validateSampleFlowsBundle(value: unknown, url?: string): void {
@@ -325,6 +347,49 @@ export function validateSampleFlowsBundle(value: unknown, url?: string): void {
       featureValues.forEach((featureValue, k) => {
         requireFiniteNumber(featureValue, file, url, `${snapPath}.features[${k}]`);
       });
+      const pktIdx = requireFiniteNumber(snap.pkt_idx, file, url, `${snapPath}.pkt_idx`);
+      const evalStage = requireFiniteNumber(snap.eval_stage, file, url, `${snapPath}.eval_stage`);
+      if (typeof snap.is_live_kernel_eval_point !== 'boolean') {
+        invalid(file, url, `${snapPath}.is_live_kernel_eval_point must be a boolean`);
+      }
+      if (typeof snap.offline_short_flow_flush !== 'boolean') {
+        invalid(file, url, `${snapPath}.offline_short_flow_flush must be a boolean`);
+      }
+      const dispatchStage = requireEnumValue(
+        snap.kernel_dispatch_stage,
+        ['early_pkt1', 'early_pkt3', 'window_first', 'window_periodic', 'none_unevaluated'],
+        file,
+        url,
+        `${snapPath}.kernel_dispatch_stage`,
+      );
+      const hasMeta =
+        (featureValues[21] as number) !== 0 ||
+        (featureValues[22] as number) !== 0 ||
+        (featureValues[23] as number) !== 0;
+      const expectedDispatch =
+        pktIdx === 1 && hasMeta
+          ? 'early_pkt1'
+          : pktIdx === 3
+            ? 'early_pkt3'
+            : pktIdx === 6
+              ? 'window_first'
+              : pktIdx > 6 && (pktIdx - 6) % 32 === 0
+                ? 'window_periodic'
+                : 'none_unevaluated';
+      if (dispatchStage !== expectedDispatch) {
+        invalid(
+          file,
+          url,
+          `${snapPath}.kernel_dispatch_stage ${dispatchStage} disagrees with pkt_idx/features (${expectedDispatch})`,
+        );
+      }
+      if (snap.is_live_kernel_eval_point !== (expectedDispatch !== 'none_unevaluated')) {
+        invalid(file, url, `${snapPath}.is_live_kernel_eval_point disagrees with dispatch stage`);
+      }
+      const expectedFlush = pktIdx === 2 && evalStage === 2;
+      if (snap.offline_short_flow_flush !== expectedFlush) {
+        invalid(file, url, `${snapPath}.offline_short_flow_flush disagrees with pkt_idx/eval_stage`);
+      }
       const oraclePath = `${snapPath}.oracle`;
       const snapOracle = requireRecord(snap.oracle, file, url, oraclePath);
 
@@ -465,6 +530,102 @@ export function validateSampleFlowsBundle(value: unknown, url?: string): void {
             url,
             `${slotPath}.terminal_stage`,
           );
+        }
+      }
+
+      const kernelLiveBySalt = requireRecord(
+        snapOracle.kernel_live_by_salt,
+        file,
+        url,
+        `${oraclePath}.kernel_live_by_salt`,
+      );
+      const kernelLiveEntries = Object.entries(kernelLiveBySalt);
+      if (kernelLiveEntries.length === 0) {
+        invalid(
+          file,
+          url,
+          `${oraclePath}.kernel_live_by_salt must be a non-empty object (got no entries)`,
+        );
+      }
+      for (const [saltHex, entryValue] of kernelLiveEntries) {
+        const entryPath = `${oraclePath}.kernel_live_by_salt.${saltHex}`;
+        const entry = requireRecord(entryValue, file, url, entryPath);
+        for (const slot of ['gbdt', 'mlp'] as const) {
+          const slotPath = `${entryPath}.${slot}`;
+          const slotEntry = requireRecord(entry[slot], file, url, slotPath);
+          requireEnumValue(
+            slotEntry.verdict,
+            ['XDP_DROP', 'XDP_PASS'],
+            file,
+            url,
+            `${slotPath}.verdict`,
+          );
+          requireEnumValue(
+            slotEntry.terminal_stage,
+            [
+              'entry_cached_drop',
+              'entry_cached_pass',
+              'entry_unevaluated_pass',
+              'tier05',
+              'tier1',
+              'tier2_gbdt',
+              'tier2_mlp',
+            ],
+            file,
+            url,
+            `${slotPath}.terminal_stage`,
+          );
+          if (!Array.isArray(slotEntry.stages_executed)) {
+            invalid(
+              file,
+              url,
+              `${slotPath}.stages_executed must be an array (got ${describe(slotEntry.stages_executed)})`,
+            );
+          }
+          const stages = slotEntry.stages_executed as unknown[];
+          for (const stage of stages) {
+            if (
+              stage !== 'tier05' &&
+              stage !== 'tier1' &&
+              stage !== 'tier2_gbdt' &&
+              stage !== 'tier2_mlp'
+            ) {
+              invalid(file, url, `${slotPath}.stages_executed contains invalid stage ${JSON.stringify(stage)}`);
+            }
+          }
+          const reached = requireRecord(slotEntry.reached, file, url, `${slotPath}.reached`);
+          for (const stage of ['tier05', 'tier1', 'tier2_gbdt', 'tier2_mlp']) {
+            if (typeof reached[stage] !== 'boolean') {
+              invalid(file, url, `${slotPath}.reached.${stage} must be a boolean`);
+            }
+          }
+          requireEnumValue(
+            slotEntry.flow_verdict_before,
+            ['NONE', 'BLOCK', 'CLEAR_BENIGN'],
+            file,
+            url,
+            `${slotPath}.flow_verdict_before`,
+          );
+          requireEnumValue(
+            slotEntry.flow_verdict_after,
+            ['NONE', 'BLOCK', 'CLEAR_BENIGN'],
+            file,
+            url,
+            `${slotPath}.flow_verdict_after`,
+          );
+          for (const field of [
+            'primary_expert',
+            'flow_hash_u32',
+            'tier05_score',
+            'tier1_leaf_class',
+            'tier1_score',
+            'tier2_score',
+          ]) {
+            const value = slotEntry[field];
+            if (value !== null && (typeof value !== 'number' || !Number.isFinite(value))) {
+              invalid(file, url, `${slotPath}.${field} must be a finite number or null`);
+            }
+          }
         }
       }
     });

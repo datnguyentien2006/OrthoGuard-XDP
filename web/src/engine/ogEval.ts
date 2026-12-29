@@ -3,14 +3,26 @@ import type {
   ActiveTreeId,
   CascadeOptions,
   CascadeResult,
+  CascadeVerdict,
   EvalGbdtMtdResult,
   EvalTier05Result,
   EvalTier1Result,
   EvalTinyMlpResult,
   FlowHashInput,
   FlowKeyInput,
+  FlowVerdict,
   GbdtExpertResult,
+  KernelDispatchStage,
+  KernelExecutedStage,
+  KernelFlowSimulationOptions,
+  KernelFlowSimulationResult,
+  KernelFlowSnapshot,
+  KernelPacketOptions,
+  KernelPacketResult,
+  KernelReachedStages,
+  KernelReferenceBundle,
   KernelReferenceCost,
+  KernelTerminalStage,
   MlpLayerTrace,
   ModelsV2Bundle,
   MtdSelection,
@@ -39,6 +51,34 @@ const EXPECTED_NUM_FEATURES = 30;
 // OG_V2_FEAT_PAD (common/og_abi_v2.h): C bounds the feature index by
 // this before every scratch read; the TS walker mirrors that bound.
 const FEATURE_PAD = 32;
+const INT32_MIN = -2147483648;
+const INT32_MAX = 2147483647;
+
+/** Canonical saturating int32 conversion matching C og_v2_clamp_s32. */
+export function clampInt32(value: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  const truncated = Math.trunc(value);
+  if (truncated <= INT32_MIN) return INT32_MIN;
+  if (truncated >= INT32_MAX) return INT32_MAX;
+  return truncated | 0;
+}
+
+interface TreeBounds {
+  maxNodes: number;
+  maxDepth: number;
+}
+
+const TIER05_BOUNDS: TreeBounds = { maxNodes: 32, maxDepth: 4 };
+const TIER1_BOUNDS: TreeBounds = { maxNodes: 64, maxDepth: 5 };
+const EXPERT_BOUNDS: TreeBounds = { maxNodes: 32, maxDepth: 4 };
+
+function assertThreshold(bundle: ModelsV2Bundle, key: keyof ModelsV2Bundle['thresholds']): number {
+  const value = bundle?.thresholds?.[key];
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`bundle.thresholds.${key} must be a finite number`);
+  }
+  return value;
+}
 
 /* ------------------------------------------------------------------ */
 /* Flow-key <-> bytes <-> hex                                          */
@@ -164,6 +204,7 @@ function walkTree(
   bundle: ModelsV2Bundle,
   tree: Tree,
   features: readonly number[],
+  bounds: TreeBounds,
 ): TreeWalkOutcome {
   const path: TraceStep[] = [];
   const failSafe = (): TreeWalkOutcome => ({
@@ -171,19 +212,48 @@ function walkTree(
     leafScore: 0,
     path,
   });
+  const runtimeNodes =
+    typeof tree.n_nodes === 'number' && Number.isFinite(tree.n_nodes)
+      ? Math.max(0, Math.trunc(tree.n_nodes))
+      : tree.nodes.length;
+  if (typeof tree.root !== 'number' || !Number.isFinite(tree.root)) {
+    return failSafe();
+  }
   let idx = tree.root | 0;
-  for (let step = 0; step < tree.nodes.length + 1; step++) {
-    if (idx < 0 || idx >= tree.nodes.length) return failSafe();
+  for (let depth = 0; depth <= bounds.maxDepth; depth++) {
+    if (
+      idx < 0 ||
+      idx >= bounds.maxNodes ||
+      idx >= runtimeNodes ||
+      idx >= tree.nodes.length
+    ) {
+      return failSafe();
+    }
     const node = tree.nodes[idx];
-    if (!node) return failSafe();
+    if (!node || typeof node.feature !== 'number' || !Number.isFinite(node.feature)) {
+      return failSafe();
+    }
     const featureIdx = node.feature | 0;
     if (featureIdx < 0) {
+      if (typeof node.leaf_score !== 'number' || !Number.isFinite(node.leaf_score)) {
+        return failSafe();
+      }
       return { leafIndex: idx | 0, leafScore: node.leaf_score | 0, path };
+    }
+    if (
+      typeof node.threshold !== 'number' ||
+      !Number.isFinite(node.threshold) ||
+      typeof node.left !== 'number' ||
+      !Number.isFinite(node.left) ||
+      typeof node.right !== 'number' ||
+      !Number.isFinite(node.right)
+    ) {
+      return failSafe();
     }
     if (featureIdx >= FEATURE_PAD || featureIdx >= features.length) {
       return failSafe();
     }
-    const value = (features[featureIdx] ?? 0) | 0;
+    const value = clampInt32(features[featureIdx] ?? 0);
     const threshold = node.threshold | 0;
     const direction: 'left' | 'right' =
       value <= threshold ? 'left' : 'right';
@@ -210,9 +280,10 @@ export function evalTier05(
   features: readonly number[],
 ): EvalTier05Result {
   assertFeatureVector(features);
+  const tau05 = assertThreshold(bundle, 'tau_05');
   let score = 0;
   const trees = bundle.tier0_5.trees.map((tree, i) => {
-    const outcome = walkTree(bundle, tree, features);
+    const outcome = walkTree(bundle, tree, features, TIER05_BOUNDS);
     score = (score + outcome.leafScore) | 0;
     return {
       treeIndex: tree.tree_index ?? i,
@@ -225,7 +296,7 @@ export function evalTier05(
   return {
     stage: 'tier05',
     score: score | 0,
-    verdict: score > bundle.thresholds.tau_05 ? 'DROP' : 'PASS_TO_NEXT',
+    verdict: score > tau05 ? 'DROP' : 'PASS_TO_NEXT',
     trees,
   };
 }
@@ -247,9 +318,15 @@ export function evalTier1(
   assertFeatureVector(features);
   const tree = bundle.tier1.trees[0];
   if (!tree) throw new Error('evalTier1: bundle.tier1 has no tree');
-  const outcome = walkTree(bundle, tree, features);
+  const outcome = walkTree(bundle, tree, features, TIER1_BOUNDS);
+  const runtimeNodes =
+    typeof tree.n_nodes === 'number' && Number.isFinite(tree.n_nodes)
+      ? Math.min(Math.max(0, Math.trunc(tree.n_nodes)), tree.nodes.length)
+      : tree.nodes.length;
   const raw =
     outcome.leafIndex >= 0 &&
+    outcome.leafIndex < TIER1_BOUNDS.maxNodes &&
+    outcome.leafIndex < runtimeNodes &&
     outcome.leafIndex < bundle.tier1.leaf_class.length
       ? bundle.tier1.leaf_class[outcome.leafIndex] ?? 0
       : 0;
@@ -312,25 +389,33 @@ function assertGbdtMtdConstants(bundle: ModelsV2Bundle): void {
   }
 }
 
-export function selectMtdVariantIndices(
+function validateStickyPrimaryExpert(
+  nExperts: number,
+  stickyPrimaryExpert: number | undefined,
+): number | undefined {
+  if (stickyPrimaryExpert === undefined) return undefined;
+  if (
+    typeof stickyPrimaryExpert !== 'number' ||
+    !Number.isInteger(stickyPrimaryExpert) ||
+    stickyPrimaryExpert < 0 ||
+    stickyPrimaryExpert >= nExperts
+  ) {
+    throw new Error(
+      `stickyPrimaryExpert must be an integer in [0, ${nExperts}), got ${String(stickyPrimaryExpert)}`,
+    );
+  }
+  return stickyPrimaryExpert | 0;
+}
+
+function buildMtdSelection(
+  nExperts: number,
+  treesPerExpert: number,
+  primaryWeight: number,
+  otherWeight: number,
+  primaryExpert: number,
   epochSalt: number,
-  flowHash: FlowHashInput,
-  bundle?: ModelsV2Bundle,
+  flowHashU32: number,
 ): MtdSelection {
-  if (bundle) assertGbdtMtdConstants(bundle);
-  const nExperts = bundle?.gbdt_mtd.n_experts ?? NUM_EXPERTS;
-  const treesPerExpert =
-    bundle?.gbdt_mtd.n_trees_per_expert ?? TREES_PER_EXPERT;
-  const weights = bundle?.gbdt_mtd.weights ?? [
-    EXPERT_PRIMARY_WEIGHT,
-    EXPERT_OTHER_WEIGHT,
-    EXPERT_OTHER_WEIGHT,
-  ];
-  const primaryWeight = weights[0] ?? EXPERT_PRIMARY_WEIGHT;
-  const otherWeight = weights[1] ?? EXPERT_OTHER_WEIGHT;
-  const saltU32 = epochSalt >>> 0;
-  const flowHashU32 = resolveFlowHashU32(saltU32, flowHash);
-  const primaryExpert = (flowHashU32 % nExperts) | 0;
   const others: number[] = [];
   for (let e = 0; e < nExperts; e++) {
     if (e !== primaryExpert) others.push(e);
@@ -353,13 +438,80 @@ export function selectMtdVariantIndices(
     }
   }
   return {
-    epochSalt: saltU32,
-    flowHashU32,
+    epochSalt: epochSalt >>> 0,
+    flowHashU32: flowHashU32 >>> 0,
     primaryExpert,
     expertOrder,
     expertWeights,
     activeTreeIds,
   };
+}
+
+export function selectMtdVariantIndices(
+  epochSalt: number,
+  flowHash: FlowHashInput,
+  bundle?: ModelsV2Bundle,
+): MtdSelection {
+  if (bundle) assertGbdtMtdConstants(bundle);
+  const nExperts = bundle?.gbdt_mtd.n_experts ?? NUM_EXPERTS;
+  const treesPerExpert =
+    bundle?.gbdt_mtd.n_trees_per_expert ?? TREES_PER_EXPERT;
+  const weights = bundle?.gbdt_mtd.weights ?? [
+    EXPERT_PRIMARY_WEIGHT,
+    EXPERT_OTHER_WEIGHT,
+    EXPERT_OTHER_WEIGHT,
+  ];
+  const primaryWeight = weights[0] ?? EXPERT_PRIMARY_WEIGHT;
+  const otherWeight = weights[1] ?? EXPERT_OTHER_WEIGHT;
+  const saltU32 = epochSalt >>> 0;
+  const flowHashU32 = resolveFlowHashU32(saltU32, flowHash);
+  const primaryExpert = (flowHashU32 % nExperts) | 0;
+  return buildMtdSelection(
+    nExperts,
+    treesPerExpert,
+    primaryWeight,
+    otherWeight,
+    primaryExpert,
+    saltU32,
+    flowHashU32,
+  );
+}
+
+function indexedExperts(bundle: ModelsV2Bundle): Map<number, ModelsV2Bundle['gbdt_mtd']['experts'][number]> {
+  const nExperts = bundle.gbdt_mtd.n_experts;
+  const treesPerExpert = bundle.gbdt_mtd.n_trees_per_expert;
+  if (!Array.isArray(bundle.gbdt_mtd.experts)) {
+    throw new Error('evalGbdtMtd: bundle.gbdt_mtd.experts must be an array');
+  }
+  if (bundle.gbdt_mtd.experts.length !== nExperts) {
+    throw new Error(
+      `evalGbdtMtd: expected ${nExperts} experts, got ${bundle.gbdt_mtd.experts.length}`,
+    );
+  }
+  const map = new Map<number, ModelsV2Bundle['gbdt_mtd']['experts'][number]>();
+  for (const expert of bundle.gbdt_mtd.experts) {
+    const index = expert?.expert_index;
+    if (!Number.isInteger(index) || index < 0 || index >= nExperts) {
+      throw new Error(
+        `evalGbdtMtd: invalid expert_index ${String(index)} (expected integer in [0, ${nExperts}))`,
+      );
+    }
+    if (map.has(index)) {
+      throw new Error(`evalGbdtMtd: duplicate expert_index ${index}`);
+    }
+    if (!Array.isArray(expert.trees) || expert.trees.length !== treesPerExpert) {
+      throw new Error(
+        `evalGbdtMtd: expert ${index} must have ${treesPerExpert} trees, got ${expert.trees?.length ?? 'none'}`,
+      );
+    }
+    map.set(index, expert);
+  }
+  for (let expertIndex = 0; expertIndex < nExperts; expertIndex++) {
+    if (!map.has(expertIndex)) {
+      throw new Error(`evalGbdtMtd: missing expert ${expertIndex}`);
+    }
+  }
+  return map;
 }
 
 /* ------------------------------------------------------------------ */
@@ -371,34 +523,49 @@ export function evalGbdtMtd(
   features: readonly number[],
   epochSalt: number,
   flowHash: FlowHashInput,
+  stickyPrimaryExpert?: number,
 ): EvalGbdtMtdResult {
   assertFeatureVector(features);
   assertGbdtMtdConstants(bundle);
+  const tauGbdt = assertThreshold(bundle, 'tau_2_gbdt');
   // Consume the (now validated) bundle constants, not the literals.
   const nExperts = bundle.gbdt_mtd.n_experts;
+  const treesPerExpert = bundle.gbdt_mtd.n_trees_per_expert;
   const weights = bundle.gbdt_mtd.weights;
   const divisor = bundle.gbdt_mtd.divisor;
   const primaryWeight = weights[0] ?? EXPERT_PRIMARY_WEIGHT;
   const otherWeightA = weights[1] ?? EXPERT_OTHER_WEIGHT;
   const otherWeightB = weights[2] ?? EXPERT_OTHER_WEIGHT;
-  const selection = selectMtdVariantIndices(epochSalt, flowHash, bundle);
+  const baseSelection = selectMtdVariantIndices(epochSalt, flowHash, bundle);
+  const sticky = validateStickyPrimaryExpert(nExperts, stickyPrimaryExpert);
+  const selection =
+    sticky === undefined
+      ? baseSelection
+      : buildMtdSelection(
+          nExperts,
+          treesPerExpert,
+          primaryWeight,
+          otherWeightA,
+          sticky,
+          baseSelection.epochSalt,
+          baseSelection.flowHashU32,
+        );
   const { primaryExpert, expertOrder, expertWeights, activeTreeIds } =
     selection;
+  const expertsByIndex = indexedExperts(bundle);
 
   const treesByExpert: GbdtExpertResult[] = [];
   const expertScores: number[] = [0, 0, 0];
   // Evaluate every expert in canonical index order first.
   const evaluated = new Map<number, GbdtExpertResult>();
   for (let expertIndex = 0; expertIndex < nExperts; expertIndex++) {
-    const expert =
-      bundle.gbdt_mtd.experts.find((e) => e.expert_index === expertIndex) ??
-      bundle.gbdt_mtd.experts[expertIndex];
+    const expert = expertsByIndex.get(expertIndex);
     if (!expert) {
       throw new Error(`evalGbdtMtd: missing expert ${expertIndex}`);
     }
     let score = 0;
     const trees = expert.trees.map((tree, i) => {
-      const outcome = walkTree(bundle, tree, features);
+      const outcome = walkTree(bundle, tree, features, EXPERT_BOUNDS);
       score = (score + outcome.leafScore) | 0;
       return {
         treeIndex: tree.tree_index ?? i,
@@ -453,7 +620,7 @@ export function evalGbdtMtd(
     expertScores,
     weightedNumerator: weightedNumerator | 0,
     score,
-    verdict: score > bundle.thresholds.tau_2_gbdt ? 'DROP' : 'PASS',
+    verdict: score > tauGbdt ? 'DROP' : 'PASS',
     experts: treesByExpert,
     activeTreeIds,
   };
@@ -490,17 +657,110 @@ export function ilog2Q4(x: number): number {
   return ((b << 4) | (frac & 0xf)) | 0;
 }
 
+function assertMlpModel(model: ModelsV2Bundle['tiny_mlp_int8']): void {
+  if (!model || typeof model !== 'object') {
+    throw new Error('evalTinyMlpInt8: bundle.tiny_mlp_int8 is missing');
+  }
+  if (model.n_in !== EXPECTED_NUM_FEATURES) {
+    throw new Error(
+      `evalTinyMlpInt8: tiny_mlp_int8.n_in must be ${EXPECTED_NUM_FEATURES}, got ${String(model.n_in)}`,
+    );
+  }
+  const isFiniteNumber = (value: unknown): value is number =>
+    typeof value === 'number' && Number.isFinite(value);
+  if (!Array.isArray(model.mean_q4) || model.mean_q4.length !== model.n_in) {
+    throw new Error('evalTinyMlpInt8: mean_q4 must have length n_in');
+  }
+  if (!Array.isArray(model.inv_std_q8) || model.inv_std_q8.length !== model.n_in) {
+    throw new Error('evalTinyMlpInt8: inv_std_q8 must have length n_in');
+  }
+  for (let i = 0; i < model.n_in; i++) {
+    if (!isFiniteNumber(model.mean_q4[i]) || !isFiniteNumber(model.inv_std_q8[i])) {
+      throw new Error(`evalTinyMlpInt8: normalization arrays must be finite at index ${i}`);
+    }
+  }
+  if (!Array.isArray(model.layers) || model.layers.length === 0) {
+    throw new Error('evalTinyMlpInt8: tiny_mlp_int8.layers must be a non-empty array');
+  }
+  if (typeof model.n_layers === 'number' && model.n_layers !== model.layers.length) {
+    throw new Error(
+      `evalTinyMlpInt8: n_layers ${model.n_layers} disagrees with layers length ${model.layers.length}`,
+    );
+  }
+  let expectedIn = model.n_in;
+  for (let li = 0; li < model.layers.length; li++) {
+    const layer = model.layers[li];
+    if (
+      !layer ||
+      !Number.isInteger(layer.in_dim) ||
+      !Number.isInteger(layer.out_dim) ||
+      layer.in_dim <= 0 ||
+      layer.out_dim <= 0
+    ) {
+      throw new Error(`evalTinyMlpInt8: layer ${li} has invalid in_dim/out_dim`);
+    }
+    if (layer.in_dim !== expectedIn) {
+      throw new Error(
+        `evalTinyMlpInt8: layer ${li} in_dim ${layer.in_dim} != expected ${expectedIn}`,
+      );
+    }
+    if (
+      !Number.isInteger(layer.shift) ||
+      layer.shift < 0 ||
+      layer.shift > 31
+    ) {
+      throw new Error(`evalTinyMlpInt8: layer ${li} shift must be an integer in [0, 31]`);
+    }
+    if (
+      !Array.isArray(layer.weights) ||
+      layer.weights.length !== layer.out_dim
+    ) {
+      throw new Error(
+        `evalTinyMlpInt8: layer ${li} weights must have out_dim (${layer.out_dim}) rows`,
+      );
+    }
+    for (let o = 0; o < layer.out_dim; o++) {
+      const row = layer.weights[o];
+      if (!Array.isArray(row) || row.length !== layer.in_dim) {
+        throw new Error(
+          `evalTinyMlpInt8: layer ${li} weights[${o}] must have length in_dim (${layer.in_dim})`,
+        );
+      }
+      for (let j = 0; j < row.length; j++) {
+        if (!isFiniteNumber(row[j])) {
+          throw new Error(
+            `evalTinyMlpInt8: layer ${li} weights[${o}][${j}] must be finite`,
+          );
+        }
+      }
+    }
+    if (!Array.isArray(layer.bias) || layer.bias.length !== layer.out_dim) {
+      throw new Error(
+        `evalTinyMlpInt8: layer ${li} bias must have length out_dim (${layer.out_dim})`,
+      );
+    }
+    for (let o = 0; o < layer.bias.length; o++) {
+      if (!isFiniteNumber(layer.bias[o])) {
+        throw new Error(`evalTinyMlpInt8: layer ${li} bias[${o}] must be finite`);
+      }
+    }
+    expectedIn = layer.out_dim;
+  }
+}
+
 export function evalTinyMlpInt8(
   bundle: ModelsV2Bundle,
   features: readonly number[],
 ): EvalTinyMlpResult {
   assertFeatureVector(features);
+  const tauMlp = assertThreshold(bundle, 'tau_2_mlp');
   const model = bundle.tiny_mlp_int8;
+  assertMlpModel(model);
   const nIn = model.n_in | 0;
   const log2q4Input: number[] = [];
   const quantizedInput: number[] = [];
   for (let i = 0; i < nIn; i++) {
-    const u = (features[i] ?? 0) >>> 0;
+    const u = clampInt32(features[i] ?? 0) >>> 0;
     const log2q4 = ilog2Q4(u);
     log2q4Input.push(log2q4);
     const q =
@@ -558,7 +818,7 @@ export function evalTinyMlpInt8(
       layers[1]?.activations ?? [],
     ],
     score,
-    verdict: score > bundle.thresholds.tau_2_mlp ? 'DROP' : 'PASS',
+    verdict: score > tauMlp ? 'DROP' : 'PASS',
   };
 }
 
@@ -567,6 +827,14 @@ export function evalTinyMlpInt8(
 /* ------------------------------------------------------------------ */
 
 const COST_PATHS: Record<string, { path: string; program: string }> = {
+  entry_cached_drop: {
+    path: 'entry_cached_drop',
+    program: 'xdp_og_v2_entry',
+  },
+  entry_cached_pass: {
+    path: 'entry_cached_pass(amortized)',
+    program: 'xdp_og_v2_entry',
+  },
   tier05: { path: 'tier05', program: 'xdp_og_v2_t05' },
   tier1: { path: 'tier1_clear_benign', program: 'xdp_og_v2_tier1' },
   tier2_gbdt: {
@@ -631,7 +899,7 @@ export function runCascade(
   const activeSlot: ActiveSlot = opts.activeSlot === 'mlp' ? 'mlp' : 'gbdt';
   const epochSalt = (opts.epochSalt ?? 0) >>> 0;
 
-  let flowHashU32 = 0;
+  let flowHashU32: number | null = null;
   if (opts.flowKey !== undefined) {
     flowHashU32 = ogV2HashKey(opts.flowKey, epochSalt);
   } else if (opts.flowHash !== undefined) {
@@ -642,6 +910,7 @@ export function runCascade(
     activeSlot,
     epochSalt,
     flowHashU32,
+    hasFlowKey: flowHashU32 !== null,
     flowKeyHex,
     packetStage: opts.packetStage ?? null,
   };
@@ -686,9 +955,14 @@ export function runCascade(
   }
 
   // ESCALATE: hand off to the active tier-2 slot.
-  const gbdtInput: FlowHashInput =
-    opts.flowKey ?? opts.flowHash ?? flowHashU32;
   if (activeSlot === 'gbdt') {
+    if (opts.flowKey === undefined && opts.flowHash === undefined) {
+      throw new Error(
+        'runCascade: Tier-2 GBDT-MTD escalation requires flowKey or flowHash',
+      );
+    }
+    const gbdtInput: FlowHashInput =
+      opts.flowKey !== undefined ? opts.flowKey : (opts.flowHash as FlowHashInput);
     const gbdtMtd = evalGbdtMtd(bundle, features, epochSalt, gbdtInput);
     return {
       ...base,
@@ -714,5 +988,340 @@ export function runCascade(
     kernelReferenceCost: opts.receipts
       ? mapKernelReferenceCost(opts.receipts, 'tier2_mlp', activeSlot)
       : null,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Kernel-faithful packet / flow replay (og_xdp_v2.bpf.c)              */
+/* ------------------------------------------------------------------ */
+
+function classifyKernelDispatch(
+  pktIdx: number,
+  features: readonly number[],
+): KernelDispatchStage {
+  const hasCleartextMeta =
+    (features[21] ?? 0) !== 0 ||
+    (features[22] ?? 0) !== 0 ||
+    (features[23] ?? 0) !== 0;
+  if (pktIdx === 1 && hasCleartextMeta) return 'early_pkt1';
+  if (pktIdx === 3) return 'early_pkt3';
+  if (pktIdx === 6) return 'window_first';
+  if (pktIdx > 6 && (pktIdx - 6) % 32 === 0) return 'window_periodic';
+  return 'none_unevaluated';
+}
+
+function kernelIsPeriodic(pktIdx: number): boolean {
+  return pktIdx > 6 && (pktIdx - 6) % 32 === 0;
+}
+
+export function runKernelPacket(
+  bundle: ModelsV2Bundle,
+  features: readonly number[],
+  opts: KernelPacketOptions,
+): KernelPacketResult {
+  assertFeatureVector(features);
+  if (typeof opts.pktIdx !== 'number' || !Number.isFinite(opts.pktIdx)) {
+    throw new Error('runKernelPacket: pktIdx must be a finite number');
+  }
+  const pktIdx = Math.trunc(opts.pktIdx);
+  const evalStage =
+    opts.evalStage === undefined || opts.evalStage === null
+      ? null
+      : opts.evalStage;
+  const priorFlowVerdict: FlowVerdict = opts.priorFlowVerdict ?? 'NONE';
+  if (
+    priorFlowVerdict !== 'NONE' &&
+    priorFlowVerdict !== 'BLOCK' &&
+    priorFlowVerdict !== 'CLEAR_BENIGN'
+  ) {
+    throw new Error(`runKernelPacket: invalid priorFlowVerdict ${String(priorFlowVerdict)}`);
+  }
+  const activeSlot: ActiveSlot = opts.activeSlot === 'mlp' ? 'mlp' : 'gbdt';
+  const creationSalt = (opts.creationSalt ?? opts.currentEpochSalt ?? 0) >>> 0;
+  const currentEpochSalt = (opts.currentEpochSalt ?? creationSalt) >>> 0;
+  const hasFlowKey = opts.flowKey !== undefined || opts.flowHash !== undefined;
+
+  let creationFlowHashU32: number | null = null;
+  if (opts.flowKey !== undefined) {
+    creationFlowHashU32 = ogV2HashKey(opts.flowKey, creationSalt);
+  } else if (opts.flowHash !== undefined) {
+    creationFlowHashU32 = resolveFlowHashU32(creationSalt, opts.flowHash);
+  }
+
+  const nExperts = bundle.gbdt_mtd?.n_experts ?? NUM_EXPERTS;
+  let stickyPrimaryExpert: number | null = null;
+  if (opts.stickyPrimaryExpert !== undefined) {
+    if (
+      !Number.isInteger(opts.stickyPrimaryExpert) ||
+      opts.stickyPrimaryExpert < 0 ||
+      opts.stickyPrimaryExpert >= nExperts
+    ) {
+      throw new Error(
+        `runKernelPacket: stickyPrimaryExpert must be an integer in [0, ${nExperts})`,
+      );
+    }
+    stickyPrimaryExpert = opts.stickyPrimaryExpert | 0;
+  } else if (creationFlowHashU32 !== null) {
+    stickyPrimaryExpert = (creationFlowHashU32 % nExperts) | 0;
+  }
+
+  const dispatchStage = classifyKernelDispatch(pktIdx, features);
+  const isPeriodic = kernelIsPeriodic(pktIdx);
+  const isLiveKernelEvalPoint = dispatchStage !== 'none_unevaluated';
+  const offlineShortFlowFlush = pktIdx === 2 && evalStage === 2;
+
+  // Segregated offline reference evaluations (always computed for inspectors).
+  const tier05Ref = evalTier05(bundle, features);
+  const tier1Ref = evalTier1(bundle, features);
+  const mlpRef = evalTinyMlpInt8(bundle, features);
+  const gbdtInput: FlowHashInput | null =
+    opts.flowKey ?? opts.flowHash ?? creationFlowHashU32;
+  const gbdtRef: EvalGbdtMtdResult | null =
+    gbdtInput === null
+      ? null
+      : evalGbdtMtd(
+          bundle,
+          features,
+          creationSalt,
+          gbdtInput,
+          stickyPrimaryExpert ?? undefined,
+        );
+
+  const reached: KernelReachedStages = {
+    tier05: false,
+    tier1: false,
+    tier2_gbdt: false,
+    tier2_mlp: false,
+  };
+  let verdict: CascadeVerdict = 'XDP_PASS';
+  let terminalStage: KernelTerminalStage = 'entry_unevaluated_pass';
+  let nextFlowVerdict: FlowVerdict = priorFlowVerdict;
+  const stagesExecuted: KernelExecutedStage[] = [];
+  const reasons: Partial<Record<KernelExecutedStage, string>> = {};
+
+  const setAllUnreachedReasons = (reason: string): void => {
+    reasons.tier05 = reason;
+    reasons.tier1 = reason;
+    reasons.tier2_gbdt = reason;
+    reasons.tier2_mlp = reason;
+  };
+
+  if (priorFlowVerdict === 'BLOCK') {
+    verdict = 'XDP_DROP';
+    terminalStage = 'entry_cached_drop';
+    nextFlowVerdict = 'BLOCK';
+    setAllUnreachedReasons('entry_cached_drop');
+  } else if (priorFlowVerdict === 'CLEAR_BENIGN' && !isPeriodic) {
+    verdict = 'XDP_PASS';
+    terminalStage = 'entry_cached_pass';
+    nextFlowVerdict = 'CLEAR_BENIGN';
+    setAllUnreachedReasons('entry_cached_pass');
+  } else if (dispatchStage === 'none_unevaluated') {
+    verdict = 'XDP_PASS';
+    terminalStage = 'entry_unevaluated_pass';
+    nextFlowVerdict = priorFlowVerdict;
+    setAllUnreachedReasons('entry_unevaluated_pass');
+  } else if (dispatchStage === 'early_pkt1' || dispatchStage === 'early_pkt3') {
+    reached.tier05 = true;
+    stagesExecuted.push('tier05');
+    reasons.tier1 = 'packet_gated_to_tier05_only';
+    reasons.tier2_gbdt = 'packet_gated_to_tier05_only';
+    reasons.tier2_mlp = 'packet_gated_to_tier05_only';
+    if (tier05Ref.score > assertThreshold(bundle, 'tau_05')) {
+      verdict = 'XDP_DROP';
+      terminalStage = 'tier05';
+      nextFlowVerdict = 'BLOCK';
+    } else {
+      verdict = 'XDP_PASS';
+      terminalStage = 'tier05';
+      nextFlowVerdict = priorFlowVerdict;
+    }
+  } else {
+    // window_first / window_periodic: Tier-1 directly, skipping Tier-0.5.
+    reached.tier1 = true;
+    stagesExecuted.push('tier1');
+    reasons.tier05 = 'packet_gated_to_tier1_directly';
+    if (tier1Ref.leafClass === 2) {
+      verdict = 'XDP_DROP';
+      terminalStage = 'tier1';
+      nextFlowVerdict = 'BLOCK';
+      reasons.tier2_gbdt = 'tier1_clear_attack';
+      reasons.tier2_mlp = 'tier1_clear_attack';
+    } else if (tier1Ref.leafClass === 1) {
+      verdict = 'XDP_PASS';
+      terminalStage = 'tier1';
+      nextFlowVerdict = 'CLEAR_BENIGN';
+      reasons.tier2_gbdt = 'tier1_clear_benign';
+      reasons.tier2_mlp = 'tier1_clear_benign';
+    } else if (activeSlot === 'gbdt') {
+      if (gbdtRef === null) {
+        throw new Error(
+          'runKernelPacket: Tier-2 GBDT-MTD escalation requires flowKey or flowHash',
+        );
+      }
+      reached.tier2_gbdt = true;
+      stagesExecuted.push('tier2_gbdt');
+      reasons.tier2_mlp = 'inactive_tier2_slot';
+      if (gbdtRef.score > assertThreshold(bundle, 'tau_2_gbdt')) {
+        verdict = 'XDP_DROP';
+        terminalStage = 'tier2_gbdt';
+        nextFlowVerdict = 'BLOCK';
+      } else {
+        verdict = 'XDP_PASS';
+        terminalStage = 'tier2_gbdt';
+        nextFlowVerdict = priorFlowVerdict;
+      }
+    } else {
+      reached.tier2_mlp = true;
+      stagesExecuted.push('tier2_mlp');
+      reasons.tier2_gbdt = 'inactive_tier2_slot';
+      if (mlpRef.score > assertThreshold(bundle, 'tau_2_mlp')) {
+        verdict = 'XDP_DROP';
+        terminalStage = 'tier2_mlp';
+        nextFlowVerdict = 'BLOCK';
+      } else {
+        verdict = 'XDP_PASS';
+        terminalStage = 'tier2_mlp';
+        nextFlowVerdict = priorFlowVerdict;
+      }
+    }
+  }
+
+  const reference: KernelReferenceBundle = {
+    tier05: {
+      reached: reached.tier05,
+      reason: reached.tier05 ? null : (reasons.tier05 ?? 'not_reached'),
+      result: tier05Ref,
+    },
+    tier1: {
+      reached: reached.tier1,
+      reason: reached.tier1 ? null : (reasons.tier1 ?? 'not_reached'),
+      result: tier1Ref,
+    },
+    gbdtMtd: {
+      reached: reached.tier2_gbdt,
+      reason: reached.tier2_gbdt
+        ? null
+        : gbdtRef === null
+          ? 'no_flow_key'
+          : (reasons.tier2_gbdt ?? 'not_reached'),
+      result: gbdtRef,
+    },
+    tinyMlp: {
+      reached: reached.tier2_mlp,
+      reason: reached.tier2_mlp ? null : (reasons.tier2_mlp ?? 'not_reached'),
+      result: mlpRef,
+    },
+  };
+
+  let kernelReferenceCost: KernelReferenceCost | null = null;
+  if (opts.receipts) {
+    if (
+      terminalStage === 'entry_cached_drop' ||
+      terminalStage === 'entry_cached_pass' ||
+      terminalStage === 'tier05' ||
+      terminalStage === 'tier2_gbdt' ||
+      terminalStage === 'tier2_mlp'
+    ) {
+      kernelReferenceCost = mapKernelReferenceCost(
+        opts.receipts,
+        terminalStage,
+        activeSlot,
+      );
+    } else if (terminalStage === 'tier1') {
+      kernelReferenceCost =
+        tier1Ref.leafClass === 2
+          ? null
+          : mapKernelReferenceCost(opts.receipts, 'tier1', activeSlot);
+    }
+  }
+
+  return {
+    mode: 'kernel_live',
+    pktIdx,
+    evalStage,
+    activeSlot,
+    creationSalt,
+    currentEpochSalt,
+    priorFlowVerdict,
+    nextFlowVerdict,
+    dispatchStage,
+    isLiveKernelEvalPoint,
+    isPeriodic,
+    offlineShortFlowFlush,
+    verdict,
+    terminalStage,
+    stagesExecuted,
+    reached,
+    hasFlowKey,
+    flowHashU32: creationFlowHashU32,
+    creationFlowHashU32,
+    stickyPrimaryExpert,
+    tier05: reached.tier05 ? tier05Ref : undefined,
+    tier1: reached.tier1 ? tier1Ref : undefined,
+    gbdtMtd: reached.tier2_gbdt && gbdtRef ? gbdtRef : undefined,
+    tinyMlp: reached.tier2_mlp ? mlpRef : undefined,
+    reference,
+    kernelReferenceCost,
+  };
+}
+
+export function simulateKernelFlow(
+  bundle: ModelsV2Bundle,
+  snapshots: readonly KernelFlowSnapshot[],
+  opts: KernelFlowSimulationOptions = {},
+): KernelFlowSimulationResult {
+  const creationSalt = (opts.creationSalt ?? opts.currentEpochSalt ?? 0) >>> 0;
+  const currentEpochSalt = (opts.currentEpochSalt ?? creationSalt) >>> 0;
+  const hasFlowKey = opts.flowKey !== undefined || opts.flowHash !== undefined;
+  let creationFlowHashU32: number | null = null;
+  if (opts.flowKey !== undefined) {
+    creationFlowHashU32 = ogV2HashKey(opts.flowKey, creationSalt);
+  } else if (opts.flowHash !== undefined) {
+    creationFlowHashU32 = resolveFlowHashU32(creationSalt, opts.flowHash);
+  }
+  const nExperts = bundle.gbdt_mtd?.n_experts ?? NUM_EXPERTS;
+  let stickyPrimaryExpert: number | null = null;
+  if (opts.stickyPrimaryExpert !== undefined) {
+    if (
+      !Number.isInteger(opts.stickyPrimaryExpert) ||
+      opts.stickyPrimaryExpert < 0 ||
+      opts.stickyPrimaryExpert >= nExperts
+    ) {
+      throw new Error(
+        `simulateKernelFlow: stickyPrimaryExpert must be an integer in [0, ${nExperts})`,
+      );
+    }
+    stickyPrimaryExpert = opts.stickyPrimaryExpert | 0;
+  } else if (creationFlowHashU32 !== null) {
+    stickyPrimaryExpert = (creationFlowHashU32 % nExperts) | 0;
+  }
+
+  let priorFlowVerdict: FlowVerdict = opts.priorFlowVerdict ?? 'NONE';
+  const steps: KernelPacketResult[] = [];
+  for (const snapshot of snapshots) {
+    const step = runKernelPacket(bundle, snapshot.features, {
+      pktIdx: snapshot.pkt_idx,
+      evalStage: snapshot.eval_stage,
+      priorFlowVerdict,
+      creationSalt,
+      currentEpochSalt,
+      stickyPrimaryExpert: stickyPrimaryExpert ?? undefined,
+      activeSlot: opts.activeSlot,
+      flowKey: opts.flowKey,
+      flowHash: opts.flowHash,
+      receipts: opts.receipts,
+    });
+    steps.push(step);
+    priorFlowVerdict = step.nextFlowVerdict;
+  }
+  return {
+    creationSalt,
+    currentEpochSalt,
+    stickyPrimaryExpert,
+    creationFlowHashU32,
+    hasFlowKey,
+    steps,
+    finalFlowVerdict: priorFlowVerdict,
   };
 }

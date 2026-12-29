@@ -16,7 +16,8 @@ import { ReceiptsDashboard } from './components/ReceiptsDashboard';
 import { TreeInspector } from './components/TreeInspector';
 import { useOrthoGuardData } from './hooks/useOrthoGuardData';
 import type { OrthoGuardData } from './hooks/useOrthoGuardData';
-import type { ActiveSlot, SampleFlow } from './engine/ogTypes';
+import type { ActiveSlot, EvaluationMode, SampleFlow } from './engine/ogTypes';
+import { clampInt32 } from './engine/ogEval';
 import { DEFAULT_LOCALE, getCopy } from './i18n/copy';
 import type { Locale, ScenarioId } from './i18n/copy';
 
@@ -29,9 +30,9 @@ import type { Locale, ScenarioId } from './i18n/copy';
  * FeatureControls, TreeInspector, EngineArena, MtdSaltSandbox,
  * ReceiptsDashboard) to the
  * frozen JSON artifacts loaded by `useOrthoGuardData`. Quick launch loads
- * the DNS Tunnel flow at its last snapshot (the other scenarios at their
- * first snapshot) and clears feature overrides so the snapshot is pristine.
- * The initial selection mirrors the DNS Tunnel quick launch.
+ * every scenario at its first snapshot (DNS Tunnel pkt 1 = early_pkt1, a real
+ * live-kernel evaluation point) and clears feature overrides so the snapshot
+ * is pristine. The default evaluation mode is the live kernel path.
  */
 
 export const DEFAULT_FLOW_ID = 'dns_tunneling_attack';
@@ -43,15 +44,15 @@ export function lastSnapshotIndex(flow: SampleFlow | null | undefined): number {
 }
 
 /**
- * Snapshot a quick launch should land on: the DNS Tunnel defaults to its
- * last snapshot (the developed tunneling payload); every other scenario
- * starts at its first snapshot.
+ * Snapshot a quick launch should land on: every scenario starts at its
+ * first snapshot. For DNS Tunnel that is pkt 1 (early_pkt1), a real live
+ * kernel evaluation point (Tier-0.5 drop).
  */
 export function quickLaunchSnapshotIndex(
   flow: SampleFlow | null | undefined,
 ): number {
   if (!flow) return 0;
-  return flow.id === DEFAULT_FLOW_ID ? lastSnapshotIndex(flow) : 0;
+  return 0;
 }
 
 interface AppCopy {
@@ -197,6 +198,7 @@ export function App({ initialData = null }: AppProps = {}) {
   const [epochSalt, setEpochSalt] = useState(0);
   const [prevSalt, setPrevSalt] = useState(0);
   const [activeSlot, setActiveSlot] = useState<ActiveSlot>('gbdt');
+  const [evalMode, setEvalMode] = useState<EvaluationMode>('kernel_live');
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -249,7 +251,7 @@ export function App({ initialData = null }: AppProps = {}) {
   };
 
   const handleFeatureChange = (index: number, value: number) => {
-    setOverrides((prev) => ({ ...prev, [index]: value | 0 }));
+    setOverrides((prev) => ({ ...prev, [index]: clampInt32(value) }));
   };
 
   const handleQuickLaunch = (scenarioId: ScenarioId) => {
@@ -342,7 +344,10 @@ export function App({ initialData = null }: AppProps = {}) {
                   snapshotIndex={clampedSnapshotIndex}
                   features={features}
                   epochSalt={epochSalt}
+                  creationSalt={prevSalt}
                   activeSlot={activeSlot}
+                  evalMode={evalMode}
+                  onEvalModeChange={setEvalMode}
                   selectFlow={handleSelectFlow}
                   selectSnapshot={handleSelectSnapshot}
                   resetOverrides={handleResetOverrides}
@@ -381,6 +386,11 @@ export function App({ initialData = null }: AppProps = {}) {
                 epochSalt={epochSalt}
                 activeSlot={activeSlot}
                 onActiveSlotChange={handleActiveSlotChange}
+                evalMode={evalMode}
+                sampleFlows={data.sampleFlows}
+                selectedFlowId={selectedFlow?.id ?? null}
+                snapshotIndex={clampedSnapshotIndex}
+                creationSalt={prevSalt}
               />
 
               <TreeInspector
@@ -393,6 +403,11 @@ export function App({ initialData = null }: AppProps = {}) {
                 activeSlot={activeSlot}
                 oracle={snapshot?.oracle ?? null}
                 modifiedIndices={modifiedIndices}
+                evalMode={evalMode}
+                sampleFlows={data.sampleFlows}
+                selectedFlowId={selectedFlow?.id ?? null}
+                snapshotIndex={clampedSnapshotIndex}
+                creationSalt={prevSalt}
               />
             </div>
 

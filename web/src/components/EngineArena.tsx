@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
 import { Cpu, Gauge, ShieldCheck, Timer, Zap } from 'lucide-react';
 import { evalGbdtMtd, evalTinyMlpInt8 } from '../engine/ogEval';
+import { buildKernelReplayForFlow } from '../engine/kernelReplay';
 import type {
   ActiveSlot,
+  EvaluationMode,
   FlowKeyInput,
   ModelsV2Bundle,
   ReceiptsSummary,
+  SampleFlowsBundle,
 } from '../engine/ogTypes';
 import { getCopy } from '../i18n/copy';
 import type { Locale } from '../i18n/copy';
@@ -36,12 +39,12 @@ export interface EngineArenaProps {
   epochSalt: number;
   activeSlot: ActiveSlot;
   onActiveSlotChange: (slot: ActiveSlot) => void;
+  evalMode?: EvaluationMode;
+  sampleFlows?: SampleFlowsBundle | null;
+  selectedFlowId?: string | null;
+  snapshotIndex?: number;
+  creationSalt?: number;
 }
-
-/* Thresholds come from the loaded model bundle; verifier, latency and EoT
-   statistics are read only from receipts_summary.json. */
-const FALLBACK_TAU_GBDT = 558;
-const FALLBACK_TAU_MLP = 599;
 
 interface ArenaCopy {
   title: string;
@@ -87,13 +90,15 @@ interface ArenaCopy {
   waitingData: string;
   headToHeadLabel: string;
   reloadsUnit: string;
+  offlineReferenceBadge: string;
+  offlineReferenceScoreNote: string;
 }
 
 const COPY: Record<Locale, ArenaCopy> = {
   en: {
     title: 'Engine arena — GBDT-MTD vs TinyMLP INT8',
     subtitle:
-      'Both Tier-2 engines vote live on the same features; swap the active slot with zero program reloads.',
+      'Tier-2 engines on the same features; the active slot executes only when Tier-1 escalates — the live kernel path badges unreached models as offline reference only.',
     swapHint: 'Zero-reload swap — the BPF programs stay loaded; only the active-slot word changes.',
     gbdtName: 'GBDT-MTD',
     gbdtHint: '3 experts × 6 trees · weights 24:13:13 ÷ 50 · salt-rotated primary',
@@ -140,11 +145,14 @@ const COPY: Record<Locale, ArenaCopy> = {
       'Waiting for the model bundle and a 30-feature vector — both live engines start as soon as both are available.',
     headToHeadLabel: 'Live head-to-head — GBDT-MTD vs TinyMLP votes',
     reloadsUnit: 'reloads',
+    offlineReferenceBadge: 'Offline Reference — Not Reached on This Packet',
+    offlineReferenceScoreNote:
+      'Offline reference score only — this model was not executed on the current packet in the live kernel path.',
   },
   vi: {
     title: 'Đấu trường engine — GBDT-MTD vs TinyMLP INT8',
     subtitle:
-      'Cả hai engine Tier-2 bỏ phiếu trực tiếp trên cùng một features; đổi slot hoạt động với 0 lần reload chương trình.',
+      'Các engine Tier-2 trên cùng một features; slot hoạt động chỉ chạy khi Tier-1 chuyển tiếp — đường kernel trực tiếp gắn nhãn offline reference cho mô hình không được chạm tới.',
     swapHint: 'Swap không reload — chương trình BPF giữ nguyên; chỉ từ khoá slot hoạt động thay đổi.',
     gbdtName: 'GBDT-MTD',
     gbdtHint: '3 experts × 6 trees · trọng số 24:13:13 ÷ 50 · primary xoay theo salt',
@@ -191,6 +199,9 @@ const COPY: Record<Locale, ArenaCopy> = {
       'Đang chờ bundle mô hình và vector 30 feature — cả hai engine trực tiếp bắt đầu ngay khi cả hai sẵn sàng.',
     headToHeadLabel: 'Đối đầu trực tiếp — phiếu GBDT-MTD vs TinyMLP',
     reloadsUnit: 'lần reload',
+    offlineReferenceBadge: 'Offline Reference — Not Reached on This Packet',
+    offlineReferenceScoreNote:
+      'Chỉ là điểm tham chiếu offline — mô hình này không được chạy trên gói hiện tại trong đường kernel trực tiếp.',
   },
 };
 
@@ -322,32 +333,87 @@ export function EngineArena({
   epochSalt,
   activeSlot,
   onActiveSlotChange,
+  evalMode = 'kernel_live',
+  sampleFlows = null,
+  selectedFlowId = null,
+  snapshotIndex = 0,
+  creationSalt = 0,
 }: EngineArenaProps) {
   const t = COPY[lang] ?? COPY.en;
   const shared = getCopy(lang);
   const saltNow = epochSalt >>> 0;
+  const live = evalMode === 'kernel_live';
 
   const hasFeatures = features !== null && features.length === 30;
+  const selectedFlow =
+    sampleFlows?.flows.find((flow) => flow.id === selectedFlowId) ??
+    sampleFlows?.flows[0] ??
+    null;
+
+  const kernelStep = useMemo(() => {
+    if (!live || !bundle || !hasFeatures || !selectedFlow) return null;
+    return (
+      buildKernelReplayForFlow(
+        bundle,
+        selectedFlow,
+        snapshotIndex,
+        features as readonly number[],
+        {
+          creationSalt,
+          currentEpochSalt: saltNow,
+          activeSlot,
+          receipts: null,
+        },
+      )?.step ?? null
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live, bundle, hasFeatures, selectedFlow, snapshotIndex, features, creationSalt, saltNow, activeSlot]);
 
   /* Engine errors propagate to the App ErrorBoundary instead of being
      swallowed into a silent null score. */
   const gbdt = useMemo(() => {
+    if (live && kernelStep) {
+      return kernelStep.gbdtMtd ?? kernelStep.reference.gbdtMtd.result;
+    }
     if (!bundle || !hasFeatures || !hasFlowKey(flowKey)) return null;
-    return evalGbdtMtd(bundle, features as readonly number[], saltNow, flowKey);
+    return evalGbdtMtd(
+      bundle,
+      features as readonly number[],
+      live ? creationSalt >>> 0 : saltNow,
+      flowKey,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, hasFeatures, features, saltNow, flowKey]);
+  }, [live, kernelStep, bundle, hasFeatures, features, saltNow, creationSalt, flowKey]);
 
   const mlp = useMemo(() => {
+    if (live && kernelStep) {
+      return kernelStep.tinyMlp ?? kernelStep.reference.tinyMlp.result;
+    }
     if (!bundle || !hasFeatures) return null;
     return evalTinyMlpInt8(bundle, features as readonly number[]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, hasFeatures, features]);
+  }, [live, kernelStep, bundle, hasFeatures, features]);
 
-  const tauGbdt = bundle?.thresholds.tau_2_gbdt ?? FALLBACK_TAU_GBDT;
-  const tauMlp = bundle?.thresholds.tau_2_mlp ?? FALLBACK_TAU_MLP;
+  const gbdtReached = live ? Boolean(kernelStep?.reached.tier2_gbdt) : true;
+  const mlpReached = live ? Boolean(kernelStep?.reached.tier2_mlp) : true;
+
+  const tauGbdt: number | null =
+    typeof bundle?.thresholds.tau_2_gbdt === 'number' &&
+    Number.isFinite(bundle.thresholds.tau_2_gbdt)
+      ? bundle.thresholds.tau_2_gbdt
+      : null;
+  const tauMlp: number | null =
+    typeof bundle?.thresholds.tau_2_mlp === 'number' &&
+    Number.isFinite(bundle.thresholds.tau_2_mlp)
+      ? bundle.thresholds.tau_2_mlp
+      : null;
 
   const agreement =
-    gbdt && mlp ? (gbdt.verdict === mlp.verdict ? 'agree' : 'disagree') : null;
+    gbdt && mlp && (!live || (gbdtReached && mlpReached))
+      ? gbdt.verdict === mlp.verdict
+        ? 'agree'
+        : 'disagree'
+      : null;
 
   const gbdtInsns = verifierInsns(receipts, 'xdp_og_v2_gbdt');
   const mlpInsns = verifierInsns(receipts, 'xdp_og_v2_mlp');
@@ -390,8 +456,8 @@ export function EngineArena({
   );
 
   const marginMax = Math.max(
-    gbdt ? Math.abs(gbdt.score - tauGbdt) : 0,
-    mlp ? Math.abs(mlp.score - tauMlp) : 0,
+    gbdt && tauGbdt !== null ? Math.abs(gbdt.score - tauGbdt) : 0,
+    mlp && tauMlp !== null ? Math.abs(mlp.score - tauMlp) : 0,
     1,
   );
 
@@ -400,12 +466,15 @@ export function EngineArena({
     name: string,
     hint: string,
     score: number | null,
-    tau: number,
+    tau: number | null,
     verdict: string | null,
     accent: 'emerald' | 'violet',
+    reached: boolean,
   ) => {
     const isActive = activeSlot === slot;
-    const margin = score !== null ? score - tau : null;
+    const margin = score !== null && tau !== null ? score - tau : null;
+    const showLiveVerdict = !live || reached;
+    const displayVerdict = showLiveVerdict ? verdict : null;
     const border = isActive
       ? accent === 'emerald'
         ? 'border-emerald-500/60 bg-emerald-500/10 ring-1 ring-emerald-500/40'
@@ -417,6 +486,7 @@ export function EngineArena({
         type="button"
         tabIndex={0}
         aria-pressed={isActive}
+        data-offline-reference={!showLiveVerdict ? 'true' : 'false'}
         onClick={() => onActiveSlotChange(slot)}
         className={`w-full rounded-lg border p-4 text-left transition-colors ${border}`}
       >
@@ -434,45 +504,58 @@ export function EngineArena({
               {t.activeBadge}
             </span>
           ) : null}
-          {verdict ? (
+          {displayVerdict ? (
             <span
-              className={`ml-auto rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${verdictBadgeClass(verdict)}`}
+              className={`ml-auto rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${verdictBadgeClass(displayVerdict)}`}
             >
-              {verdict}
+              {displayVerdict}
             </span>
           ) : null}
         </span>
         <span className="mt-0.5 block font-mono text-[11px] text-slate-400">{hint}</span>
-        {score !== null && margin !== null ? (
+        {!showLiveVerdict ? (
+          <span className="mt-2 block rounded border border-amber-500/50 bg-amber-500/10 px-2 py-1.5 font-mono text-[10px] leading-4 font-semibold text-amber-200">
+            {t.offlineReferenceBadge}
+          </span>
+        ) : null}
+        {score !== null ? (
           <>
             <span className="mt-3 flex flex-wrap items-baseline gap-x-2 font-mono">
               <span className="text-2xl font-semibold text-slate-50 tabular-nums">
                 {formatInt(score)}
               </span>
               <span className="text-xs text-slate-400 tabular-nums">
-                {t.threshold} {formatInt(tau)}
+                {t.threshold} {tau !== null ? formatInt(tau) : '—'}
               </span>
             </span>
-            <span className="mt-2 block" aria-hidden="true">
-              <span className="block h-2 overflow-hidden rounded bg-[#111827]">
-                <span
-                  className={`block h-full rounded transition-[width] duration-300 ${
-                    margin > 0 ? 'bg-red-400' : 'bg-emerald-400'
-                  }`}
-                  style={{
-                    width: `${Math.min(100, (Math.abs(margin) / marginMax) * 100).toFixed(1)}%`,
-                  }}
-                />
+            {margin !== null && showLiveVerdict ? (
+              <>
+                <span className="mt-2 block" aria-hidden="true">
+                  <span className="block h-2 overflow-hidden rounded bg-[#111827]">
+                    <span
+                      className={`block h-full rounded transition-[width] duration-300 ${
+                        margin > 0 ? 'bg-red-400' : 'bg-emerald-400'
+                      }`}
+                      style={{
+                        width: `${Math.min(100, (Math.abs(margin) / marginMax) * 100).toFixed(1)}%`,
+                      }}
+                    />
+                  </span>
+                </span>
+                <span className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[11px]">
+                  <span className="text-slate-400">{t.margin}</span>
+                  <span
+                    className={`tabular-nums ${margin > 0 ? 'text-red-300' : 'text-emerald-300'}`}
+                  >
+                    {formatSigned(margin)} ({score} {'>'} {tau} ⇒ {verdict})
+                  </span>
+                </span>
+              </>
+            ) : (
+              <span className="mt-1.5 block font-mono text-[10px] leading-4 text-amber-200/90">
+                {t.offlineReferenceScoreNote}
               </span>
-            </span>
-            <span className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[11px]">
-              <span className="text-slate-400">{t.margin}</span>
-              <span
-                className={`tabular-nums ${margin > 0 ? 'text-red-300' : 'text-emerald-300'}`}
-              >
-                {formatSigned(margin)} ({score} {'>'} {tau} ⇒ {verdict})
-              </span>
-            </span>
+            )}
           </>
         ) : (
           <span className="mt-3 block font-mono text-xs text-slate-400">{t.waitingData}</span>
@@ -551,7 +634,12 @@ export function EngineArena({
 
       <p className="mt-3 font-mono text-[11px] leading-4 text-slate-400">{t.swapHint}</p>
 
-      {/* Live head-to-head */}
+      {/* Live head-to-head (or offline reference when a model was not reached) */}
+      {live && !(gbdtReached && mlpReached) ? (
+        <p className="mt-3 font-mono text-[11px] text-amber-200/90">
+          {t.offlineReferenceScoreNote}
+        </p>
+      ) : null}
       <div className="mt-3 grid gap-3 lg:grid-cols-2" role="group" aria-label={t.headToHeadLabel}>
         {engineCard(
           'gbdt',
@@ -561,6 +649,7 @@ export function EngineArena({
           tauGbdt,
           gbdt?.verdict ?? null,
           'emerald',
+          gbdtReached,
         )}
         {engineCard(
           'mlp',
@@ -570,6 +659,7 @@ export function EngineArena({
           tauMlp,
           mlp?.verdict ?? null,
           'violet',
+          mlpReached,
         )}
       </div>
 
@@ -584,7 +674,8 @@ export function EngineArena({
           <div className="flex items-baseline justify-between gap-2">
             <dt className="text-slate-400">{t.weightedNumerator}</dt>
             <dd className="tabular-nums text-slate-200">
-              {formatInt(gbdt.weightedNumerator)} ÷ {bundle?.gbdt_mtd.divisor ?? 50}
+              {formatInt(gbdt.weightedNumerator)} ÷{' '}
+              {typeof bundle?.gbdt_mtd.divisor === 'number' ? bundle.gbdt_mtd.divisor : '—'}
             </dd>
           </div>
           {mlp ? (
@@ -599,7 +690,14 @@ export function EngineArena({
           <div className="flex items-baseline justify-between gap-2">
             <dt className="text-slate-400">{t.verdict}</dt>
             <dd className="text-slate-200">
-              {t.gbdtName} {gbdt.verdict} · {t.mlpName} {mlp?.verdict ?? '—'}
+              {t.gbdtName}{' '}
+              {live && !gbdtReached
+                ? t.offlineReferenceBadge
+                : gbdt.verdict}{' '}
+              · {t.mlpName}{' '}
+              {live && !mlpReached
+                ? t.offlineReferenceBadge
+                : (mlp?.verdict ?? '—')}
             </dd>
           </div>
         </dl>

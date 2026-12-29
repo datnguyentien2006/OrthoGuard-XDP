@@ -421,6 +421,64 @@ def test_numeric_drift_detected_in_temporary_copy():
         caveats_path.write_bytes(original_caveats)
 
 
+def test_w6_quality_gates_and_kernel_live_drift_detected():
+    with tempfile.TemporaryDirectory() as td:
+        tmp_root = Path(td) / "repo"
+        tmp_root.mkdir()
+        _copy_audit_tree(tmp_root)
+
+        # Recorded Gate-2 recall drift must fail.
+        summary_path = tmp_root / "web" / "public" / "data" / \
+            "receipts_summary.json"
+        original_summary = summary_path.read_bytes()
+        mutated = json.loads(original_summary.decode("utf-8"))
+        mutated["quality_gates"]["gates"]["gate2_cascade_recall"][
+            "recall"] = 0.648641
+        summary_path.write_text(
+            json.dumps(mutated, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+        proc = _run("--root", str(tmp_root), "--json")
+        assert proc.returncode != 0, proc.stdout
+        data = json.loads(proc.stdout)
+        assert data["verdict"] == "FAIL", data
+        assert "gate2_cascade_recall" in "\n".join(data["drift"]), data["drift"]
+        summary_path.write_bytes(original_summary)
+
+        # Sample-flows kernel_live_by_salt drift must fail.
+        samples_path = tmp_root / "web" / "public" / "data" / \
+            "sample_flows.json"
+        original_samples = samples_path.read_bytes()
+        mutated = json.loads(original_samples.decode("utf-8"))
+        dns = next(f for f in mutated["flows"]
+                   if f["id"] == "dns_tunneling_attack")
+        dns["snapshots"][1]["oracle"]["kernel_live_by_salt"][
+            "0x00000000"]["gbdt"]["terminal_stage"] = "tier2_gbdt"
+        samples_path.write_text(
+            json.dumps(mutated, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+        proc = _run("--root", str(tmp_root), "--json")
+        assert proc.returncode != 0, proc.stdout
+        data = json.loads(proc.stdout)
+        assert data["verdict"] == "FAIL", data
+        assert "sample_flows" in "\n".join(data["drift"]), data["drift"]
+        samples_path.write_bytes(original_samples)
+
+        # Snapshot provenance metadata drift must fail.
+        mutated = json.loads(original_samples.decode("utf-8"))
+        flood = next(f for f in mutated["flows"]
+                     if f["id"] == "high_rate_syn_udp_flood")
+        flood["snapshots"][0]["is_live_kernel_eval_point"] = True
+        samples_path.write_text(
+            json.dumps(mutated, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+        proc = _run("--root", str(tmp_root), "--json")
+        assert proc.returncode != 0, proc.stdout
+        data = json.loads(proc.stdout)
+        assert data["verdict"] == "FAIL", data
+        assert "is_live_kernel_eval_point" in "\n".join(data["drift"]), data["drift"]
+        samples_path.write_bytes(original_samples)
+
+
 def main():
     fns = [(k, v) for k, v in sorted(globals().items())
            if k.startswith("test_") and callable(v)]

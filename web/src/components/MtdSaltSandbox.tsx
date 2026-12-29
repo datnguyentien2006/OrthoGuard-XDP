@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, ArrowRight, RefreshCw, ShieldCheck } from 'lucide-react';
-import { evalGbdtMtd } from '../engine/ogEval';
+import { evalGbdtMtd, runKernelPacket } from '../engine/ogEval';
 import type {
   ActiveSlot,
   ActiveTreeId,
@@ -14,18 +14,12 @@ import type { Locale } from '../i18n/copy';
 /**
  * MTD epoch-salt sandbox (controlled, bilingual EN/VI).
  *
- * The parent owns `epochSalt` (and optionally reports the salt it replaced
- * via `previousEpochSalt`); this component only *requests* changes through
- * `onEpochSaltChange`. Every score shown is recomputed live with
- * `evalGbdtMtd` — the bit-exact TS mirror of the shipped C oracle — for the
- * effective f0–f29 `features` of the selected sample flow. Rotating the salt
- * rehashes the flow key, so the flow-sticky primary expert
- * (`flowHash mod 3`), each expert's 24/13 weight and the weighted score
- * all re-vote instantly. The kernel evidence for a reload-free rotation is
- * read from `receipts_summary.json` (`live_redteam.r5.reloads +
- * r6.reloads`, shipped value 0 + 0); nothing here reloads a BPF program.
- *
- * Kernel Telemetry theme: canvas #0B0F19 · panels #111827 · borders #1F2937.
+ * Models BOTH real kernel behaviors side by side:
+ *  - Existing flow (flow-sticky): expert_id is assigned once from
+ *    hash(flow_key, creationSalt) at flow creation and never changes while
+ *    the epoch salt rotates (og_xdp_v2.bpf.c:157-159, :558).
+ *  - New flow after rotation: hashed under the rotated current epoch salt,
+ *    re-picking the primary expert and the 24:13:13 weights (og_v2_ctl.c).
  */
 
 export interface MtdSaltSandboxProps {
@@ -35,20 +29,16 @@ export interface MtdSaltSandboxProps {
   sampleFlows: SampleFlowsBundle | null;
   selectedFlowId: string | null;
   snapshotIndex: number;
-  /** Effective f0–f29 vector (snapshot base + any user overrides). */
   features: readonly number[] | null;
   epochSalt: number;
-  /** Salt replaced by `epochSalt`; defaults to the 0 baseline when omitted. */
   previousEpochSalt?: number | null;
   activeSlot: ActiveSlot;
   onEpochSaltChange: (salt: number) => void;
 }
 
-/* Shipped salts (sample_flows.json): 0x00000000 and 0x3c6ef372 (r5). */
 const SALT_ZERO = 0;
 const SALT_ROTATED = 0x3c6ef372;
 const KEEPALIVE_FLOW_ID = 'benign_http_keepalive';
-const FALLBACK_TAU_GBDT = 558;
 
 interface SandboxCopy {
   title: string;
@@ -74,25 +64,40 @@ interface SandboxCopy {
   weightedScore: string;
   weightedNumerator: string;
   delta: string;
-  beforeAfter: string;
   before: string;
   after: string;
-  expertsTitle: string;
-  expertsHint: string;
-  expertPrimary: string;
-  expertOther: string;
+  existingFlowTitle: string;
+  existingFlowBadge: string;
+  existingFlowHint: string;
+  existingPinned: string;
+  newFlowTitle: string;
+  newFlowBadge: string;
+  newFlowHint: string;
+  newFlowShift: string;
+  existingUnchangedNote: string;
+  weightedContribution: string;
+  contributionBefore: string;
+  contributionAfter: string;
+  contributionDelta: string;
+  expertsTitle: (nExperts: number, nTrees: number) => string;
+  expertsHint: (nTrees: number) => string;
+  expertPrimaryTemplate: (w: string) => string;
+  expertOtherTemplate: (w: string) => string;
   treeVote: string;
   leaf: string;
   activeTreesTitle: string;
-  activeTreesHint: string;
+  activeTreesHint: (nExperts: number, nTrees: number, primaryWeight: string, otherWeight: string) => string;
   rolePrimary: string;
   roleOther: string;
   keepaliveTitle: string;
-  keepaliveHint: (tau: number) => string;
+  keepaliveHint: (tau: string) => string;
   keepalivePass: string;
   keepaliveDrop: string;
+  keepaliveTier05Only: string;
+  keepaliveNotReached: (stage: string) => string;
+  keepaliveTier2OnlyNote: string;
   tauLabel: string;
-  scoreFormula: (divisor: number, verdict: string, tau: string) => string;
+  scoreFormula: (divisor: string, verdict: string, tau: string) => string;
   snapshotLabel: string;
   selectedFlow: string;
   activeSlotLabel: string;
@@ -105,9 +110,9 @@ const COPY: Record<Locale, SandboxCopy> = {
   en: {
     title: 'MTD epoch-salt sandbox',
     subtitle:
-      'Rotate the epoch salt live — the flow hash re-picks the primary expert and every tree re-votes, with zero program reloads.',
+      'Rotate the epoch salt: an existing flow keeps its flow-sticky expert_id from creationSalt, while a new flow is re-hashed under the rotated current salt — with zero program reloads.',
     saltNow: 'current salt',
-    saltBefore: 'previous salt',
+    saltBefore: 'creation / previous salt',
     rotate: 'Rotate Epoch Salt',
     rotateHint: '0 → 0x3c6ef372 → random u32 → 0 …',
     customHexLabel: 'Custom salt (hex)',
@@ -116,37 +121,56 @@ const COPY: Record<Locale, SandboxCopy> = {
     invalidHex: 'Enter 1–8 hex digits, e.g. 0x3c6ef372.',
     reloadsLabel: 'Program reloads — rotation + swap',
     reloadsHint: 'live_redteam r5 + r6 reloads from receipts_summary.json',
-    reloadsFallback: 'waiting for receipts_summary.json',
+    reloadsFallback: 'waiting for complete r5 + r6 reload values',
     reloadsUnit: 'reloads',
     primaryShift: 'Primary-expert shift',
     shiftChanged: 'shifted',
     shiftSame: 'unchanged',
     flowHash: 'flow hash',
     expertOrder: 'expert order',
-    weightsNote: 'weights 24 : 13 : 13 ÷ 50 · primary expert = flowHash mod 3',
+    weightsNote: 'weights use the shipped 24:13:13 ÷ 50 constants · primary expert = flowHash mod 3',
     weightedScore: 'weighted score',
     weightedNumerator: 'weighted numerator',
     delta: 'Δ after − before',
-    beforeAfter: 'Before → after',
     before: 'before',
     after: 'after',
-    expertsTitle: '3 experts × 6 trees — integer votes',
-    expertsHint:
-      'Each tree casts its integer leaf_score; the expert score is the sum of its 6 trees.',
-    expertPrimary: 'primary · w24',
-    expertOther: 'other · w13',
+    existingFlowTitle: 'Existing flow — Flow-Sticky (og_xdp_v2.bpf.c:157-159)',
+    existingFlowBadge: 'expert_id FIXED at creation',
+    existingFlowHint:
+      'expert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.',
+    existingPinned: 'pinned expert_id',
+    newFlowTitle: 'New flow after salt rotation (og_v2_ctl.c:32-37)',
+    newFlowBadge: 're-hashed under current epoch salt',
+    newFlowHint:
+      'A flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.',
+    newFlowShift: 'New-flow primary',
+    existingUnchangedNote:
+      'Existing flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.',
+    weightedContribution: 'Signed weighted contributions (w_i × score_i)',
+    contributionBefore: 'before (creation salt)',
+    contributionAfter: 'after (current salt)',
+    contributionDelta: 'Δ contribution',
+    expertsTitle: (nExperts, nTrees) => `${nExperts} experts × ${nTrees} trees — integer votes (new flow under current salt)`,
+    expertsHint: (nTrees) =>
+      `Each tree casts its integer leaf_score; the expert score is the sum of its ${nTrees} trees.`,
+    expertPrimaryTemplate: (w) => `primary · w${w}`,
+    expertOtherTemplate: (w) => `other · w${w}`,
     treeVote: 'tree',
     leaf: 'leaf',
     activeTreesTitle: 'Active tree sequence (activeTreeIds)',
-    activeTreesHint:
-      'Voting order: expertOrder × tree 0..5 — 6 primary trees at w24, 12 other trees at w13.',
+    activeTreesHint: (_nExperts, nTrees, primaryWeight, otherWeight) =>
+      `Voting order: expertOrder × tree 0..${nTrees - 1} — primary trees at w${primaryWeight}, other trees at w${otherWeight}.`,
     rolePrimary: 'primary',
     roleOther: 'other',
-    keepaliveTitle: 'Benign HTTP keep-alive check — live under the new salt',
+    keepaliveTitle: 'Benign HTTP keep-alive check — live kernel replay under the new salt',
     keepaliveHint: (tau) =>
-      `benign_http_keepalive snapshots replayed through evalGbdtMtd at the current salt; a benign flow must stay PASS (score ≤ τ ${tau}).`,
+      `benign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the current salt; only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ ${tau}.`,
     keepalivePass: 'PASS — stays benign',
     keepaliveDrop: 'DROP — benign traffic would be blocked',
+    keepaliveTier05Only: 'Tier-0.5 only (Tier-2 not reached in live kernel)',
+    keepaliveNotReached: (stage) => `Tier-2 not reached in live kernel (terminal: ${stage})`,
+    keepaliveTier2OnlyNote:
+      'Only pkt 38 and pkt 70 reach Tier-2 GBDT-MTD in the live kernel; pkt 3 runs Tier-0.5 only.',
     tauLabel: 'τ₂ GBDT',
     scoreFormula: (divisor, verdict, tau) =>
       `score = floor(weighted numerator ÷ ${divisor}) · ${verdict} vs τ ${tau}`,
@@ -162,9 +186,9 @@ const COPY: Record<Locale, SandboxCopy> = {
   vi: {
     title: 'Sandbox epoch-salt MTD',
     subtitle:
-      'Xoay epoch salt trực tiếp — flow hash chọn lại expert chính và mọi cây bỏ phiếu lại, với 0 lần reload chương trình.',
+      'Xoay epoch salt: flow đang tồn tại giữ expert_id dính theo creationSalt, còn flow mới được băm lại theo salt hiện tại — với 0 lần reload chương trình.',
     saltNow: 'salt hiện tại',
-    saltBefore: 'salt trước',
+    saltBefore: 'salt lúc tạo / trước',
     rotate: 'Xoay Epoch Salt',
     rotateHint: '0 → 0x3c6ef372 → u32 ngẫu nhiên → 0 …',
     customHexLabel: 'Salt tuỳ chỉnh (hex)',
@@ -173,37 +197,56 @@ const COPY: Record<Locale, SandboxCopy> = {
     invalidHex: 'Nhập 1–8 chữ số hex, ví dụ 0x3c6ef372.',
     reloadsLabel: 'Reload chương trình — rotation + swap',
     reloadsHint: 'reloads live_redteam r5 + r6 từ receipts_summary.json',
-    reloadsFallback: 'đang chờ receipts_summary.json',
+    reloadsFallback: 'đang chờ đủ giá trị reload r5 + r6',
     reloadsUnit: 'lần reload',
     primaryShift: 'Dịch chuyển expert chính',
     shiftChanged: 'đã dịch',
     shiftSame: 'không đổi',
     flowHash: 'flow hash',
     expertOrder: 'thứ tự expert',
-    weightsNote: 'trọng số 24 : 13 : 13 ÷ 50 · expert chính = flowHash mod 3',
+    weightsNote: 'trọng số theo hằng số đã ship 24:13:13 ÷ 50 · expert chính = flowHash mod 3',
     weightedScore: 'điểm có trọng số',
     weightedNumerator: 'tử số có trọng số',
     delta: 'Δ sau − trước',
-    beforeAfter: 'Trước → sau',
     before: 'trước',
     after: 'sau',
-    expertsTitle: '3 experts × 6 trees — phiếu nguyên',
-    expertsHint:
-      'Mỗi cây bỏ phiếu bằng leaf_score nguyên của lá; điểm expert là tổng của 6 cây.',
-    expertPrimary: 'chính · w24',
-    expertOther: 'phụ · w13',
+    existingFlowTitle: 'Flow đang tồn tại — Flow-Sticky (og_xdp_v2.bpf.c:157-159)',
+    existingFlowBadge: 'expert_id CỐ ĐỊNH từ lúc tạo',
+    existingFlowHint:
+      'expert_id được gán một lần lúc tạo flow từ hash(flow_key, creationSalt); xoay epoch salt KHÔNG tác động flow đang hoạt động.',
+    existingPinned: 'expert_id được ghim',
+    newFlowTitle: 'Flow mới sau khi xoay salt (og_v2_ctl.c:32-37)',
+    newFlowBadge: 'băm lại theo epoch salt hiện tại',
+    newFlowHint:
+      'Flow tạo sau khi xoay được băm bằng epoch salt hiện tại: expert chính, trọng số và điểm có trọng số đổi ngay.',
+    newFlowShift: 'Expert chính của flow mới',
+    existingUnchangedNote:
+      'Flow đang tồn tại: cùng expert_id, cùng tử số có trọng số, cùng điểm có trọng số — 0 gián đoạn cho flow đang hoạt động, 0 reload chương trình.',
+    weightedContribution: 'Đóng góp có trọng số có dấu (w_i × score_i)',
+    contributionBefore: 'trước (salt lúc tạo)',
+    contributionAfter: 'sau (salt hiện tại)',
+    contributionDelta: 'Δ đóng góp',
+    expertsTitle: (nExperts, nTrees) => `${nExperts} experts × ${nTrees} cây — phiếu nguyên (flow mới dưới salt hiện tại)`,
+    expertsHint: (nTrees) =>
+      `Mỗi cây bỏ phiếu bằng leaf_score nguyên của lá; điểm expert là tổng của ${nTrees} cây.`,
+    expertPrimaryTemplate: (w) => `chính · w${w}`,
+    expertOtherTemplate: (w) => `phụ · w${w}`,
     treeVote: 'cây',
     leaf: 'lá',
     activeTreesTitle: 'Chuỗi cây hoạt động (activeTreeIds)',
-    activeTreesHint:
-      'Thứ tự bỏ phiếu: expertOrder × tree 0..5 — 6 cây chính ở w24, 12 cây phụ ở w13.',
+    activeTreesHint: (_nExperts, nTrees, primaryWeight, otherWeight) =>
+      `Thứ tự bỏ phiếu: expertOrder × cây 0..${nTrees - 1} — cây chính ở w${primaryWeight}, cây phụ ở w${otherWeight}.`,
     rolePrimary: 'chính',
     roleOther: 'phụ',
-    keepaliveTitle: 'Kiểm tra HTTP keep-alive lành tính — trực tiếp dưới salt mới',
+    keepaliveTitle: 'Kiểm tra HTTP keep-alive lành tính — replay kernel trực tiếp dưới salt mới',
     keepaliveHint: (tau) =>
-      `Các snapshot benign_http_keepalive phát lại qua evalGbdtMtd ở salt hiện tại; flow lành tính phải giữ PASS (score ≤ τ ${tau}).`,
+      `Các snapshot benign_http_keepalive phát lại qua packet-stage gating của kernel trực tiếp ở salt hiện tại; chỉ snapshot thực sự tới Tier-2 GBDT-MTD mới được chấm so với τ ${tau}.`,
     keepalivePass: 'PASS — vẫn lành tính',
     keepaliveDrop: 'DROP — sẽ chặn nhầm traffic lành tính',
+    keepaliveTier05Only: 'Chỉ Tier-0.5 (Tier-2 không được chạm tới trong kernel trực tiếp)',
+    keepaliveNotReached: (stage) => `Tier-2 không được chạm tới trong kernel trực tiếp (kết thúc: ${stage})`,
+    keepaliveTier2OnlyNote:
+      'Chỉ pkt 38 và pkt 70 tới Tier-2 GBDT-MTD trong kernel trực tiếp; pkt 3 chỉ chạy Tier-0.5.',
     tauLabel: 'τ₂ GBDT',
     scoreFormula: (divisor, verdict, tau) =>
       `score = floor(tử số có trọng số ÷ ${divisor}) · ${verdict} so với τ ${tau}`,
@@ -235,16 +278,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-/** r5 (salt rotation) + r6 (engine swap) reloads from receipts, or null. */
+/** Strictly require BOTH r5 and r6 finite reload counts; never a partial sum. */
 function reloadsTotal(receipts: ReceiptsSummary | null): number | null {
   const live = receipts?.['live_redteam'];
   if (!isRecord(live)) return null;
-  let total: number | null = null;
+  let total = 0;
   for (const key of ['r5', 'r6'] as const) {
     const scenario = live[key];
-    if (isRecord(scenario) && typeof scenario['reloads'] === 'number') {
-      total = (total ?? 0) + (scenario['reloads'] as number);
+    if (!isRecord(scenario)) return null;
+    const reloads = scenario['reloads'];
+    if (typeof reloads !== 'number' || !Number.isFinite(reloads) || reloads < 0) {
+      return null;
     }
+    total += reloads;
   }
   return total;
 }
@@ -277,11 +323,46 @@ interface KeepaliveRow {
   key: string;
   label: string;
   pktIdx: number;
-  beforeScore: number;
-  afterScore: number;
-  beforePrimary: number;
-  afterPrimary: number;
-  verdict: string;
+  kind: 'tier2' | 'not_reached';
+  beforeScore: number | null;
+  afterScore: number | null;
+  beforePrimary: number | null;
+  afterPrimary: number | null;
+  verdict: string | null;
+  tier05Score: number | null;
+  tier05Verdict: string | null;
+  terminalStage: string | null;
+}
+
+function weightOf(result: EvalGbdtMtdResult, expertIndex: number): number {
+  const pos = result.expertOrder.indexOf(expertIndex);
+  if (pos < 0) return 0;
+  return result.expertWeights[pos] ?? 0;
+}
+
+function SignedBar({
+  value,
+  maxAbs,
+  positiveClass,
+}: {
+  value: number;
+  maxAbs: number;
+  positiveClass: string;
+}) {
+  const pct = maxAbs > 0 ? Math.min(50, (Math.abs(value) / maxAbs) * 50) : 0;
+  return (
+    <div className="relative h-2 overflow-hidden rounded bg-[#111827]" aria-hidden="true">
+      <span className="absolute inset-y-0 left-1/2 w-px bg-slate-600" />
+      <span
+        className={`absolute inset-y-0 rounded ${value >= 0 ? positiveClass : 'bg-red-400'}`}
+        style={
+          value >= 0
+            ? { left: '50%', width: `${pct.toFixed(1)}%` }
+            : { right: '50%', width: `${pct.toFixed(1)}%` }
+        }
+      />
+    </div>
+  );
 }
 
 export function MtdSaltSandbox({
@@ -302,11 +383,12 @@ export function MtdSaltSandbox({
   const saltBefore = (previousEpochSalt ?? SALT_ZERO) >>> 0;
 
   const [customHex, setCustomHex] = useState<string>(hex32(saltNow));
-  const [hexError, setHexError] = useState<string | null>(null);
+  const [hexErrorKey, setHexErrorKey] = useState<'invalidHex' | null>(null);
+  const hexError = hexErrorKey ? t[hexErrorKey] : null;
 
   useEffect(() => {
     setCustomHex(hex32(saltNow));
-    setHexError(null);
+    setHexErrorKey(null);
   }, [saltNow]);
 
   const flows = useMemo(() => sampleFlows?.flows ?? [], [sampleFlows]);
@@ -333,7 +415,6 @@ export function MtdSaltSandbox({
     );
   };
 
-  // `features` length is stable when hasFeatures holds; re-evaluate per salt.
   const after = useMemo<EvalGbdtMtdResult | null>(
     () => evalAtSalt(saltNow),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -345,7 +426,13 @@ export function MtdSaltSandbox({
     [bundle, hasFeatures, features, saltBefore, saltNow, flowKeyHex, after],
   );
 
-  const tauGbdt = bundle?.thresholds.tau_2_gbdt ?? FALLBACK_TAU_GBDT;
+  const tauGbdt = bundle?.thresholds.tau_2_gbdt;
+  const divisor = bundle?.gbdt_mtd.divisor;
+  const nExperts = bundle?.gbdt_mtd.n_experts ?? after?.expertScores.length ?? 0;
+  const nTreesPerExpert = bundle?.gbdt_mtd.n_trees_per_expert ?? 0;
+  const weights = bundle?.gbdt_mtd.weights ?? [];
+  const primaryWeight = weights[0];
+  const otherWeight = weights[1];
 
   const reloads = reloadsTotal(receipts);
 
@@ -353,27 +440,94 @@ export function MtdSaltSandbox({
     const keepalive = flows.find((flow) => flow.id === KEEPALIVE_FLOW_ID);
     if (!bundle || !keepalive) return [];
     const rows: KeepaliveRow[] = [];
+    let priorFlowVerdict: 'NONE' | 'BLOCK' | 'CLEAR_BENIGN' = 'NONE';
     keepalive.snapshots.forEach((snap, i) => {
-      const afterK = evalGbdtMtd(
-        bundle,
-        snap.features,
-        saltNow,
-        keepalive.flow_key_hex,
-      );
-      const beforeK =
-        saltBefore === saltNow
-          ? afterK
-          : evalGbdtMtd(bundle, snap.features, saltBefore, keepalive.flow_key_hex);
-      rows.push({
-        key: `${keepalive.id}-${snap.pkt_idx}-${snap.eval_stage}-${i}`,
-        label: snap.label,
+      const key = `${keepalive.id}-${snap.pkt_idx}-${snap.eval_stage}-${i}`;
+      const isEarlyPacket = snap.pkt_idx === 1 || snap.pkt_idx === 3;
+      if (isEarlyPacket) {
+        // Early packet: route through the exact kernel packet dispatcher
+        // (cleartext gate, cache short-circuits, Tier-0.5 only). No Tier-2 /
+        // GBDT-MTD survival row is emitted for an early packet.
+        const step = runKernelPacket(bundle, snap.features, {
+          pktIdx: snap.pkt_idx,
+          evalStage: snap.eval_stage,
+          priorFlowVerdict,
+          creationSalt: saltNow,
+          currentEpochSalt: saltNow,
+          activeSlot: 'gbdt',
+          flowKey: keepalive.flow_key_hex,
+        });
+        priorFlowVerdict = step.nextFlowVerdict;
+        rows.push({
+          key,
+          label: snap.label,
+          pktIdx: snap.pkt_idx,
+          kind: 'not_reached',
+          beforeScore: null,
+          afterScore: null,
+          beforePrimary: null,
+          afterPrimary: null,
+          verdict: null,
+          tier05Score: step.tier05?.score ?? null,
+          tier05Verdict: step.tier05?.verdict ?? null,
+          terminalStage: step.terminalStage,
+        });
+        return;
+      }
+      // Window packet (pkt 6 / periodic): run the live kernel step; Tier-2
+      // GBDT-MTD survival is checked only when Tier-1 actually escalates.
+      const step = runKernelPacket(bundle, snap.features, {
         pktIdx: snap.pkt_idx,
-        beforeScore: beforeK.score,
-        afterScore: afterK.score,
-        beforePrimary: beforeK.primaryExpert,
-        afterPrimary: afterK.primaryExpert,
-        verdict: afterK.verdict,
+        evalStage: snap.eval_stage,
+        priorFlowVerdict,
+        creationSalt: saltNow,
+        currentEpochSalt: saltNow,
+        activeSlot: 'gbdt',
+        flowKey: keepalive.flow_key_hex,
       });
+      priorFlowVerdict = step.nextFlowVerdict;
+      const reachesTier2 = step.reached.tier2_gbdt && step.gbdtMtd !== undefined;
+      if (reachesTier2 && step.gbdtMtd) {
+        const afterK = evalGbdtMtd(
+          bundle,
+          snap.features,
+          saltNow,
+          keepalive.flow_key_hex,
+        );
+        const beforeK =
+          saltBefore === saltNow
+            ? afterK
+            : evalGbdtMtd(bundle, snap.features, saltBefore, keepalive.flow_key_hex);
+        rows.push({
+          key,
+          label: snap.label,
+          pktIdx: snap.pkt_idx,
+          kind: 'tier2',
+          beforeScore: beforeK.score,
+          afterScore: afterK.score,
+          beforePrimary: beforeK.primaryExpert,
+          afterPrimary: afterK.primaryExpert,
+          verdict: afterK.verdict,
+          tier05Score: null,
+          tier05Verdict: null,
+          terminalStage: step.terminalStage,
+        });
+      } else {
+        rows.push({
+          key,
+          label: snap.label,
+          pktIdx: snap.pkt_idx,
+          kind: 'not_reached',
+          beforeScore: null,
+          afterScore: null,
+          beforePrimary: null,
+          afterPrimary: null,
+          verdict: null,
+          tier05Score: step.tier05?.score ?? null,
+          tier05Verdict: step.tier05?.verdict ?? null,
+          terminalStage: step.terminalStage,
+        });
+      }
     });
     return rows;
   }, [bundle, flows, saltNow, saltBefore]);
@@ -394,16 +548,30 @@ export function MtdSaltSandbox({
     return map;
   }, [after]);
 
+  const contributionRows = useMemo(() => {
+    if (!before || !after) return [];
+    return Array.from({ length: nExperts }, (_, expertIndex) => {
+      const beforeValue =
+        weightOf(before, expertIndex) * (before.expertScores[expertIndex] ?? 0);
+      const afterValue =
+        weightOf(after, expertIndex) * (after.expertScores[expertIndex] ?? 0);
+      return {
+        expertIndex,
+        beforeValue,
+        afterValue,
+        delta: afterValue - beforeValue,
+      };
+    });
+  }, [before, after, nExperts]);
+
   const barMaxAbs = useMemo(() => {
-    const values = [
-      ...(after?.expertScores ?? []),
-      ...(before?.expertScores ?? []),
-      after?.score ?? 0,
-      before?.score ?? 0,
-    ];
-    const max = values.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+    const values = contributionRows.flatMap((row) => [
+      Math.abs(row.beforeValue),
+      Math.abs(row.afterValue),
+    ]);
+    const max = values.reduce((m, v) => Math.max(m, v), 0);
     return max > 0 ? max : 1;
-  }, [after, before]);
+  }, [contributionRows]);
 
   const handleRotate = () => {
     let next: number;
@@ -416,18 +584,15 @@ export function MtdSaltSandbox({
   const handleApplyCustom = () => {
     const parsed = parseSaltHex(customHex);
     if (parsed === null) {
-      setHexError(t.invalidHex);
+      setHexErrorKey('invalidHex');
       return;
     }
-    setHexError(null);
+    setHexErrorKey(null);
     onEpochSaltChange(parsed >>> 0);
   };
 
-  const primaryShifted =
+  const newFlowPrimaryShifted =
     before !== null && after !== null && before.primaryExpert !== after.primaryExpert;
-
-  const barWidth = (value: number): string =>
-    `${Math.min(100, (Math.abs(value) / barMaxAbs) * 100).toFixed(1)}%`;
 
   return (
     <section
@@ -523,7 +688,7 @@ export function MtdSaltSandbox({
                 aria-invalid={hexError !== null}
                 onChange={(event) => {
                   setCustomHex(event.target.value);
-                  if (hexError) setHexError(null);
+                  if (hexErrorKey) setHexErrorKey(null);
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') handleApplyCustom();
@@ -567,21 +732,66 @@ export function MtdSaltSandbox({
         </p>
       ) : (
         <>
-          {/* Primary-expert shift + before/after delta bars */}
+          {/* Existing flow (flow-sticky) vs new flow (re-hashed) */}
           <div className="mt-4 grid gap-3 lg:grid-cols-2">
+            <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-mono text-xs tracking-[0.14em] text-emerald-100 uppercase">
+                  {t.existingFlowTitle}
+                </h3>
+                <span className="rounded-full border border-emerald-500/50 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-200">
+                  {t.existingFlowBadge}
+                </span>
+              </div>
+              <p className="mt-1.5 font-mono text-[11px] leading-4 text-slate-300">{t.existingFlowHint}</p>
+              <dl className="mt-3 space-y-1.5 font-mono text-xs">
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-slate-400">{t.existingPinned}</dt>
+                  <dd className="font-semibold text-emerald-200">
+                    E{before.primaryExpert} · {hex32(before.flowHashU32)}
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-slate-400">{t.expertOrder}</dt>
+                  <dd className="tabular-nums text-slate-200">[{before.expertOrder.join(', ')}]</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-slate-400">{t.weightedNumerator}</dt>
+                  <dd className="tabular-nums text-slate-200">{formatInt(before.weightedNumerator)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-slate-400">{t.weightedScore}</dt>
+                  <dd className="tabular-nums text-slate-100">
+                    {formatInt(before.score)}
+                    <span className="ml-1.5 text-emerald-300">(Δ {formatSigned(0)})</span>
+                  </dd>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-slate-400">{t.saltNow}</dt>
+                  <dd className="tabular-nums text-slate-200">{hex32(saltNow)}</dd>
+                </div>
+              </dl>
+              <p className="mt-2 font-mono text-[11px] leading-4 text-emerald-200/90">
+                {t.existingUnchangedNote}
+              </p>
+            </div>
+
             <div className="rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-              <h3 className="flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-                {t.primaryShift}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-mono text-xs tracking-[0.14em] text-slate-300 uppercase">
+                  {t.newFlowTitle}
+                </h3>
                 <span
-                  className={`rounded-full border px-1.5 py-0.5 text-[10px] ${
-                    primaryShifted
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                    newFlowPrimaryShifted
                       ? 'border-violet-500/50 bg-violet-500/15 text-violet-300'
                       : 'border-[#1F2937] bg-[#111827] text-slate-400'
                   }`}
                 >
-                  {primaryShifted ? t.shiftChanged : t.shiftSame}
+                  {newFlowPrimaryShifted ? t.shiftChanged : t.shiftSame}
                 </span>
-              </h3>
+              </div>
+              <p className="mt-1.5 font-mono text-[11px] leading-4 text-slate-400">{t.newFlowHint}</p>
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 font-mono text-sm">
                 <span className="rounded-md border border-[#1F2937] bg-[#111827] px-2.5 py-1.5 text-slate-300">
                   <span className="text-[10px] text-slate-400">{t.before} </span>E
@@ -617,13 +827,12 @@ export function MtdSaltSandbox({
                 <div className="flex items-baseline justify-between gap-2">
                   <dt className="text-slate-400">{t.weightedNumerator}</dt>
                   <dd className="tabular-nums text-slate-200">
-                    {formatInt(before.weightedNumerator)} →{' '}
-                    {formatInt(after.weightedNumerator)}
+                    {formatInt(before.weightedNumerator)} → {formatInt(after.weightedNumerator)}
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
                   <dt className="text-slate-400">
-                    {t.weightedScore} / {t.tauLabel} {formatInt(tauGbdt)}
+                    {t.weightedScore} / {t.tauLabel} {typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'}
                   </dt>
                   <dd className="tabular-nums text-slate-100">
                     <span className="text-slate-400">{formatInt(before.score)}</span>
@@ -643,91 +852,77 @@ export function MtdSaltSandbox({
                   </dd>
                 </div>
               </dl>
-              <p className="mt-2 font-mono text-[10px] text-slate-400">
-                {t.scoreFormula(
-                  bundle?.gbdt_mtd.divisor ?? 50,
-                  after.verdict,
-                  formatInt(tauGbdt),
-                )}
-              </p>
+              {typeof divisor === 'number' && typeof tauGbdt === 'number' ? (
+                <p className="mt-2 font-mono text-[10px] text-slate-400">
+                  {t.scoreFormula(String(divisor), after.verdict, formatInt(tauGbdt))}
+                </p>
+              ) : null}
             </div>
+          </div>
 
-            {/* Before/after delta bars per expert */}
-            <div className="rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-              <h3 className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-                {t.beforeAfter} — {t.weightedScore}
-              </h3>
-              <div className="mt-3 space-y-3">
-                {[0, 1, 2].map((expertIndex) => {
-                  const beforeScore = before.expertScores[expertIndex] ?? 0;
-                  const afterScore = after.expertScores[expertIndex] ?? 0;
-                  const isAfterPrimary = expertIndex === after.primaryExpert;
-                  return (
-                    <div key={expertIndex}>
-                      <div className="flex items-baseline justify-between gap-2 font-mono text-xs">
-                        <span className={isAfterPrimary ? 'font-semibold text-emerald-300' : 'text-slate-300'}>
-                          E{expertIndex}
-                          {isAfterPrimary ? ` · ${t.rolePrimary}` : ''}
+          {/* Signed weighted contribution chart (new flow: before vs after salt) */}
+          <div className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
+            <h3 className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
+              {t.weightedContribution} — {t.weightedScore}
+            </h3>
+            <div className="mt-3 space-y-3">
+              {contributionRows.map((row) => {
+                const isAfterPrimary = row.expertIndex === after.primaryExpert;
+                return (
+                  <div key={row.expertIndex}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 font-mono text-xs">
+                      <span className={isAfterPrimary ? 'font-semibold text-emerald-300' : 'text-slate-300'}>
+                        E{row.expertIndex}
+                        {isAfterPrimary ? ` · ${t.rolePrimary}` : ''}
+                      </span>
+                      <span className="tabular-nums text-slate-400">
+                        {formatInt(row.beforeValue)} → {formatInt(row.afterValue)}
+                        <span
+                          className={
+                            row.delta === 0 ? 'ml-1 text-slate-400' : 'ml-1 text-violet-300'
+                          }
+                        >
+                          ({t.contributionDelta} {formatSigned(row.delta)})
                         </span>
-                        <span className="tabular-nums text-slate-400">
-                          {formatInt(beforeScore)} → {formatInt(afterScore)}
-                          <span
-                            className={
-                              afterScore - beforeScore === 0
-                                ? 'ml-1 text-slate-400'
-                                : 'ml-1 text-violet-300'
-                            }
-                          >
-                            ({formatSigned(afterScore - beforeScore)})
-                          </span>
-                        </span>
-                      </div>
-                      <div className="mt-1 space-y-1" aria-hidden="true">
-                        <div className="h-2 overflow-hidden rounded bg-[#111827]">
-                          <div
-                            className="h-full rounded bg-slate-500/70 transition-[width] duration-300"
-                            style={{ width: barWidth(beforeScore) }}
-                          />
-                        </div>
-                        <div className="h-2 overflow-hidden rounded bg-[#111827]">
-                          <div
-                            className={`h-full rounded transition-[width] duration-300 ${
-                              isAfterPrimary ? 'bg-emerald-400' : 'bg-violet-400/80'
-                            }`}
-                            style={{ width: barWidth(afterScore) }}
-                          />
-                        </div>
-                      </div>
+                      </span>
                     </div>
-                  );
-                })}
-                <div className="flex items-center gap-4 pt-0.5 font-mono text-[10px] text-slate-400">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2 rounded bg-slate-500/70" aria-hidden="true" />
-                    {t.before} ({hex32(saltBefore)})
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="size-2 rounded bg-emerald-400" aria-hidden="true" />
-                    {t.after} ({hex32(saltNow)})
-                  </span>
-                </div>
+                    <div className="mt-1 space-y-1">
+                      <SignedBar value={row.beforeValue} maxAbs={barMaxAbs} positiveClass="bg-slate-400" />
+                      <SignedBar
+                        value={row.afterValue}
+                        maxAbs={barMaxAbs}
+                        positiveClass={isAfterPrimary ? 'bg-emerald-400' : 'bg-violet-400/80'}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="flex flex-wrap items-center gap-4 pt-0.5 font-mono text-[10px] text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded bg-slate-400" aria-hidden="true" />
+                  {t.contributionBefore} ({hex32(saltBefore)})
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded bg-emerald-400" aria-hidden="true" />
+                  {t.contributionAfter} ({hex32(saltNow)})
+                </span>
               </div>
             </div>
           </div>
 
-          {/* 3 experts × 6 trees */}
+          {/* 3 experts × N trees */}
           <div className="mt-4">
             <h3 className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-              {t.expertsTitle}
+              {t.expertsTitle(nExperts, nTreesPerExpert)}
             </h3>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-400">{t.expertsHint}</p>
+            <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+              {t.expertsHint(nTreesPerExpert)}
+            </p>
             <div className="mt-2 grid gap-3 md:grid-cols-3">
-              {[0, 1, 2].map((expertIndex) => {
+              {Array.from({ length: nExperts }, (_, expertIndex) => expertIndex).map((expertIndex) => {
                 const expert = expertsByIndex.get(expertIndex);
                 const isPrimary = expertIndex === after.primaryExpert;
-                const weight = isPrimary
-                  ? (bundle?.gbdt_mtd.weights[0] ?? 24)
-                  : (bundle?.gbdt_mtd.weights[1] ?? 13);
+                const weight = isPrimary ? primaryWeight : otherWeight;
                 return (
                   <div
                     key={expertIndex}
@@ -747,7 +942,9 @@ export function MtdSaltSandbox({
                               : 'border-[#1F2937] bg-[#111827] text-slate-400'
                           }`}
                         >
-                          {isPrimary ? t.expertPrimary : t.expertOther}
+                          {isPrimary
+                            ? t.expertPrimaryTemplate(String(weight ?? '—'))
+                            : t.expertOtherTemplate(String(weight ?? '—'))}
                         </span>
                       </h4>
                       <span className="font-mono text-base font-semibold text-slate-50 tabular-nums">
@@ -755,11 +952,11 @@ export function MtdSaltSandbox({
                       </span>
                     </div>
                     <p className="mt-0.5 font-mono text-[10px] text-slate-400">
-                      w{weight} · #{after.expertOrder.indexOf(expertIndex) + 1} {t.expertOrder}
+                      w{weight ?? '—'} · #{after.expertOrder.indexOf(expertIndex) + 1} {t.expertOrder}
                     </p>
                     <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                       {(expert?.trees ?? []).map((tree) => {
-                        const globalTreeId = expertIndex * 6 + tree.treeIndex;
+                        const globalTreeId = expertIndex * nTreesPerExpert + tree.treeIndex;
                         const active = activeByGlobal.get(globalTreeId);
                         return (
                           <div
@@ -777,7 +974,7 @@ export function MtdSaltSandbox({
                                 {t.treeVote} {tree.treeIndex} · G{globalTreeId}
                               </span>
                               <span className={active?.role === 'primary' ? 'text-emerald-400' : undefined}>
-                                w{active?.weight ?? weight}
+                                w{active?.weight ?? weight ?? '—'}
                               </span>
                             </span>
                             <span className="mt-0.5 block font-mono text-sm font-semibold text-slate-100 tabular-nums">
@@ -801,7 +998,14 @@ export function MtdSaltSandbox({
             <h3 className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
               {t.activeTreesTitle}
             </h3>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-400">{t.activeTreesHint}</p>
+            <p className="mt-0.5 font-mono text-[11px] text-slate-400">
+              {t.activeTreesHint(
+                nExperts,
+                nTreesPerExpert,
+                String(primaryWeight ?? '—'),
+                String(otherWeight ?? '—'),
+              )}
+            </p>
             <ol className="mt-2.5 flex flex-wrap gap-1.5" aria-label={t.activeTreesTitle}>
               {after.activeTreeIds.map((entry) => (
                 <li
@@ -828,13 +1032,16 @@ export function MtdSaltSandbox({
         </>
       )}
 
-      {/* Live benign_http_keepalive check under the new salt */}
+      {/* Live benign_http_keepalive check with kernel stage gating */}
       <div className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
         <h3 className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
           <ShieldCheck className="size-4 text-emerald-400" aria-hidden="true" />
           {t.keepaliveTitle}
         </h3>
-        <p className="mt-1 font-mono text-[11px] leading-4 text-slate-400">{t.keepaliveHint(tauGbdt)}</p>
+        <p className="mt-1 font-mono text-[11px] leading-4 text-slate-400">
+          {t.keepaliveHint(typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—')}
+        </p>
+        <p className="mt-1 font-mono text-[11px] leading-4 text-slate-400">{t.keepaliveTier2OnlyNote}</p>
         {!keepaliveFlow ? (
           <p className="mt-3 font-mono text-xs text-slate-400">{t.noKeepalive}</p>
         ) : keepaliveRows.length === 0 ? (
@@ -842,41 +1049,67 @@ export function MtdSaltSandbox({
         ) : (
           <ul className="mt-3 space-y-2">
             {keepaliveRows.map((row) => {
-              const passes = row.verdict === 'PASS';
+              if (row.kind === 'tier2') {
+                const passes = row.verdict === 'PASS';
+                return (
+                  <li
+                    key={row.key}
+                    className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 font-mono text-xs ${
+                      passes
+                        ? 'border-emerald-500/40 bg-emerald-500/5'
+                        : 'border-red-500/50 bg-red-500/10'
+                    }`}
+                  >
+                    <Activity className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                    <span className="text-slate-200">
+                      {row.label}
+                      <span className="text-slate-400"> · pkt {row.pktIdx}</span>
+                    </span>
+                    <span className="tabular-nums text-slate-300">
+                      {formatInt(row.beforeScore ?? 0)} → {formatInt(row.afterScore ?? 0)}
+                      <span className="ml-1 text-slate-400">
+                        ({formatSigned((row.afterScore ?? 0) - (row.beforeScore ?? 0))})
+                      </span>
+                    </span>
+                    <span className="tabular-nums text-slate-400">
+                      E{row.beforePrimary} → E{row.afterPrimary} · {hex32(saltNow)}
+                    </span>
+                    <span
+                      className={`ml-auto rounded border px-1.5 py-0.5 font-semibold ${
+                        passes
+                          ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                          : 'border-red-500/50 bg-red-500/15 text-red-300'
+                      }`}
+                    >
+                      {row.verdict}
+                    </span>
+                    <span className={passes ? 'text-emerald-300/90' : 'text-red-300'}>
+                      {passes ? t.keepalivePass : t.keepaliveDrop}
+                    </span>
+                  </li>
+                );
+              }
+              const tier05Only = row.terminalStage === 'tier05';
               return (
                 <li
                   key={row.key}
-                  className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 font-mono text-xs ${
-                    passes
-                      ? 'border-emerald-500/40 bg-emerald-500/5'
-                      : 'border-red-500/50 bg-red-500/10'
-                  }`}
+                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-500/40 bg-amber-500/5 px-3 py-2 font-mono text-xs"
                 >
                   <Activity className="size-3.5 shrink-0 text-slate-400" aria-hidden="true" />
                   <span className="text-slate-200">
                     {row.label}
                     <span className="text-slate-400"> · pkt {row.pktIdx}</span>
                   </span>
-                  <span className="tabular-nums text-slate-300">
-                    {formatInt(row.beforeScore)} → {formatInt(row.afterScore)}
-                    <span className="ml-1 text-slate-400">
-                      ({formatSigned(row.afterScore - row.beforeScore)})
+                  {row.tier05Score !== null ? (
+                    <span className="tabular-nums text-slate-300">
+                      Tier-0.5 {formatInt(row.tier05Score)}
+                      {row.tier05Verdict ? ` (${row.tier05Verdict})` : ''}
                     </span>
-                  </span>
-                  <span className="tabular-nums text-slate-400">
-                    E{row.beforePrimary} → E{row.afterPrimary} · {hex32(saltNow)}
-                  </span>
-                  <span
-                    className={`ml-auto rounded border px-1.5 py-0.5 font-semibold ${
-                      passes
-                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                        : 'border-red-500/50 bg-red-500/15 text-red-300'
-                    }`}
-                  >
-                    {row.verdict}
-                  </span>
-                  <span className={passes ? 'text-emerald-300/90' : 'text-red-300'}>
-                    {passes ? t.keepalivePass : t.keepaliveDrop}
+                  ) : null}
+                  <span className="ml-auto rounded border border-amber-500/50 bg-amber-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-amber-200">
+                    {tier05Only
+                      ? t.keepaliveTier05Only
+                      : t.keepaliveNotReached(row.terminalStage ?? '—')}
                   </span>
                 </li>
               );

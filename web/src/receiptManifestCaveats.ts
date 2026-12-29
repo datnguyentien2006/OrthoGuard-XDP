@@ -7,9 +7,10 @@
  *  - the Gate-2 cascade-recall target.
  *
  * Every other caveat figure (Tier-1-eligible stage-3/4 offload, attack
- * escape, the all-stage benign share, headline recall and the Gate-2 gap)
- * is derived live from the `receipts` prop in ReceiptsDashboard.tsx and
- * must never be baked in here. The constants below are gated on neither
+ * escape, the all-stage benign share, the recorded Gate-2 verdict/gap from
+ * quality_gates and the separate final R1 rescore headline from
+ * cascade_headline) is derived live from the `receipts` prop in
+ * ReceiptsDashboard.tsx and must never be baked in here. The constants below are gated on neither
  * those props nor `receipts_summary.json` — they are sourced from their
  * own rescore / manifest receipts on disk:
  *  - corpus rows: docs/receipts/v2/phase4b3/phase2-errata-rescore.json

@@ -69,8 +69,8 @@ function customSaltInput(): HTMLInputElement {
 
 /** Text of the sandbox "current salt" <dd> (hex + decimal in parentheses). */
 function currentSaltText(): string {
-  const label = within(sandboxSection()).getByText('current salt');
-  const dd = label.parentElement?.querySelector('dd');
+  const label = within(sandboxSection()).getAllByText('current salt')[0];
+  const dd = label?.parentElement?.querySelector('dd');
   if (!dd) throw new Error('missing current salt value');
   return dd.textContent ?? '';
 }
@@ -172,20 +172,26 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
     });
     expectReloadsZero(sandboxSection());
 
-    // First rotation: 0 -> 0x3c6ef372, primary expert shifts, still 0 reloads.
+    // First rotation: 0 -> 0x3c6ef372. Existing flow keeps its pinned
+    // creation-time expert (flow-sticky); a NEW flow shifts to the rotated one.
     fireEvent.click(rotateButton);
     await waitFor(() => {
       expect(customSaltInput().value).toBe(SALT_ROTATED_HEX);
       expect(currentSaltText()).toContain(SALT_ROTATED_HEX);
-      expect(within(sandboxSection()).getByText('shifted')).toBeTruthy();
+      const sandbox = sandboxSection();
+      expect(within(sandbox).getByText('shifted')).toBeTruthy();
+      expect(within(sandbox).getByText(/expert_id FIXED at creation/)).toBeTruthy();
+      expect(within(sandbox).getByText(/Existing flow — Flow-Sticky/)).toBeTruthy();
+      expect(within(sandbox).getByText(/New flow after salt rotation/)).toBeTruthy();
+      expect(sandbox.textContent ?? '').toContain(`E${primaryAtZero}`);
       expect(
-        within(sandboxSection()).getByText((_content, element) =>
+        within(sandbox).getByText((_content, element) =>
           element?.tagName === 'SPAN'
             ? (element.textContent ?? '').startsWith(`after E${primaryAtRotated}`)
             : false,
         ),
       ).toBeTruthy();
-      expect(within(sandboxSection()).queryByText('unchanged')).toBeNull();
+      expect(within(sandbox).getByText(/pinned expert_id/)).toBeTruthy();
     });
     expectReloadsZero(sandboxSection());
 
@@ -219,7 +225,7 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
     expect(currentSaltText()).toContain('0xdeadbeef');
   });
 
-  it('TinyMLP slot click activates the MLP engine, pipeline terminates at tier2_mlp, 0 reloads', async () => {
+  it('TinyMLP slot click activates the MLP engine, offline oracle terminates at tier2_mlp, 0 reloads', async () => {
     renderApp();
 
     const gbdtButton = () =>
@@ -232,6 +238,13 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
       expect(mlpButton().getAttribute('aria-pressed')).toBe('false');
     });
 
+    // DNS Tunnel snap 2 (pkt 2): live kernel path is entry_cached_drop after
+    // snap 1 dropped at Tier-0.5; switch to the offline full-cascade oracle to
+    // inspect the ungated Tier-2 MLP terminal and swap the active slot.
+    fireEvent.click(screen.getByRole('button', { name: 'Next snapshot' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Offline Full-Cascade Oracle (og_eval_v2)' }),
+    );
     fireEvent.click(mlpButton());
 
     await waitFor(() => {
@@ -242,8 +255,8 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
 
     const pipeline = sectionByAriaLabel('Cascade pipeline');
     await waitFor(() => {
+      expect(pipeline.getAttribute('data-eval-mode')).toBe('offline_full_cascade');
       expect(within(pipeline).getByText('tier2_mlp')).toBeTruthy();
-      expect(within(pipeline).getAllByText('mlp').length).toBeGreaterThan(0);
       expectVerdict('XDP_PASS');
     });
     expectReloadsZero(engineArenaSection());
@@ -269,6 +282,8 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
     });
 
     fireEvent.change(f23Input, { target: { value: String(editedF23) } });
+    // Numeric text commits on Enter (or blur), not per keystroke.
+    fireEvent.keyDown(f23Input, { key: 'Enter' });
 
     await waitFor(() => {
       expect(Number(f23Input.value)).toBe(editedF23);

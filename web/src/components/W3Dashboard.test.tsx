@@ -458,8 +458,16 @@ describe('W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON)', () =
       'all_stage_benign_share',
     ) as number;
     const recall = dig(receipts, 'cascade_headline', 'recall') as number;
+    const gate2Recall = dig(receipts, 'quality_gates', 'gates', 'gate2_cascade_recall', 'recall') as number;
+    const gate2Target = dig(receipts, 'quality_gates', 'gates', 'gate2_cascade_recall', 'target') as number;
+    const gate2Verdict = dig(receipts, 'quality_gates', 'gates', 'gate2_cascade_recall', 'verdict') as string;
     expect(`${(offload * 100).toFixed(2)}%`).toBe('16.67%');
     expect(`${(allStage * 100).toFixed(2)}%`).toBe('0.16%');
+    expect(gate2Recall).toBe(0.61089);
+    expect(gate2Target).toBe(0.65);
+    expect(gate2Verdict).toBe('FAIL');
+    expect((gate2Target - gate2Recall).toFixed(5)).toBe('0.03911');
+    expect(recall).toBe(0.648641);
     expect((GATE2_TARGET_RECALL - recall).toFixed(5)).toBe('0.00136');
 
     for (const lang of ['en', 'vi'] as const) {
@@ -472,7 +480,14 @@ describe('W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON)', () =
       expect(text).toContain('0.16%');
       expect(text).toContain('0.648641');
       expect(text).toContain('0.65');
-      expect(text).toContain('0.00136');
+      expect(text).toContain('0.610890');
+      expect(text).toContain('FAIL');
+      expect(text).toContain('0.03911');
+      expect(text).toContain('docs/receipts/v2/phase4a2/phase2-full-run-eval.json');
+      expect(text).toContain('docs/receipts/v2/phase4c/phase2-errata-rescore.json');
+      expect(text).toContain(
+        lang === 'en' ? 'not the Gate-2 evaluation value' : 'không phải giá trị đánh giá Gate-2',
+      );
       cleanup();
     }
   });

@@ -750,6 +750,35 @@ def test_receipts_summary_matches_source_receipts(receipts_payload):
         lodo_src["folds"][name] for name in sorted(lodo_src["folds"])]
 
 
+def test_receipts_quality_gates_and_rescore_headline_are_separate(receipts_payload):
+    summary = receipts_payload
+    full_rel = "docs/receipts/v2/phase4a2/phase2-full-run-eval.json"
+    rescore_rel = "docs/receipts/v2/phase4c/phase2-errata-rescore.json"
+    full = _load_repo_json(full_rel)
+    rescore = _load_repo_json(rescore_rel)
+    source_gate = full["quality_gates"]["gates"]["gate2_cascade_recall"]
+    summary_gate = summary["quality_gates"]["gates"]["gate2_cascade_recall"]
+
+    assert summary["quality_gates"]["source"] == full_rel
+    assert summary_gate["source"] == full_rel
+    for key in ("recall", "target", "verdict", "f1", "short_flow_recall",
+                "tiers"):
+        assert summary_gate[key] == source_gate[key], key
+    assert summary_gate["recall"] == 0.61089
+    assert summary_gate["target"] == 0.65
+    assert summary_gate["verdict"] == "FAIL"
+    assert summary_gate["gap"] == 0.03911
+    assert summary_gate["gap"] == round(
+        summary_gate["target"] - summary_gate["recall"], 6)
+
+    headline = rescore["table4_flow_cascade_and_operating_curve"][
+        "headline_cascade"]
+    assert summary["cascade_headline"] == headline
+    assert summary["cascade_headline"]["recall"] == 0.648641
+    assert summary["cascade_headline_source"] == rescore_rel
+    assert summary["cascade_headline"]["recall"] != summary_gate["recall"]
+
+
 # ---------------------------------------------------------------------------
 # Sample flows
 # ---------------------------------------------------------------------------
@@ -833,6 +862,152 @@ def test_sample_flows_salt_shift_and_key_verdicts(samples_payload):
     for cascade in deep["oracle"]["cascade_by_salt"].values():
         assert cascade["gbdt"]["terminal_stage"] == "tier1"
         assert cascade["gbdt"]["verdict"] == "XDP_DROP"
+
+
+def test_sample_flows_kernel_provenance_and_live_replay(samples_payload):
+    thresholds = {
+        "tau_05": EXPECTED_THRESHOLDS["tau_05"],
+        "tau_2_gbdt": EXPECTED_THRESHOLDS["tau_2_gbdt"],
+        "tau_2_mlp": EXPECTED_THRESHOLDS["tau_2_mlp"],
+    }
+    salt_hexes = [entry["hex"] for entry in samples_payload["salts"]]
+
+    def dispatch_for(snap):
+        features = snap["features"]
+        pkt_idx = snap["pkt_idx"]
+        has_meta = any(features[i] != 0 for i in (21, 22, 23))
+        if pkt_idx == 1 and has_meta:
+            return "early_pkt1"
+        if pkt_idx == 3:
+            return "early_pkt3"
+        if pkt_idx == 6:
+            return "window_first"
+        if pkt_idx > 6 and (pkt_idx - 6) % 32 == 0:
+            return "window_periodic"
+        return "none_unevaluated"
+
+    by_id = {flow["id"]: flow for flow in samples_payload["flows"]}
+    for flow in samples_payload["flows"]:
+        for snap in flow["snapshots"]:
+            dispatch = dispatch_for(snap)
+            assert snap["kernel_dispatch_stage"] == dispatch
+            assert snap["is_live_kernel_eval_point"] is (
+                dispatch != "none_unevaluated")
+            assert snap["offline_short_flow_flush"] is (
+                snap["pkt_idx"] == 2 and snap["eval_stage"] == 2)
+            live = snap["oracle"]["kernel_live_by_salt"]
+            assert sorted(live.keys()) == sorted(salt_hexes)
+            for salt_hex in salt_hexes:
+                for slot in ("gbdt", "mlp"):
+                    entry = live[salt_hex][slot]
+                    assert entry["dispatch_stage"] == dispatch
+                    assert entry["pkt_idx"] == snap["pkt_idx"]
+                    assert entry["is_live_kernel_eval_point"] is (
+                        dispatch != "none_unevaluated")
+                    assert entry["offline_short_flow_flush"] is (
+                        snap["pkt_idx"] == 2 and snap["eval_stage"] == 2)
+                    assert entry["reached"] == {
+                        key: (key in entry["stages_executed"])
+                        for key in ("tier05", "tier1", "tier2_gbdt",
+                                    "tier2_mlp")
+                    }
+                    if snap["pkt_idx"] in (1, 2, 3):
+                        assert entry["reached"]["tier2_gbdt"] is False
+                        assert entry["reached"]["tier2_mlp"] is False
+                        assert entry["terminal_stage"] not in (
+                            "tier2_gbdt", "tier2_mlp")
+
+    # Independent chronological stateful replay from the C-oracle scores.
+    for flow in samples_payload["flows"]:
+        for salt_hex in salt_hexes:
+            for slot in ("gbdt", "mlp"):
+                state = "NONE"
+                for snap in flow["snapshots"]:
+                    oracle = snap["oracle"]
+                    live = oracle["kernel_live_by_salt"][salt_hex][slot]
+                    dispatch = dispatch_for(snap)
+                    periodic = (snap["pkt_idx"] > 6
+                                and (snap["pkt_idx"] - 6) % 32 == 0)
+                    prior = state
+                    reached = {key: False for key in (
+                        "tier05", "tier1", "tier2_gbdt", "tier2_mlp")}
+                    stages = []
+                    t2_score = None
+                    t2_verdict = None
+                    if prior == "BLOCK":
+                        verdict, terminal, state = (
+                            "XDP_DROP", "entry_cached_drop", "BLOCK")
+                    elif prior == "CLEAR_BENIGN" and not periodic:
+                        verdict, terminal, state = (
+                            "XDP_PASS", "entry_cached_pass", "CLEAR_BENIGN")
+                    elif dispatch == "none_unevaluated":
+                        verdict, terminal = (
+                            "XDP_PASS", "entry_unevaluated_pass")
+                    elif dispatch in ("early_pkt1", "early_pkt3"):
+                        reached["tier05"] = True
+                        stages.append("tier05")
+                        if oracle["tier05"]["score"] > thresholds["tau_05"]:
+                            verdict, terminal, state = (
+                                "XDP_DROP", "tier05", "BLOCK")
+                        else:
+                            verdict, terminal = "XDP_PASS", "tier05"
+                    else:
+                        reached["tier1"] = True
+                        stages.append("tier1")
+                        leaf = oracle["tier1"]["leaf_class"]
+                        if leaf == 2:
+                            verdict, terminal, state = (
+                                "XDP_DROP", "tier1", "BLOCK")
+                        elif leaf == 1:
+                            verdict, terminal, state = (
+                                "XDP_PASS", "tier1", "CLEAR_BENIGN")
+                        else:
+                            terminal = (
+                                "tier2_gbdt" if slot == "gbdt"
+                                else "tier2_mlp")
+                            reached[terminal] = True
+                            stages.append(terminal)
+                            if slot == "gbdt":
+                                t2_score = oracle["gbdt_mtd_by_salt"][
+                                    salt_hex]["score"]
+                                t2_verdict = oracle["gbdt_mtd_by_salt"][
+                                    salt_hex]["verdict"]
+                            else:
+                                t2_score = oracle["tiny_mlp_int8"]["score"]
+                                t2_verdict = oracle["tiny_mlp_int8"]["verdict"]
+                            if t2_verdict == "DROP":
+                                verdict, state = "XDP_DROP", "BLOCK"
+                            else:
+                                verdict = "XDP_PASS"
+                    assert live["verdict"] == verdict
+                    assert live["terminal_stage"] == terminal
+                    assert live["stages_executed"] == stages
+                    assert live["reached"] == reached
+                    assert live["flow_verdict_before"] == prior
+                    assert live["flow_verdict_after"] == state
+                    assert live["tier2_score"] == t2_score
+                    assert live["tier2_verdict"] == t2_verdict
+
+    # Key known snapshots from the W5/W6 truth table.
+    dns = by_id["dns_tunneling_attack"]
+    assert dns["snapshots"][0]["oracle"]["kernel_live_by_salt"][
+        "0x00000000"]["gbdt"]["terminal_stage"] == "tier05"
+    assert dns["snapshots"][1]["oracle"]["kernel_live_by_salt"][
+        "0x00000000"]["gbdt"]["terminal_stage"] == "entry_cached_drop"
+    flood = by_id["high_rate_syn_udp_flood"]
+    flood_entry = flood["snapshots"][0]["oracle"]["kernel_live_by_salt"][
+        "0x00000000"]["gbdt"]
+    assert flood_entry["verdict"] == "XDP_PASS"
+    assert flood_entry["terminal_stage"] == "entry_unevaluated_pass"
+    assert flood_entry["offline_short_flow_flush"] is True
+    keepalive = by_id["benign_http_keepalive"]
+    assert keepalive["snapshots"][0]["oracle"]["kernel_live_by_salt"][
+        "0x00000000"]["gbdt"]["stages_executed"] == ["tier05"]
+    assert keepalive["snapshots"][1]["oracle"]["kernel_live_by_salt"][
+        "0x00000000"]["gbdt"]["terminal_stage"] == "tier2_gbdt"
+    exfil = by_id["sustained_bulk_exfiltration"]
+    assert exfil["snapshots"][1]["oracle"]["kernel_live_by_salt"][
+        "0x00000000"]["gbdt"]["terminal_stage"] == "tier1"
 
 
 def test_sample_scores_match_bundle_oracle(models_payload, samples_payload):

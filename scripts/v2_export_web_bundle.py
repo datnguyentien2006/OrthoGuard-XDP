@@ -957,6 +957,14 @@ def _build_receipts_summary(repo_root, thresholds):
     table4 = rescore_4c["table4_flow_cascade_and_operating_curve"]
     cascade_headline = copy.deepcopy(table4["headline_cascade"])
 
+    # Recorded Gate-2 evaluation (Phase 4A2 / R7) — kept separate from the
+    # final R1 rescore headline above (Phase 4C), which is NOT a Gate-2 verdict.
+    gate2_source = full_4a2["quality_gates"]["gates"]["gate2_cascade_recall"]
+    gate2_record = copy.deepcopy(gate2_source)
+    gate2_record["gap"] = round(
+        gate2_record["target"] - gate2_record["recall"], 6)
+    gate2_record["source"] = RECEIPT_FILES[6]
+
     return {
         "schema": SCHEMA_RECEIPTS,
         "provenance": provenance,
@@ -988,6 +996,13 @@ def _build_receipts_summary(repo_root, thresholds):
         "eot_salt_aware": copy.deepcopy(
             rescore_4c["table7_eot_salt_aware"]),
         "cascade_headline": cascade_headline,
+        "cascade_headline_source": RECEIPT_FILES[4],
+        "quality_gates": {
+            "source": RECEIPT_FILES[6],
+            "gates": {
+                "gate2_cascade_recall": gate2_record,
+            },
+        },
     }
 
 
@@ -1684,6 +1699,154 @@ def _gbdt_mtd_entry(probe_result, expert_scores, primary_weight,
 # Payload assembly
 # ---------------------------------------------------------------------------
 
+KERNEL_REACHED_KEYS = ("tier05", "tier1", "tier2_gbdt", "tier2_mlp")
+
+
+def _kernel_snapshot_meta(snap):
+    """Live-kernel dispatch metadata derived strictly from og_xdp_v2.bpf.c:317-345."""
+    features = snap["features"]
+    pkt_idx = snap["pkt_idx"]
+    eval_stage = snap["eval_stage"]
+    has_cleartext_meta = any(features[i] != 0 for i in (21, 22, 23))
+    if pkt_idx == 1 and has_cleartext_meta:
+        dispatch = "early_pkt1"
+    elif pkt_idx == 3:
+        dispatch = "early_pkt3"
+    elif pkt_idx == 6:
+        dispatch = "window_first"
+    elif pkt_idx > 6 and (pkt_idx - 6) % 32 == 0:
+        dispatch = "window_periodic"
+    else:
+        dispatch = "none_unevaluated"
+    return {
+        "kernel_dispatch_stage": dispatch,
+        "is_live_kernel_eval_point": dispatch != "none_unevaluated",
+        "offline_short_flow_flush": pkt_idx == 2 and eval_stage == 2,
+    }
+
+
+def _kernel_live_replay(snap_records, thresholds):
+    """Stateful chronological kernel replay for all sample salts/slots.
+
+    Mirrors og_xdp_v2.bpf.c cache and stage gating with the C-oracle tier
+    scores already computed for each snapshot.  Returns, per snapshot index,
+    ``{salt_hex: {slot: entry}}``.
+    """
+    live = [dict() for _ in snap_records]
+    tau05 = thresholds["tau_05"]
+    tau_gbdt = thresholds["tau_2_gbdt"]
+    tau_mlp = thresholds["tau_2_mlp"]
+    for salt in SAMPLE_SALTS:
+        salt_hex = _salt_hex(salt)
+        for slot in ("gbdt", "mlp"):
+            state = "NONE"
+            for snap_index, rec in enumerate(snap_records):
+                snap = rec["snap"]
+                meta = rec["meta"]
+                pkt_idx = snap["pkt_idx"]
+                dispatch = meta["kernel_dispatch_stage"]
+                is_periodic = pkt_idx > 6 and (pkt_idx - 6) % 32 == 0
+                prior = state
+                reached = {key: False for key in KERNEL_REACHED_KEYS}
+                stages = []
+                tier05_score = rec["tier05_score"]
+                tier1 = rec["tier1"]
+                mlp_score = rec["mlp_score"]
+                mlp_verdict = rec["mlp_verdict"]
+                gbdt_entry = rec["gbdt_by_salt"][salt_hex]
+                primary = gbdt_entry["primary_expert"]
+                flow_hash = gbdt_entry["flow_hash_u32"]
+
+                if prior == "BLOCK":
+                    verdict = "XDP_DROP"
+                    terminal = "entry_cached_drop"
+                    state = "BLOCK"
+                elif prior == "CLEAR_BENIGN" and not is_periodic:
+                    verdict = "XDP_PASS"
+                    terminal = "entry_cached_pass"
+                    state = "CLEAR_BENIGN"
+                elif dispatch == "none_unevaluated":
+                    verdict = "XDP_PASS"
+                    terminal = "entry_unevaluated_pass"
+                elif dispatch in ("early_pkt1", "early_pkt3"):
+                    reached["tier05"] = True
+                    stages.append("tier05")
+                    if tier05_score > tau05:
+                        verdict = "XDP_DROP"
+                        terminal = "tier05"
+                        state = "BLOCK"
+                    else:
+                        verdict = "XDP_PASS"
+                        terminal = "tier05"
+                else:
+                    reached["tier1"] = True
+                    stages.append("tier1")
+                    leaf_class = tier1["leaf_class"]
+                    if leaf_class == 2:
+                        verdict = "XDP_DROP"
+                        terminal = "tier1"
+                        state = "BLOCK"
+                    elif leaf_class == 1:
+                        verdict = "XDP_PASS"
+                        terminal = "tier1"
+                        state = "CLEAR_BENIGN"
+                    else:
+                        terminal = "tier2_gbdt" if slot == "gbdt" else "tier2_mlp"
+                        reached[terminal] = True
+                        stages.append(terminal)
+                        if slot == "gbdt":
+                            tier2_score = gbdt_entry["score"]
+                            tier2_verdict = gbdt_entry["verdict"]
+                        else:
+                            tier2_score = mlp_score
+                            tier2_verdict = mlp_verdict
+                        if tier2_verdict == "DROP":
+                            verdict = "XDP_DROP"
+                            state = "BLOCK"
+                        else:
+                            verdict = "XDP_PASS"
+                if terminal not in ("tier2_gbdt", "tier2_mlp"):
+                    tier2_score = None
+                    tier2_verdict = None
+                if terminal != "tier05" and not reached["tier05"]:
+                    t05_verdict = None
+                    t05_score_out = None
+                else:
+                    t05_score_out = tier05_score
+                    t05_verdict = ("DROP" if tier05_score > tau05
+                                   else "PASS_TO_NEXT")
+                if reached["tier1"]:
+                    t1_class = tier1["leaf_class"]
+                    t1_verdict = {0: "ESCALATE", 1: "PASS", 2: "DROP"}[t1_class]
+                    t1_score_out = tier1["score"]
+                else:
+                    t1_class = None
+                    t1_verdict = None
+                    t1_score_out = None
+                live[snap_index].setdefault(salt_hex, {})[slot] = {
+                    "verdict": verdict,
+                    "terminal_stage": terminal,
+                    "stages_executed": stages,
+                    "reached": reached,
+                    "flow_verdict_before": prior,
+                    "flow_verdict_after": state,
+                    "dispatch_stage": dispatch,
+                    "pkt_idx": pkt_idx,
+                    "is_live_kernel_eval_point": meta["is_live_kernel_eval_point"],
+                    "offline_short_flow_flush": meta["offline_short_flow_flush"],
+                    "primary_expert": primary,
+                    "flow_hash_u32": flow_hash,
+                    "tier05_score": t05_score_out,
+                    "tier05_verdict": t05_verdict,
+                    "tier1_leaf_class": t1_class,
+                    "tier1_verdict": t1_verdict,
+                    "tier1_score": t1_score_out,
+                    "tier2_score": tier2_score,
+                    "tier2_verdict": tier2_verdict,
+                }
+    return live
+
+
 def _extract_attack_bases():
     """Attack snapshot feature vectors used as parity-search seeds."""
     wanted = {
@@ -2025,6 +2188,7 @@ def build_payloads(repo_root):
     for info in sample_infos:
         scenario = info["scenario"]
         snapshots_json = []
+        snap_records = []
         for snap_index, snap in enumerate(scenario["snapshots"]):
             row_id = "sample:{}:{}".format(scenario["id"], snap_index)
             features = snap["features"]
@@ -2032,6 +2196,8 @@ def build_payloads(repo_root):
             t1_oracle = tier1_oracle_for(
                 features, c_scores["tier1"][row_id])
             mlp_s = c_scores["tiny_mlp_int8"][row_id]
+            mlp_verdict = ("DROP" if mlp_s > thresholds["tau_2_mlp"]
+                           else "PASS")
             gbdt_by_salt = {}
             cascade_by_salt = {}
             primaries_by_salt = {}
@@ -2055,23 +2221,36 @@ def build_payloads(repo_root):
                     "between salts {} and {}".format(
                         scenario["id"], _salt_hex(SAMPLE_SALTS[0]),
                         _salt_hex(SAMPLE_SALTS[1])))
+            meta = _kernel_snapshot_meta(snap)
+            snap_records.append({
+                "snap": snap,
+                "meta": meta,
+                "tier05_score": t05,
+                "tier1": t1_oracle,
+                "mlp_score": mlp_s,
+                "mlp_verdict": mlp_verdict,
+                "gbdt_by_salt": gbdt_by_salt,
+            })
             snapshots_json.append({
                 "label": snap["label"],
                 "pkt_idx": snap["pkt_idx"],
                 "eval_stage": snap["eval_stage"],
                 "features": list(features),
+                **meta,
                 "oracle": {
                     "tier05": tier05_oracle_for(t05),
                     "tier1": t1_oracle,
                     "tiny_mlp_int8": {
                         "score": mlp_s,
-                        "verdict": ("DROP" if mlp_s > thresholds["tau_2_mlp"]
-                                    else "PASS"),
+                        "verdict": mlp_verdict,
                     },
                     "gbdt_mtd_by_salt": gbdt_by_salt,
                     "cascade_by_salt": cascade_by_salt,
                 },
             })
+        kernel_live = _kernel_live_replay(snap_records, thresholds)
+        for snap_index, snap_json in enumerate(snapshots_json):
+            snap_json["oracle"]["kernel_live_by_salt"] = kernel_live[snap_index]
         flows_json.append({
             "id": scenario["id"],
             "title": scenario["title"],
