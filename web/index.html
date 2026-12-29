@@ -3,7 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OrthoGuard-XDP</title>
+    <!-- Pre-paint dark background: matches the #0B0F19 canvas so there is no white flash before CSS loads. -->
+    <style>
+      html {
+        background: #0b0f19;
+        color-scheme: dark;
+      }
+    </style>
+    <title>OrthoGuard-XDP — XDP/TC Kernel Telemetry Console</title>
+    <meta
+      name="description"
+      content="Replay frozen sample flows through OrthoGuard-XDP's Tier-0.5, Tier-1 and Tier-2 GBDT-MTD / TinyMLP engines, with deterministic int32 scores mirrored from the shipped C oracle. Latency and reload figures are read from shipped receipts (WSL2 Generic XDP + TC scope)."
+    />
+    <meta name="theme-color" content="#0B0F19" />
+    <meta name="color-scheme" content="dark" />
+    <!-- Relative href: resolves under the /OrthoGuard-XDP/ base (and any other mount path). -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" sizes="any" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="OrthoGuard-XDP" />
+    <meta property="og:title" content="OrthoGuard-XDP — XDP/TC Kernel Telemetry Console" />
+    <meta
+      property="og:description"
+      content="Replay frozen sample flows through Tier-0.5, Tier-1 and Tier-2 engines with deterministic int32 scores mirrored from the shipped C oracle; figures are read from shipped receipts (WSL2 Generic XDP + TC scope)."
+    />
   </head>
   <body>
     <div id="root"></div>

@@ -225,15 +225,15 @@ export function HeroHeader({
       {/* Sticky title bar */}
       <header className="sticky top-0 z-40 border-b border-[#1F2937] bg-[#0B0F19]/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6 lg:px-8">
-          <a href="#overview" className="flex items-center gap-3">
+          <a href="#overview" className="flex min-w-0 max-w-full items-center gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-md border border-emerald-500/40 bg-emerald-500/10 text-emerald-400">
               <ShieldCheck className="size-5" aria-hidden="true" />
             </span>
-            <span>
-              <span className="block font-mono text-base font-semibold tracking-tight text-slate-50">
+            <span className="min-w-0">
+              <span className="block font-mono text-base font-semibold tracking-tight break-words text-slate-50">
                 OrthoGuard-XDP
               </span>
-              <span className="block text-[11px] tracking-[0.18em] text-slate-400 uppercase">
+              <span className="block text-[11px] tracking-[0.18em] break-words text-slate-400 uppercase">
                 {t.hero.eyebrow}
               </span>
             </span>
@@ -242,7 +242,7 @@ export function HeroHeader({
           <span
             tabIndex={0}
             title={t.abi.tooltip}
-            className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 font-mono text-[11px] font-medium text-violet-300"
+            className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border border-violet-500/40 bg-violet-500/10 px-2.5 py-1 font-mono text-[11px] font-medium break-words text-violet-300"
           >
             <Braces className="size-3.5" aria-hidden="true" />
             {t.abi.badge}
@@ -250,14 +250,14 @@ export function HeroHeader({
 
           <nav
             aria-label={t.nav.ariaLabel}
-            className="order-3 flex w-full flex-wrap items-center gap-x-1 gap-y-1 lg:order-none lg:w-auto lg:flex-1"
+            className="order-3 flex w-full min-w-0 flex-wrap items-center gap-x-1 gap-y-1 lg:order-none lg:w-auto lg:flex-1"
           >
             {navItems.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
                 title={'tooltip' in item ? item.tooltip : undefined}
-                className="rounded-md px-2.5 py-1.5 font-mono text-xs tracking-wide text-slate-300 uppercase transition-colors hover:bg-[#111827] hover:text-emerald-300"
+                className="max-w-full rounded-md px-2.5 py-1.5 font-mono text-xs tracking-wide break-words text-slate-300 uppercase transition-colors hover:bg-[#111827] hover:text-emerald-300"
               >
                 {item.label}
               </a>
@@ -267,7 +267,7 @@ export function HeroHeader({
           <div
             role="group"
             aria-label={t.language.toggleAria}
-            className="ml-auto flex items-center gap-2"
+            className="ml-auto flex max-w-full min-w-0 items-center gap-2"
           >
             {loading ? (
               <span
@@ -349,7 +349,7 @@ export function HeroHeader({
                   data-kpi={kpi.id}
                   tabIndex={0}
                   title={kpi.tooltip}
-                  className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                  className="min-w-0 rounded-lg border border-[#1F2937] bg-[#111827] p-4 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   <dt className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-slate-400 uppercase">
                     <Icon className={`size-4 ${kpi.valueClass}`} aria-hidden="true" />
@@ -357,7 +357,7 @@ export function HeroHeader({
                   </dt>
                   <dd className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span
-                      className={`font-mono text-2xl font-semibold tabular-nums ${kpi.valueClass}`}
+                      className={`max-w-full font-mono text-2xl font-semibold break-words tabular-nums ${kpi.valueClass}`}
                     >
                       {kpi.value}
                     </span>
@@ -399,7 +399,7 @@ export function HeroHeader({
                     aria-pressed={isActive}
                     title={launch.tooltip}
                     onClick={() => handleQuickLaunch(launch.id)}
-                    className={`inline-flex items-center gap-2 rounded-md border px-3.5 py-2 font-mono text-sm font-medium transition-colors ${launch.className} ${
+                    className={`inline-flex max-w-full items-center gap-2 rounded-md border px-3.5 py-2 font-mono text-sm font-medium break-words transition-colors ${launch.className} ${
                       isActive ? 'ring-2 ring-slate-100/70 ring-offset-2 ring-offset-[#0B0F19]' : ''
                     }`}
                   >

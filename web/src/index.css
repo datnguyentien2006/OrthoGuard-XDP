@@ -30,10 +30,37 @@
 
   html {
     scroll-behavior: smooth;
+    /* Offset anchor jumps / scrollIntoView below the sticky header: the
+       mobile header wraps to two rows (~136px); lg+ is a single row. */
+    scroll-padding-top: 8.75rem;
+  }
+
+  /* Every anchor target clears the sticky header (utilities such as
+     scroll-mt-20 still win where present). */
+  [id] {
+    scroll-margin-top: 8.75rem;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 5.5rem;
+    }
+
+    [id] {
+      scroll-margin-top: 5.5rem;
+    }
   }
 
   body {
     margin: 0;
+    /* Page-level horizontal-scroll containment. `clip` (where supported)
+       prevents sideways scroll without creating a scroll container, so
+       the sticky header keeps working. overflow-wrap is inherited:
+       long words/hashes wrap instead of widening the page. */
+    overflow-x: hidden;
+    overflow-x: clip;
+    max-width: 100%;
+    overflow-wrap: break-word;
     background-color: var(--color-canvas);
     color: #e5e7eb;
     font-family: var(--font-sans);
@@ -80,6 +107,68 @@
     background: var(--color-canvas);
   }
 
+  /*
+   * Horizontal-overflow containment at 360-768px (EN + VI):
+   * - Flex/grid items may shrink below content size instead of forcing
+   *   page-level horizontal scroll. Tailwind min-w-* utilities (e.g. the
+   *   min-w-[640px] chart/table scrollers) still win by specificity, so
+   *   wide charts/tables keep scrolling inside their own wrappers.
+   * - Media never exceed their container (viewBox SVGs scale down);
+   *   direct table wrappers scroll horizontally inside the card.
+   * - Mono/code text breaks anywhere (hashes, ids, paths).
+   */
+  *,
+  *::before,
+  *::after {
+    min-width: 0;
+  }
+
+  img,
+  svg,
+  video,
+  canvas,
+  iframe,
+  embed,
+  object {
+    max-width: 100%;
+    height: auto;
+  }
+
+  table {
+    max-width: 100%;
+  }
+
+  div:has(> table) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  pre {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    overflow-wrap: anywhere;
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* nowrap badges must not force page width on small screens: let them
+     wrap onto a second line inside their own pill instead. */
+  @media (max-width: 640px) {
+    .whitespace-nowrap {
+      white-space: normal !important;
+      overflow-wrap: break-word;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -111,6 +200,13 @@
   .og-mono {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* Mono telemetry text (hashes, ids, paths) breaks anywhere rather
+     than forcing horizontal page overflow on narrow screens. */
+  .font-mono {
+    overflow-wrap: anywhere;
   }
 
   .og-text-ok {

@@ -35,7 +35,9 @@ Checks (exit 0 iff every check passes; no file is modified):
   4. Optional ``--dist DIR`` (e.g. ``web/dist``): test-fixture markers
      must be absent from every shipped JS file, ``dist/data`` must hold
      exactly the three public JSON artifacts, and the total gzipped JS
-     size must be <= 150 kB.
+     size must be <= 150 kB.  A ``favicon.svg`` at the dist root (copied
+     from ``web/public`` by Vite) is explicitly allowed and reported via
+     ``dist_has_favicon``; it never affects the strict three-JSON rule.
 
 No build, test, NetNS, XDP or git command is run.
 """
@@ -189,6 +191,7 @@ EXPECTED_DIST_DATA_JSONS = (
     "sample_flows.json",
 )
 MAX_GZIPPED_JS_BYTES = 150 * 1024
+DIST_FAVICON_NAME = "favicon.svg"
 
 FIXTURE_MARKERS = (
     "parity_vectors_500",
@@ -790,6 +793,7 @@ def check_dist(root, dist_path):
         "dist_js_file_count": 0,
         "gzipped_js_bytes": 0,
         "dist_data_jsons": [],
+        "dist_has_favicon": False,
     }
     failures = []
     if not dist_path.is_dir():
@@ -840,6 +844,14 @@ def check_dist(root, dist_path):
             failures.append(
                 "dist/data JSONs %s != expected exactly %s"
                 % (jsons, sorted(EXPECTED_DIST_DATA_JSONS)))
+
+    # Vite copies web/public/favicon.svg to the dist root.  Its presence
+    # is explicitly allowed here and must not trip the strict dist/data
+    # three-JSON rule above; absence is tolerated as well (synthetic
+    # dist trees in tests omit it), so this is reported, never a failure.
+    # (Index-link integrity for the favicon is covered by
+    # tests/v2/test_web_w4_deploy.py.)
+    info["dist_has_favicon"] = (dist_path / DIST_FAVICON_NAME).is_file()
     return info, failures
 
 
@@ -1453,6 +1465,7 @@ def run_audit(root, dist_path=None):
         "dist_js_file_count": 0,
         "gzipped_js_bytes": 0,
         "dist_data_jsons": [],
+        "dist_has_favicon": False,
     }
     dist_failures = []
     if dist_path is not None:
@@ -1482,6 +1495,7 @@ def run_audit(root, dist_path=None):
         "gzipped_js_bytes": dist_info["gzipped_js_bytes"],
         "max_gzipped_js_bytes": MAX_GZIPPED_JS_BYTES,
         "dist_data_jsons": dist_info["dist_data_jsons"],
+        "dist_has_favicon": dist_info["dist_has_favicon"],
         "files_scanned": scanned_files,
         "scanned_file_count": len(scanned_files),
         "frozen_hashes": frozen_hashes,
@@ -1536,6 +1550,7 @@ def main(argv=None):
         print("gzipped_js_bytes: %d" % result["gzipped_js_bytes"])
         print("dist/data JSONs (%d): %s"
               % (len(result["dist_data_jsons"]), result["dist_data_jsons"]))
+        print("dist favicon.svg present: %s" % result["dist_has_favicon"])
     else:
         print("dist: skipped (no --dist)")
     print("dist failures (%d): %s"
