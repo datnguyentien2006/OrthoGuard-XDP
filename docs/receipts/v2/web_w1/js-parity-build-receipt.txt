@@ -1,0 +1,75 @@
+OrthoGuard-XDP v2 - Phase W1 JS/TS parity + build receipt
+=== node/npm versions ===
+$ node --version && npm --version
+v24.21.0
+11.19.0
+=== npm install (in web/) ===
+$ npm install
+
+up to date, audited 65 packages in 2s
+
+14 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+rc=0
+=== npm run typecheck (in web/) ===
+$ npm run typecheck
+
+> orthoguard-xdp-web@0.1.0 typecheck
+> tsc --noEmit
+
+rc=0
+=== npm test -- --reporter=verbose (in web/) ===
+$ npm test -- --reporter=verbose
+
+> orthoguard-xdp-web@0.1.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v5.1.2 C:/OrthoGuard-XDP/web
+
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade)
+PARITY_SUMMARY: vectors=500 salts=4 comparisons=61000 mismatches=0
+
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle
+SAMPLE_FLOW_PARITY: snapshots=11 salt_runs=22 comparisons=418 mismatches=0
+
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade) 51ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle 2ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > glass-box traces + kernel reference-cost mapping from receipts JSON 3ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > threshold boundary semantics: strict > (equal threshold passes) 0ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > hash/selection: ogV2HashKey + selectMtdVariantIndices vs fixture 2ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > strict flow-key validation: malformed hex and wrong byte lengths throw 1ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > feature-vector length: public entry points throw unless exactly 30 features 1ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > C fail-safe tree walk: feature>=32, out-of-bounds child, and cycle map Tier-1 to ESCALATE sentinel 4ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > active slot normalization: bogus runtime slot defaults to GBDT-MTD 1ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > bundle gbdt_mtd field mirror: frozen constants present, mismatch throws 7ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  19:56:05
+   Duration  360ms (transform 39%, tests 34%, import 25%, worker 3%)
+
+rc=0
+=== npm run build (in web/) ===
+$ npm run build
+
+> orthoguard-xdp-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+Γ£ô 14 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                  0.34 kB Γöé gzip:  0.24 kB
+dist/assets/index-CJRWBpnJ.js  218.30 kB Γöé gzip: 68.35 kB
+
+Γ£ô built in 107ms
+rc=0
+=== post-build hygiene ===
+web/dist removed: true
+git status web (porcelain, ignored matching):
+?? web/
+!! web/node_modules/

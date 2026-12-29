@@ -1,0 +1,22 @@
+OrthoGuard-XDP v2 - Phase W1 web bundle export receipt
+branch: web-v2
+head: c089ee46c565bc63e233fec0e29951badfd9c64e
+tree: d0931cbcfc44aaa6f0e009c34491a8ce9f77b0ff
+command: python3 scripts/v2_export_web_bundle.py
+rc=0
+--- stdout ---
+/mnt/c/OrthoGuard-XDP/web/public/data/models_v2_bundle.json
+/mnt/c/OrthoGuard-XDP/web/public/data/receipts_summary.json
+/mnt/c/OrthoGuard-XDP/web/public/data/sample_flows.json
+/mnt/c/OrthoGuard-XDP/web/tests/fixtures/parity_vectors_500.json
+--- exported JSON inventory ---
+7271e5af412e55c59b9ceb22f34241ab0020975ce51c7c38ff0530972c89ccbd  268715 bytes  top_level_keys=12  path=web/public/data/models_v2_bundle.json
+1182010319f02244a86bdb0a061ebb1a015ac67b41c9ee1aee5b1494c15032c3  93626 bytes  top_level_keys=12  path=web/public/data/receipts_summary.json
+dc29dfad3277d363c18d796b3adca132d40ecf3ae151decfc82a2181124f4377  35242 bytes  top_level_keys=4  path=web/public/data/sample_flows.json
+0104f111a969811145a255fc9ca02e6f955e2b242c6f359c347c5a955693fe73  2410959 bytes  top_level_keys=6  path=web/tests/fixtures/parity_vectors_500.json
+--- source header hashes ---
+3d45a4f7d3ef04a82588d5092947b4abb5673e701c1ffa1a983ee68d75be8fa2  common/og_models_v2_exported.h
+b36d4d4d2ec20463be0c47beaf88382bba402cd94579cd6c9847ace90a0a8d2c  common/og_abi_v2.h
+a9649ba60e996bd71ea931013f8c576f463338411e2d6ab00f6acd816450d5cc  common/og_abi_v2_hash.h
+0f4161cff46443a09f7d7b0856fcbcffdfe37d4481866de72855c91696edcf60  common/og_features_v2.h
+second_run_rc=0 byte_identical=True
