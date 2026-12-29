@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OrthoGuard-XDP">
+  <title>OrthoGuard-XDP</title>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0B0F19" stroke="#1F2937" stroke-width="2"/>
+  <path d="M32 11 L49 18 V31 C49 42.5 41.8 49.8 32 54 C22.2 49.8 15 42.5 15 31 V18 Z" fill="#10B981"/>
+  <path d="M23 32.5 L29 38.5 L42 24.5" fill="none" stroke="#F59E0B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

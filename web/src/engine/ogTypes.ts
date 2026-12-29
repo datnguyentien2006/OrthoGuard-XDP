@@ -1,0 +1,474 @@
+/**
+ * Strict TypeScript types for the OrthoGuard-XDP v2 web engine.
+ *
+ * Mirrors, field for field, the generated JSON artifacts
+ * (web/public/data/models_v2_bundle.json, receipts_summary.json,
+ * sample_flows.json and web/tests/fixtures/parity_vectors_500.json)
+ * and the frozen integer semantics of common/og_model_v2_abi.h,
+ * data_plane/v2/og_maps_v2.h and data_plane/v2/og_xdp_v2.bpf.c.
+ * All engine scores are deterministic int32 values.
+ */
+
+export interface FeatureMetadata {
+  enum: string;
+  index: number;
+  key: string;
+  name: string;
+  role: string;
+  unit: string;
+}
+
+export interface TreeNode {
+  feature: number;
+  leaf_score: number;
+  left: number;
+  right: number;
+  threshold: number;
+}
+
+export interface Tree {
+  n_nodes: number;
+  nodes: TreeNode[];
+  root: number;
+  tree_index: number;
+}
+
+export interface GbdtModel {
+  n_trees: number;
+  name: string;
+  score_shift: number;
+  trees: Tree[];
+}
+
+export type Tier1LeafClass = 0 | 1 | 2;
+export type Tier1LeafClassName = 'ESCALATE' | 'CLEAR_BENIGN' | 'CLEAR_ATTACK';
+
+export interface Tier1Model extends GbdtModel {
+  leaf_class: Tier1LeafClass[];
+  leaf_class_names: Record<string, string>;
+}
+
+export interface GbdtExpert {
+  expert_index: number;
+  name: string;
+  score_shift: number;
+  trees: Tree[];
+}
+
+export interface GbdtMtdModel {
+  divisor: number;
+  experts: GbdtExpert[];
+  n_experts: number;
+  n_trees_per_expert: number;
+  weights: number[];
+}
+
+export interface MlpLayer {
+  bias: number[];
+  in_dim: number;
+  layer_index: number;
+  out_dim: number;
+  relu: boolean;
+  shift: number;
+  weights: number[][];
+}
+
+export interface TinyMlpModel {
+  inv_std_q8: number[];
+  kind: string;
+  layers: MlpLayer[];
+  mean_q4: number[];
+  n_in: number;
+  n_layers: number;
+  name: string;
+  score_shift: number;
+}
+
+export interface Thresholds {
+  tau_05: number;
+  tau_2_gbdt: number;
+  tau_2_mlp: number;
+}
+
+export interface ModelArchitecture {
+  mlp_layers: number;
+  mtd_divisor: number;
+  mtd_experts: number;
+  mtd_trees_per_expert: number;
+  mtd_weights: number[];
+  score_shift: number;
+  tier05_trees: number;
+  tier1_leaf_class_len: number;
+  tier1_trees: number;
+}
+
+export interface ModelSource {
+  abi_hash_header: string;
+  abi_hash_header_sha256: string;
+  abi_header: string;
+  abi_header_sha256: string;
+  abi_sha256: string;
+  exported_header: string;
+  exported_header_sha256: string;
+  features_header: string;
+  features_header_sha256: string;
+}
+
+export interface ModelsV2Bundle {
+  features: FeatureMetadata[];
+  gbdt_mtd: GbdtMtdModel;
+  model_architecture: ModelArchitecture;
+  schema: string;
+  source: ModelSource;
+  thresholds: Thresholds;
+  tier05_indices: number[];
+  tier0_5: GbdtModel;
+  tier1: Tier1Model;
+  tiny_mlp_int8: TinyMlpModel;
+  t4_ablation?: Record<string, GbdtModel>;
+  tier1_alt_eps0?: GbdtModel;
+}
+
+/* ------------------------------------------------------------------ */
+/* Receipts summary (only the fields the engine consumes are precise)  */
+/* ------------------------------------------------------------------ */
+
+export interface LatencyStats {
+  iqr: number;
+  max: number;
+  mean: number;
+  median: number;
+  min: number;
+  n: number;
+  p25: number;
+  p75: number;
+  p95: number;
+}
+
+export interface VerifierProgram {
+  index: number;
+  name: string;
+  verified_insns: number;
+}
+
+export interface ReceiptsSummary {
+  latency_10trial: {
+    stats: Record<string, LatencyStats>;
+    [key: string]: unknown;
+  };
+  scope: {
+    latency: {
+      honesty: string;
+      [key: string]: unknown;
+    };
+    netns_redteam?: {
+      honesty?: string;
+      [key: string]: unknown;
+    };
+    [key: string]: unknown;
+  };
+  verifier: {
+    programs: VerifierProgram[];
+    source?: string;
+    total_verified_insns?: number;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+/* ------------------------------------------------------------------ */
+/* Oracle fixtures: sample flows + 500-vector parity set               */
+/* ------------------------------------------------------------------ */
+
+export interface SaltInfo {
+  hex: string;
+  u32: number;
+}
+
+export interface OracleInfo {
+  build: string;
+  sha256: string;
+  tool: string;
+}
+
+export type CascadeVerdict = 'XDP_DROP' | 'XDP_PASS';
+export type Tier05Verdict = 'DROP' | 'PASS_TO_NEXT';
+export type Tier1Verdict = 'DROP' | 'PASS' | 'ESCALATE';
+export type Tier2Verdict = 'DROP' | 'PASS';
+export type ActiveSlot = 'gbdt' | 'mlp';
+export type TerminalStage = 'tier05' | 'tier1' | 'tier2_gbdt' | 'tier2_mlp';
+
+export interface Tier05Oracle {
+  score: number;
+  verdict: Tier05Verdict;
+}
+
+export interface Tier1Oracle {
+  leaf_class: number;
+  leaf_class_name: string;
+  leaf_index: number;
+  score: number;
+}
+
+export interface TinyMlpOracle {
+  score: number;
+  verdict: Tier2Verdict;
+  quantized_input?: number[];
+  hidden_activations?: number[][];
+}
+
+export interface GbdtMtdOracle {
+  expert_order: number[];
+  expert_scores: number[];
+  flow_hash_u32: number;
+  primary_expert: number;
+  score: number;
+  verdict: Tier2Verdict;
+  weighted_numerator: number;
+}
+
+export interface CascadeOracleEntry {
+  terminal_stage: string;
+  verdict: CascadeVerdict;
+}
+
+export type CascadeBySalt = Record<
+  string,
+  { gbdt: CascadeOracleEntry; mlp: CascadeOracleEntry }
+>;
+
+export interface FlowEndpoint {
+  ip: number[];
+  port: number;
+}
+
+export interface FlowKeyObject {
+  af: number;
+  endpoint_a: FlowEndpoint;
+  endpoint_b: FlowEndpoint;
+  proto: number;
+}
+
+export interface SampleOracle {
+  cascade_by_salt: CascadeBySalt;
+  gbdt_mtd_by_salt: Record<string, GbdtMtdOracle>;
+  tier05: Tier05Oracle;
+  tier1: Tier1Oracle;
+  tiny_mlp_int8: TinyMlpOracle;
+}
+
+export interface SampleSnapshot {
+  eval_stage: number;
+  features: number[];
+  label: string;
+  oracle: SampleOracle;
+  pkt_idx: number;
+}
+
+export interface SampleFlow {
+  category: string;
+  description: string;
+  flow_key: FlowKeyObject;
+  flow_key_hex: string;
+  id: string;
+  snapshots: SampleSnapshot[];
+  subtype: string;
+  title: string;
+}
+
+export interface SampleFlowsBundle {
+  flows: SampleFlow[];
+  oracle: OracleInfo;
+  salts: SaltInfo[];
+  schema: string;
+}
+
+export interface ParityExpected {
+  cascade_by_salt: CascadeBySalt;
+  gbdt_mtd_by_salt: Record<string, GbdtMtdOracle>;
+  tier05: Tier05Oracle;
+  tier1: Tier1Oracle;
+  tiny_mlp_int8: TinyMlpOracle;
+}
+
+export interface ParityVector {
+  category: string;
+  expected: ParityExpected;
+  features: number[];
+  flow_key_hex: string;
+  id: string;
+}
+
+export interface ParityCoverage {
+  cascade_gbdt_verdict_counts: Record<string, number>;
+  cascade_mlp_verdict_counts: Record<string, number>;
+  cascade_terminal_stage_counts_gbdt: Record<string, number>;
+  cascade_terminal_stage_counts_mlp: Record<string, number>;
+  category_counts: Record<string, number>;
+  feature_values: Record<string, number>;
+  threshold_exact: Record<string, number>;
+  threshold_near: Record<string, number>;
+  threshold_near_window: number;
+  tier1_leaf_class_counts: Record<string, number>;
+  tier1_leaf_class_present: number[];
+  [key: string]: unknown;
+}
+
+export interface ParityVectorsBundle {
+  count: number;
+  coverage: ParityCoverage;
+  oracle: OracleInfo;
+  salts: SaltInfo[];
+  schema: string;
+  vectors: ParityVector[];
+}
+
+/* ------------------------------------------------------------------ */
+/* Engine inputs / outputs                                             */
+/* ------------------------------------------------------------------ */
+
+/** 88-char hex string (44 bytes) or the raw 44 flow-key bytes. */
+export type FlowKeyInput = string | Uint8Array | number[];
+
+/**
+ * Hash input accepted by the MTD helpers: either a flow key (whose hash
+ * is derived with the epoch salt) or an already-computed flow hash u32.
+ */
+export type FlowHashInput = FlowKeyInput | number;
+
+export interface TraceStep {
+  nodeIdx: number;
+  featureIdx: number;
+  featureName: string;
+  value: number;
+  threshold: number;
+  direction: 'left' | 'right';
+}
+
+export interface Tier05TreeResult {
+  treeIndex: number;
+  root: number;
+  leafIndex: number;
+  leafScore: number;
+  path: TraceStep[];
+}
+
+export interface EvalTier05Result {
+  stage: 'tier05';
+  score: number;
+  verdict: Tier05Verdict;
+  trees: Tier05TreeResult[];
+}
+
+export interface EvalTier1Result {
+  stage: 'tier1';
+  leafIndex: number;
+  leafScore: number;
+  score: number;
+  leafClass: Tier1LeafClass;
+  leafClassName: Tier1LeafClassName;
+  verdict: Tier1Verdict;
+  path: TraceStep[];
+}
+
+export interface ActiveTreeId {
+  globalTreeId: number;
+  expertIndex: number;
+  treeIndex: number;
+  weight: number;
+  role: 'primary' | 'other';
+}
+
+export interface MtdSelection {
+  epochSalt: number;
+  flowHashU32: number;
+  primaryExpert: number;
+  expertOrder: number[];
+  expertWeights: number[];
+  activeTreeIds: ActiveTreeId[];
+}
+
+export interface GbdtExpertTreeTrace {
+  treeIndex: number;
+  leafIndex: number;
+  leafScore: number;
+  path: TraceStep[];
+}
+
+export interface GbdtExpertResult {
+  expertIndex: number;
+  weight: number;
+  score: number;
+  trees: GbdtExpertTreeTrace[];
+}
+
+export interface EvalGbdtMtdResult {
+  stage: 'gbdt_mtd';
+  epochSalt: number;
+  flowHashU32: number;
+  primaryExpert: number;
+  expertOrder: number[];
+  expertWeights: number[];
+  expertScores: number[];
+  weightedNumerator: number;
+  score: number;
+  verdict: Tier2Verdict;
+  experts: GbdtExpertResult[];
+  activeTreeIds: ActiveTreeId[];
+}
+
+export interface MlpLayerTrace {
+  layerIndex: number;
+  inDim: number;
+  outDim: number;
+  shift: number;
+  relu: boolean;
+  preRelu: number[];
+  activations: number[];
+}
+
+export interface EvalTinyMlpResult {
+  stage: 'tiny_mlp';
+  log2q4Input: number[];
+  quantizedInput: number[];
+  layers: MlpLayerTrace[];
+  hiddenActivations: [number[], number[]];
+  score: number;
+  verdict: Tier2Verdict;
+}
+
+export interface KernelReferenceCost {
+  path: string;
+  median_ns_per_pkt: number | null;
+  iqr_ns_per_pkt: number | null;
+  verifier_program: string | null;
+  verifier_insns: number | null;
+  scope_honesty: string | null;
+}
+
+export interface CascadeOptions {
+  epochSalt?: number;
+  flowHash?: FlowHashInput;
+  flowKey?: FlowKeyInput;
+  activeSlot?: ActiveSlot;
+  packetStage?: number | string;
+  receipts?: ReceiptsSummary;
+}
+
+export interface CascadeResult {
+  activeSlot: ActiveSlot;
+  epochSalt: number;
+  flowHashU32: number;
+  flowKeyHex: string | null;
+  packetStage: number | string | null;
+  verdict: CascadeVerdict;
+  terminalStage: TerminalStage;
+  tier05: EvalTier05Result;
+  tier1?: EvalTier1Result;
+  gbdtMtd?: EvalGbdtMtdResult;
+  tinyMlp?: EvalTinyMlpResult;
+  kernelReferenceCost: KernelReferenceCost | null;
+}
+
+/** A cascade verdict annotated with its kernel reference cost. */
+export type TimedVerdict = CascadeResult;

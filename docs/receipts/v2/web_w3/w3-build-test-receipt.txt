@@ -1,0 +1,132 @@
+OrthoGuard-XDP v2 - Phase W3 web build + test receipt
+branch: web-v2
+head: a08695769b8e2e4b9d5f4b365a1609f8d1966c54
+
+=== node/npm versions ===
+$ node --version && npm --version
+v24.21.0
+11.19.0
+rc=0
+
+=== npm run typecheck (in web/) ===
+$ npm run typecheck
+
+> orthoguard-xdp-web@0.1.0 typecheck
+> tsc --noEmit
+rc=0
+
+=== npm test -- --reporter=verbose (in web/) ===
+$ npm test -- --reporter=verbose
+
+> orthoguard-xdp-web@0.1.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v5.1.2 C:/OrthoGuard-XDP/web
+
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade)
+PARITY_SUMMARY: vectors=500 salts=4 comparisons=61000 mismatches=0
+
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle
+SAMPLE_FLOW_PARITY: snapshots=11 salt_runs=22 comparisons=418 mismatches=0
+
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade) 62ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle 3ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > glass-box traces + kernel reference-cost mapping from receipts JSON 4ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > threshold boundary semantics: strict > (equal threshold passes) 1ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > hash/selection: ogV2HashKey + selectMtdVariantIndices vs fixture 2ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > strict flow-key validation: malformed hex and wrong byte lengths throw 3ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > feature-vector length: public entry points throw unless exactly 30 features 1ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > C fail-safe tree walk: feature>=32, out-of-bounds child, and cycle map Tier-1 to ESCALATE sentinel 4ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > active slot normalization: bogus runtime slot defaults to GBDT-MTD 0ms
+ ✓ src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > bundle gbdt_mtd field mirror: frozen constants present, mismatch throws 6ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > all six modules render with the DNS Tunnel last snapshot, and App shows its loading state 291ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > DNS Tunnel quick-launch lands on the last snapshot and drops; CDN DNS passes 24ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > salt rotation 0 -> 0x3c6ef372 shifts the primary expert with 0 reloads 20ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > GBDT <-> TinyMLP slot swap flips the active engine with 0 reloads 37ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > TreeInspector parity strip: enabled only for the pristine shipped-salt snapshot; counters verbatim 24ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > EN/VI copy switches 34ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > JSON shape validators accept the real artifacts and reject malformed payloads 4ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > model validators reject malformed tree-node and MLP fields 3ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > sample-flows validator rejects malformed oracle inner fields and flow_key_hex 3ms
+ ✓ src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > TreeInspector flowKey=null / modifiedIndices=null and EngineArena flowKey=null SSR-disable parity and GBDT detail 14ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > typed receiptsDashboard copy carries EN/VI scope, R1 flow-vs-packet and T4 disclosures 2ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > HeroHeader keeps the #receipts nav jump link with its tooltip (EN + VI) 44ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > initial render lands on the DNS Tunnel last snapshot with XDP_DROP 365ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > all 4 tabs render cleanly in EN and VI (real receipts + bundle) 400ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 1 shows exact latency/verifier figures: 202.5, 1,206.0, 5.96, 4,614, 32,361 37ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 2: EoT B2/B4 toggle switches the exact receipt budget, Modern All/Benign/Attacks filter 98ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 3 shows exact live figures: 24 / 24, 8,109, 16,534, 268,990 53ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > scope / R1 / T4 honesty disclosures render in EN 60ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > scope / R1 / T4 honesty disclosures render in VI 61ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > null receipts render placeholders and bake in no derived caveat figures 11ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > tablist Arrow / Home / End keyboard navigation moves selection and focus 130ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 4 caveats derive offload/escape/all-stage/recall/gap from receipts; corpus/target from verified constants 104ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > quick-launch: CDN DNS -> XDP_PASS, Fast Portscan -> XDP_PASS (honest oracle), DNS Tunnel -> XDP_DROP 606ms
+ ✓ src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > App mounts ReceiptsDashboard inside #receipts and drops the inline table + W3-coming footer note 136ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > Rotate Epoch Salt: 0 -> 0x3c6ef372 (primary shifts, 0 reloads) -> random; custom valid/invalid hex 640ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > TinyMLP slot click activates the MLP engine, pipeline terminates at tier2_mlp, 0 reloads 181ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > feature edit increments the override/modified counts and Reset clears them 263ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > EN/VI toggle changes visible copy and document.documentElement.lang 452ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > MTD sandbox keep-alive rows are present for every benign_http_keepalive snapshot 89ms
+ ✓ src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > ErrorBoundary shows the honest localized fallback on a render error 7ms
+
+ Test Files  4 passed (4)
+      Tests  40 passed (40)
+   Start at  21:53:41
+   Duration  4.23s (tests 57%, environment 28%, import 12%, transform 2%)
+rc=0
+
+=== npm run build (in web/) ===
+$ npm run build
+
+> orthoguard-xdp-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 2257 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.42 kB │ gzip:   0.27 kB
+dist/assets/index-CxxB5cm8.css   41.86 kB │ gzip:   7.77 kB
+dist/assets/index-DG9vQbfV.js   463.32 kB │ gzip: 127.94 kB
+
+✓ built in 366ms
+rc=0
+
+=== web/dist inventory (post-build) ===
+f8550ab566a4100ba02b3204a0391642397510633a9e78766d198db8095a4625  41860 bytes  dist/assets/index-CxxB5cm8.css
+85165e473ccecc72bd1a95d3d4ea646dfac3929ede1cfc643fb53193a432579a  463326 bytes  dist/assets/index-DG9vQbfV.js gzip_bytes=126245 gzip_kib=123.29
+7271e5af412e55c59b9ceb22f34241ab0020975ce51c7c38ff0530972c89ccbd  268715 bytes  dist/data/models_v2_bundle.json
+1182010319f02244a86bdb0a061ebb1a015ac67b41c9ee1aee5b1494c15032c3  93626 bytes  dist/data/receipts_summary.json
+dc29dfad3277d363c18d796b3adca132d40ecf3ae151decfc82a2181124f4377  35242 bytes  dist/data/sample_flows.json
+b2291285646488acc32027212028c788ac7350343547958dd3f6e011f6f3d628  429 bytes  dist/index.html
+total_bytes=903198
+js_gzip_total_bytes=126245
+js_gzip_total_kib=123.29
+js_gzip_le_150_kib=true
+
+=== fixture isolation check (web/tests/fixtures/parity_vectors_500.json) ===
+parity_vectors_500 present_in_dist_js=False
+threshold_exact present_in_dist_js=False
+cascade_gbdt_verdict_counts present_in_dist_js=False
+"coverage" present_in_dist_js=False
+dist_data_files=models_v2_bundle.json,receipts_summary.json,sample_flows.json
+dist_data_exactly_3_runtime_json=true
+
+=== git ignore / status checks ===
+check-ignore web/dist: rc=0 out=web/.gitignore:2:dist/	web/dist
+check-ignore web/node_modules: rc=0 out=web/.gitignore:1:node_modules/	web/node_modules
+git status web (porcelain, ignored matching):
+ M web/src/App.tsx
+ M web/src/components/HeroHeader.tsx
+ M web/src/i18n/copy.ts
+?? web/src/components/LatencyVerifierPanel.tsx
+?? web/src/components/LiveRedTeamPanel.tsx
+?? web/src/components/ReceiptsDashboard.tsx
+?? web/src/components/RobustnessModernPanel.tsx
+?? web/src/components/W3Dashboard.test.tsx
+?? web/src/receiptManifestCaveats.ts
+!! web/dist/
+!! web/node_modules/

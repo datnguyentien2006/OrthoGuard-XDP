@@ -1,0 +1,1433 @@
+{
+  "flows": [
+    {
+      "category": "benign",
+      "description": "Benign long-lived HTTP keep-alive flow: repeated small requests on one TCP connection over time.",
+      "flow_key": {
+        "af": 4,
+        "endpoint_a": {
+          "ip": [
+            1572395042,
+            0,
+            0,
+            0
+          ],
+          "port": 80
+        },
+        "endpoint_b": {
+          "ip": [
+            3232235786,
+            0,
+            0,
+            0
+          ],
+          "port": 53410
+        },
+        "proto": 6
+      },
+      "flow_key_hex": "22d8b85d000000000000000000000000500000000a01a8c0000000000000000000000000a2d0000006040000",
+      "id": "benign_http_keepalive",
+      "snapshots": [
+        {
+          "eval_stage": 2,
+          "features": [
+            140,
+            72,
+            66,
+            74,
+            8,
+            2,
+            2,
+            6,
+            6,
+            6,
+            6,
+            0,
+            4,
+            0,
+            1,
+            1,
+            0,
+            100,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            1,
+            0,
+            0
+          ],
+          "label": "pkt 3, stage 2",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -5791,
+                  -6345,
+                  -5926
+                ],
+                "flow_hash_u32": 3778126320,
+                "primary_expert": 0,
+                "score": -5971,
+                "verdict": "PASS",
+                "weighted_numerator": -298507
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  2,
+                  0,
+                  1
+                ],
+                "expert_scores": [
+                  -5791,
+                  -6345,
+                  -5926
+                ],
+                "flow_hash_u32": 121570202,
+                "primary_expert": 2,
+                "score": -6000,
+                "verdict": "PASS",
+                "weighted_numerator": -299992
+              }
+            },
+            "tier05": {
+              "score": -7621,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 14,
+              "score": 1089
+            },
+            "tiny_mlp_int8": {
+              "score": -112,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 3
+        },
+        {
+          "eval_stage": 4,
+          "features": [
+            2382,
+            129,
+            66,
+            132,
+            66,
+            4,
+            20,
+            4174,
+            347,
+            6,
+            859,
+            853,
+            4,
+            16,
+            19,
+            18,
+            1582,
+            105,
+            0,
+            0,
+            66,
+            0,
+            0,
+            0,
+            0,
+            17,
+            3,
+            1,
+            1054,
+            66
+          ],
+          "label": "pkt 38, stage 4",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -7159,
+                  -13272,
+                  -14789
+                ],
+                "flow_hash_u32": 3778126320,
+                "primary_expert": 0,
+                "score": -10733,
+                "verdict": "PASS",
+                "weighted_numerator": -536609
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  2,
+                  0,
+                  1
+                ],
+                "expert_scores": [
+                  -7159,
+                  -13272,
+                  -14789
+                ],
+                "flow_hash_u32": 121570202,
+                "primary_expert": 2,
+                "score": -12411,
+                "verdict": "PASS",
+                "weighted_numerator": -620539
+              }
+            },
+            "tier05": {
+              "score": -11862,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 20,
+              "score": 2061
+            },
+            "tiny_mlp_int8": {
+              "score": -71,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 38
+        },
+        {
+          "eval_stage": 4,
+          "features": [
+            528,
+            129,
+            132,
+            132,
+            0,
+            0,
+            4,
+            579,
+            200,
+            160,
+            234,
+            74,
+            4,
+            4,
+            4,
+            3,
+            339,
+            100,
+            0,
+            0,
+            66,
+            0,
+            0,
+            0,
+            0,
+            4,
+            3,
+            1,
+            2109,
+            62
+          ],
+          "label": "pkt 70, stage 4",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -12604,
+                  -13272,
+                  -14422
+                ],
+                "flow_hash_u32": 3778126320,
+                "primary_expert": 0,
+                "score": -13251,
+                "verdict": "PASS",
+                "weighted_numerator": -662518
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  2,
+                  0,
+                  1
+                ],
+                "expert_scores": [
+                  -12604,
+                  -13272,
+                  -14422
+                ],
+                "flow_hash_u32": 121570202,
+                "primary_expert": 2,
+                "score": -13651,
+                "verdict": "PASS",
+                "weighted_numerator": -682516
+              }
+            },
+            "tier05": {
+              "score": -11862,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 20,
+              "score": 2061
+            },
+            "tiny_mlp_int8": {
+              "score": -60,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 70
+        }
+      ],
+      "subtype": "modern_benign_keepalive_burst",
+      "title": "Benign HTTP Keep-Alive"
+    },
+    {
+      "category": "benign",
+      "description": "Benign DNS lookups for CDN hostnames with comparatively high-entropy names, sent to a public resolver.",
+      "flow_key": {
+        "af": 4,
+        "endpoint_a": {
+          "ip": [
+            134744072,
+            0,
+            0,
+            0
+          ],
+          "port": 53
+        },
+        "endpoint_b": {
+          "ip": [
+            3232235786,
+            0,
+            0,
+            0
+          ],
+          "port": 53412
+        },
+        "proto": 17
+      },
+      "flow_key_hex": "08080808000000000000000000000000350000000a01a8c0000000000000000000000000a4d0000011040000",
+      "id": "benign_cdn_dns",
+      "snapshots": [
+        {
+          "eval_stage": 1,
+          "features": [
+            89,
+            89,
+            89,
+            89,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            100,
+            47,
+            0,
+            0,
+            0,
+            0,
+            29,
+            430,
+            0,
+            1,
+            1,
+            47,
+            4700
+          ],
+          "label": "pkt 1, stage 1",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -9287,
+                  -10950,
+                  -10432
+                ],
+                "flow_hash_u32": 3593754063,
+                "primary_expert": 0,
+                "score": -10018,
+                "verdict": "PASS",
+                "weighted_numerator": -500854
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  1,
+                  0,
+                  2
+                ],
+                "expert_scores": [
+                  -9287,
+                  -10950,
+                  -10432
+                ],
+                "flow_hash_u32": 1093164106,
+                "primary_expert": 1,
+                "score": -10383,
+                "verdict": "PASS",
+                "weighted_numerator": -519147
+              }
+            },
+            "tier05": {
+              "score": -13744,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 5,
+              "score": -2723
+            },
+            "tiny_mlp_int8": {
+              "score": -61,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 1
+        },
+        {
+          "eval_stage": 2,
+          "features": [
+            89,
+            89,
+            89,
+            89,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            63,
+            50,
+            47,
+            0,
+            0,
+            0,
+            0,
+            29,
+            430,
+            0,
+            303,
+            1,
+            47,
+            73
+          ],
+          "label": "pkt 2, stage 2",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -8917,
+                  -10149,
+                  -18595
+                ],
+                "flow_hash_u32": 3593754063,
+                "primary_expert": 0,
+                "score": -11754,
+                "verdict": "PASS",
+                "weighted_numerator": -587680
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  1,
+                  0,
+                  2
+                ],
+                "expert_scores": [
+                  -8917,
+                  -10149,
+                  -18595
+                ],
+                "flow_hash_u32": 1093164106,
+                "primary_expert": 1,
+                "score": -12025,
+                "verdict": "PASS",
+                "weighted_numerator": -601232
+              }
+            },
+            "tier05": {
+              "score": -7684,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 7,
+              "score": 2101
+            },
+            "tiny_mlp_int8": {
+              "score": 31,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 2
+        }
+      ],
+      "subtype": "modern_benign_dns_cdn_high_entropy",
+      "title": "Benign CDN DNS"
+    },
+    {
+      "category": "attack",
+      "description": "Attack DNS exfiltration: long high-entropy subdomains carrying encoded payloads to an attacker resolver.",
+      "flow_key": {
+        "af": 4,
+        "endpoint_a": {
+          "ip": [
+            134744072,
+            0,
+            0,
+            0
+          ],
+          "port": 53
+        },
+        "endpoint_b": {
+          "ip": [
+            3232235796,
+            0,
+            0,
+            0
+          ],
+          "port": 53412
+        },
+        "proto": 17
+      },
+      "flow_key_hex": "08080808000000000000000000000000350000001401a8c0000000000000000000000000a4d0000011040000",
+      "id": "dns_tunneling_attack",
+      "snapshots": [
+        {
+          "eval_stage": 1,
+          "features": [
+            122,
+            122,
+            122,
+            122,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            100,
+            80,
+            0,
+            0,
+            0,
+            0,
+            62,
+            448,
+            0,
+            1,
+            1,
+            80,
+            8000
+          ],
+          "label": "pkt 1, stage 1",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -890,
+                  -9964,
+                  -4923
+                ],
+                "flow_hash_u32": 319801368,
+                "primary_expert": 0,
+                "score": -4298,
+                "verdict": "PASS",
+                "weighted_numerator": -214891
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  1,
+                  0,
+                  2
+                ],
+                "expert_scores": [
+                  -890,
+                  -9964,
+                  -4923
+                ],
+                "flow_hash_u32": 1568725612,
+                "primary_expert": 1,
+                "score": -6295,
+                "verdict": "PASS",
+                "weighted_numerator": -314705
+              }
+            },
+            "tier05": {
+              "score": -2447,
+              "verdict": "DROP"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 5,
+              "score": -2723
+            },
+            "tiny_mlp_int8": {
+              "score": -41,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 1
+        },
+        {
+          "eval_stage": 2,
+          "features": [
+            122,
+            122,
+            122,
+            122,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            96,
+            50,
+            80,
+            0,
+            0,
+            0,
+            0,
+            62,
+            448,
+            0,
+            414,
+            1,
+            80,
+            82
+          ],
+          "label": "pkt 2, stage 2",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  2455,
+                  1080,
+                  1332
+                ],
+                "flow_hash_u32": 319801368,
+                "primary_expert": 0,
+                "score": 1805,
+                "verdict": "DROP",
+                "weighted_numerator": 90276
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  1,
+                  0,
+                  2
+                ],
+                "expert_scores": [
+                  2455,
+                  1080,
+                  1332
+                ],
+                "flow_hash_u32": 1568725612,
+                "primary_expert": 1,
+                "score": 1503,
+                "verdict": "DROP",
+                "weighted_numerator": 75151
+              }
+            },
+            "tier05": {
+              "score": -10037,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 7,
+              "score": 2101
+            },
+            "tiny_mlp_int8": {
+              "score": 49,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 2
+        }
+      ],
+      "subtype": "modern_atk_dns_tunnel_exfil",
+      "title": "DNS Tunneling Attack"
+    },
+    {
+      "category": "attack",
+      "description": "Attack port scan probing many destination ports in quick succession from one source.",
+      "flow_key": {
+        "af": 4,
+        "endpoint_a": {
+          "ip": [
+            1572395042,
+            0,
+            0,
+            0
+          ],
+          "port": 8080
+        },
+        "endpoint_b": {
+          "ip": [
+            3232235806,
+            0,
+            0,
+            0
+          ],
+          "port": 53414
+        },
+        "proto": 6
+      },
+      "flow_key_hex": "22d8b85d000000000000000000000000901f00001e01a8c0000000000000000000000000a6d0000006040000",
+      "id": "fast_multi_port_scan",
+      "snapshots": [
+        {
+          "eval_stage": 2,
+          "features": [
+            74,
+            74,
+            74,
+            74,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            50,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            407,
+            64,
+            0,
+            0
+          ],
+          "label": "pkt 2, stage 2",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  2,
+                  0,
+                  1
+                ],
+                "expert_scores": [
+                  -3902,
+                  -7772,
+                  702
+                ],
+                "flow_hash_u32": 3246925532,
+                "primary_expert": 2,
+                "score": -2699,
+                "verdict": "PASS",
+                "weighted_numerator": -134914
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  1,
+                  0,
+                  2
+                ],
+                "expert_scores": [
+                  -3902,
+                  -7772,
+                  702
+                ],
+                "flow_hash_u32": 451850173,
+                "primary_expert": 1,
+                "score": -4563,
+                "verdict": "PASS",
+                "weighted_numerator": -228128
+              }
+            },
+            "tier05": {
+              "score": -3910,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 14,
+              "score": 1089
+            },
+            "tiny_mlp_int8": {
+              "score": 501,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 2
+        }
+      ],
+      "subtype": "modern_atk_fast_portscan",
+      "title": "Fast Multi-Port Scan"
+    },
+    {
+      "category": "attack",
+      "description": "Attack flood mixing high-rate SYN and UDP packets aimed at overwhelming the destination.",
+      "flow_key": {
+        "af": 4,
+        "endpoint_a": {
+          "ip": [
+            1572395042,
+            0,
+            0,
+            0
+          ],
+          "port": 8080
+        },
+        "endpoint_b": {
+          "ip": [
+            3232235816,
+            0,
+            0,
+            0
+          ],
+          "port": 53414
+        },
+        "proto": 6
+      },
+      "flow_key_hex": "22d8b85d000000000000000000000000901f00002801a8c0000000000000000000000000a6d0000006040000",
+      "id": "high_rate_syn_udp_flood",
+      "snapshots": [
+        {
+          "eval_stage": 2,
+          "features": [
+            74,
+            74,
+            74,
+            74,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            50,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            448,
+            64,
+            0,
+            0
+          ],
+          "label": "pkt 2, stage 2",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier05",
+                  "verdict": "XDP_DROP"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  2,
+                  0,
+                  1
+                ],
+                "expert_scores": [
+                  -3902,
+                  1767,
+                  702
+                ],
+                "flow_hash_u32": 3242044505,
+                "primary_expert": 2,
+                "score": -219,
+                "verdict": "PASS",
+                "weighted_numerator": -10907
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -3902,
+                  1767,
+                  702
+                ],
+                "flow_hash_u32": 4126178742,
+                "primary_expert": 0,
+                "score": -1232,
+                "verdict": "PASS",
+                "weighted_numerator": -61551
+              }
+            },
+            "tier05": {
+              "score": 2379,
+              "verdict": "DROP"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 14,
+              "score": 1089
+            },
+            "tiny_mlp_int8": {
+              "score": 501,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 2
+        }
+      ],
+      "subtype": "modern_atk_syn_ack_udp_flood",
+      "title": "High-Rate SYN/UDP Flood"
+    },
+    {
+      "category": "attack",
+      "description": "Attack sustained exfiltration over TLS: large cumulative client-to-server payload on a long-lived flow.",
+      "flow_key": {
+        "af": 4,
+        "endpoint_a": {
+          "ip": [
+            1572395042,
+            0,
+            0,
+            0
+          ],
+          "port": 443
+        },
+        "endpoint_b": {
+          "ip": [
+            3232235826,
+            0,
+            0,
+            0
+          ],
+          "port": 53416
+        },
+        "proto": 6
+      },
+      "flow_key_hex": "22d8b85d000000000000000000000000bb0100003201a8c0000000000000000000000000a8d0000006040000",
+      "id": "sustained_bulk_exfiltration",
+      "snapshots": [
+        {
+          "eval_stage": 2,
+          "features": [
+            140,
+            72,
+            66,
+            74,
+            8,
+            2,
+            2,
+            100,
+            100,
+            100,
+            100,
+            0,
+            96,
+            0,
+            1,
+            1,
+            0,
+            100,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            3,
+            1,
+            0,
+            0
+          ],
+          "label": "pkt 3, stage 2",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier2_gbdt",
+                  "verdict": "XDP_PASS"
+                },
+                "mlp": {
+                  "terminal_stage": "tier2_mlp",
+                  "verdict": "XDP_PASS"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  1,
+                  0,
+                  2
+                ],
+                "expert_scores": [
+                  -5791,
+                  -5654,
+                  -584
+                ],
+                "flow_hash_u32": 62798911,
+                "primary_expert": 1,
+                "score": -4372,
+                "verdict": "PASS",
+                "weighted_numerator": -218571
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -5791,
+                  -5654,
+                  -584
+                ],
+                "flow_hash_u32": 2733641880,
+                "primary_expert": 0,
+                "score": -4402,
+                "verdict": "PASS",
+                "weighted_numerator": -220078
+              }
+            },
+            "tier05": {
+              "score": -7621,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 0,
+              "leaf_class_name": "ESCALATE",
+              "leaf_index": 14,
+              "score": 1089
+            },
+            "tiny_mlp_int8": {
+              "score": -80,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 3
+        },
+        {
+          "eval_stage": 4,
+          "features": [
+            281025,
+            11878,
+            66,
+            63778,
+            63712,
+            3,
+            23,
+            3255,
+            16,
+            1,
+            1867,
+            1866,
+            96,
+            20,
+            22,
+            15,
+            1900,
+            143,
+            0,
+            0,
+            517,
+            16,
+            8,
+            0,
+            0,
+            21,
+            3,
+            1,
+            279499,
+            14702
+          ],
+          "label": "pkt 38, stage 4",
+          "oracle": {
+            "cascade_by_salt": {
+              "0x00000000": {
+                "gbdt": {
+                  "terminal_stage": "tier1",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier1",
+                  "verdict": "XDP_DROP"
+                }
+              },
+              "0x3c6ef372": {
+                "gbdt": {
+                  "terminal_stage": "tier1",
+                  "verdict": "XDP_DROP"
+                },
+                "mlp": {
+                  "terminal_stage": "tier1",
+                  "verdict": "XDP_DROP"
+                }
+              }
+            },
+            "gbdt_mtd_by_salt": {
+              "0x00000000": {
+                "expert_order": [
+                  1,
+                  0,
+                  2
+                ],
+                "expert_scores": [
+                  -6398,
+                  -5670,
+                  -64
+                ],
+                "flow_hash_u32": 62798911,
+                "primary_expert": 1,
+                "score": -4402,
+                "verdict": "PASS",
+                "weighted_numerator": -220086
+              },
+              "0x3c6ef372": {
+                "expert_order": [
+                  0,
+                  1,
+                  2
+                ],
+                "expert_scores": [
+                  -6398,
+                  -5670,
+                  -64
+                ],
+                "flow_hash_u32": 2733641880,
+                "primary_expert": 0,
+                "score": -4562,
+                "verdict": "PASS",
+                "weighted_numerator": -228094
+              }
+            },
+            "tier05": {
+              "score": -3893,
+              "verdict": "PASS_TO_NEXT"
+            },
+            "tier1": {
+              "leaf_class": 2,
+              "leaf_class_name": "CLEAR_ATTACK",
+              "leaf_index": 23,
+              "score": 3015
+            },
+            "tiny_mlp_int8": {
+              "score": 242,
+              "verdict": "PASS"
+            }
+          },
+          "pkt_idx": 38
+        }
+      ],
+      "subtype": "modern_atk_bulk_tls_exfil",
+      "title": "Sustained Bulk Exfiltration"
+    }
+  ],
+  "oracle": {
+    "build": "gcc -O3 -std=c11 -I common tools/og_eval_v2/og_eval_v2.c -o og_eval_v2",
+    "sha256": "ab4037dc1359a09d5bfbfdaf6338923351d80e6b29ecc616998f955c4392d85c",
+    "tool": "tools/og_eval_v2/og_eval_v2.c"
+  },
+  "salts": [
+    {
+      "hex": "0x00000000",
+      "u32": 0
+    },
+    {
+      "hex": "0x3c6ef372",
+      "u32": 1013904242
+    }
+  ],
+  "schema": "orthoguard-v2-web-sample-flows/1"
+}

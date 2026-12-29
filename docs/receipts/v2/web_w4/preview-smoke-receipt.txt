@@ -1,0 +1,24 @@
+OrthoGuard-XDP v2 - Phase W4 vite preview HTTP smoke receipt
+branch: web-v2
+head: a3ec6e9bb7b4cfd7090e38da5b039a99d37e1ffa
+command: npm run preview -- --port 4173 --strictPort (in web/)
+base_url: http://localhost:4173/OrthoGuard-XDP/
+preview_pid: 7332
+server_ready: true
+GET /OrthoGuard-XDP/ -> HTTP 200 bytes=1764 content_type=text/html
+GET /OrthoGuard-XDP/favicon.svg -> HTTP 200 bytes=478 content_type=image/svg+xml
+GET /OrthoGuard-XDP/data/models_v2_bundle.json -> HTTP 200 bytes=268715 content_type=application/json
+GET /OrthoGuard-XDP/data/receipts_summary.json -> HTTP 200 bytes=93626 content_type=application/json
+GET /OrthoGuard-XDP/data/sample_flows.json -> HTTP 200 bytes=35242 content_type=application/json
+GET /OrthoGuard-XDP/tests/fixtures/parity_vectors_500.json -> HTTP 200 bytes=1764 content_type=text/html fixture_markers_present=false fixture_served=false
+fixture_not_served=true
+preview_process_running_after_kill: false
+port_4173_accepting_after_kill: false
+--- preview stdout (tail) ---
+
+> orthoguard-xdp-web@0.1.0 preview
+> vite preview --port 4173 --strictPort
+
+  âžœ  Local:   http://localhost:4173/OrthoGuard-XDP/
+  âžœ  Network: use --host to expose
+PREVIEW_SMOKE: PASS
