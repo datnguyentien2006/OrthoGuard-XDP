@@ -210,7 +210,13 @@ export function HeroHeader({
     { href: '#overview', label: t.nav.overview },
     { href: '#cascade', label: t.nav.cascade },
     { href: '#scenarios', label: t.nav.scenarios },
-    { href: '#receipts', label: t.nav.receipts },
+    // Keep the #receipts jump link (App renders ReceiptsDashboard inside
+    // id="receipts") and give it the localized Receipts Dashboard tooltip.
+    {
+      href: '#receipts',
+      label: t.nav.receipts,
+      tooltip: t.receiptsDashboard.navTooltip,
+    },
     { href: '#abi', label: t.nav.abi },
   ] as const;
 
@@ -250,6 +256,7 @@ export function HeroHeader({
               <a
                 key={item.href}
                 href={item.href}
+                title={'tooltip' in item ? item.tooltip : undefined}
                 className="rounded-md px-2.5 py-1.5 font-mono text-xs tracking-wide text-slate-300 uppercase transition-colors hover:bg-[#111827] hover:text-emerald-300"
               >
                 {item.label}

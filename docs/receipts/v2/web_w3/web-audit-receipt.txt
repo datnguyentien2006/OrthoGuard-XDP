@@ -1,0 +1,20 @@
+OrthoGuard-XDP v2 - Phase W3 automated web truth audit receipt
+branch: web-v2
+head: a08695769b8e2e4b9d5f4b365a1609f8d1966c54
+=== $ python3 -B scripts/v2_web_audit.py --dist web/dist ===
+== web W3 audit ==
+root: /mnt/c/OrthoGuard-XDP
+receipts: web/public/data/receipts_summary.json
+models: web/public/data/models_v2_bundle.json
+numeric checks: 361 passed, 0 failed
+numeric drift (0): []
+scanned files: 24
+lexical violations (0): []
+disclosure failures (0): []
+dist js files: 1
+gzipped_js_bytes: 126245
+dist/data JSONs (3): ['models_v2_bundle.json', 'receipts_summary.json', 'sample_flows.json']
+dist failures (0): []
+failures: 0
+WEB_W3_AUDIT: PASS
+rc=0

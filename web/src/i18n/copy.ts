@@ -35,8 +35,25 @@ export interface QuickLaunchItemCopy {
   tooltip: string;
 }
 
+/**
+ * Receipts Dashboard copy (Module 5). Disclosure entries are fixed label
+ * text only — every figure in the dashboard itself is read live from
+ * public/data/receipts_summary.json / models_v2_bundle.json at render time.
+ */
+export interface ReceiptsDashboardCopy {
+  /** Tooltip for the `#receipts` primary-nav jump link. */
+  navTooltip: string;
+  /** Mandatory WSL2 generic XDP + TC scope disclosure. */
+  scopeNote: string;
+  /** Mandatory R1 packet-vs-request honesty disclosure (no per-flow blocked count exists). */
+  r1FlowVsPacketNote: string;
+  /** Mandatory T4 timing-dependent, non-deterministic honesty disclosure. */
+  t4TimingNote: string;
+}
+
 export interface CopyDictionary {
   nav: NavCopy;
+  receiptsDashboard: ReceiptsDashboardCopy;
   hero: {
     eyebrow: string;
     title: string;
@@ -114,6 +131,15 @@ const en: CopyDictionary = {
     scenarios: 'Scenarios',
     receipts: 'Receipts',
     abi: 'ABI',
+  },
+  receiptsDashboard: {
+    navTooltip:
+      'Receipts Dashboard (WSL2 Generic XDP + TC scope) — latency & verifier, robustness, live red-team and scope/provenance evidence.',
+    scopeNote: WSL2_SCOPE_NOTE_EN,
+    r1FlowVsPacketNote:
+      'R1 honesty: the receipts carry no per-flow blocked count, so no flow-level false-positive rate (FPR) is claimed; the packet-level rate (packets_blocked / packets_seen) and the request-level rate (requests_failed / requests) have different denominators and answer different questions — a request fails if any of its packets alarms, so packet-level harm and request-level harm must not be conflated.',
+    t4TimingNote:
+      'T4 timing honesty: the paired bidir vs rx-only gap is timing-dependent and non-deterministic — whether the periodic evaluation lands before completion decides whether a pair stops early, so a single early block is not a stable gap.',
   },
   hero: {
     eyebrow: 'Kernel telemetry console',
@@ -214,6 +240,16 @@ const vi: CopyDictionary = {
     scenarios: 'Kịch bản',
     receipts: 'Receipts',
     abi: 'ABI',
+  },
+  receiptsDashboard: {
+    navTooltip:
+      'Bảng Receipts (phạm vi WSL2 Generic XDP + TC) — bằng chứng latency & verifier, độ bền vững, red-team trực tiếp và phạm vi/provenance.',
+    scopeNote:
+      'WSL2 Generic XDP + TC (Linux 6.18.58.1) — không phải native NIC / không tuyên bố Mpps',
+    r1FlowVsPacketNote:
+      'Trung thực R1: receipts không có số flow bị chặn theo từng flow, nên không tuyên bố tỉ lệ dương tính giả theo flow; tỉ lệ theo gói (packets_blocked / packets_seen) và tỉ lệ theo request (requests_failed / requests) có mẫu số khác nhau và trả lời hai câu hỏi khác nhau — một request thất bại nếu bất kỳ gói nào của nó báo động, nên không được đánh đồng hại theo gói với hại theo request.',
+    t4TimingNote:
+      'Trung thực T4 về thời điểm: khoảng cách cặp bidir so với rx-only phụ thuộc thời điểm và không xác định — việc đánh giá periodic có kịp trước khi hoàn tất hay không quyết định cặp đó có dừng sớm hay không, nên một lần chặn sớm không phải một khoảng cách ổn định.',
   },
   hero: {
     eyebrow: 'Bảng telemetry kernel',

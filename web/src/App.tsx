@@ -12,6 +12,7 @@ import { FeatureControls } from './components/FeatureControls';
 import { HeroHeader } from './components/HeroHeader';
 import { MtdSaltSandbox } from './components/MtdSaltSandbox';
 import { PipelineStage } from './components/PipelineStage';
+import { ReceiptsDashboard } from './components/ReceiptsDashboard';
 import { TreeInspector } from './components/TreeInspector';
 import { useOrthoGuardData } from './hooks/useOrthoGuardData';
 import type { OrthoGuardData } from './hooks/useOrthoGuardData';
@@ -24,8 +25,9 @@ import type { Locale, ScenarioId } from './i18n/copy';
  *
  * Owns the page-level state — locale, selected flow + snapshot, sparse
  * feature overrides, MTD epoch salt (+ the salt it replaced) and the active
- * Tier-2 slot — and wires the six modules (HeroHeader, PipelineStage,
- * FeatureControls, TreeInspector, EngineArena, MtdSaltSandbox) to the
+ * Tier-2 slot — and wires the modules (HeroHeader, PipelineStage,
+ * FeatureControls, TreeInspector, EngineArena, MtdSaltSandbox,
+ * ReceiptsDashboard) to the
  * frozen JSON artifacts loaded by `useOrthoGuardData`. Quick launch loads
  * the DNS Tunnel flow at its last snapshot (the other scenarios at their
  * first snapshot) and clears feature overrides so the snapshot is pristine.
@@ -53,11 +55,6 @@ export function quickLaunchSnapshotIndex(
 }
 
 interface AppCopy {
-  receiptsTitle: string;
-  receiptsHint: string;
-  programCol: string;
-  insnsCol: string;
-  receiptsEmpty: string;
   abiTitle: string;
   abiFlowKey: string;
   abiFlowKeyValue: string;
@@ -66,18 +63,11 @@ interface AppCopy {
   abiScoresValue: string;
   abiSchema: string;
   abiThresholds: string;
-  footerPhase: string;
   footerRepro: string;
 }
 
 const APP_COPY: Record<Locale, AppCopy> = {
   en: {
-    receiptsTitle: 'Receipts — verifier programs',
-    receiptsHint:
-      'Verified instruction counts from receipts_summary.json (verifier programs). Latency medians are shown per stage in the cascade above.',
-    programCol: 'Program',
-    insnsCol: 'Verified insns',
-    receiptsEmpty: 'No verifier receipts loaded.',
     abiTitle: 'ABI v2 — frozen contract',
     abiFlowKey: 'Flow key',
     abiFlowKeyValue: '44 bytes (88 hex chars)',
@@ -86,16 +76,9 @@ const APP_COPY: Record<Locale, AppCopy> = {
     abiScoresValue: 'deterministic int32',
     abiSchema: 'Model bundle schema',
     abiThresholds: 'Thresholds τ',
-    footerPhase: 'Phase W3 Receipts Dashboard — next; every number here traces to a shipped receipt.',
     footerRepro: 'Reproduce the receipts',
   },
   vi: {
-    receiptsTitle: 'Receipts — chương trình verifier',
-    receiptsHint:
-      'Số chỉ thị đã verifier từ receipts_summary.json (chương trình verifier). Median latency được hiển thị theo từng giai đoạn trong cascade ở trên.',
-    programCol: 'Chương trình',
-    insnsCol: 'Insns đã verifier',
-    receiptsEmpty: 'Chưa tải receipts verifier nào.',
     abiTitle: 'ABI v2 — hợp đồng đã đóng băng',
     abiFlowKey: 'Flow key',
     abiFlowKeyValue: '44 byte (88 ký tự hex)',
@@ -104,7 +87,6 @@ const APP_COPY: Record<Locale, AppCopy> = {
     abiScoresValue: 'int32 xác định',
     abiSchema: 'Schema bundle mô hình',
     abiThresholds: 'Ngưỡng τ',
-    footerPhase: 'Phase W3 Receipts Dashboard — tiếp theo; mọi con số ở đây đều truy vết về một receipt đã ship.',
     footerRepro: 'Tái hiện receipts',
   },
 };
@@ -414,48 +396,10 @@ export function App({ initialData = null }: AppProps = {}) {
               />
             </div>
 
-            {/* Receipts (verifier programs) */}
-            <section
-              id="receipts"
-              className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 sm:p-6"
-              aria-label={appCopy.receiptsTitle}
-            >
-              <h2 className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-                {appCopy.receiptsTitle}
-              </h2>
-              <p className="mt-1 max-w-3xl font-mono text-[11px] leading-4 text-slate-400">
-                {appCopy.receiptsHint}
-              </p>
-              {receipts && receipts.verifier.programs.length > 0 ? (
-                <div className="mt-3 overflow-x-auto rounded-md border border-[#1F2937] bg-[#0B0F19]">
-                  <table className="w-full min-w-[480px] text-left font-mono text-xs">
-                    <thead>
-                      <tr className="border-b border-[#1F2937] text-slate-400">
-                        <th className="px-3 py-2 font-medium">{appCopy.programCol}</th>
-                        <th className="px-3 py-2 font-medium">{appCopy.insnsCol}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {receipts.verifier.programs.map((program) => (
-                        <tr
-                          key={`${program.index}-${program.name}`}
-                          className="border-b border-[#1F2937]/60 text-slate-200 last:border-0"
-                        >
-                          <td className="px-3 py-2">{program.name}</td>
-                          <td className="px-3 py-2 tabular-nums">
-                            {formatInt(program.verified_insns)}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="mt-3 font-mono text-xs text-slate-400">
-                  {appCopy.receiptsEmpty}
-                </p>
-              )}
-            </section>
+            {/* Receipts Dashboard (Module 5) */}
+            <div id="receipts" className="scroll-mt-20">
+              <ReceiptsDashboard lang={lang} receipts={data.receipts} bundle={data.models} />
+            </div>
 
             {/* Frozen ABI v2 contract */}
             <section
@@ -515,7 +459,6 @@ export function App({ initialData = null }: AppProps = {}) {
 
       <footer className="border-t border-[#1F2937] bg-[#111827]">
         <div className="mx-auto max-w-7xl space-y-2 px-4 py-6 sm:px-6 lg:px-8">
-          <p className="font-mono text-xs text-slate-300">{appCopy.footerPhase}</p>
           <p className="font-mono text-[11px] text-slate-400">
             {appCopy.footerRepro}:{' '}
             <a
