@@ -196,7 +196,7 @@ export function App({ initialData = null }: AppProps = {}) {
   const [snapshotIndex, setSnapshotIndex] = useState<number | null>(null);
   const [overrides, setOverrides] = useState<Readonly<Record<number, number>>>({});
   const [epochSalt, setEpochSalt] = useState(0);
-  const [prevSalt, setPrevSalt] = useState(0);
+  const [flowCreationSalt, setFlowCreationSalt] = useState<number>(0);
   const [activeSlot, setActiveSlot] = useState<ActiveSlot>('gbdt');
   const [evalMode, setEvalMode] = useState<EvaluationMode>('kernel_live');
 
@@ -239,6 +239,7 @@ export function App({ initialData = null }: AppProps = {}) {
     setSelectedFlowId(flowId);
     setSnapshotIndex(0);
     setOverrides({});
+    setFlowCreationSalt(0);
   };
 
   const handleSelectSnapshot = (index: number) => {
@@ -260,10 +261,10 @@ export function App({ initialData = null }: AppProps = {}) {
     setSelectedFlowId(flow.id);
     setSnapshotIndex(quickLaunchSnapshotIndex(flow));
     setOverrides({});
+    setFlowCreationSalt(0);
   };
 
   const handleEpochSaltChange = (nextSalt: number) => {
-    setPrevSalt(epochSalt >>> 0);
     setEpochSalt(nextSalt >>> 0);
   };
 
@@ -344,7 +345,7 @@ export function App({ initialData = null }: AppProps = {}) {
                   snapshotIndex={clampedSnapshotIndex}
                   features={features}
                   epochSalt={epochSalt}
-                  creationSalt={prevSalt}
+                  creationSalt={flowCreationSalt}
                   activeSlot={activeSlot}
                   evalMode={evalMode}
                   onEvalModeChange={setEvalMode}
@@ -372,7 +373,7 @@ export function App({ initialData = null }: AppProps = {}) {
                 snapshotIndex={clampedSnapshotIndex}
                 features={features}
                 epochSalt={epochSalt}
-                previousEpochSalt={prevSalt}
+                creationSalt={flowCreationSalt}
                 activeSlot={activeSlot}
                 onEpochSaltChange={handleEpochSaltChange}
               />
@@ -390,7 +391,7 @@ export function App({ initialData = null }: AppProps = {}) {
                 sampleFlows={data.sampleFlows}
                 selectedFlowId={selectedFlow?.id ?? null}
                 snapshotIndex={clampedSnapshotIndex}
-                creationSalt={prevSalt}
+                creationSalt={flowCreationSalt}
               />
 
               <TreeInspector
@@ -407,7 +408,7 @@ export function App({ initialData = null }: AppProps = {}) {
                 sampleFlows={data.sampleFlows}
                 selectedFlowId={selectedFlow?.id ?? null}
                 snapshotIndex={clampedSnapshotIndex}
-                creationSalt={prevSalt}
+                creationSalt={flowCreationSalt}
               />
             </div>
 

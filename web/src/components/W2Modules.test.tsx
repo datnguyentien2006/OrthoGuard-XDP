@@ -170,7 +170,7 @@ function renderTreeInspector(
 
 function renderSandbox(
   epochSalt: number,
-  previousEpochSalt: number,
+  creationSalt: number,
   lang: Locale = 'en',
 ): string {
   const flow = flowById('dns_tunneling_attack');
@@ -186,7 +186,7 @@ function renderSandbox(
       snapshotIndex={idx}
       features={snap.features}
       epochSalt={epochSalt}
-      previousEpochSalt={previousEpochSalt}
+      creationSalt={creationSalt}
       activeSlot="gbdt"
       onEpochSaltChange={noop}
     />,

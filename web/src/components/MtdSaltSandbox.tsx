@@ -31,7 +31,7 @@ export interface MtdSaltSandboxProps {
   snapshotIndex: number;
   features: readonly number[] | null;
   epochSalt: number;
-  previousEpochSalt?: number | null;
+  creationSalt: number;
   activeSlot: ActiveSlot;
   onEpochSaltChange: (salt: number) => void;
 }
@@ -44,7 +44,7 @@ interface SandboxCopy {
   title: string;
   subtitle: string;
   saltNow: string;
-  saltBefore: string;
+  saltCreation: string;
   rotate: string;
   rotateHint: string;
   customHexLabel: string;
@@ -70,6 +70,8 @@ interface SandboxCopy {
   existingFlowBadge: string;
   existingFlowHint: string;
   existingPinned: string;
+  existingCreationSalt: string;
+  existingEpochContext: (salt: string) => string;
   newFlowTitle: string;
   newFlowBadge: string;
   newFlowHint: string;
@@ -112,7 +114,7 @@ const COPY: Record<Locale, SandboxCopy> = {
     subtitle:
       'Rotate the epoch salt: an existing flow keeps its flow-sticky expert_id from creationSalt, while a new flow is re-hashed under the rotated current salt — with zero program reloads.',
     saltNow: 'current salt',
-    saltBefore: 'creation / previous salt',
+    saltCreation: 'creation salt',
     rotate: 'Rotate Epoch Salt',
     rotateHint: '0 → 0x3c6ef372 → random u32 → 0 …',
     customHexLabel: 'Custom salt (hex)',
@@ -139,6 +141,9 @@ const COPY: Record<Locale, SandboxCopy> = {
     existingFlowHint:
       'expert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.',
     existingPinned: 'pinned expert_id',
+    existingCreationSalt: 'creation salt (pinned)',
+    existingEpochContext: (salt) =>
+      `Unaffected by epoch rotation to ${salt}; this existing flow stays pinned to its creation salt.`,
     newFlowTitle: 'New flow after salt rotation (og_v2_ctl.c:32-37)',
     newFlowBadge: 're-hashed under current epoch salt',
     newFlowHint:
@@ -162,9 +167,9 @@ const COPY: Record<Locale, SandboxCopy> = {
       `Voting order: expertOrder × tree 0..${nTrees - 1} — primary trees at w${primaryWeight}, other trees at w${otherWeight}.`,
     rolePrimary: 'primary',
     roleOther: 'other',
-    keepaliveTitle: 'Benign HTTP keep-alive check — live kernel replay under the new salt',
+    keepaliveTitle: 'Benign HTTP keep-alive check — flow-sticky live kernel replay at creation salt',
     keepaliveHint: (tau) =>
-      `benign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the current salt; only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ ${tau}.`,
+      `benign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the pinned creation salt; rotating the epoch salt never re-scores this existing flow. Only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ ${tau}.`,
     keepalivePass: 'PASS — stays benign',
     keepaliveDrop: 'DROP — benign traffic would be blocked',
     keepaliveTier05Only: 'Tier-0.5 only (Tier-2 not reached in live kernel)',
@@ -188,7 +193,7 @@ const COPY: Record<Locale, SandboxCopy> = {
     subtitle:
       'Xoay epoch salt: flow đang tồn tại giữ expert_id dính theo creationSalt, còn flow mới được băm lại theo salt hiện tại — với 0 lần reload chương trình.',
     saltNow: 'salt hiện tại',
-    saltBefore: 'salt lúc tạo / trước',
+    saltCreation: 'salt lúc tạo',
     rotate: 'Xoay Epoch Salt',
     rotateHint: '0 → 0x3c6ef372 → u32 ngẫu nhiên → 0 …',
     customHexLabel: 'Salt tuỳ chỉnh (hex)',
@@ -215,6 +220,9 @@ const COPY: Record<Locale, SandboxCopy> = {
     existingFlowHint:
       'expert_id được gán một lần lúc tạo flow từ hash(flow_key, creationSalt); xoay epoch salt KHÔNG tác động flow đang hoạt động.',
     existingPinned: 'expert_id được ghim',
+    existingCreationSalt: 'salt lúc tạo (ghim)',
+    existingEpochContext: (salt) =>
+      `Không bị ảnh hưởng bởi xoay epoch salt tới ${salt}; flow đang tồn tại vẫn ghim theo salt lúc tạo.`,
     newFlowTitle: 'Flow mới sau khi xoay salt (og_v2_ctl.c:32-37)',
     newFlowBadge: 'băm lại theo epoch salt hiện tại',
     newFlowHint:
@@ -238,9 +246,9 @@ const COPY: Record<Locale, SandboxCopy> = {
       `Thứ tự bỏ phiếu: expertOrder × cây 0..${nTrees - 1} — cây chính ở w${primaryWeight}, cây phụ ở w${otherWeight}.`,
     rolePrimary: 'chính',
     roleOther: 'phụ',
-    keepaliveTitle: 'Kiểm tra HTTP keep-alive lành tính — replay kernel trực tiếp dưới salt mới',
+    keepaliveTitle: 'Kiểm tra HTTP keep-alive lành tính — replay kernel trực tiếp flow-sticky theo salt lúc tạo',
     keepaliveHint: (tau) =>
-      `Các snapshot benign_http_keepalive phát lại qua packet-stage gating của kernel trực tiếp ở salt hiện tại; chỉ snapshot thực sự tới Tier-2 GBDT-MTD mới được chấm so với τ ${tau}.`,
+      `Các snapshot benign_http_keepalive phát lại qua packet-stage gating của kernel trực tiếp theo salt lúc tạo được ghim; xoay epoch salt không chấm lại flow đang tồn tại này. Chỉ snapshot thực sự tới Tier-2 GBDT-MTD mới được chấm so với τ ${tau}.`,
     keepalivePass: 'PASS — vẫn lành tính',
     keepaliveDrop: 'DROP — sẽ chặn nhầm traffic lành tính',
     keepaliveTier05Only: 'Chỉ Tier-0.5 (Tier-2 không được chạm tới trong kernel trực tiếp)',
@@ -324,10 +332,8 @@ interface KeepaliveRow {
   label: string;
   pktIdx: number;
   kind: 'tier2' | 'not_reached';
-  beforeScore: number | null;
-  afterScore: number | null;
-  beforePrimary: number | null;
-  afterPrimary: number | null;
+  score: number | null;
+  primary: number | null;
   verdict: string | null;
   tier05Score: number | null;
   tier05Verdict: string | null;
@@ -374,13 +380,13 @@ export function MtdSaltSandbox({
   snapshotIndex,
   features,
   epochSalt,
-  previousEpochSalt,
+  creationSalt,
   activeSlot,
   onEpochSaltChange,
 }: MtdSaltSandboxProps) {
   const t = COPY[lang] ?? COPY.en;
   const saltNow = epochSalt >>> 0;
-  const saltBefore = (previousEpochSalt ?? SALT_ZERO) >>> 0;
+  const saltCreated = creationSalt >>> 0;
 
   const [customHex, setCustomHex] = useState<string>(hex32(saltNow));
   const [hexErrorKey, setHexErrorKey] = useState<'invalidHex' | null>(null);
@@ -421,9 +427,9 @@ export function MtdSaltSandbox({
     [bundle, hasFeatures, features, saltNow, flowKeyHex],
   );
   const before = useMemo<EvalGbdtMtdResult | null>(
-    () => (saltBefore === saltNow ? after : evalAtSalt(saltBefore)),
+    () => evalAtSalt(saltCreated),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [bundle, hasFeatures, features, saltBefore, saltNow, flowKeyHex, after],
+    [bundle, hasFeatures, features, saltCreated, flowKeyHex],
   );
 
   const tauGbdt = bundle?.thresholds.tau_2_gbdt;
@@ -452,7 +458,7 @@ export function MtdSaltSandbox({
           pktIdx: snap.pkt_idx,
           evalStage: snap.eval_stage,
           priorFlowVerdict,
-          creationSalt: saltNow,
+          creationSalt: saltCreated,
           currentEpochSalt: saltNow,
           activeSlot: 'gbdt',
           flowKey: keepalive.flow_key_hex,
@@ -463,10 +469,8 @@ export function MtdSaltSandbox({
           label: snap.label,
           pktIdx: snap.pkt_idx,
           kind: 'not_reached',
-          beforeScore: null,
-          afterScore: null,
-          beforePrimary: null,
-          afterPrimary: null,
+          score: null,
+          primary: null,
           verdict: null,
           tier05Score: step.tier05?.score ?? null,
           tier05Verdict: step.tier05?.verdict ?? null,
@@ -480,7 +484,7 @@ export function MtdSaltSandbox({
         pktIdx: snap.pkt_idx,
         evalStage: snap.eval_stage,
         priorFlowVerdict,
-        creationSalt: saltNow,
+        creationSalt: saltCreated,
         currentEpochSalt: saltNow,
         activeSlot: 'gbdt',
         flowKey: keepalive.flow_key_hex,
@@ -488,26 +492,14 @@ export function MtdSaltSandbox({
       priorFlowVerdict = step.nextFlowVerdict;
       const reachesTier2 = step.reached.tier2_gbdt && step.gbdtMtd !== undefined;
       if (reachesTier2 && step.gbdtMtd) {
-        const afterK = evalGbdtMtd(
-          bundle,
-          snap.features,
-          saltNow,
-          keepalive.flow_key_hex,
-        );
-        const beforeK =
-          saltBefore === saltNow
-            ? afterK
-            : evalGbdtMtd(bundle, snap.features, saltBefore, keepalive.flow_key_hex);
         rows.push({
           key,
           label: snap.label,
           pktIdx: snap.pkt_idx,
           kind: 'tier2',
-          beforeScore: beforeK.score,
-          afterScore: afterK.score,
-          beforePrimary: beforeK.primaryExpert,
-          afterPrimary: afterK.primaryExpert,
-          verdict: afterK.verdict,
+          score: step.gbdtMtd.score,
+          primary: step.gbdtMtd.primaryExpert,
+          verdict: step.gbdtMtd.verdict,
           tier05Score: null,
           tier05Verdict: null,
           terminalStage: step.terminalStage,
@@ -518,10 +510,8 @@ export function MtdSaltSandbox({
           label: snap.label,
           pktIdx: snap.pkt_idx,
           kind: 'not_reached',
-          beforeScore: null,
-          afterScore: null,
-          beforePrimary: null,
-          afterPrimary: null,
+          score: null,
+          primary: null,
           verdict: null,
           tier05Score: step.tier05?.score ?? null,
           tier05Verdict: step.tier05?.verdict ?? null,
@@ -530,7 +520,7 @@ export function MtdSaltSandbox({
       }
     });
     return rows;
-  }, [bundle, flows, saltNow, saltBefore]);
+  }, [bundle, flows, saltCreated, saltNow]);
 
   const keepaliveFlow = flows.find((flow) => flow.id === KEEPALIVE_FLOW_ID) ?? null;
 
@@ -630,10 +620,10 @@ export function MtdSaltSandbox({
         <div className="rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
           <dl className="flex flex-wrap items-baseline gap-x-6 gap-y-2 font-mono text-xs">
             <div className="flex items-baseline gap-2">
-              <dt className="text-slate-400">{t.saltBefore}</dt>
+              <dt className="text-slate-400">{t.saltCreation}</dt>
               <dd className="text-sm text-slate-200 tabular-nums">
-                {hex32(saltBefore)}
-                <span className="ml-1 text-slate-400">({formatInt(saltBefore)})</span>
+                {hex32(saltCreated)}
+                <span className="ml-1 text-slate-400">({formatInt(saltCreated)})</span>
               </dd>
             </div>
             <ArrowRight className="size-4 self-center text-slate-400" aria-hidden="true" />
@@ -767,12 +757,15 @@ export function MtdSaltSandbox({
                   </dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.saltNow}</dt>
-                  <dd className="tabular-nums text-slate-200">{hex32(saltNow)}</dd>
+                  <dt className="text-slate-400">{t.existingCreationSalt}</dt>
+                  <dd className="tabular-nums text-slate-200">{hex32(saltCreated)}</dd>
                 </div>
               </dl>
               <p className="mt-2 font-mono text-[11px] leading-4 text-emerald-200/90">
                 {t.existingUnchangedNote}
+              </p>
+              <p className="mt-1 font-mono text-[11px] leading-4 text-slate-400">
+                {t.existingEpochContext(hex32(saltNow))}
               </p>
             </div>
 
@@ -851,6 +844,10 @@ export function MtdSaltSandbox({
                     </span>
                   </dd>
                 </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <dt className="text-slate-400">{t.saltNow}</dt>
+                  <dd className="tabular-nums text-slate-200">{hex32(saltNow)}</dd>
+                </div>
               </dl>
               {typeof divisor === 'number' && typeof tauGbdt === 'number' ? (
                 <p className="mt-2 font-mono text-[10px] text-slate-400">
@@ -898,9 +895,9 @@ export function MtdSaltSandbox({
                 );
               })}
               <div className="flex flex-wrap items-center gap-4 pt-0.5 font-mono text-[10px] text-slate-400">
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1.5" data-contribution-before="creation">
                   <span className="size-2 rounded bg-slate-400" aria-hidden="true" />
-                  {t.contributionBefore} ({hex32(saltBefore)})
+                  {t.contributionBefore} ({hex32(saltCreated)})
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="size-2 rounded bg-emerald-400" aria-hidden="true" />
@@ -1066,13 +1063,10 @@ export function MtdSaltSandbox({
                       <span className="text-slate-400"> · pkt {row.pktIdx}</span>
                     </span>
                     <span className="tabular-nums text-slate-300">
-                      {formatInt(row.beforeScore ?? 0)} → {formatInt(row.afterScore ?? 0)}
-                      <span className="ml-1 text-slate-400">
-                        ({formatSigned((row.afterScore ?? 0) - (row.beforeScore ?? 0))})
-                      </span>
+                      {formatInt(row.score ?? 0)} ·{' '}
                     </span>
                     <span className="tabular-nums text-slate-400">
-                      E{row.beforePrimary} → E{row.afterPrimary} · {hex32(saltNow)}
+                      E{row.primary} · {t.saltCreation} {hex32(saltCreated)} ·{' '}
                     </span>
                     <span
                       className={`ml-auto rounded border px-1.5 py-0.5 font-semibold ${

@@ -470,7 +470,7 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
       snapshotIndex: dns.snapshots.length - 1,
       features: last.features,
       epochSalt: SALT_ROTATED,
-      previousEpochSalt: SALT_ZERO,
+      creationSalt: SALT_ZERO,
       activeSlot: 'gbdt' as const,
       onEpochSaltChange: () => undefined,
     };
@@ -523,6 +523,157 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
     cleanup();
     const partial = render(<MtdSaltSandbox lang="en" {...baseProps} receipts={badReceipts} />);
     expect(partial.container.textContent ?? '').toContain('waiting for complete r5 + r6 reload values');
+  });
+
+  it('W6.1/M1: App multi-rotation flow-sticky state remains pinned while new flow rotates; DNS offline stays pinned', async () => {
+    renderApp();
+    const pipeline = sectionByAriaLabel('Cascade pipeline');
+    const sandbox = sectionByAriaLabel('MTD epoch-salt sandbox');
+
+    const cardByHeading = (root: HTMLElement, pattern: RegExp): HTMLElement => {
+      const heading = within(root).getByRole('heading', { name: pattern });
+      const card = heading.closest('div.rounded-lg');
+      if (!card) throw new Error(`missing card for ${pattern}`);
+      return card as HTMLElement;
+    };
+    const existingCard = () => cardByHeading(sandbox, /Existing flow — Flow-Sticky/);
+    const newFlowCard = () => cardByHeading(sandbox, /New flow after salt rotation/);
+    const keepalivePanel = () => {
+      const heading = within(sandbox).getByRole('heading', { name: /Benign HTTP keep-alive check/ });
+      if (!heading.parentElement) throw new Error('missing keepalive panel');
+      return heading.parentElement;
+    };
+    const creationFooter = () => {
+      const el = sandbox.querySelector<HTMLElement>('[data-contribution-before="creation"]');
+      if (!el) throw new Error('missing creation contribution footer');
+      return el;
+    };
+    const liveSlot2 = () => {
+      const heading = within(pipeline).getByRole('heading', { name: /Slot 2 — GBDT-MTD/ });
+      if (!heading.parentElement) throw new Error('missing slot 2 card');
+      return heading.parentElement;
+    };
+
+    await waitFor(() => {
+      expect(within(pipeline).getByRole('button', { name: /Benign HTTP Keep-Alive/ })).toBeTruthy();
+    });
+    fireEvent.click(within(pipeline).getByRole('button', { name: /Benign HTTP Keep-Alive/ }));
+    await waitFor(() => {
+      expect(pipeline.textContent ?? '').toContain('benign_http_keepalive');
+    });
+    fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 2 \/ 3/ }));
+
+    const assertPinned = async (
+      expectedSaltHex: string,
+      expectedNewPrimary: number,
+      expectedNewHash: string,
+    ) => {
+      await waitFor(() => {
+        const ex = existingCard().textContent ?? '';
+        expect(ex).toContain('creation salt (pinned)');
+        expect(ex).toContain('0x00000000');
+        expect(ex).toContain('E0 · 0xe131a1f0');
+        expect(ex).toContain('-536,609');
+        expect(ex).toContain('-10,733');
+
+        const footer = creationFooter().textContent ?? '';
+        expect(footer).toContain('before (creation salt) (0x00000000)');
+        expect(footer).not.toContain('0x3c6ef372');
+        expect(footer).not.toContain('0xdeadbeef');
+        expect(footer).not.toContain('0xffffffff');
+
+        const nf = newFlowCard().textContent ?? '';
+        expect(nf).toContain(`after E${expectedNewPrimary}`);
+        expect(nf).toContain(expectedNewHash);
+        expect(nf).toContain(expectedSaltHex);
+        expect(sandbox.textContent ?? '').toMatch(/0reloads/);
+
+        const rows = Array.from(keepalivePanel().querySelectorAll('ul > li'));
+        expect(rows.length).toBe(3);
+        expect(rows[0]?.textContent ?? '').toContain('Tier-0.5 -7,621 (PASS_TO_NEXT)');
+        expect(rows[0]?.textContent ?? '').toContain(
+          'Tier-0.5 only (Tier-2 not reached in live kernel)',
+        );
+        expect(rows[0]?.textContent ?? '').not.toContain('PASS — stays benign');
+        expect(rows[1]?.textContent ?? '').toContain('-10,733');
+        expect(rows[1]?.textContent ?? '').toContain('E0');
+        expect(rows[1]?.textContent ?? '').toContain('creation salt 0x00000000');
+        expect(rows[1]?.textContent ?? '').toContain('PASS — stays benign');
+        expect(rows[1]?.textContent ?? '').not.toContain('→');
+        expect(rows[1]?.textContent ?? '').not.toContain('-12,411');
+        expect(rows[2]?.textContent ?? '').toContain('-13,251');
+        expect(rows[2]?.textContent ?? '').toContain('E0');
+        expect(rows[2]?.textContent ?? '').toContain('creation salt 0x00000000');
+        expect(rows[2]?.textContent ?? '').toContain('PASS — stays benign');
+        expect(rows[2]?.textContent ?? '').not.toContain('→');
+        expect(rows[2]?.textContent ?? '').not.toContain('-13,651');
+      });
+
+      await waitFor(() => {
+        const slot = liveSlot2().textContent ?? '';
+        expect(slot).toContain('E0 · 0xe131a1f0');
+        expect(slot).toContain('-10,733');
+      });
+      fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 3 \/ 3/ }));
+      await waitFor(() => {
+        const slot = liveSlot2().textContent ?? '';
+        expect(slot).toContain('E0 · 0xe131a1f0');
+        expect(slot).toContain('-13,251');
+        expect(slot).not.toContain('-13,651');
+        expect(slot).not.toContain('-13,398');
+      });
+      fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 2 \/ 3/ }));
+      await waitFor(() => {
+        expect(liveSlot2().textContent ?? '').toContain('-10,733');
+      });
+    };
+
+    await assertPinned('0x00000000', 0, '0xe131a1f0');
+
+    const rotateButton = within(sandbox).getByRole('button', { name: /Rotate Epoch Salt/ });
+    fireEvent.click(rotateButton);
+    await waitFor(() => {
+      expect((screen.getByLabelText(/Custom salt \(hex\)/) as HTMLInputElement).value).toBe(
+        '0x3c6ef372',
+      );
+    });
+    await assertPinned('0x3c6ef372', 2, '0x073f039a');
+
+    const customInput = screen.getByLabelText(/Custom salt \(hex\)/) as HTMLInputElement;
+    fireEvent.change(customInput, { target: { value: '0xdeadbeef' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply salt/ }));
+    await waitFor(() => expect(customInput.value).toBe('0xdeadbeef'));
+    await assertPinned('0xdeadbeef', 1, '0x64116a66');
+
+    fireEvent.change(customInput, { target: { value: '0xffffffff' } });
+    fireEvent.click(screen.getByRole('button', { name: /Apply salt/ }));
+    await waitFor(() => expect(customInput.value).toBe('0xffffffff'));
+    await assertPinned('0xffffffff', 2, '0xc213e192');
+
+    fireEvent.click(within(pipeline).getByRole('button', { name: /DNS Tunneling Attack/ }));
+    await waitFor(() => {
+      expect(pipeline.textContent ?? '').toContain('dns_tunneling_attack');
+    });
+    fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 2 \/ 2/ }));
+    fireEvent.click(
+      within(pipeline).getByRole('button', { name: 'Offline Full-Cascade Oracle (og_eval_v2)' }),
+    );
+    await waitFor(() => {
+      expect(pipeline.getAttribute('data-eval-mode')).toBe('offline_full_cascade');
+      const ex = existingCard().textContent ?? '';
+      expect(ex).toContain('0x00000000');
+      expect(ex).toContain('E0 · 0x130fc818');
+      expect(ex).toContain('90,276');
+      expect(ex).toContain('1,805');
+
+      const nf = newFlowCard().textContent ?? '';
+      expect(nf).toContain('0xffffffff');
+      expect(nf).toContain('after E2');
+      expect(nf).toContain('0xbc9174d5');
+      expect(nf).toContain('77,923');
+      expect(nf).toContain('1,558');
+      expect(creationFooter().textContent ?? '').toContain('0x00000000');
+    });
   });
 
   it('M2/L4: EngineArena & TreeInspector mark unreached live stages with the offline-reference badge, never bare verdicts; TreeInspector layer-2 is Output layer; parity verifies score/leaf/verdict/primary', async () => {
