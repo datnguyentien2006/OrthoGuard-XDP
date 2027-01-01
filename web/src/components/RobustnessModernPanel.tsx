@@ -18,9 +18,8 @@ import type { Locale } from '../i18n/copy';
  * `min_of_5`, rendered as min-of-5 in the EOT badge). That badge renders
  * only when receipts are present; with no receipts the panel shows
  * placeholders instead of figures.
- * Kernel Telemetry palette: panels #111827 · borders #1F2937 ·
- * emerald = GBDT/benign · violet = salt-known/TinyMLP accents ·
- * amber = NoMTD caution · slate = reference series.
+ * W8B calm 90/8/2: og-card/og-bg ground · ink text · one dark
+ * accent · muted semantic pass/drop/warn only.
  */
 
 export interface RobustnessModernPanelProps {
@@ -245,7 +244,7 @@ const SCENARIOS: readonly ScenarioDescriptor[] = [
   { path: ['keepalive_survival'], key: 'keepalive_survival', kind: 'benign', en: 'Keep-alive survival', vi: 'Keep-alive survival' },
 ];
 
-const SERIES_COLOURS = ['#10B981', '#8B5CF6', '#F59E0B', '#94A3B8'] as const;
+const SERIES_COLOURS = ['#15803D', '#0F172A', '#B45309', '#52525B'] as const;
 
 export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelProps) {
   const locale: Locale = lang === 'vi' ? 'vi' : 'en';
@@ -392,11 +391,7 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
       type="button"
       aria-pressed={filter === value}
       onClick={() => setFilter(value)}
-      className={`rounded-md border px-3 py-1.5 font-mono text-xs font-medium transition-colors ${
-        filter === value
-          ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-200 ring-1 ring-emerald-500/40'
-          : 'border-[#1F2937] bg-[#0B0F19] text-slate-300 hover:border-slate-500/60'
-      }`}
+      className={filter === value ? 'og-seg-on' : 'og-seg'}
     >
       {label}
     </button>
@@ -412,68 +407,64 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
   return (
     <section
       data-testid="robustness-modern-panel"
-      className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 sm:p-6"
+      className="og-card og-psec"
       aria-label={t.title}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-50">
-            <ShieldCheck className="size-5 text-emerald-400" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-og-ink">
+            <ShieldCheck className="size-5 text-og-pass" aria-hidden="true" />
             {t.title}
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{t.subtitle}</p>
+          <p className="mt-1 max-w-2xl text-sm text-og-ink-muted">{t.subtitle}</p>
         </div>
         {eotBadgeText !== null ? (
-          <span className="rounded-md border border-violet-500/40 bg-violet-500/10 px-3 py-1.5 font-mono text-xs font-semibold whitespace-nowrap text-violet-200">
+          <span className="og-pill-neutral og-mn0 font-semibold">
             {eotBadgeText}
           </span>
         ) : null}
       </div>
 
       {/* ---- Salt-aware EOT (B2/B4 toggle, grouped bars) ---- */}
-      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        <ShieldCheck className="size-4 text-violet-400" aria-hidden="true" />
+      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
+        <ShieldCheck className="size-4 text-og-ink-muted" aria-hidden="true" />
         {t.eotTitle}
       </h3>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">{t.eotHint}</p>
+      <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.eotHint}</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <span className="font-mono text-[11px] tracking-wide text-slate-400 uppercase">{t.budgetLabel}</span>
-        <div className="flex rounded-md border border-[#1F2937] bg-[#0B0F19] p-0.5 font-mono text-sm">
+        <span className="font-mono text-[11px] tracking-wide text-og-ink-muted uppercase">{t.budgetLabel}</span>
+        <div className="og-segbar">
           {(['B2', 'B4'] as const).map((value) => (
             <button
               key={value}
               type="button"
               aria-pressed={budget === value}
               onClick={() => setBudget(value)}
-              className={`rounded px-3.5 py-1.5 font-semibold transition-colors ${
-                budget === value
-                  ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/50'
-                  : 'text-slate-400 hover:text-slate-100'
-              }`}
+              className={budget === value ? 'og-segtab og-segtab-on' : 'og-segtab'}
             >
               {value}
             </button>
           ))}
         </div>
-        <span className="font-mono text-xs text-slate-400 tabular-nums">{budgetMetaText}</span>
+        <span className="font-mono text-xs text-og-ink-muted tabular-nums">{budgetMetaText}</span>
         {eotBadgeText !== null ? (
-          <span className="font-mono text-xs text-slate-400 tabular-nums">{eotBadgeText}</span>
+          <span className="font-mono text-xs text-og-ink-muted tabular-nums">{eotBadgeText}</span>
         ) : null}
         {eot.nAttack !== null && eot.nBenign !== null ? (
-          <span className="font-mono text-xs text-slate-400 tabular-nums">
+          <span className="font-mono text-xs text-og-ink-muted tabular-nums">
             {t.sampleText(eot.nAttack, eot.nBenign)}
           </span>
         ) : null}
       </div>
 
       {!eot.present ? (
-        <p className="mt-3 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
+        <p className="mt-3 rounded-md border border-dashed border-og-line bg-og-bg px-4 py-6 text-center font-mono text-sm text-og-ink-muted">
           {t.waiting}
         </p>
       ) : (
         <>
-          <div className="mt-3 overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F19] p-2">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-og-line bg-og-bg p-2">
             <svg
               viewBox={`0 0 ${EOT_W} ${EOT_H}`}
               width="100%"
@@ -485,8 +476,8 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
               <title>{`${t.eotTitle} — ${budget} — ${t.detAxis}`}</title>
               {[0, 0.5, 1].map((tick) => (
                 <g key={`eot-tick-${tick}`}>
-                  <line x1={EOT_L} y1={eotY(tick)} x2={EOT_R} y2={eotY(tick)} stroke="#1F2937" strokeWidth={1} />
-                  <text x={EOT_L - 8} y={eotY(tick) + 4} textAnchor="end" fontSize={10} fill="#94A3B8" fontFamily="monospace">
+                  <line x1={EOT_L} y1={eotY(tick)} x2={EOT_R} y2={eotY(tick)} stroke="#E4E4E7" strokeWidth={1} />
+                  <text x={EOT_L - 8} y={eotY(tick) + 4} textAnchor="end" fontSize={10} fill="#52525B" fontFamily="monospace">
                     {tick}
                   </text>
                 </g>
@@ -511,20 +502,20 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
                     >
                       {formatPct(series.detAdv, 1)}
                     </text>
-                    <text x={centre} y={EOT_B + 20} textAnchor="middle" fontSize={11} fill="#E5E7EB" fontFamily="monospace">
+                    <text x={centre} y={EOT_B + 20} textAnchor="middle" fontSize={11} fill="#18181B" fontFamily="monospace">
                       {series.top}
                     </text>
-                    <text x={centre} y={EOT_B + 36} textAnchor="middle" fontSize={10} fill="#94A3B8" fontFamily="monospace">
+                    <text x={centre} y={EOT_B + 36} textAnchor="middle" fontSize={10} fill="#52525B" fontFamily="monospace">
                       {series.bottom}
                     </text>
                   </g>
                 );
               })}
-              <line x1={EOT_L} y1={EOT_B} x2={EOT_R} y2={EOT_B} stroke="#374151" strokeWidth={1.5} />
+              <line x1={EOT_L} y1={EOT_B} x2={EOT_R} y2={EOT_B} stroke="#52525B" strokeWidth={1.5} />
             </svg>
           </div>
 
-          <h4 className="mt-3 font-mono text-[11px] tracking-[0.18em] text-slate-400 uppercase">
+          <h4 className="mt-3 font-mono text-[11px] tracking-[0.18em] text-og-ink-muted uppercase">
             {t.exactHeading} — {budget}
           </h4>
           <ul className="mt-2 space-y-1.5">
@@ -534,21 +525,21 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
                 <li
                   key={series.id}
                   data-series={series.key}
-                  className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2 font-mono text-xs"
+                  className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-og-line bg-og-bg px-3 py-2 font-mono text-xs"
                 >
-                  <span className="inline-flex items-center gap-2 text-slate-100">
+                  <span className="inline-flex items-center gap-2 text-og-ink">
                     <span className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: colour }} aria-hidden="true" />
                     {series.top} {series.bottom}
                   </span>
-                  <span className="text-slate-400">{series.key}</span>
-                  <span className="tabular-nums text-slate-300">
-                    {t.detAdv} <span className="font-semibold text-slate-50">{formatExact(series.detAdv)}</span>
-                    <span className="text-slate-400"> ({formatPct(series.detAdv, 2)})</span>
+                  <span className="text-og-ink-muted">{series.key}</span>
+                  <span className="tabular-nums text-og-ink-muted">
+                    {t.detAdv} <span className="font-semibold text-og-ink">{formatExact(series.detAdv)}</span>
+                    <span className="text-og-ink-muted"> ({formatPct(series.detAdv, 2)})</span>
                   </span>
-                  <span className="tabular-nums text-slate-400">
+                  <span className="tabular-nums text-og-ink-muted">
                     {t.detClean} {formatExact(series.detClean)} · {t.rocAdv} {formatExact(series.rocAdv)}
                   </span>
-                  <span className="tabular-nums text-slate-400">
+                  <span className="tabular-nums text-og-ink-muted">
                     {t.thresholdLabel} {series.threshold !== null ? series.threshold : '—'}
                   </span>
                 </li>
@@ -556,7 +547,7 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
             })}
           </ul>
           {eot.thresholdCal ? (
-            <p className="mt-2 font-mono text-[11px] leading-4 text-slate-400">
+            <p className="mt-2 font-mono text-[11px] leading-4 text-og-ink-muted">
               {t.thresholdCalLabel} {eot.thresholdCal}
               {eot.derivation ? ` · salt: ${eot.derivation}` : ''}
             </p>
@@ -565,35 +556,35 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
       )}
 
       {/* ---- LODO folds ---- */}
-      <h3 className="mt-8 flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        <Activity className="size-4 text-amber-400" aria-hidden="true" />
+      <h3 className="mt-8 flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
+        <Activity className="size-4 text-og-warn" aria-hidden="true" />
         {t.lodoTitle}
         {lodo.nFolds !== null ? (
-          <span className="rounded-full border border-[#1F2937] bg-[#0B0F19] px-2 py-0.5 text-[10px] text-slate-300 normal-case tabular-nums">
+          <span className="rounded-full border border-og-line bg-og-bg px-2 py-0.5 text-[10px] text-og-ink-muted normal-case tabular-nums">
             {lodo.nFolds} {t.foldsWord}
           </span>
         ) : null}
       </h3>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">{t.lodoHint}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-slate-300">
+      <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.lodoHint}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-og-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-emerald-500" aria-hidden="true" />
+          <span className="size-2.5 rounded-sm bg-og-pass" aria-hidden="true" />
           {t.teacherWord}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-violet-500" aria-hidden="true" />
+          <span className="size-2.5 rounded-sm bg-og-accent" aria-hidden="true" />
           {t.tier05Word}
         </span>
-        <span className="text-slate-400">{t.lodoAxis}</span>
+        <span className="text-og-ink-muted">{t.lodoAxis}</span>
       </div>
 
       {!lodo.present || lodo.folds.length === 0 ? (
-        <p className="mt-3 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
+        <p className="mt-3 rounded-md border border-dashed border-og-line bg-og-bg px-4 py-6 text-center font-mono text-sm text-og-ink-muted">
           {t.waiting}
         </p>
       ) : (
         <>
-          <div className="mt-2 overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F19] p-2">
+          <div className="mt-2 overflow-x-auto rounded-lg border border-og-line bg-og-bg p-2">
             <svg
               viewBox={`0 0 ${LODO_W} ${LODO_H}`}
               width="100%"
@@ -605,8 +596,8 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
               <title>{t.lodoTitle}</title>
               {[0, 0.5, 1].map((tick) => (
                 <g key={`lodo-tick-${tick}`}>
-                  <line x1={LODO_L} y1={lodoY(tick)} x2={LODO_R} y2={lodoY(tick)} stroke="#1F2937" strokeWidth={1} />
-                  <text x={LODO_L - 8} y={lodoY(tick) + 4} textAnchor="end" fontSize={10} fill="#94A3B8" fontFamily="monospace">
+                  <line x1={LODO_L} y1={lodoY(tick)} x2={LODO_R} y2={lodoY(tick)} stroke="#E4E4E7" strokeWidth={1} />
+                  <text x={LODO_L - 8} y={lodoY(tick) + 4} textAnchor="end" fontSize={10} fill="#52525B" fontFamily="monospace">
                     {tick}
                   </text>
                 </g>
@@ -623,7 +614,7 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
                       y={teacherTop}
                       width={LODO_BAR_W}
                       height={Math.max(0, LODO_B - teacherTop)}
-                      fill="#10B981"
+                      fill="#15803D"
                       fillOpacity={0.9}
                     />
                     <rect
@@ -631,13 +622,13 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
                       y={tierTop}
                       width={LODO_BAR_W}
                       height={Math.max(0, LODO_B - tierTop)}
-                      fill="#8B5CF6"
+                      fill="#0F172A"
                       fillOpacity={0.9}
                     />
-                    <text x={centre - LODO_BAR_W / 2 - 3} y={teacherTop - 6} textAnchor="middle" fontSize={9} fill="#34D399" fontFamily="monospace">
+                    <text x={centre - LODO_BAR_W / 2 - 3} y={teacherTop - 6} textAnchor="middle" fontSize={9} fill="#15803D" fontFamily="monospace">
                       {fold.teacherRoc !== null ? fold.teacherRoc.toFixed(3) : '—'}
                     </text>
-                    <text x={centre + LODO_BAR_W / 2 + 3} y={tierTop - 6} textAnchor="middle" fontSize={9} fill="#C4B5FD" fontFamily="monospace">
+                    <text x={centre + LODO_BAR_W / 2 + 3} y={tierTop - 6} textAnchor="middle" fontSize={9} fill="#0F172A" fontFamily="monospace">
                       {fold.tierRoc !== null ? fold.tierRoc.toFixed(3) : '—'}
                     </text>
                     <text
@@ -645,7 +636,7 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
                       y={LODO_B + 18}
                       textAnchor="end"
                       fontSize={9}
-                      fill="#CBD5E1"
+                      fill="#52525B"
                       fontFamily="monospace"
                       transform={`rotate(-24 ${centre} ${LODO_B + 18})`}
                     >
@@ -654,7 +645,7 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
                   </g>
                 );
               })}
-              <line x1={LODO_L} y1={LODO_B} x2={LODO_R} y2={LODO_B} stroke="#374151" strokeWidth={1.5} />
+              <line x1={LODO_L} y1={LODO_B} x2={LODO_R} y2={LODO_B} stroke="#52525B" strokeWidth={1.5} />
             </svg>
           </div>
 
@@ -663,16 +654,16 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
               <li
                 key={`${fold.id}-exact-${i}`}
                 data-fold={fold.id}
-                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2 font-mono text-xs"
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border border-og-line bg-og-bg px-3 py-2 font-mono text-xs"
               >
-                <span className="font-semibold text-slate-100">{fold.id}</span>
-                <span className="tabular-nums text-emerald-300">
+                <span className="font-semibold text-og-ink">{fold.id}</span>
+                <span className="tabular-nums text-og-pass">
                   {t.teacherWord} roc_auc {formatExact(fold.teacherRoc)}
                 </span>
-                <span className="tabular-nums text-violet-300">
+                <span className="tabular-nums text-og-accent">
                   {t.tier05Word} roc_auc {formatExact(fold.tierRoc)}
                 </span>
-                <span className="tabular-nums text-slate-400">
+                <span className="tabular-nums text-og-ink-muted">
                   {t.teacherWord} recall {formatExact(fold.teacherRecall)} · {t.tier05Word} recall{' '}
                   {formatExact(fold.tierRecall)}
                 </span>
@@ -682,9 +673,9 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
 
           <dl className="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-2 lg:grid-cols-4">
             {macroRows.map((row) => (
-              <div key={row.label} className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2">
-                <dt className="text-[10px] tracking-wide text-slate-400 uppercase">{row.label}</dt>
-                <dd className="mt-0.5 text-base font-semibold text-slate-100 tabular-nums">
+              <div key={row.label} className="rounded-md border border-og-line bg-og-bg px-3 py-2">
+                <dt className="text-[10px] tracking-wide text-og-ink-muted uppercase">{row.label}</dt>
+                <dd className="mt-0.5 text-base font-semibold text-og-ink tabular-nums">
                   {formatExact(row.value)}
                 </dd>
               </div>
@@ -694,11 +685,11 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
       )}
 
       {/* ---- Modern scorecard (filterable pills) ---- */}
-      <h3 className="mt-8 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        <Zap className="size-4 text-emerald-400" aria-hidden="true" />
+      <h3 className="mt-8 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
+        <Zap className="size-4 text-og-pass" aria-hidden="true" />
         {t.scorecardTitle}
       </h3>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">{t.scorecardHint}</p>
+      <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.scorecardHint}</p>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t.filterLabel}>
@@ -707,14 +698,14 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
           {filterButton('attack', t.filterAttacks)}
         </div>
         {scorecard.present ? (
-          <span className="ml-auto font-mono text-xs text-slate-400 tabular-nums">
+          <span className="ml-auto font-mono text-xs text-og-ink-muted tabular-nums">
             {t.showingText(visibleScenarios.length, scorecardTotal)} {t.scenariosWord}
           </span>
         ) : null}
       </div>
 
       {!scorecard.present ? (
-        <p className="mt-3 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
+        <p className="mt-3 rounded-md border border-dashed border-og-line bg-og-bg px-4 py-6 text-center font-mono text-sm text-og-ink-muted">
           {t.waiting}
         </p>
       ) : (
@@ -730,26 +721,22 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
                   data-kind={entry.kind}
                   tabIndex={0}
                   title={`${label} (${entry.key}): ${formatExact(entry.value)}`}
-                  className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                  className="rounded-md border border-og-line bg-og-bg px-3 py-2.5 outline-none focus-visible:outline-2 focus-visible:outline-og-accent"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-[13px] leading-4 font-medium text-slate-100">{label}</h4>
+                    <h4 className="text-[13px] leading-4 font-medium text-og-ink">{label}</h4>
                     <span
-                      className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
-                        isBenign
-                          ? 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300'
-                          : 'border-red-500/50 bg-red-500/10 text-red-300'
-                      }`}
+                      className={isBenign ? 'og-pill-pass shrink-0 uppercase' : 'og-pill-drop shrink-0 uppercase'}
                     >
                       {isBenign ? t.kindBenign : t.kindAttack}
                     </span>
                   </div>
-                  <p className="mt-0.5 font-mono text-[10px] break-all text-slate-500">{entry.key}</p>
+                  <p className="mt-0.5 font-mono text-[10px] break-all text-og-ink-muted">{entry.key}</p>
                   <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="font-mono text-lg leading-5 font-semibold text-slate-50 tabular-nums">
+                    <span className="font-mono text-lg leading-5 font-semibold text-og-ink tabular-nums">
                       {formatExact(entry.value)}
                     </span>
-                    <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                    <span className="font-mono text-[11px] text-og-ink-muted tabular-nums">
                       {formatPct(entry.value, 2)}
                     </span>
                   </p>
@@ -758,7 +745,7 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
             })}
           </div>
           {scorecard.e2eRule ? (
-            <p className="mt-3 font-mono text-[11px] leading-4 text-slate-400">
+            <p className="mt-3 font-mono text-[11px] leading-4 text-og-ink-muted">
               {t.e2eRuleLabel} {scorecard.e2eRule}
             </p>
           ) : null}

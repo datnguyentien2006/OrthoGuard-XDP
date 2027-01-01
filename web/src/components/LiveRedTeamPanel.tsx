@@ -20,9 +20,8 @@ import { getCopy, type Locale } from '../i18n/copy';
  * (packets_blocked / packets_seen) and request-level
  * (requests_failed / requests) rates — the receipts carry no per-flow
  * blocked count, so no flow-level rate is derived.
- * Kernel Telemetry palette: panels #111827 · borders #1F2937 ·
- * emerald = bidir / blocked · violet = rx-only accents · amber = caution ·
- * slate = reference series.
+ * W8B calm 90/8/2: og-card/og-bg ground · ink text · one dark
+ * accent · muted semantic pass/drop/warn only.
  */
 
 export interface LiveRedTeamPanelProps {
@@ -767,21 +766,17 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
         aria-pressed={isSelected}
         aria-label={`${id.toUpperCase()} — ${scenarioNames[id]}: ${cardHeadline[id]}; ${cardSubline[id]}`}
         onClick={() => setSelected(id)}
-        className={`w-full rounded-md border px-3 py-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${
-          isSelected
-            ? 'border-emerald-500/60 bg-emerald-500/10 ring-1 ring-emerald-500/40'
-            : 'border-[#1F2937] bg-[#0B0F19] hover:border-slate-500/60'
-        }`}
+        className={`og-card w-full px-3 py-3 text-left outline-none focus-visible:outline-2 focus-visible:outline-og-accent ${isSelected ? 'og-on' : ''}`}
       >
         <span className="flex items-baseline justify-between gap-2">
-          <span className="font-mono text-xs font-bold tracking-widest text-emerald-300 uppercase">{id}</span>
-          <span className="font-mono text-[10px] break-all text-slate-500">{scenarioReceipts[id] ?? 'live_redteam'}</span>
+          <span className="font-mono text-xs font-bold tracking-widest text-og-pass uppercase">{id}</span>
+          <span className="font-mono text-[10px] break-all text-og-ink-muted">{scenarioReceipts[id] ?? 'live_redteam'}</span>
         </span>
-        <span className="mt-1 block text-[13px] leading-4 font-medium text-slate-100">{scenarioNames[id]}</span>
-        <span className="mt-2 block font-mono text-xl leading-6 font-semibold text-slate-50 tabular-nums">
+        <span className="mt-1 block text-[13px] leading-4 font-medium text-og-ink">{scenarioNames[id]}</span>
+        <span className="mt-2 block font-mono text-xl leading-6 font-semibold text-og-ink tabular-nums">
           {cardHeadline[id]}
         </span>
-        <span className="mt-1 block font-mono text-[11px] leading-4 text-slate-400 tabular-nums">{cardSubline[id]}</span>
+        <span className="mt-1 block font-mono text-[11px] leading-4 text-og-ink-muted tabular-nums">{cardSubline[id]}</span>
       </button>
     );
   };
@@ -789,37 +784,37 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
   return (
     <section
       data-testid="live-redteam-panel"
-      className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 sm:p-6"
+      className="og-card og-psec"
       aria-label={t.title}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-50">
-            <ShieldCheck className="size-5 text-emerald-400" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-og-ink">
+            <ShieldCheck className="size-5 text-og-pass" aria-hidden="true" />
             {t.title}
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{t.subtitle}</p>
+          <p className="mt-1 max-w-2xl text-sm text-og-ink-muted">{t.subtitle}</p>
         </div>
-        <span className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 font-mono text-xs font-semibold whitespace-nowrap text-amber-200 tabular-nums">
+        <span className="og-pill-warn og-mn0 font-semibold tabular-nums">
           {thresholdText}
         </span>
       </div>
 
       {live.honesty ? (
-        <p className="mt-3 font-mono text-[11px] leading-4 text-slate-400">
+        <p className="mt-3 font-mono text-[11px] leading-4 text-og-ink-muted">
           {t.honestyLabel} {live.honesty}
         </p>
       ) : null}
 
       {/* ---- R1–R7 interactive card grid ---- */}
-      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        <Activity className="size-4 text-emerald-400" aria-hidden="true" />
+      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
+        <Activity className="size-4 text-og-pass" aria-hidden="true" />
         {t.gridTitle}
       </h3>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">{t.gridHint}</p>
+      <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.gridHint}</p>
 
       {!live.present ? (
-        <p className="mt-3 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
+        <p className="mt-3 rounded-md border border-dashed border-og-line bg-og-bg px-4 py-6 text-center font-mono text-sm text-og-ink-muted">
           {t.waiting}
         </p>
       ) : (
@@ -828,83 +823,83 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
             {(['r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'r7'] as const).map((id) => cardButton(id))}
           </div>
 
-          <div aria-live="polite" className="mt-3 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-            <h4 className="flex flex-wrap items-baseline gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
+          <div aria-live="polite" className="mt-3 rounded-lg border border-og-line bg-og-bg p-4">
+            <h4 className="flex flex-wrap items-baseline gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
               {t.detailTitle}
-              <span className="text-emerald-300 normal-case">
+              <span className="text-og-pass normal-case">
                 {selected.toUpperCase()} · {scenarioNames[selected]}
               </span>
             </h4>
-            <p className="mt-1 font-mono text-[11px] text-slate-400">{t.detailHint}</p>
+            <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.detailHint}</p>
             <dl className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {detailRows[selected].map((row) => (
-                <div key={row.label} className="rounded border border-[#1F2937] bg-[#111827] px-2.5 py-2">
-                  <dt className="font-mono text-[10px] leading-3 break-all text-slate-400">{row.label}</dt>
-                  <dd className="mt-0.5 font-mono text-sm font-semibold text-slate-50 tabular-nums">{row.value}</dd>
+                <div key={row.label} className="rounded border border-og-line bg-og-bg px-2.5 py-2">
+                  <dt className="font-mono text-[10px] leading-3 break-all text-og-ink-muted">{row.label}</dt>
+                  <dd className="mt-0.5 font-mono text-sm font-semibold text-og-ink tabular-nums">{row.value}</dd>
                 </div>
               ))}
             </dl>
-            <p className="mt-2 font-mono text-[10px] text-slate-500">
+            <p className="mt-2 font-mono text-[10px] text-og-ink-muted">
               {t.selectHint}: {selected.toUpperCase()}
               {scenarioReceipts[selected] ? ` · ${scenarioReceipts[selected]}` : ''}
             </p>
           </div>
 
           {/* ---- R1 packet-vs-request explainer (computed live) ---- */}
-          <div className="mt-3 rounded-lg border border-violet-500/40 bg-violet-500/10 p-4">
-            <h4 className="font-mono text-xs tracking-[0.18em] text-violet-200 uppercase">{t.explainerTitle}</h4>
-            <p className="mt-2 max-w-3xl text-sm leading-5 text-violet-100/90">
+          <div className="mt-3 og-card p-4">
+            <h4 className="font-mono text-xs tracking-[0.18em] text-og-ink uppercase">{t.explainerTitle}</h4>
+            <p className="mt-2 max-w-3xl text-sm leading-5 text-og-ink-muted">
               {shared.receiptsDashboard.r1FlowVsPacketNote}
             </p>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
-              <p className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2.5 font-mono text-sm text-slate-100 tabular-nums">
-                <span className="mr-2 font-semibold text-red-300">{t.packetRateLabel}</span>
+              <p className="rounded-md border border-og-line bg-og-bg px-3 py-2.5 font-mono text-sm text-og-ink tabular-nums">
+                <span className="mr-2 font-semibold text-og-drop">{t.packetRateLabel}</span>
                 {packetFormula}
               </p>
-              <p className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2.5 font-mono text-sm text-slate-100 tabular-nums">
-                <span className="mr-2 font-semibold text-violet-300">{t.requestRateLabel}</span>
+              <p className="rounded-md border border-og-line bg-og-bg px-3 py-2.5 font-mono text-sm text-og-ink tabular-nums">
+                <span className="mr-2 font-semibold text-og-accent">{t.requestRateLabel}</span>
                 {requestFormula}
               </p>
             </div>
-            <p className="mt-2 font-mono text-[11px] leading-4 text-violet-200/80 tabular-nums">{budgetLine}</p>
+            <p className="mt-2 font-mono text-[11px] leading-4 text-og-ink-muted tabular-nums">{budgetLine}</p>
           </div>
         </>
       )}
 
       {/* ---- T4 paired trials ---- */}
-      <h3 className="mt-8 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        <Zap className="size-4 text-violet-400" aria-hidden="true" />
+      <h3 className="mt-8 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
+        <Zap className="size-4 text-og-ink-muted" aria-hidden="true" />
         {t.t4Title}
       </h3>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">{t.t4Hint}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-slate-300">
+      <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.t4Hint}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-4 font-mono text-[11px] text-og-ink-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-emerald-500" aria-hidden="true" />
+          <span className="size-2.5 rounded-sm bg-og-pass" aria-hidden="true" />
           {t.bidirWord}
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-violet-500" aria-hidden="true" />
+          <span className="size-2.5 rounded-sm bg-og-accent" aria-hidden="true" />
           {t.rxOnlyWord}
         </span>
-        <span className="text-slate-400">{t.axisBytes}</span>
+        <span className="text-og-ink-muted">{t.axisBytes}</span>
       </div>
 
       {!t4.present ? (
-        <p className="mt-3 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
+        <p className="mt-3 rounded-md border border-dashed border-og-line bg-og-bg px-4 py-6 text-center font-mono text-sm text-og-ink-muted">
           {t.waiting}
         </p>
       ) : (
         <>
           <div className="mt-3 grid gap-2 md:grid-cols-3">
-            <div className="rounded-md border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5">
-              <p className="font-mono text-[10px] tracking-wide text-emerald-200/80 uppercase">{t.medianDeltaLabel}</p>
-              <p className="mt-0.5 font-mono text-sm font-semibold text-emerald-100 tabular-nums">
+            <div className="rounded-md border border-og-pass-line bg-og-pass-bg px-3 py-2.5">
+              <p className="font-mono text-[10px] tracking-wide text-og-pass uppercase">{t.medianDeltaLabel}</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-og-ink tabular-nums">
                 {t.medianDeltaText(formatInt(t4.medianDiff))}
               </p>
             </div>
-            <div className="rounded-md border border-violet-500/40 bg-violet-500/10 px-3 py-2.5">
-              <p className="font-mono text-[10px] tracking-wide text-violet-200/80 uppercase">{t.completedWord}</p>
-              <p className="mt-0.5 font-mono text-sm font-semibold text-violet-100 tabular-nums">
+            <div className="rounded-md border border-og-line bg-og-bg px-3 py-2.5">
+              <p className="font-mono text-[10px] tracking-wide text-og-ink-muted uppercase">{t.completedWord}</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-og-ink tabular-nums">
                 {t.completedText(
                   formatInt(t4.bidirCompleted),
                   formatInt(t4.pairs.length),
@@ -913,42 +908,42 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
                 )}
               </p>
             </div>
-            <div className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2.5">
-              <p className="flex items-center gap-1.5 font-mono text-[10px] tracking-wide text-slate-400 uppercase">
-                <Server className="size-3.5 text-amber-400" aria-hidden="true" />
+            <div className="rounded-md border border-og-line bg-og-bg px-3 py-2.5">
+              <p className="flex items-center gap-1.5 font-mono text-[10px] tracking-wide text-og-ink-muted uppercase">
+                <Server className="size-3.5 text-og-warn" aria-hidden="true" />
                 TC egress
               </p>
-              <p className="mt-0.5 font-mono text-sm font-semibold text-slate-100 tabular-nums">
+              <p className="mt-0.5 font-mono text-sm font-semibold text-og-ink tabular-nums">
                 {t.pongText(formatInt(t4.bidirEgressBytesMedian), formatInt(t4.rxEgressBytesMedian))}
               </p>
             </div>
           </div>
 
           <dl className="mt-2 grid gap-2 font-mono text-xs sm:grid-cols-3">
-            <div className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2">
-              <dt className="text-[10px] tracking-wide text-slate-400 uppercase">{t.egressPktsLabel}</dt>
-              <dd className="mt-0.5 text-slate-100 tabular-nums">
+            <div className="rounded-md border border-og-line bg-og-bg px-3 py-2">
+              <dt className="text-[10px] tracking-wide text-og-ink-muted uppercase">{t.egressPktsLabel}</dt>
+              <dd className="mt-0.5 text-og-ink tabular-nums">
                 {t.bidirWord} <span className="font-semibold">{formatInt(t4.bidirEgressPktsMedian)}</span> · {t.rxOnlyWord}{' '}
                 <span className="font-semibold">{formatInt(t4.rxEgressPktsMedian)}</span>
               </dd>
             </div>
-            <div className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2">
-              <dt className="text-[10px] tracking-wide text-slate-400 uppercase">{t.egressBytesLabel}</dt>
-              <dd className="mt-0.5 text-slate-100 tabular-nums">
+            <div className="rounded-md border border-og-line bg-og-bg px-3 py-2">
+              <dt className="text-[10px] tracking-wide text-og-ink-muted uppercase">{t.egressBytesLabel}</dt>
+              <dd className="mt-0.5 text-og-ink tabular-nums">
                 {t.bidirWord} <span className="font-semibold">{formatInt(t4.bidirEgressBytesMedian)} {t.bytesWord}</span> ·{' '}
                 {t.rxOnlyWord} <span className="font-semibold">{formatInt(t4.rxEgressBytesMedian)} {t.bytesWord}</span>
               </dd>
             </div>
-            <div className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-2">
-              <dt className="text-[10px] tracking-wide text-slate-400 uppercase">{t.egressDropLabel}</dt>
-              <dd className="mt-0.5 text-slate-100 tabular-nums">
+            <div className="rounded-md border border-og-line bg-og-bg px-3 py-2">
+              <dt className="text-[10px] tracking-wide text-og-ink-muted uppercase">{t.egressDropLabel}</dt>
+              <dd className="mt-0.5 text-og-ink tabular-nums">
                 {t.bidirWord} <span className="font-semibold">{formatInt(t4.bidirEgressDropMedian)}</span> · {t.rxOnlyWord}{' '}
                 <span className="font-semibold">{formatInt(t4.rxEgressDropMedian)}</span>
               </dd>
             </div>
           </dl>
 
-          <div className="mt-3 overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F19] p-2">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-og-line bg-og-bg p-2">
             <svg
               viewBox={`0 0 ${T4_W} ${T4_H}`}
               width="100%"
@@ -960,8 +955,8 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
               <title>{t.t4Title}</title>
               {[0, 0.5, 1].map((tick) => (
                 <g key={`t4-tick-${tick}`}>
-                  <line x1={T4_L} y1={t4Y(axisMax * tick)} x2={T4_R} y2={t4Y(axisMax * tick)} stroke="#1F2937" strokeWidth={1} />
-                  <text x={T4_L - 8} y={t4Y(axisMax * tick) + 4} textAnchor="end" fontSize={10} fill="#94A3B8" fontFamily="monospace">
+                  <line x1={T4_L} y1={t4Y(axisMax * tick)} x2={T4_R} y2={t4Y(axisMax * tick)} stroke="#E4E4E7" strokeWidth={1} />
+                  <text x={T4_L - 8} y={t4Y(axisMax * tick) + 4} textAnchor="end" fontSize={10} fill="#52525B" fontFamily="monospace">
                     {formatInt(Math.round(axisMax * tick))}
                   </text>
                 </g>
@@ -999,9 +994,9 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
                       y={bidirTop}
                       width={t4BarW}
                       height={Math.max(0, T4_B - bidirTop)}
-                      fill="#10B981"
+                      fill="#15803D"
                       fillOpacity={0.9}
-                      stroke={isActive ? '#F8FAFC' : 'none'}
+                      stroke={isActive ? '#18181B' : 'none'}
                       strokeWidth={isActive ? 2 : 0}
                     />
                     <rect
@@ -1009,18 +1004,18 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
                       y={rxTop}
                       width={t4BarW}
                       height={Math.max(0, T4_B - rxTop)}
-                      fill="#8B5CF6"
+                      fill="#0F172A"
                       fillOpacity={0.9}
-                      stroke={isActive ? '#F8FAFC' : 'none'}
+                      stroke={isActive ? '#18181B' : 'none'}
                       strokeWidth={isActive ? 2 : 0}
                     />
-                    <text x={centre - t4BarW / 2 - 3} y={bidirTop - 6} textAnchor="middle" fontSize={10} fill="#34D399" fontFamily="monospace">
+                    <text x={centre - t4BarW / 2 - 3} y={bidirTop - 6} textAnchor="middle" fontSize={10} fill="#15803D" fontFamily="monospace">
                       {formatInt(pair.bidirBytes)}
                     </text>
-                    <text x={centre + t4BarW / 2 + 3} y={rxTop - 6} textAnchor="middle" fontSize={10} fill="#C4B5FD" fontFamily="monospace">
+                    <text x={centre + t4BarW / 2 + 3} y={rxTop - 6} textAnchor="middle" fontSize={10} fill="#0F172A" fontFamily="monospace">
                       {formatInt(pair.rxBytes)}
                     </text>
-                    <text x={centre} y={T4_B + 20} textAnchor="middle" fontSize={11} fill="#E5E7EB" fontFamily="monospace">
+                    <text x={centre} y={T4_B + 20} textAnchor="middle" fontSize={11} fill="#18181B" fontFamily="monospace">
                       {`${t.pairWord} ${pair.pairIndex ?? '?'}`}
                     </text>
                     <text
@@ -1028,7 +1023,7 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
                       y={T4_B + 36}
                       textAnchor="middle"
                       fontSize={10}
-                      fill={(pair.diff ?? 0) > 0 ? '#FBBF24' : '#94A3B8'}
+                      fill={(pair.diff ?? 0) > 0 ? '#B45309' : '#52525B'}
                       fontFamily="monospace"
                     >
                       {outcome}
@@ -1036,42 +1031,42 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
                   </g>
                 );
               })}
-              <line x1={T4_L} y1={T4_B} x2={T4_R} y2={T4_B} stroke="#374151" strokeWidth={1.5} />
+              <line x1={T4_L} y1={T4_B} x2={T4_R} y2={T4_B} stroke="#52525B" strokeWidth={1.5} />
             </svg>
           </div>
 
-          <div aria-live="polite" className="mt-3 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-            <h4 className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
+          <div aria-live="polite" className="mt-3 rounded-lg border border-og-line bg-og-bg p-4">
+            <h4 className="font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
               {t.pairDetailTitle}
               {activePair ? (
-                <span className="ml-2 text-violet-300 normal-case">
+                <span className="ml-2 text-og-accent normal-case">
                   {t.pairWord} {activePair.pairIndex ?? '?'}
                 </span>
               ) : null}
             </h4>
             {activePair ? (
               <dl className="mt-3 grid gap-2 font-mono text-xs sm:grid-cols-3">
-                <div className="rounded border border-emerald-500/30 bg-[#111827] px-2.5 py-2">
-                  <dt className="text-[10px] tracking-wide break-all text-slate-400">{t.bytesBeforeBlockLabel}</dt>
-                  <dd className="mt-0.5 text-base font-semibold text-emerald-200 tabular-nums">
+                <div className="rounded border border-og-pass-line bg-og-bg px-2.5 py-2">
+                  <dt className="text-[10px] tracking-wide break-all text-og-ink-muted">{t.bytesBeforeBlockLabel}</dt>
+                  <dd className="mt-0.5 text-base font-semibold text-og-pass tabular-nums">
                     {formatInt(activePair.bidirBytes)} {t.bytesWord}
                   </dd>
                 </div>
-                <div className="rounded border border-violet-500/30 bg-[#111827] px-2.5 py-2">
-                  <dt className="text-[10px] tracking-wide break-all text-slate-400">{t.bytesRxOnlyLabel}</dt>
-                  <dd className="mt-0.5 text-base font-semibold text-violet-200 tabular-nums">
+                <div className="rounded border border-og-line bg-og-bg px-2.5 py-2">
+                  <dt className="text-[10px] tracking-wide break-all text-og-ink-muted">{t.bytesRxOnlyLabel}</dt>
+                  <dd className="mt-0.5 text-base font-semibold text-og-ink tabular-nums">
                     {formatInt(activePair.rxBytes)} {t.bytesWord}
                   </dd>
                 </div>
-                <div className="rounded border border-[#1F2937] bg-[#111827] px-2.5 py-2">
-                  <dt className="text-[10px] tracking-wide break-all text-slate-400">{t.diffLabel}</dt>
-                  <dd className="mt-0.5 text-base font-semibold text-slate-50 tabular-nums">
+                <div className="rounded border border-og-line bg-og-bg px-2.5 py-2">
+                  <dt className="text-[10px] tracking-wide break-all text-og-ink-muted">{t.diffLabel}</dt>
+                  <dd className="mt-0.5 text-base font-semibold text-og-ink tabular-nums">
                     {formatInt(activePair.diff)} {t.bytesWord}
                   </dd>
                 </div>
               </dl>
             ) : (
-              <p className="mt-2 font-mono text-xs text-slate-400">{t.waiting}</p>
+              <p className="mt-2 font-mono text-xs text-og-ink-muted">{t.waiting}</p>
             )}
           </div>
 
@@ -1090,22 +1085,22 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
                 onClick={() => {
                   if (pair.pairIndex !== null) setActivePairIndex(pair.pairIndex);
                 }}
-                className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border px-3 py-2 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60 ${
+                className={`flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-md border px-3 py-2 font-mono text-xs outline-none focus-visible:outline-2 focus-visible:outline-og-accent ${
                   activePair?.pairIndex === pair.pairIndex && pair.pairIndex !== null
-                    ? 'border-violet-500/50 bg-violet-500/10 text-violet-100'
-                    : 'border-[#1F2937] bg-[#0B0F19] text-slate-300'
+                    ? 'border-og-accent bg-og-bg text-og-ink'
+                    : 'border-og-line bg-og-bg text-og-ink-muted'
                 }`}
               >
-                <span className="font-semibold text-slate-100">
+                <span className="font-semibold text-og-ink">
                   {t.pairWord} {pair.pairIndex ?? '?'}
                 </span>
-                <span className="tabular-nums text-emerald-300">
+                <span className="tabular-nums text-og-pass">
                   {t.bidirWord} {formatInt(pair.bidirBytes)} {t.bytesWord}
                 </span>
-                <span className="tabular-nums text-violet-300">
+                <span className="tabular-nums text-og-accent">
                   {t.rxOnlyWord} {formatInt(pair.rxBytes)} {t.bytesWord}
                 </span>
-                <span className="tabular-nums text-slate-400">
+                <span className="tabular-nums text-og-ink-muted">
                   {t.diffLabel} {formatInt(pair.diff)} {t.bytesWord} ·{' '}
                   {(pair.diff ?? 0) > 0 ? t.earlyBlockWord : t.completedWord}
                 </span>
@@ -1113,20 +1108,20 @@ export function LiveRedTeamPanel({ lang, receipts }: LiveRedTeamPanelProps) {
             ))}
           </ul>
 
-          <div className="mt-3 flex gap-3 rounded-lg border border-amber-400/50 bg-amber-400/5 px-4 py-3">
-            <Gauge className="mt-0.5 size-5 shrink-0 text-amber-300" aria-hidden="true" />
+          <div className="mt-3 flex gap-3 rounded-lg border border-og-warn-line bg-og-warn-bg px-4 py-3">
+            <Gauge className="mt-0.5 size-5 shrink-0 text-og-warn" aria-hidden="true" />
             <div>
-              <p className="font-mono text-sm font-semibold text-amber-100">{t.timingTitle}</p>
-              <p className="mt-1 font-mono text-xs leading-5 text-amber-200/90 tabular-nums">
+              <p className="font-mono text-sm font-semibold text-og-warn">{t.timingTitle}</p>
+              <p className="mt-1 font-mono text-xs leading-5 text-og-warn tabular-nums">
                 {earlyPairs.length > 0
                   ? t.timingText(earlyList, formatInt(equalPairs.length), formatInt(t4.pairs.length))
                   : t.timingNoneText(formatInt(t4.pairs.length))}
               </p>
-              <p className="mt-1 font-mono text-[11px] leading-4 text-amber-200/80">
+              <p className="mt-1 font-mono text-[11px] leading-4 text-og-warn">
                 {shared.receiptsDashboard.t4TimingNote}
               </p>
               {t4.note ? (
-                <p className="mt-1 font-mono text-[11px] leading-4 text-amber-200/70">{t4.note}</p>
+                <p className="mt-1 font-mono text-[11px] leading-4 text-og-warn">{t4.note}</p>
               ) : null}
             </div>
           </div>

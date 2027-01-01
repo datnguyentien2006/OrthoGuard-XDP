@@ -18,8 +18,8 @@ import type { Locale } from '../i18n/copy';
  * renders only when receipts are present; the null-receipts placeholder
  * shows no numeric metric literal, and until receipts load the panel shows
  * placeholders instead of figures.
- * Kernel Telemetry palette: panels #111827 · borders #1F2937 ·
- * emerald = GBDT/pass · violet = TinyMLP engine · amber = caution/scope.
+ * W8B calm 90/8/2: og-card/og-bg ground · ink text · one dark
+ * accent · muted semantic pass/drop/warn only.
  */
 
 export interface LatencyVerifierPanelProps {
@@ -161,15 +161,15 @@ function formatNs(value: number): string {
   });
 }
 
-/* Kernel Telemetry semantic colours, keyed only by path/program name. */
+/* Calm semantic colours, keyed only by path/program name. */
 function colourFor(name: string): string {
   const key = name.toLowerCase();
-  if (key.includes('mlp') || key.includes('tinymlp')) return '#8B5CF6';
-  if (key.includes('gbdt')) return '#10B981';
+  if (key.includes('mlp') || key.includes('tinymlp')) return '#0F172A';
+  if (key.includes('gbdt')) return '#15803D';
   if (key.includes('tc_') || key.includes('egress') || key.includes('t05') || key.includes('tier05'))
-    return '#F59E0B';
-  if (key.includes('tier1')) return '#34D399';
-  return '#94A3B8';
+    return '#B45309';
+  if (key.includes('tier1')) return '#15803D';
+  return '#52525B';
 }
 
 interface LatRow {
@@ -315,18 +315,18 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
   return (
     <section
       data-testid="latency-verifier-panel"
-      className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 sm:p-6"
+      className="og-card og-psec"
       aria-label={t.title}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-50">
-            <Timer className="size-5 text-emerald-400" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-og-ink">
+            <Timer className="size-5 text-og-pass" aria-hidden="true" />
             {t.title}
           </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{t.subtitle}</p>
+          <p className="mt-1 max-w-2xl text-sm text-og-ink-muted">{t.subtitle}</p>
         </div>
-        <span className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-3 py-1.5 font-mono text-xs text-slate-300">
+        <span className="og-pill-neutral og-mn0">
           {t.trialsBadge(trials)}
         </span>
       </div>
@@ -335,36 +335,36 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
       <p
         tabIndex={0}
         title={shared.tooltips.scope}
-        className="mt-4 border-l-2 border-amber-400 bg-amber-400/5 px-3 py-2 font-mono text-xs leading-5 text-amber-200"
+        className="mt-4 border-l-2 border-og-warn bg-og-warn-bg px-3 py-2 font-mono text-xs leading-5 text-og-warn"
       >
         {shared.hero.scopeNote}
       </p>
       {honesty ? (
-        <p className="mt-2 font-mono text-[11px] leading-4 text-slate-400">
+        <p className="mt-2 font-mono text-[11px] leading-4 text-og-ink-muted">
           {t.honestyLabel} {honesty}
         </p>
       ) : null}
 
       {/* Median ratio callout — computed from the prop; no receipt metric is hardcoded */}
-      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-violet-500/40 bg-violet-500/10 px-4 py-3">
-        <Gauge className="size-5 shrink-0 text-violet-300" aria-hidden="true" />
-        <p className="font-mono text-sm font-semibold text-violet-100">{latencyRatioText}</p>
+      <div className="mt-4 flex flex-wrap items-center gap-3 og-card px-4 py-3">
+        <Gauge className="size-5 shrink-0 text-og-accent" aria-hidden="true" />
+        <p className="font-mono text-sm font-semibold text-og-ink">{latencyRatioText}</p>
       </div>
 
       {/* Latency box/whisker chart */}
-      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        <Timer className="size-4 text-amber-400" aria-hidden="true" />
+      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
+        <Timer className="size-4 text-og-warn" aria-hidden="true" />
         {t.latencyTitle}
       </h3>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">{t.latencyHint}</p>
+      <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.latencyHint}</p>
 
       {rows.length === 0 ? (
-        <p className="mt-3 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
+        <p className="mt-3 rounded-md border border-dashed border-og-line bg-og-bg px-4 py-6 text-center font-mono text-sm text-og-ink-muted">
           {t.waiting}
         </p>
       ) : (
         <>
-          <div className="mt-3 overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F19] p-2">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-og-line bg-og-bg p-2">
             <svg
               viewBox={`0 0 ${LAT_W} ${latH}`}
               width="100%"
@@ -381,7 +381,7 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
                     y1={LAT_TOP - 4}
                     x2={latX(tick)}
                     y2={LAT_TOP + rows.length * LAT_ROW_H}
-                    stroke="#1F2937"
+                    stroke="#E4E4E7"
                     strokeWidth={1}
                   />
                   <text
@@ -389,7 +389,7 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
                     y={latH - 10}
                     textAnchor="middle"
                     fontSize={10}
-                    fill="#94A3B8"
+                    fill="#52525B"
                     fontFamily="monospace"
                   >
                     {formatInt(tick)}
@@ -456,19 +456,19 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
                       y1={cy - 10}
                       x2={latX(row.stats.median)}
                       y2={cy + 10}
-                      stroke="#F8FAFC"
+                      stroke="#18181B"
                       strokeWidth={2.5}
                     />
                     <polygon
                       points={`${p95x},${cy - 7} ${p95x + 6},${cy} ${p95x},${cy + 7} ${p95x - 6},${cy}`}
-                      fill="#F59E0B"
+                      fill="#B45309"
                     />
                     <text
                       x={LAT_PLOT_L - 8}
                       y={cy + 4}
                       textAnchor="end"
                       fontSize={10}
-                      fill="#CBD5E1"
+                      fill="#52525B"
                       fontFamily="monospace"
                     >
                       {row.path}
@@ -478,7 +478,7 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
                       y={cy - 14}
                       textAnchor="middle"
                       fontSize={10}
-                      fill="#E5E7EB"
+                      fill="#18181B"
                       fontFamily="monospace"
                     >
                       {formatNs(row.stats.median)}
@@ -488,40 +488,40 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
               })}
             </svg>
           </div>
-          <p className="mt-2 font-mono text-[11px] text-slate-400">{t.boxLegend}</p>
+          <p className="mt-2 font-mono text-[11px] text-og-ink-muted">{t.boxLegend}</p>
 
           {/* Hover/focus detail panel (aria-live) */}
           <div
             aria-live="polite"
-            className="mt-3 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4"
+            className="mt-3 rounded-lg border border-og-line bg-og-bg p-4"
           >
-            <h4 className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
+            <h4 className="font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
               {t.detailTitle}
-              {activeRow ? <span className="ml-2 text-emerald-300 normal-case">{activeRow.path}</span> : null}
+              {activeRow ? <span className="ml-2 text-og-pass normal-case">{activeRow.path}</span> : null}
             </h4>
-            <p className="mt-1 font-mono text-[11px] text-slate-400">{t.detailHint}</p>
+            <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.detailHint}</p>
             {activeRow ? (
               <dl className="mt-3 grid grid-cols-3 gap-2 font-mono text-xs sm:grid-cols-5 lg:grid-cols-9">
                 {detailFields.map((field) => (
                   <div
                     key={field.label}
-                    className="rounded border border-[#1F2937] bg-[#111827] px-2 py-1.5 text-center"
+                    className="rounded border border-og-line bg-og-bg px-2 py-1.5 text-center"
                   >
-                    <dt className="text-[10px] tracking-wide text-slate-400 uppercase">{field.label}</dt>
-                    <dd className="mt-0.5 font-semibold text-slate-100 tabular-nums">{field.value}</dd>
+                    <dt className="text-[10px] tracking-wide text-og-ink-muted uppercase">{field.label}</dt>
+                    <dd className="mt-0.5 font-semibold text-og-ink tabular-nums">{field.value}</dd>
                   </div>
                 ))}
               </dl>
             ) : (
-              <p className="mt-2 font-mono text-xs text-slate-400">{t.waiting}</p>
+              <p className="mt-2 font-mono text-xs text-og-ink-muted">{t.waiting}</p>
             )}
           </div>
 
           {/* Exact per-path statistics table */}
-          <div className="mt-3 overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F19]">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-og-line bg-og-bg">
             <table className="w-full min-w-[720px] text-left font-mono text-xs">
               <thead>
-                <tr className="border-b border-[#1F2937] text-slate-400">
+                <tr className="border-b border-og-line text-og-ink-muted">
                   <th className="px-3 py-2 font-medium">{t.detailTitle}</th>
                   <th className="px-3 py-2 font-medium">{t.min}</th>
                   <th className="px-3 py-2 font-medium">{t.p25}</th>
@@ -541,8 +541,8 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
                     onMouseEnter={() => setActivePath(row.path)}
                     onMouseOver={() => setActivePath(row.path)}
                     onFocus={() => setActivePath(row.path)}
-                    className={`border-b border-[#1F2937]/60 last:border-0 ${
-                      activeRow?.path === row.path ? 'bg-violet-500/10 text-violet-100' : 'text-slate-300'
+                    className={`border-b border-og-line/60 last:border-0 ${
+                      activeRow?.path === row.path ? 'bg-og-bg text-og-ink' : 'text-og-ink-muted'
                     }`}
                   >
                     <td className="px-3 py-2">{row.path}</td>
@@ -562,17 +562,17 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
       )}
 
       {/* Verifier programs */}
-      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        <ShieldCheck className="size-4 text-emerald-400" aria-hidden="true" />
+      <h3 className="mt-6 flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-og-ink-muted uppercase">
+        <ShieldCheck className="size-4 text-og-pass" aria-hidden="true" />
         {t.verifierTitle}
       </h3>
-      <p className="mt-1 font-mono text-[11px] text-slate-400">{t.verifierHint}</p>
+      <p className="mt-1 font-mono text-[11px] text-og-ink-muted">{t.verifierHint}</p>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-3">
-        <ShieldCheck className="size-5 shrink-0 text-emerald-300" aria-hidden="true" />
-        <p className="font-mono text-sm font-semibold text-emerald-100">{verifierRatioText}</p>
+      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-og-pass-line bg-og-pass-bg px-4 py-3">
+        <ShieldCheck className="size-5 shrink-0 text-og-pass" aria-hidden="true" />
+        <p className="font-mono text-sm font-semibold text-og-ink">{verifierRatioText}</p>
         {totalInsns !== null ? (
-          <p className="ml-auto font-mono text-xs text-emerald-200/80 tabular-nums">
+          <p className="ml-auto font-mono text-xs text-og-pass tabular-nums">
             {t.totalLabel}: {formatInt(totalInsns)}
           </p>
         ) : null}
@@ -581,17 +581,17 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
           metric — rendered only when receipts are present so the
           null-receipts placeholder shows no numeric metric literal. */}
       {receipts != null ? (
-        <p className="mt-2 border-l-2 border-slate-500 bg-[#0B0F19] px-3 py-1.5 font-mono text-[11px] leading-4 text-slate-300">
+        <p className="mt-2 border-l-2 border-og-line bg-og-bg px-3 py-1.5 font-mono text-[11px] leading-4 text-og-ink-muted">
           {t.stackNote}
         </p>
       ) : null}
 
       {programs.length === 0 ? (
-        <p className="mt-3 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
+        <p className="mt-3 rounded-md border border-dashed border-og-line bg-og-bg px-4 py-6 text-center font-mono text-sm text-og-ink-muted">
           {t.waiting}
         </p>
       ) : (
-        <div className="mt-3 overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F19] p-2">
+        <div className="mt-3 overflow-x-auto rounded-lg border border-og-line bg-og-bg p-2">
           <svg
             viewBox={`0 0 ${VER_W} ${verH}`}
             width="100%"
@@ -613,7 +613,7 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
                     y={cy + 4}
                     textAnchor="end"
                     fontSize={11}
-                    fill="#CBD5E1"
+                    fill="#52525B"
                     fontFamily="monospace"
                   >
                     {program.name}
@@ -623,7 +623,7 @@ export function LatencyVerifierPanel({ lang, receipts }: LatencyVerifierPanelPro
                     x={verX(program.verified_insns) + 8}
                     y={cy + 4}
                     fontSize={11}
-                    fill="#E5E7EB"
+                    fill="#18181B"
                     fontFamily="monospace"
                     fontWeight={600}
                   >
