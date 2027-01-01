@@ -38,6 +38,11 @@ function renderApp() {
   return render(<App initialData={{models:bundle,receipts,sampleFlows}} />);
 }
 
+/** App mounts one tab panel at a time; the sandbox lives in Model Anatomy. */
+function clickTab(tabId: 'pipeline' | 'proof-lab' | 'anatomy' | 'receipts'): void {
+  fireEvent.click(screen.getByTestId(`tab-${tabId}`));
+}
+
 /** Hero quick-launch buttons carry data-scenario-id (unique vs the Pipeline scenario cards). */
 function quickLaunchButton(scenarioId: string): HTMLButtonElement {
   const button = document.querySelector<HTMLButtonElement>(
@@ -164,6 +169,7 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
     expect(primaryAtRotated).not.toBe(primaryAtZero);
 
     renderApp();
+    clickTab('anatomy');
     const rotateButton = screen.getByRole('button', { name: /Rotate Epoch Salt/ });
 
     await waitFor(() => {
@@ -260,6 +266,7 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
       expectVerdict('XDP_PASS');
     });
     expectReloadsZero(engineArenaSection());
+    clickTab('anatomy');
     expectReloadsZero(sandboxSection());
   });
 
@@ -273,7 +280,8 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
     const editedF23 = originalF23 + 1;
 
     renderApp();
-    const f23Input = screen.getByLabelText('dns f23 value') as HTMLInputElement;
+    fireEvent.click(await screen.findByRole('button', { name: /Expand feature controls/ }));
+    const f23Input = (await screen.findByLabelText('dns f23 value')) as HTMLInputElement;
 
     await waitFor(() => {
       expect(Number(f23Input.value)).toBe(originalF23);
@@ -339,6 +347,7 @@ describe('W2 interactions (jsdom, real App + real JSON)', () => {
     expect(keepalive.snapshots.length).toBeGreaterThan(0);
 
     renderApp();
+    clickTab('anatomy');
 
     const sandbox = sandboxSection();
     const heading = within(sandbox).getByText(/Benign HTTP keep-alive check/);

@@ -280,11 +280,18 @@ describe('W2 modules render (react-dom/server + real JSON)', () => {
         <App initialData={{ models: bundle, receipts, sampleFlows }} />,
       ),
     );
+    // App mounts one tab panel (Live Pipeline by default under SSR, where
+    // tab clicks cannot run); the sandbox/tree renders above cover those
+    // modules directly, so here we pin the pipeline panel + the 4 tabs.
+    expect(appLoaded).toContain('Live Pipeline');
+    expect(appLoaded).toContain('AI Proof Lab');
+    expect(appLoaded).toContain('Model Anatomy');
+    expect(appLoaded).toContain('Paper Receipts');
     expect(appLoaded).toContain('Cascade pipeline');
     expect(appLoaded).toContain('Feature controls');
-    expect(appLoaded).toContain('MTD epoch-salt sandbox');
     expect(appLoaded).toContain('Engine arena');
-    expect(appLoaded).toContain('Tree inspector');
+    expect(appLoaded).not.toContain('MTD epoch-salt sandbox');
+    expect(appLoaded).not.toContain('Tree inspector');
     expect(appLoaded).toContain('XDP_DROP');
     expect(appLoaded).toContain('paper_v2/REPRODUCIBILITY.md');
   });

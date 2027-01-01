@@ -50,6 +50,19 @@ function renderApp() {
   return render(<App initialData={{ models: bundle, receipts, sampleFlows }} />);
 }
 
+/** App mounts one tab panel at a time; Pipeline and Anatomy never coexist. */
+function clickConsoleTab(tabId: 'pipeline' | 'proof-lab' | 'anatomy' | 'receipts'): void {
+  fireEvent.click(screen.getByTestId(`tab-${tabId}`));
+}
+
+function pipelineSection(): HTMLElement {
+  return sectionByAriaLabel('Cascade pipeline');
+}
+
+function sandboxSection(): HTMLElement {
+  return sectionByAriaLabel('MTD epoch-salt sandbox');
+}
+
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
@@ -527,8 +540,6 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
 
   it('W6.1/M1: App multi-rotation flow-sticky state remains pinned while new flow rotates; DNS offline stays pinned', async () => {
     renderApp();
-    const pipeline = sectionByAriaLabel('Cascade pipeline');
-    const sandbox = sectionByAriaLabel('MTD epoch-salt sandbox');
 
     const cardByHeading = (root: HTMLElement, pattern: RegExp): HTMLElement => {
       const heading = within(root).getByRole('heading', { name: pattern });
@@ -536,38 +547,41 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
       if (!card) throw new Error(`missing card for ${pattern}`);
       return card as HTMLElement;
     };
-    const existingCard = () => cardByHeading(sandbox, /Existing flow — Flow-Sticky/);
-    const newFlowCard = () => cardByHeading(sandbox, /New flow after salt rotation/);
+    const existingCard = () => cardByHeading(sandboxSection(), /Existing flow — Flow-Sticky/);
+    const newFlowCard = () => cardByHeading(sandboxSection(), /New flow after salt rotation/);
     const keepalivePanel = () => {
-      const heading = within(sandbox).getByRole('heading', { name: /Benign HTTP keep-alive check/ });
+      const heading = within(sandboxSection()).getByRole('heading', { name: /Benign HTTP keep-alive check/ });
       if (!heading.parentElement) throw new Error('missing keepalive panel');
       return heading.parentElement;
     };
     const creationFooter = () => {
-      const el = sandbox.querySelector<HTMLElement>('[data-contribution-before="creation"]');
+      const el = sandboxSection().querySelector<HTMLElement>('[data-contribution-before="creation"]');
       if (!el) throw new Error('missing creation contribution footer');
       return el;
     };
     const liveSlot2 = () => {
-      const heading = within(pipeline).getByRole('heading', { name: /Slot 2 — GBDT-MTD/ });
+      const heading = within(pipelineSection()).getByRole('heading', { name: /Slot 2 — GBDT-MTD/ });
       if (!heading.parentElement) throw new Error('missing slot 2 card');
       return heading.parentElement;
     };
+    const customSaltInputNow = () =>
+      screen.getByLabelText(/Custom salt \(hex\)/) as HTMLInputElement;
 
     await waitFor(() => {
-      expect(within(pipeline).getByRole('button', { name: /Benign HTTP Keep-Alive/ })).toBeTruthy();
+      expect(within(pipelineSection()).getByRole('button', { name: /Benign HTTP Keep-Alive/ })).toBeTruthy();
     });
-    fireEvent.click(within(pipeline).getByRole('button', { name: /Benign HTTP Keep-Alive/ }));
+    fireEvent.click(within(pipelineSection()).getByRole('button', { name: /Benign HTTP Keep-Alive/ }));
     await waitFor(() => {
-      expect(pipeline.textContent ?? '').toContain('benign_http_keepalive');
+      expect(pipelineSection().textContent ?? '').toContain('benign_http_keepalive');
     });
-    fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 2 \/ 3/ }));
+    fireEvent.click(within(pipelineSection()).getByRole('button', { name: /Snapshot 2 \/ 3/ }));
 
     const assertPinned = async (
       expectedSaltHex: string,
       expectedNewPrimary: number,
       expectedNewHash: string,
     ) => {
+      clickConsoleTab('anatomy');
       await waitFor(() => {
         const ex = existingCard().textContent ?? '';
         expect(ex).toContain('creation salt (pinned)');
@@ -586,7 +600,7 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
         expect(nf).toContain(`after E${expectedNewPrimary}`);
         expect(nf).toContain(expectedNewHash);
         expect(nf).toContain(expectedSaltHex);
-        expect(sandbox.textContent ?? '').toMatch(/0reloads/);
+        expect(sandboxSection().textContent ?? '').toMatch(/0reloads/);
 
         const rows = Array.from(keepalivePanel().querySelectorAll('ul > li'));
         expect(rows.length).toBe(3);
@@ -609,12 +623,13 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
         expect(rows[2]?.textContent ?? '').not.toContain('-13,651');
       });
 
+      clickConsoleTab('pipeline');
       await waitFor(() => {
         const slot = liveSlot2().textContent ?? '';
         expect(slot).toContain('E0 · 0xe131a1f0');
         expect(slot).toContain('-10,733');
       });
-      fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 3 \/ 3/ }));
+      fireEvent.click(within(pipelineSection()).getByRole('button', { name: /Snapshot 3 \/ 3/ }));
       await waitFor(() => {
         const slot = liveSlot2().textContent ?? '';
         expect(slot).toContain('E0 · 0xe131a1f0');
@@ -622,15 +637,16 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
         expect(slot).not.toContain('-13,651');
         expect(slot).not.toContain('-13,398');
       });
-      fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 2 \/ 3/ }));
+      fireEvent.click(within(pipelineSection()).getByRole('button', { name: /Snapshot 2 \/ 3/ }));
       await waitFor(() => {
         expect(liveSlot2().textContent ?? '').toContain('-10,733');
       });
+      clickConsoleTab('anatomy');
     };
 
     await assertPinned('0x00000000', 0, '0xe131a1f0');
 
-    const rotateButton = within(sandbox).getByRole('button', { name: /Rotate Epoch Salt/ });
+    const rotateButton = within(sandboxSection()).getByRole('button', { name: /Rotate Epoch Salt/ });
     fireEvent.click(rotateButton);
     await waitFor(() => {
       expect((screen.getByLabelText(/Custom salt \(hex\)/) as HTMLInputElement).value).toBe(
@@ -639,27 +655,30 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
     });
     await assertPinned('0x3c6ef372', 2, '0x073f039a');
 
-    const customInput = screen.getByLabelText(/Custom salt \(hex\)/) as HTMLInputElement;
-    fireEvent.change(customInput, { target: { value: '0xdeadbeef' } });
+    fireEvent.change(customSaltInputNow(), { target: { value: '0xdeadbeef' } });
     fireEvent.click(screen.getByRole('button', { name: /Apply salt/ }));
-    await waitFor(() => expect(customInput.value).toBe('0xdeadbeef'));
+    await waitFor(() => expect(customSaltInputNow().value).toBe('0xdeadbeef'));
     await assertPinned('0xdeadbeef', 1, '0x64116a66');
 
-    fireEvent.change(customInput, { target: { value: '0xffffffff' } });
+    fireEvent.change(customSaltInputNow(), { target: { value: '0xffffffff' } });
     fireEvent.click(screen.getByRole('button', { name: /Apply salt/ }));
-    await waitFor(() => expect(customInput.value).toBe('0xffffffff'));
+    await waitFor(() => expect(customSaltInputNow().value).toBe('0xffffffff'));
     await assertPinned('0xffffffff', 2, '0xc213e192');
 
-    fireEvent.click(within(pipeline).getByRole('button', { name: /DNS Tunneling Attack/ }));
+    clickConsoleTab('pipeline');
+    fireEvent.click(within(pipelineSection()).getByRole('button', { name: /DNS Tunneling Attack/ }));
     await waitFor(() => {
-      expect(pipeline.textContent ?? '').toContain('dns_tunneling_attack');
+      expect(pipelineSection().textContent ?? '').toContain('dns_tunneling_attack');
     });
-    fireEvent.click(within(pipeline).getByRole('button', { name: /Snapshot 2 \/ 2/ }));
+    fireEvent.click(within(pipelineSection()).getByRole('button', { name: /Snapshot 2 \/ 2/ }));
     fireEvent.click(
-      within(pipeline).getByRole('button', { name: 'Offline Full-Cascade Oracle (og_eval_v2)' }),
+      within(pipelineSection()).getByRole('button', { name: 'Offline Full-Cascade Oracle (og_eval_v2)' }),
     );
     await waitFor(() => {
-      expect(pipeline.getAttribute('data-eval-mode')).toBe('offline_full_cascade');
+      expect(pipelineSection().getAttribute('data-eval-mode')).toBe('offline_full_cascade');
+    });
+    clickConsoleTab('anatomy');
+    await waitFor(() => {
       const ex = existingCard().textContent ?? '';
       expect(ex).toContain('0x00000000');
       expect(ex).toContain('E0 · 0x130fc818');
@@ -678,9 +697,9 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
 
   it('M2/L4: EngineArena & TreeInspector mark unreached live stages with the offline-reference badge, never bare verdicts; TreeInspector layer-2 is Output layer; parity verifies score/leaf/verdict/primary', async () => {
     renderApp();
-    const arena = sectionByAriaLabel('Engine arena — GBDT-MTD vs TinyMLP INT8');
+    const arenaSectionNow = () => sectionByAriaLabel('Engine arena — GBDT-MTD vs TinyMLP INT8');
     await waitFor(() => {
-      const cards = Array.from(arena.querySelectorAll<HTMLButtonElement>('button[data-offline-reference="true"]'));
+      const cards = Array.from(arenaSectionNow().querySelectorAll<HTMLButtonElement>('button[data-offline-reference="true"]'));
       expect(cards.length).toBe(2);
       for (const card of cards) {
         expect(card.textContent ?? '').toContain('Offline Reference — Not Reached on This Packet');
@@ -688,6 +707,7 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
       }
     });
 
+    clickConsoleTab('anatomy');
     const inspector = sectionByAriaLabel('Tree inspector');
     await waitFor(() => {
       expect(
@@ -708,33 +728,38 @@ describe('W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 hone
     expect(inspector.textContent ?? '').toContain('Offline C-oracle comparison');
 
     // Switch to offline full cascade: all models reached, no offline-reference badges.
-    const pipeline = sectionByAriaLabel('Cascade pipeline');
+    clickConsoleTab('pipeline');
     fireEvent.click(
-      within(pipeline).getByRole('button', { name: 'Offline Full-Cascade Oracle (og_eval_v2)' }),
+      within(pipelineSection()).getByRole('button', { name: 'Offline Full-Cascade Oracle (og_eval_v2)' }),
     );
     await waitFor(() => {
-      expect(within(arena).queryByText('Offline Reference — Not Reached on This Packet')).toBeNull();
+      expect(within(arenaSectionNow()).queryByText('Offline Reference — Not Reached on This Packet')).toBeNull();
+    });
+    clickConsoleTab('anatomy');
+    await waitFor(() => {
       expect(
-        within(inspector).queryByText('Offline Reference — Not Reached on This Packet'),
+        within(sectionByAriaLabel('Tree inspector')).queryByText('Offline Reference — Not Reached on This Packet'),
       ).toBeNull();
     });
 
     // TinyMLP layer 2 label is "Output layer (dim 1)" (EN) / "Lớp output (dim 1)" (VI).
-    fireEvent.click(within(inspector).getByRole('button', { name: 'TinyMLP' }));
-    fireEvent.change(within(inspector).getByLabelText('Tree / layer'), { target: { value: '3' } });
+    const inspectorNow = sectionByAriaLabel('Tree inspector');
+    fireEvent.click(within(inspectorNow).getByRole('button', { name: 'TinyMLP' }));
+    fireEvent.change(within(inspectorNow).getByLabelText('Tree / layer'), { target: { value: '3' } });
     await waitFor(() => {
-      expect(inspector.textContent ?? '').toContain('Output layer (dim 1)');
-      expect(inspector.textContent ?? '').not.toContain('Hidden layer 2');
+      expect(inspectorNow.textContent ?? '').toContain('Output layer (dim 1)');
+      expect(inspectorNow.textContent ?? '').not.toContain('Hidden layer 2');
     });
     fireEvent.click(screen.getByText('VI'));
     await waitFor(() => {
-      expect(inspector.textContent ?? '').toContain('Lớp output (dim 1)');
-      expect(inspector.textContent ?? '').not.toContain('Hidden layer 2');
+      expect(inspectorNow.textContent ?? '').toContain('Lớp output (dim 1)');
+      expect(inspectorNow.textContent ?? '').not.toContain('Hidden layer 2');
     });
   });
 
   it('M4: number fields commit on Enter/blur only, invalid text shows localized feedback, and Show-all has no duplicate rows', async () => {
     renderApp();
+    fireEvent.click(await screen.findByRole('button', { name: /Expand feature controls/ }));
     const f23 = (await screen.findByLabelText('dns f23 value')) as HTMLInputElement;
     const original = Number(f23.value);
     fireEvent.change(f23, { target: { value: String(original + 1) } });

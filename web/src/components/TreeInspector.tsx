@@ -1,36 +1,11 @@
 import { useMemo, useState } from 'react';
-import { ChevronDown, Cpu, GitBranch, Layers, ShieldCheck, Zap } from 'lucide-react';
 import { evalGbdtMtd, evalTier05, evalTier1, evalTinyMlpInt8 } from '../engine/ogEval';
 import { buildKernelReplayForFlow } from '../engine/kernelReplay';
-import type {
-  ActiveSlot,
-  EvaluationMode,
-  FlowKeyInput,
-  ModelsV2Bundle,
-  ReceiptsSummary,
-  SampleFlowsBundle,
-  SampleOracle,
-  TraceStep,
-} from '../engine/ogTypes';
+import type { ActiveSlot, EvaluationMode, FlowKeyInput, ModelsV2Bundle, ReceiptsSummary, SampleFlowsBundle, SampleOracle, TraceStep } from '../engine/ogTypes';
 import type { Locale } from '../i18n/copy';
 import { RECEIPT_PARITY_COUNTERS } from '../receiptCounters';
 
-/**
- * Glass-box tree inspector (controlled, bilingual EN/VI).
- *
- * The parent owns the effective f0–f29 `features`, the MTD `epochSalt`, the
- * active Tier-2 slot, the snapshot C-oracle expectations and the set of
- * user-modified feature indices. Every score/path shown here is recomputed
- * live with the bit-exact TS evaluators (`evalTier05`, `evalTier1`,
- * `evalGbdtMtd`, `evalTinyMlpInt8`); nothing is copied from the oracle
- * except inside the parity strip, which is enabled only for an unmodified
- * snapshot evaluated at a shipped salt — feature overrides, a custom
- * salt, an unknown modified-index state (null), or a missing flow key fail
- * closed and disable it (the live scores then have no shipped C-oracle twin).
- *
- * Kernel Telemetry theme: canvas #0B0F19 · panels #111827 · borders #1F2937.
- */
-
+/** Glass-box tree inspector (controlled, bilingual EN/VI). Scores/paths are recomputed live with the bit-exact TS evaluators; the parity strip is enabled only for an unmodified snapshot at a shipped salt and fails closed otherwise. */
 export interface TreeInspectorProps {
   lang: Locale;
   bundle: ModelsV2Bundle | null;
@@ -48,78 +23,15 @@ export interface TreeInspectorProps {
   selectedFlowId?: string | null;
   snapshotIndex?: number;
   creationSalt?: number;
+  // AI Proof Lab inspected packet: replay uses one synthetic snapshot (see kernelStep).
+  inspectedPktIdx?: number | null;
+  inspectedEvalStage?: number | null;
 }
 
 type InspectorModel = 'tier05' | 'tier1' | 'gbdt' | 'mlp';
 
-interface InspectorCopy {
-  title: string;
-  subtitle: string;
-  modelLabel: string;
-  treeLabel: string;
-  activeSlotLabel: string;
-  waitingData: string;
-  tier05Short: string;
-  tier1Short: string;
-  gbdtShort: string;
-  mlpShort: string;
-  tier05Tree: (i: number) => string;
-  tier1Tree: string;
-  gbdtTree: (expert: number, tree: number) => string;
-  mlpInputOption: string;
-  mlpLayerOption: (layer: number, dim: number) => string;
-  mlpOutputOption: (dim: number) => string;
-  outputTitle: (dim: number) => string;
-  offlineReferenceBadge: string;
-  parityOfflineNote: string;
-  parityScore: string;
-  parityLeafClass: string;
-  parityVerdict: string;
-  parityPrimaryExpert: string;
-  parityValue: string;
-  selectedDetailTitle: string;
-  tier1Title: string;
-  tier1Hint: string;
-  tier05Title: string;
-  tier05Hint: string;
-  gbdtTitle: string;
-  gbdtHint: string;
-  mlpTitle: string;
-  mlpHint: string;
-  expandHint: string;
-  treeWord: string;
-  leafLabel: string;
-  scoreLabel: string;
-  nodeLabel: string;
-  leftLabel: string;
-  rightLabel: string;
-  modifiedTag: string;
-  primaryExpert: string;
-  expertPrimary: string;
-  expertOther: string;
-  weightedScore: string;
-  thresholdLabel: string;
-  outputLabel: string;
-  quantizedTitle: string;
-  hiddenTitle: (layer: number, dim: number) => string;
-  parityTitle: string;
-  parityHint: string;
-  parityJs: string;
-  parityOracle: string;
-  parityMatch: string;
-  parityMismatch: string;
-  parityDisabled: string;
-  parityDisabledOverrides: string;
-  parityDisabledSalt: string;
-  parityDisabledUnknownModified: string;
-  parityDisabledNoFlowKey: string;
-  parityCountersTitle: string;
-  receiptsDerived: string;
-  receiptsFallback: string;
-}
 
-const COPY: Record<Locale, InspectorCopy> = {
-  en: {
+const enCopy = {
     title: 'Tree inspector',
     subtitle:
       'Live glass-box replay of every integer decision — root-to-leaf predicates, per-tree votes and TinyMLP activations, recomputed from f0–f29 on every edit.',
@@ -132,13 +44,13 @@ const COPY: Record<Locale, InspectorCopy> = {
     tier1Short: 'Tier-1',
     gbdtShort: 'GBDT-MTD',
     mlpShort: 'TinyMLP',
-    tier05Tree: (i) => `Tier-0.5 tree ${i}`,
+    tier05Tree: (i: number) => `Tier-0.5 tree ${i}`,
     tier1Tree: 'Tier-1 tree 0',
-    gbdtTree: (expert, tree) => `Expert ${expert} · tree ${tree}`,
+    gbdtTree: (expert: number, tree: number) => `Expert ${expert} · tree ${tree}`,
     mlpInputOption: 'Quantized input (30)',
-    mlpLayerOption: (layer, dim) => `Layer ${layer} activations (${dim})`,
-    mlpOutputOption: (dim) => `Output layer activations (${dim})`,
-    outputTitle: (dim) => `Output layer (dim ${dim})`,
+    mlpLayerOption: (layer: number, dim: number) => `Layer ${layer} activations (${dim})`,
+    mlpOutputOption: (dim: number) => `Output layer activations (${dim})`,
+    outputTitle: (dim: number) => `Output layer (dim ${dim})`,
     offlineReferenceBadge: 'Offline Reference — Not Reached on This Packet',
     parityOfflineNote:
       'Offline C-oracle comparison (og_eval_v2 ungated full cascade) verifies score, leaf class, verdict and primary expert; live-kernel packet-stage gating is checked separately and is not part of this comparison.',
@@ -171,7 +83,7 @@ const COPY: Record<Locale, InspectorCopy> = {
     thresholdLabel: 'threshold τ',
     outputLabel: 'output score',
     quantizedTitle: 'Quantized input (int8)',
-    hiddenTitle: (layer, dim) => `Hidden layer ${layer} (dim ${dim})`,
+    hiddenTitle: (layer: number, dim: number) => `Hidden layer ${layer} (dim ${dim})`,
     parityTitle: '4-layer parity strip — live JS vs C oracle',
     parityHint:
       'Tier-0.5, Tier-1, GBDT-MTD and TinyMLP scores side by side. Shown only for the unmodified snapshot at a shipped salt; overrides or a custom salt disable the comparison.',
@@ -193,8 +105,9 @@ const COPY: Record<Locale, InspectorCopy> = {
       'Parity counters are defined in receiptCounters.ts from their source receipts — not read from the latency/reload summary JSON. Receipts summary is loaded for latency/reload context.',
     receiptsFallback:
       'Parity counters are defined in receiptCounters.ts from their source receipts — not read from the latency/reload summary JSON. Receipts summary is not loaded.',
-  },
-  vi: {
+};
+type InspectorCopy = typeof enCopy;
+const COPY: Record<Locale, InspectorCopy> = { en: enCopy, vi: {
     title: 'Trình kiểm tra cây',
     subtitle:
       'Phát lại trực tiếp mọi quyết định nguyên — predicate từ gốc đến lá, phiếu từng cây và activations TinyMLP, tính lại từ f0–f29 sau mỗi lần sửa.',
@@ -279,6 +192,16 @@ function hex32(value: number): string {
   return `0x${(value >>> 0).toString(16).padStart(8, '0')}`;
 }
 
+function OffB({ x }: { x: string }) {
+  return <span className="og-offb">{x}</span>;
+}
+function SecH({ ti, off, x }: { ti: string; off?: boolean; x?: string }) {
+  return <h3 className="og-h3">{ti}{off ? <OffB x={x ?? ''} /> : null}</h3>;
+}
+function Pv({ lab, on, v }: { lab: string; on: boolean; v: string | number | null }) {
+  return <span className="og-mut"><span className="og-pvl">{lab}{' '}</span>{on && v !== null && v !== undefined ? (typeof v === 'number' ? formatInt(v) : String(v)) : '—'}</span>;
+}
+
 interface PredicateListProps {
   steps: readonly TraceStep[];
   leafLabel: string;
@@ -287,49 +210,26 @@ interface PredicateListProps {
 }
 
 function PredicateList({ steps, leafLabel, modifiedSet, copy }: PredicateListProps) {
-  if (steps.length === 0) {
-    return <p className="font-mono text-xs text-slate-300">{leafLabel}</p>;
-  }
+  if (steps.length === 0) return <p className="og-ld">{leafLabel}</p>;
   return (
-    <ol className="space-y-1 font-mono text-xs">
+    <ol className="og-plol">
       {steps.map((step, i) => {
         const modified = modifiedSet.has(step.featureIdx);
         const isLeft = step.direction === 'left';
         return (
-          <li
-            key={`${step.nodeIdx}-${step.featureIdx}-${i}`}
-            className={`flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded border px-2 py-1 ${
-              modified
-                ? 'border-amber-500/50 bg-amber-500/5'
-                : 'border-[#1F2937] bg-[#0B0F19]'
-            }`}
-          >
-            <span className="text-slate-400">
-              #{i + 1} · {copy.nodeLabel} {step.nodeIdx}
-            </span>
-            <span className="text-slate-200">
-              <span className="text-slate-400">f{step.featureIdx}</span> {step.featureName}
-            </span>
-            <span className="text-slate-400 tabular-nums">= {formatInt(step.value)}</span>
-            <span className="text-slate-300 tabular-nums">
-              {isLeft ? '≤' : '>'}
-            </span>
-            <span className="text-slate-400 tabular-nums">{formatInt(step.threshold)}</span>
-            <span aria-hidden="true" className="text-slate-600">
-              →
-            </span>
-            <span className={isLeft ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>
-              {isLeft ? copy.leftLabel : copy.rightLabel}
-            </span>
-            {modified ? (
-              <span className="ml-auto text-[10px] text-amber-300">● {copy.modifiedTag}</span>
-            ) : null}
+          <li key={`${step.nodeIdx}-${step.featureIdx}-${i}`} className={modified ? 'og-pli og-pli-ed' : 'og-pli'}>
+            <span className="og-mut">#{i + 1} · {copy.nodeLabel} {step.nodeIdx}</span>
+            <span><span className="og-mut">f{step.featureIdx}</span> {step.featureName}</span>
+            <span className="og-mutn">= {formatInt(step.value)}</span>
+            <span className="og-mutn">{isLeft ? '≤' : '>'}</span>
+            <span className="og-mutn">{formatInt(step.threshold)}</span>
+            <span aria-hidden="true" className="og-mut">→</span>
+            <span className={isLeft ? 'og-fw6 og-passc' : 'og-fw6 og-warnc'}>{isLeft ? copy.leftLabel : copy.rightLabel}</span>
+            {modified ? <span className="og-modt">● {copy.modifiedTag}</span> : null}
           </li>
         );
       })}
-      <li className="rounded border border-violet-500/40 bg-violet-500/10 px-2 py-1 font-semibold text-violet-200">
-        {leafLabel}
-      </li>
+      <li className="og-pli og-fw6">{leafLabel}</li>
     </ol>
   );
 }
@@ -338,40 +238,20 @@ interface ActivationBarsProps {
   title: string;
   values: readonly number[];
   prefix: string;
-  positiveClass: string;
 }
 
-function ActivationBars({ title, values, prefix, positiveClass }: ActivationBarsProps) {
+function ActivationBars({ title, values, prefix }: ActivationBarsProps) {
   const maxAbs = values.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1;
   return (
     <div>
-      <h5 className="font-mono text-[11px] tracking-[0.14em] text-slate-400 uppercase">
-        {title} <span className="text-slate-400">({values.length})</span>
-      </h5>
-      {values.length === 0 ? (
-        <p className="mt-1 font-mono text-xs text-slate-400">—</p>
-      ) : (
-        <div className="mt-1.5 grid gap-1 xl:grid-cols-2">
+      <h5 className="og-actt">{title} <span className="og-mut">({values.length})</span></h5>
+      {values.length === 0 ? <p className="og-mt1 og-ld">—</p> : (
+        <div className="og-actg">
           {values.map((value, i) => (
-            <div
-              key={`${prefix}${i}`}
-              tabIndex={0}
-              title={`${prefix}${i}: ${Math.trunc(value)}`}
-              className="flex items-center gap-2 font-mono text-[10px]"
-            >
-              <span className="w-12 shrink-0 text-slate-400">
-                {prefix}
-                {i}
-              </span>
-              <span className="h-2 min-w-0 flex-1 overflow-hidden rounded bg-[#111827]" aria-hidden="true">
-                <span
-                  className={`block h-full rounded ${value < 0 ? 'bg-red-400' : positiveClass}`}
-                  style={{ width: `${Math.min(100, (Math.abs(value) / maxAbs) * 100).toFixed(1)}%` }}
-                />
-              </span>
-              <span className="w-16 shrink-0 text-right text-slate-300 tabular-nums">
-                {formatInt(value)}
-              </span>
+            <div key={`${prefix}${i}`} tabIndex={0} title={`${prefix}${i}: ${Math.trunc(value)}`} className="og-actr">
+              <span className="og-alab">{prefix}{i}</span>
+              <span className="og-atrk" aria-hidden="true"><span className={value < 0 ? 'og-afill og-afill-n' : 'og-afill'} style={{ width: `${Math.min(100, (Math.abs(value) / maxAbs) * 100).toFixed(1)}%` }} /></span>
+              <span className="og-aval">{formatInt(value)}</span>
             </div>
           ))}
         </div>
@@ -379,7 +259,6 @@ function ActivationBars({ title, values, prefix, positiveClass }: ActivationBars
     </div>
   );
 }
-
 export function TreeInspector({
   lang,
   bundle,
@@ -395,6 +274,8 @@ export function TreeInspector({
   selectedFlowId = null,
   snapshotIndex = 0,
   creationSalt = 0,
+  inspectedPktIdx = null,
+  inspectedEvalStage = null,
 }: TreeInspectorProps) {
   const t = COPY[lang] ?? COPY.en;
   const saltNow = epochSalt >>> 0;
@@ -404,13 +285,7 @@ export function TreeInspector({
   const [model, setModel] = useState<InspectorModel>('tier1');
   const [selectedTree, setSelectedTree] = useState(0);
 
-  const modifiedSet = useMemo<ReadonlySet<number>>(() => {
-    if (!modifiedIndices) return new Set<number>();
-    return modifiedIndices instanceof Set
-      ? modifiedIndices
-      : new Set<number>(modifiedIndices as readonly number[]);
-  }, [modifiedIndices]);
-
+  const modifiedSet = useMemo<ReadonlySet<number>>(() => !modifiedIndices ? new Set<number>() : modifiedIndices instanceof Set ? modifiedIndices : new Set<number>(modifiedIndices as readonly number[]), [modifiedIndices]);
   const hasFeatures = features !== null && features.length === 30;
   const selectedFlow =
     sampleFlows?.flows.find((flow) => flow.id === selectedFlowId) ??
@@ -419,49 +294,22 @@ export function TreeInspector({
 
   const kernelStep = useMemo(() => {
     if (!live || !bundle || !hasFeatures || !selectedFlow) return null;
-    return (
-      buildKernelReplayForFlow(
-        bundle,
-        selectedFlow,
-        snapshotIndex,
-        features as readonly number[],
-        {
-          creationSalt,
-          currentEpochSalt: saltNow,
-          activeSlot,
-          receipts,
-        },
-      )?.step ?? null
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [live, bundle, hasFeatures, selectedFlow, snapshotIndex, features, creationSalt, saltNow, activeSlot, receipts]);
-
+    let replayFlow = selectedFlow;
+    let replayIndex = snapshotIndex;
+    if (inspectedPktIdx !== null && inspectedPktIdx !== undefined) {
+      const baseSnap = selectedFlow.snapshots[Math.min(Math.max(Math.trunc(snapshotIndex) || 0, 0), Math.max(selectedFlow.snapshots.length - 1, 0))] ?? selectedFlow.snapshots[0] ?? null;
+      if (!baseSnap) return null;
+      replayFlow = { ...selectedFlow, flow_key_hex: typeof flowKey === 'string' ? flowKey : selectedFlow.flow_key_hex, snapshots: [{ ...baseSnap, pkt_idx: inspectedPktIdx, eval_stage: inspectedEvalStage ?? baseSnap.eval_stage, features: [...(features as readonly number[])] }] };
+      replayIndex = 0;
+    }
+    return buildKernelReplayForFlow(bundle, replayFlow, replayIndex, features as readonly number[], { creationSalt, currentEpochSalt: saltNow, activeSlot, receipts })?.step ?? null;
+  }, [live, bundle, hasFeatures, selectedFlow, snapshotIndex, features, creationSalt, saltNow, activeSlot, receipts, inspectedPktIdx, inspectedEvalStage, flowKey]);
   /* Raw ungated evaluators for the offline C-oracle parity strip, plus the
      display evaluators (live-kernel reference / executed values). */
-  const rawTier05 = useMemo(() => {
-    if (!bundle || !hasFeatures) return null;
-    return evalTier05(bundle, features as readonly number[]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, hasFeatures, features]);
-
-  const rawTier1 = useMemo(() => {
-    if (!bundle || !hasFeatures) return null;
-    return evalTier1(bundle, features as readonly number[]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, hasFeatures, features]);
-
-  const rawGbdt = useMemo(() => {
-    if (!bundle || !hasFeatures || flowKey === null) return null;
-    return evalGbdtMtd(bundle, features as readonly number[], saltNow, flowKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, hasFeatures, features, saltNow, flowKey]);
-
-  const rawMlp = useMemo(() => {
-    if (!bundle || !hasFeatures) return null;
-    return evalTinyMlpInt8(bundle, features as readonly number[]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bundle, hasFeatures, features]);
-
+  const rawTier05 = useMemo(() => (!bundle || !hasFeatures ? null : evalTier05(bundle, features as readonly number[])), [bundle, hasFeatures, features]);
+  const rawTier1 = useMemo(() => (!bundle || !hasFeatures ? null : evalTier1(bundle, features as readonly number[])), [bundle, hasFeatures, features]);
+  const rawGbdt = useMemo(() => (!bundle || !hasFeatures || flowKey === null ? null : evalGbdtMtd(bundle, features as readonly number[], saltNow, flowKey)), [bundle, hasFeatures, features, saltNow, flowKey]);
+  const rawMlp = useMemo(() => (!bundle || !hasFeatures ? null : evalTinyMlpInt8(bundle, features as readonly number[])), [bundle, hasFeatures, features]);
   const tier05 = live && kernelStep ? (kernelStep.tier05 ?? kernelStep.reference.tier05.result) : rawTier05;
   const tier1 = live && kernelStep ? (kernelStep.tier1 ?? kernelStep.reference.tier1.result) : rawTier1;
   const gbdt = live && kernelStep
@@ -493,36 +341,10 @@ export function TreeInspector({
   const gbdtExperts = gbdt?.experts ?? [];
 
   let treeOptions: { value: number; label: string }[];
-  if (model === 'tier05') {
-    treeOptions = Array.from({ length: tier05Count }, (_, i) => ({
-      value: i,
-      label: t.tier05Tree(i),
-    }));
-  } else if (model === 'tier1') {
-    treeOptions = [{ value: 0, label: t.tier1Tree }];
-  } else if (model === 'gbdt') {
-    treeOptions = Array.from({ length: gbdtTreeCount }, (_, i) => {
-      const expertPos = Math.floor(i / gbdtTreesPerExpert);
-      const expertIndex = gbdtExperts[expertPos]?.expertIndex ?? expertPos;
-      return {
-        value: i,
-        label: t.gbdtTree(expertIndex, i % gbdtTreesPerExpert),
-      };
-    });
-  } else {
-    treeOptions = [
-      { value: 0, label: t.mlpInputOption },
-      ...Array.from({ length: mlpLayerCount }, (_, i) => {
-        const outDim = bundle?.tiny_mlp_int8.layers[i]?.out_dim ?? 0;
-        const isOutput = i === mlpLayerCount - 1;
-        return {
-          value: i + 1,
-          label: isOutput ? t.mlpOutputOption(outDim) : t.mlpLayerOption(i, outDim),
-        };
-      }),
-    ];
-  }
-
+  if (model === 'tier05') treeOptions = Array.from({ length: tier05Count }, (_, i) => ({ value: i, label: t.tier05Tree(i) }));
+  else if (model === 'tier1') treeOptions = [{ value: 0, label: t.tier1Tree }];
+  else if (model === 'gbdt') treeOptions = Array.from({ length: gbdtTreeCount }, (_, i) => { const expertPos = Math.floor(i / gbdtTreesPerExpert); return { value: i, label: t.gbdtTree(gbdtExperts[expertPos]?.expertIndex ?? expertPos, i % gbdtTreesPerExpert) }; });
+  else treeOptions = [{ value: 0, label: t.mlpInputOption }, ...Array.from({ length: mlpLayerCount }, (_, i) => { const outDim = bundle?.tiny_mlp_int8.layers[i]?.out_dim ?? 0; return { value: i + 1, label: i === mlpLayerCount - 1 ? t.mlpOutputOption(outDim) : t.mlpLayerOption(i, outDim) }; })];
   const clampedTree =
     treeOptions.length > 0
       ? Math.min(Math.max(Math.trunc(selectedTree) || 0, 0), treeOptions.length - 1)
@@ -536,17 +358,10 @@ export function TreeInspector({
   };
 
   /* Selected GBDT tree in voting (expertOrder) sequence. */
-  const selExpertPos =
-    gbdtExperts.length > 0
-      ? Math.min(
-          Math.floor(clampedTree / gbdtTreesPerExpert),
-          gbdtExperts.length - 1,
-        )
-      : 0;
+  const selExpertPos = gbdtExperts.length > 0 ? Math.min(Math.floor(clampedTree / gbdtTreesPerExpert), gbdtExperts.length - 1) : 0;
   const selTreePos = clampedTree % gbdtTreesPerExpert;
   const selExpert = model === 'gbdt' ? gbdtExperts[selExpertPos] : undefined;
   const selGbdtTree = selExpert?.trees[selTreePos];
-
   const hasLive = tier05 !== null || tier1 !== null || gbdt !== null || mlp !== null;
 
   const leafLine = (
@@ -556,591 +371,118 @@ export function TreeInspector({
   ): string =>
     `${t.leafLabel} #${leafIdx} · ${t.scoreLabel} ${formatInt(leafScore)}${extra ? ` · ${extra}` : ''}`;
 
-  /* ------------------------------------------------------------------ */
-  /* Parity strip: live JS vs the frozen C oracle. Enabled only for the */
-  /* pristine snapshot at a shipped salt; overrides/custom salt, an     */
-  /* unknown modified-index state (null), or a missing flow key fail    */
-  /* closed and disable it.                                             */
-  /* ------------------------------------------------------------------ */
   const oracleGbdt = oracle ? oracle.gbdt_mtd_by_salt[saltHex] : undefined;
   const shippedSalt = oracleGbdt !== undefined;
   const hasOverrides = modifiedSet.size > 0;
   const modifiedUnknown = modifiedIndices === null;
   const flowKeyUnavailable = flowKey === null;
-  const parityEnabled =
-    oracle !== null &&
-    !modifiedUnknown &&
-    !flowKeyUnavailable &&
-    !hasOverrides &&
-    shippedSalt;
-  const parityReason = !oracle
-    ? t.waitingData
-    : modifiedUnknown
-      ? t.parityDisabledUnknownModified
-      : flowKeyUnavailable
-        ? t.parityDisabledNoFlowKey
-        : hasOverrides
-          ? t.parityDisabledOverrides
-          : !shippedSalt
-            ? t.parityDisabledSalt
-            : null;
-
-  interface ParityField {
-    key: string;
-    label: string;
-    js: string | number | null;
-    oracle: string | number | null;
-  }
-  const oracleTier1Verdict =
-    oracle?.tier1.leaf_class === 2
-      ? 'DROP'
-      : oracle?.tier1.leaf_class === 1
-        ? 'PASS'
-        : oracle?.tier1.leaf_class === 0
-          ? 'ESCALATE'
-          : null;
+  const parityEnabled = oracle !== null && !modifiedUnknown && !flowKeyUnavailable && !hasOverrides && shippedSalt;
+  const parityReason = !oracle ? t.waitingData : modifiedUnknown ? t.parityDisabledUnknownModified : flowKeyUnavailable ? t.parityDisabledNoFlowKey : hasOverrides ? t.parityDisabledOverrides : !shippedSalt ? t.parityDisabledSalt : null;
+  interface ParityField { key: string; label: string; js: string | number | null; oracle: string | number | null; }
+  const oracleTier1Verdict = oracle?.tier1.leaf_class === 2 ? 'DROP' : oracle?.tier1.leaf_class === 1 ? 'PASS' : oracle?.tier1.leaf_class === 0 ? 'ESCALATE' : null;
   const parityRows: { id: string; label: string; fields: ParityField[] }[] = [
-    {
-      id: 'tier05',
-      label: t.tier05Short,
-      fields: [
-        { key: 'score', label: t.parityScore, js: rawTier05?.score ?? null, oracle: oracle?.tier05.score ?? null },
-        { key: 'verdict', label: t.parityVerdict, js: rawTier05?.verdict ?? null, oracle: oracle?.tier05.verdict ?? null },
-      ],
-    },
-    {
-      id: 'tier1',
-      label: t.tier1Short,
-      fields: [
-        { key: 'score', label: t.parityScore, js: rawTier1?.score ?? null, oracle: oracle?.tier1.score ?? null },
-        { key: 'leaf_class', label: t.parityLeafClass, js: rawTier1?.leafClass ?? null, oracle: oracle?.tier1.leaf_class ?? null },
-        { key: 'verdict', label: t.parityVerdict, js: rawTier1?.verdict ?? null, oracle: oracleTier1Verdict },
-      ],
-    },
-    {
-      id: 'gbdt_mtd',
-      label: t.gbdtShort,
-      fields: [
-        { key: 'score', label: t.parityScore, js: rawGbdt?.score ?? null, oracle: oracleGbdt?.score ?? null },
-        { key: 'primary_expert', label: t.parityPrimaryExpert, js: rawGbdt?.primaryExpert ?? null, oracle: oracleGbdt?.primary_expert ?? null },
-        { key: 'verdict', label: t.parityVerdict, js: rawGbdt?.verdict ?? null, oracle: oracleGbdt?.verdict ?? null },
-      ],
-    },
-    {
-      id: 'tiny_mlp',
-      label: t.mlpShort,
-      fields: [
-        { key: 'score', label: t.parityScore, js: rawMlp?.score ?? null, oracle: oracle?.tiny_mlp_int8.score ?? null },
-        { key: 'verdict', label: t.parityVerdict, js: rawMlp?.verdict ?? null, oracle: oracle?.tiny_mlp_int8.verdict ?? null },
-      ],
-    },
+    { id: 'tier05', label: t.tier05Short, fields: [{ key: 'score', label: t.parityScore, js: rawTier05?.score ?? null, oracle: oracle?.tier05.score ?? null }, { key: 'verdict', label: t.parityVerdict, js: rawTier05?.verdict ?? null, oracle: oracle?.tier05.verdict ?? null }] },
+    { id: 'tier1', label: t.tier1Short, fields: [{ key: 'score', label: t.parityScore, js: rawTier1?.score ?? null, oracle: oracle?.tier1.score ?? null }, { key: 'leaf_class', label: t.parityLeafClass, js: rawTier1?.leafClass ?? null, oracle: oracle?.tier1.leaf_class ?? null }, { key: 'verdict', label: t.parityVerdict, js: rawTier1?.verdict ?? null, oracle: oracleTier1Verdict }] },
+    { id: 'gbdt_mtd', label: t.gbdtShort, fields: [{ key: 'score', label: t.parityScore, js: rawGbdt?.score ?? null, oracle: oracleGbdt?.score ?? null }, { key: 'primary_expert', label: t.parityPrimaryExpert, js: rawGbdt?.primaryExpert ?? null, oracle: oracleGbdt?.primary_expert ?? null }, { key: 'verdict', label: t.parityVerdict, js: rawGbdt?.verdict ?? null, oracle: oracleGbdt?.verdict ?? null }] },
+    { id: 'tiny_mlp', label: t.mlpShort, fields: [{ key: 'score', label: t.parityScore, js: rawMlp?.score ?? null, oracle: oracle?.tiny_mlp_int8.score ?? null }, { key: 'verdict', label: t.parityVerdict, js: rawMlp?.verdict ?? null, oracle: oracle?.tiny_mlp_int8.verdict ?? null }] },
   ];
-
-  const counterClassById: Record<string, string> = {
-    'python-c': 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
-    'bpf-harness': 'border-amber-500/40 bg-amber-500/10 text-amber-200',
-    'js-c': 'border-violet-500/40 bg-violet-500/10 text-violet-200',
-  };
-  const counters: { id: string; value: string; label: string; className: string }[] =
-    RECEIPT_PARITY_COUNTERS.map((counter) => ({
-      id: counter.id,
-      value: receipts ? counter.value : '—',
-      label: counter.label,
-      className:
-        counterClassById[counter.id] ??
-        'border-[#1F2937] bg-[#0B0F19] text-slate-300',
-    }));
-
+  const counterClassById: Record<string, string> = { 'python-c': 'og-cnt-p', 'bpf-harness': 'og-cnt-w', 'js-c': 'og-cnt-n' };
+  const counters = RECEIPT_PARITY_COUNTERS.map((counter) => ({ id: counter.id, value: receipts ? counter.value : '—', label: counter.label, className: counterClassById[counter.id] ?? 'og-cnt-m' }));
+  const wp = () => <p className="og-ld">{t.waitingData}</p>;
+  const pl = (s: readonly TraceStep[], l: string) => <PredicateList steps={s} leafLabel={l} modifiedSet={modifiedSet} copy={t} />;
   return (
-    <section
-      className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 sm:p-6"
-      aria-label={t.title}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="og-panel" aria-label={t.title}>
+      <div className="og-hd">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-50">
-            <GitBranch className="size-5 text-violet-400" aria-hidden="true" />
-            {t.title}
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{t.subtitle}</p>
+          <h2 className="og-h2 og-h2x">{t.title}</h2>
+          <p className="og-sub">{t.subtitle}</p>
         </div>
-        <p className="rounded-md border border-[#1F2937] bg-[#0B0F19] px-2.5 py-1.5 font-mono text-[11px] text-slate-400 tabular-nums">
-          {t.activeSlotLabel}:{' '}
-          <span className="font-semibold text-slate-100">{activeSlot}</span> · {saltHex}
-        </p>
+        <p className="og-slotp">{t.activeSlotLabel}:{' '}<span className="og-fw6 og-inkc">{activeSlot}</span> · {saltHex}</p>
       </div>
-
-      {/* Model / tree selector */}
-      <div className="mt-4 flex flex-wrap items-end gap-3">
+      <div className="og-selrow">
         <div>
-          <span className="block font-mono text-[11px] tracking-wide text-slate-400 uppercase">
-            {t.modelLabel}
-          </span>
-          <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label={t.modelLabel}>
-            {modelOptions.map((option) => {
-              const isActive = model === option.id;
-              return (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => handleModelChange(option.id)}
-                  className={`rounded-md border px-3 py-1.5 font-mono text-xs transition-colors ${
-                    isActive
-                      ? 'border-violet-500/60 bg-violet-500/15 font-semibold text-violet-200 ring-1 ring-violet-500/40'
-                      : 'border-[#1F2937] bg-[#0B0F19] text-slate-300 hover:border-slate-500/60'
-                  }`}
-                >
-                  {option.label}
-                </button>
-              );
-            })}
+          <span className="og-lab11">{t.modelLabel}</span>
+          <div className="og-btngrp" role="group" aria-label={t.modelLabel}>
+            {modelOptions.map((option) => <button key={option.id} type="button" aria-pressed={model === option.id} onClick={() => handleModelChange(option.id)} className={model === option.id ? 'og-tbtn og-tbtn-on' : 'og-tbtn'}>{option.label}</button>)}
           </div>
         </div>
         <div>
-          <label
-            htmlFor="tree-inspector-select"
-            className="block font-mono text-[11px] tracking-wide text-slate-400 uppercase"
-          >
-            {t.treeLabel}
-          </label>
-          <select
-            id="tree-inspector-select"
-            aria-label={t.treeLabel}
-            value={clampedTree}
-            onChange={(event) => setSelectedTree(Number(event.target.value))}
-            className="mt-1 rounded-md border border-[#1F2937] bg-[#0B0F19] px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-violet-500/60"
-          >
-            {treeOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
+          <label htmlFor="tree-inspector-select" className="og-lab11">{t.treeLabel}</label>
+          <select id="tree-inspector-select" aria-label={t.treeLabel} value={clampedTree} onChange={(event) => setSelectedTree(Number(event.target.value))} className="og-sel">
+            {treeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
         </div>
       </div>
-
-      {!hasLive ? (
-        <p className="mt-4 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
-          {t.waitingData}
-        </p>
-      ) : (
+      {!hasLive ? <p className="og-waitd">{t.waitingData}</p> : (
         <>
-          {/* Selected tree / layer detail */}
-          <div className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-            <h3 className="flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-              {t.selectedDetailTitle}
-              {selectedLabel ? (
-                <span className="text-slate-400 normal-case">— {selectedLabel}</span>
-              ) : null}
-              {live &&
-              !(model === 'tier05'
-                ? tier05Reached
-                : model === 'tier1'
-                  ? tier1Reached
-                  : model === 'gbdt'
-                    ? gbdtReached
-                    : mlpReached) ? (
-                <span className="rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 normal-case">
-                  {t.offlineReferenceBadge}
-                </span>
-              ) : null}
-            </h3>
-            <div className="mt-3">
-              {model === 'tier05' && tier05 ? (
-                tier05.trees[clampedTree] ? (
-                  <PredicateList
-                    steps={tier05.trees[clampedTree]?.path ?? []}
-                    leafLabel={leafLine(
-                      tier05.trees[clampedTree]?.leafIndex ?? -1,
-                      tier05.trees[clampedTree]?.leafScore ?? 0,
-                    )}
-                    modifiedSet={modifiedSet}
-                    copy={t}
-                  />
-                ) : (
-                  <p className="font-mono text-xs text-slate-400">{t.waitingData}</p>
-                )
-              ) : model === 'tier1' && tier1 ? (
-                <PredicateList
-                  steps={tier1.path}
-                  leafLabel={leafLine(
-                    tier1.leafIndex,
-                    tier1.leafScore,
-                    tier1Reached
-                      ? `${tier1.leafClassName} (${tier1.verdict})`
-                      : tier1.leafClassName,
-                  )}
-                  modifiedSet={modifiedSet}
-                  copy={t}
-                />
-              ) : model === 'gbdt' && selExpert && selGbdtTree ? (
-                <div>
-                  <p className="mb-2 font-mono text-[11px] text-slate-400">
-                    E{selExpert.expertIndex} · {t.treeWord} {selGbdtTree.treeIndex} ·{' '}
-                    {selExpert.expertIndex === gbdt?.primaryExpert
-                      ? t.expertPrimary
-                      : t.expertOther}
-                  </p>
-                  <PredicateList
-                    steps={selGbdtTree.path}
-                    leafLabel={leafLine(selGbdtTree.leafIndex, selGbdtTree.leafScore)}
-                    modifiedSet={modifiedSet}
-                    copy={t}
-                  />
-                </div>
-              ) : model === 'mlp' && mlp ? (
-                clampedTree === 0 ? (
-                  <ActivationBars
-                    title={t.quantizedTitle}
-                    values={mlp.quantizedInput}
-                    prefix="f"
-                    positiveClass="bg-violet-400"
-                  />
-                ) : (
-                  <ActivationBars
-                    title={
-                      clampedTree - 1 === mlpLayerCount - 1
-                        ? t.outputTitle(mlp.layers[clampedTree - 1]?.outDim ?? 0)
-                        : t.hiddenTitle(
-                            clampedTree - 1,
-                            mlp.layers[clampedTree - 1]?.outDim ?? 0,
-                          )
-                    }
-                    values={mlp.layers[clampedTree - 1]?.activations ?? []}
-                    prefix={
-                      clampedTree - 1 === mlpLayerCount - 1
-                        ? 'out_'
-                        : `h${clampedTree - 1}_`
-                    }
-                    positiveClass="bg-violet-400"
-                  />
-                )
-              ) : (
-                <p className="font-mono text-xs text-slate-400">{t.waitingData}</p>
-              )}
+          <div className="og-card og-tbox">
+            <h3 className="og-h3">{t.selectedDetailTitle}{selectedLabel ? <span className="og-h3sp2">— {selectedLabel}</span> : null}{live && !(model === 'tier05' ? tier05Reached : model === 'tier1' ? tier1Reached : model === 'gbdt' ? gbdtReached : mlpReached) ? <OffB x={t.offlineReferenceBadge} /> : null}</h3>
+            <div className="og-mt3">
+              {model === 'tier05' && tier05 ? (tier05.trees[clampedTree] ? pl(tier05.trees[clampedTree]?.path ?? [], leafLine(tier05.trees[clampedTree]?.leafIndex ?? -1, tier05.trees[clampedTree]?.leafScore ?? 0)) : wp()) : model === 'tier1' && tier1 ? pl(tier1.path, leafLine(tier1.leafIndex, tier1.leafScore, tier1Reached ? `${tier1.leafClassName} (${tier1.verdict})` : tier1.leafClassName)) : model === 'gbdt' && selExpert && selGbdtTree ? (<><p className="og-treep">E{selExpert.expertIndex} · {t.treeWord} {selGbdtTree.treeIndex} · {selExpert.expertIndex === gbdt?.primaryExpert ? t.expertPrimary : t.expertOther}</p>{pl(selGbdtTree.path, leafLine(selGbdtTree.leafIndex, selGbdtTree.leafScore))}</>) : model === 'mlp' && mlp ? (clampedTree === 0 ? <ActivationBars title={t.quantizedTitle} values={mlp.quantizedInput} prefix="f" /> : <ActivationBars title={clampedTree - 1 === mlpLayerCount - 1 ? t.outputTitle(mlp.layers[clampedTree - 1]?.outDim ?? 0) : t.hiddenTitle(clampedTree - 1, mlp.layers[clampedTree - 1]?.outDim ?? 0)} values={mlp.layers[clampedTree - 1]?.activations ?? []} prefix={clampedTree - 1 === mlpLayerCount - 1 ? 'out_' : `h${clampedTree - 1}_`} />) : wp()}
             </div>
           </div>
-
-          {/* Tier-1 root-to-leaf predicates (always visible) */}
-          <div className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-            <h3 className="flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-              <ShieldCheck className="size-4 text-violet-400" aria-hidden="true" />
-              {t.tier1Title}
-              {live && !tier1Reached ? (
-                <span className="rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 normal-case">
-                  {t.offlineReferenceBadge}
-                </span>
-              ) : null}
-            </h3>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-400">{t.tier1Hint}</p>
-            <div className="mt-3">
-              {tier1 ? (
-                <PredicateList
-                  steps={tier1.path}
-                  leafLabel={leafLine(
-                    tier1.leafIndex,
-                    tier1.leafScore,
-                    tier1Reached
-                      ? `${tier1.leafClassName} (${tier1.verdict})`
-                      : tier1.leafClassName,
-                  )}
-                  modifiedSet={modifiedSet}
-                  copy={t}
-                />
-              ) : (
-                <p className="font-mono text-xs text-slate-400">{t.waitingData}</p>
-              )}
-            </div>
+          <div className="og-card og-tbox">
+            <SecH ti={t.tier1Title} off={live && !tier1Reached} x={t.offlineReferenceBadge} />
+            <p className="og-hint">{t.tier1Hint}</p>
+            <div className="og-mt3">{tier1 ? pl(tier1.path, leafLine(tier1.leafIndex, tier1.leafScore, tier1Reached ? `${tier1.leafClassName} (${tier1.verdict})` : tier1.leafClassName)) : wp()}</div>
           </div>
-
-          {/* Tier-0.5 expandable per-tree paths */}
-          <div className="mt-4">
-            <h3 className="flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-              <Zap className="size-4 text-amber-400" aria-hidden="true" />
-              {t.tier05Title}
-              {live && !tier05Reached ? (
-                <span className="rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 normal-case">
-                  {t.offlineReferenceBadge}
-                </span>
-              ) : null}
-            </h3>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-              {t.tier05Hint} · {t.expandHint}
-              {tier05
-                ? ` · ${t.scoreLabel} ${formatInt(tier05.score)} / τ ${typeof tau05 === 'number' ? formatInt(tau05) : '—'} ${tier05Reached ? `(${tier05.verdict})` : `(${t.offlineReferenceBadge})`}`
-                : ''}
-            </p>
-            <div className="mt-2.5 space-y-2">
-              {tier05 ? (
-                tier05.trees.map((treeResult) => (
-                  <details
-                    key={`tier05-tree-${treeResult.treeIndex}`}
-                    className="rounded-md border border-[#1F2937] bg-[#0B0F19]"
-                  >
-                    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 font-mono text-xs text-slate-200 [&::-webkit-details-marker]:hidden">
-                      <ChevronDown className="size-3.5 text-slate-400" aria-hidden="true" />
-                      <span className="font-semibold">{t.tier05Tree(treeResult.treeIndex)}</span>
-                      <span className="text-slate-400 tabular-nums">
-                        {leafLine(treeResult.leafIndex, treeResult.leafScore)}
-                      </span>
-                    </summary>
-                    <div className="border-t border-[#1F2937] px-3 py-2.5">
-                      <PredicateList
-                        steps={treeResult.path}
-                        leafLabel={leafLine(treeResult.leafIndex, treeResult.leafScore)}
-                        modifiedSet={modifiedSet}
-                        copy={t}
-                      />
-                    </div>
-                  </details>
-                ))
-              ) : (
-                <p className="font-mono text-xs text-slate-400">{t.waitingData}</p>
-              )}
-            </div>
+          <div className="og-mt4">
+            <SecH ti={t.tier05Title} off={live && !tier05Reached} x={t.offlineReferenceBadge} />
+            <p className="og-hint">{t.tier05Hint} · {t.expandHint}{tier05 ? ` · ${t.scoreLabel} ${formatInt(tier05.score)} / τ ${typeof tau05 === 'number' ? formatInt(tau05) : '—'} ${tier05Reached ? `(${tier05.verdict})` : `(${t.offlineReferenceBadge})`}` : ''}</p>
+            <div className="og-explist">{tier05 ? tier05.trees.map((treeResult) => (
+              <details key={`tier05-tree-${treeResult.treeIndex}`} className="og-det">
+                <summary className="og-sum"><span className="og-fw6">{t.tier05Tree(treeResult.treeIndex)}</span><span className="og-mutn">{leafLine(treeResult.leafIndex, treeResult.leafScore)}</span></summary>
+                <div className="og-detb">{pl(treeResult.path, leafLine(treeResult.leafIndex, treeResult.leafScore))}</div>
+              </details>)) : wp()}</div>
           </div>
-
-          {/* GBDT-MTD expandable per-expert paths */}
-          <div className="mt-4">
-            <h3 className="flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-              <Cpu className="size-4 text-emerald-400" aria-hidden="true" />
-              {t.gbdtTitle}
-              {live && !gbdtReached ? (
-                <span className="rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 normal-case">
-                  {t.offlineReferenceBadge}
-                </span>
-              ) : null}
-            </h3>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-              {t.gbdtHint} · {t.expandHint}
-              {gbdt
-                ? ` · ${t.weightedScore} ${formatInt(gbdt.score)} / τ ${typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'} ${gbdtReached ? `(${gbdt.verdict})` : `(${t.offlineReferenceBadge})`} · ${t.primaryExpert} E${gbdt.primaryExpert}`
-                : ''}
-            </p>
-            <div className="mt-2.5 space-y-2">
-              {gbdt ? (
-                gbdt.experts.map((expert) => {
-                  const isPrimary = expert.expertIndex === gbdt.primaryExpert;
-                  return (
-                    <details
-                      key={`gbdt-expert-${expert.expertIndex}`}
-                      className={`rounded-md border bg-[#0B0F19] ${
-                        isPrimary ? 'border-emerald-500/40' : 'border-[#1F2937]'
-                      }`}
-                    >
-                      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 font-mono text-xs text-slate-200 [&::-webkit-details-marker]:hidden">
-                        <ChevronDown className="size-3.5 text-slate-400" aria-hidden="true" />
-                        <span className="font-semibold">E{expert.expertIndex}</span>
-                        <span
-                          className={`rounded-full border px-1.5 py-0.5 text-[10px] ${
-                            isPrimary
-                              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                              : 'border-[#1F2937] bg-[#111827] text-slate-400'
-                          }`}
-                        >
-                          {isPrimary ? t.expertPrimary : t.expertOther}
-                        </span>
-                        <span className="text-slate-400 tabular-nums">
-                          {t.scoreLabel} {formatInt(expert.score)} · w{expert.weight}
-                        </span>
-                      </summary>
-                      <div className="space-y-2.5 border-t border-[#1F2937] px-3 py-2.5">
-                        {expert.trees.map((treeResult) => (
-                          <div key={`gbdt-e${expert.expertIndex}-t${treeResult.treeIndex}`}>
-                            <p className="mb-1 font-mono text-[11px] text-slate-400">
-                              {t.treeWord} {treeResult.treeIndex} ·{' '}
-                              {leafLine(treeResult.leafIndex, treeResult.leafScore)}
-                            </p>
-                            <PredicateList
-                              steps={treeResult.path}
-                              leafLabel={leafLine(treeResult.leafIndex, treeResult.leafScore)}
-                              modifiedSet={modifiedSet}
-                              copy={t}
-                            />
-                          </div>
-                        ))}
-                      </div>
-                    </details>
-                  );
-                })
-              ) : (
-                <p className="font-mono text-xs text-slate-400">{t.waitingData}</p>
-              )}
-            </div>
+          <div className="og-mt4">
+            <SecH ti={t.gbdtTitle} off={live && !gbdtReached} x={t.offlineReferenceBadge} />
+            <p className="og-hint">{t.gbdtHint} · {t.expandHint}{gbdt ? ` · ${t.weightedScore} ${formatInt(gbdt.score)} / τ ${typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'} ${gbdtReached ? `(${gbdt.verdict})` : `(${t.offlineReferenceBadge})`} · ${t.primaryExpert} E${gbdt.primaryExpert}` : ''}</p>
+            <div className="og-explist">{gbdt ? gbdt.experts.map((expert) => { const isPrimary = expert.expertIndex === gbdt.primaryExpert; return (
+              <details key={`gbdt-expert-${expert.expertIndex}`} className={isPrimary ? 'og-det og-det-p' : 'og-det'}>
+                <summary className="og-sum"><span className="og-fw6">E{expert.expertIndex}</span><span className={isPrimary ? 'og-epill og-epill-p' : 'og-epill'}>{isPrimary ? t.expertPrimary : t.expertOther}</span><span className="og-mutn">{t.scoreLabel} {formatInt(expert.score)} · w{expert.weight}</span></summary>
+                <div className="og-detb2">{expert.trees.map((treeResult) => (
+                  <div key={`gbdt-e${expert.expertIndex}-t${treeResult.treeIndex}`}><p className="og-treep">{t.treeWord} {treeResult.treeIndex} · {leafLine(treeResult.leafIndex, treeResult.leafScore)}</p>{pl(treeResult.path, leafLine(treeResult.leafIndex, treeResult.leafScore))}</div>))}</div>
+              </details>); }) : wp()}</div>
           </div>
-
-          {/* TinyMLP quantized input + hidden activation bars */}
-          <div className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-            <h3 className="flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-              <Cpu className="size-4 text-violet-400" aria-hidden="true" />
-              {t.mlpTitle}
-              {live && !mlpReached ? (
-                <span className="rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200 normal-case">
-                  {t.offlineReferenceBadge}
-                </span>
-              ) : null}
-            </h3>
-            <p className="mt-0.5 font-mono text-[11px] text-slate-400">{t.mlpHint}</p>
+          <div className="og-card og-tbox">
+            <SecH ti={t.mlpTitle} off={live && !mlpReached} x={t.offlineReferenceBadge} />
+            <p className="og-hint">{t.mlpHint}</p>
             {mlp ? (
-              <div className="mt-3 space-y-4">
-                <ActivationBars
-                  title={t.quantizedTitle}
-                  values={mlp.quantizedInput}
-                  prefix="f"
-                  positiveClass="bg-violet-400"
-                />
-                <ActivationBars
-                  title={t.hiddenTitle(0, mlp.hiddenActivations[0]?.length ?? 0)}
-                  values={mlp.hiddenActivations[0] ?? []}
-                  prefix="h0_"
-                  positiveClass="bg-violet-400"
-                />
-                <ActivationBars
-                  title={t.hiddenTitle(1, mlp.hiddenActivations[1]?.length ?? 0)}
-                  values={mlp.hiddenActivations[1] ?? []}
-                  prefix="h1_"
-                  positiveClass="bg-violet-400"
-                />
-                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 font-mono text-xs">
-                  <span className="text-slate-400">{t.outputLabel}</span>
-                  <span className="text-base font-semibold text-slate-50 tabular-nums">
-                    {formatInt(mlp.score)}
-                  </span>
-                  <span className="text-slate-400 tabular-nums">
-                    {t.thresholdLabel} {typeof tauMlp === 'number' ? formatInt(tauMlp) : '—'} ·{' '}
-                    {mlpReached ? mlp.verdict : t.offlineReferenceBadge}
-                  </span>
-                </p>
+              <div className="og-mlpcont">
+                {[{ title: t.quantizedTitle, values: mlp.quantizedInput, prefix: 'f' }, { title: t.hiddenTitle(0, mlp.hiddenActivations[0]?.length ?? 0), values: mlp.hiddenActivations[0] ?? [], prefix: 'h0_' }, { title: t.hiddenTitle(1, mlp.hiddenActivations[1]?.length ?? 0), values: mlp.hiddenActivations[1] ?? [], prefix: 'h1_' }].map((b) => <ActivationBars key={b.prefix} title={b.title} values={b.values} prefix={b.prefix} />)}
+                <p className="og-outl"><span className="og-mut">{t.outputLabel}</span><span className="og-big2 og-tn">{formatInt(mlp.score)}</span><span className="og-mutn">{t.thresholdLabel} {typeof tauMlp === 'number' ? formatInt(tauMlp) : '—'} · {mlpReached ? mlp.verdict : t.offlineReferenceBadge}</span></p>
               </div>
-            ) : (
-              <p className="mt-3 font-mono text-xs text-slate-400">{t.waitingData}</p>
-            )}
+            ) : <p className="og-mt3 og-ld">{t.waitingData}</p>}
           </div>
         </>
       )}
-
-      {/* 4-layer parity strip (JS vs C oracle) + shipped counters */}
-      <div
-        data-parity-enabled={parityEnabled ? 'true' : 'false'}
-        className={`mt-4 rounded-lg border p-4 ${
-          parityEnabled
-            ? 'border-emerald-500/40 bg-emerald-500/5'
-            : 'border-[#1F2937] bg-[#0B0F19] opacity-80'
-        }`}
-      >
-        <h3 className="flex flex-wrap items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-          <Layers className="size-4 text-emerald-400" aria-hidden="true" />
-          {t.parityTitle}
-        </h3>
-        <p className="mt-1 max-w-3xl font-mono text-[11px] leading-4 text-slate-400">
-          {t.parityHint}
-        </p>
-        <p className="mt-1 max-w-3xl font-mono text-[11px] leading-4 text-amber-200/90">
-          {t.parityOfflineNote}
-        </p>
-
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div data-parity-enabled={parityEnabled ? 'true' : 'false'} className={parityEnabled ? 'og-card og-par og-par-on' : 'og-card og-par og-par-off'}>
+        <SecH ti={t.parityTitle} />
+        <p className="og-parhint">{t.parityHint}</p>
+        <p className="og-parhintw">{t.parityOfflineNote}</p>
+        <div className="og-pg">
           {parityRows.map((row) => {
-            const evaluated = row.fields.map((field) => {
-              const comparable =
-                field.js !== null &&
-                field.js !== undefined &&
-                field.oracle !== null &&
-                field.oracle !== undefined;
-              return {
-                ...field,
-                comparable,
-                match: comparable && field.js === field.oracle,
-              };
-            });
+            const evaluated = row.fields.map((field) => { const comparable = field.js !== null && field.js !== undefined && field.oracle !== null && field.oracle !== undefined; return { ...field, comparable, match: comparable && field.js === field.oracle }; });
             const comparable = evaluated.length > 0 && evaluated.every((field) => field.comparable);
             const matches = comparable && evaluated.every((field) => field.match);
             return (
-              <div
-                key={row.id}
-                data-layer={row.id}
-                data-parity-match={parityEnabled ? String(matches) : undefined}
-                className="rounded-md border border-[#1F2937] bg-[#111827] px-3 py-2.5"
-              >
-                <p className="font-mono text-xs font-semibold text-slate-100">{row.label}</p>
-                <dl className="mt-1.5 space-y-1 font-mono text-[10px]">
-                  {evaluated.map((field) => (
-                    <div
-                      key={field.key}
-                      data-parity-field={field.key}
-                      data-parity-field-match={parityEnabled ? String(field.match) : undefined}
-                      className="rounded border border-[#1F2937]/70 bg-[#0B0F19] px-1.5 py-1"
-                    >
-                      <dt className="text-slate-400">{field.label}</dt>
-                      <dd className="mt-0.5 flex items-baseline justify-between gap-2 tabular-nums">
-                        <span className="text-slate-300">
-                          <span className="text-[9px] text-slate-500">{t.parityJs} </span>
-                          {parityEnabled && field.js !== null && field.js !== undefined
-                            ? typeof field.js === 'number'
-                              ? formatInt(field.js)
-                              : String(field.js)
-                            : '—'}
-                        </span>
-                        <span className="text-slate-300">
-                          <span className="text-[9px] text-slate-500">{t.parityOracle} </span>
-                          {parityEnabled && field.oracle !== null && field.oracle !== undefined
-                            ? typeof field.oracle === 'number'
-                              ? formatInt(field.oracle)
-                              : String(field.oracle)
-                            : '—'}
-                        </span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {parityEnabled && comparable ? (
-                  <p
-                    className={`mt-2 inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                      matches
-                        ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                        : 'border-red-500/50 bg-red-500/15 text-red-300'
-                    }`}
-                  >
-                    {matches ? t.parityMatch : t.parityMismatch}
-                  </p>
-                ) : parityEnabled ? (
-                  <p className="mt-2 inline-block rounded border border-[#1F2937] bg-[#0B0F19] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                    —
-                  </p>
-                ) : (
-                  <p className="mt-2 inline-block rounded border border-[#1F2937] bg-[#0B0F19] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                    {t.parityDisabled}
-                  </p>
-                )}
+              <div key={row.id} data-layer={row.id} data-parity-match={parityEnabled ? String(matches) : undefined} className="og-parcard">
+                <p className="og-parlab">{row.label}</p>
+                <dl className="og-pdl">{evaluated.map((field) => (
+                  <div key={field.key} data-parity-field={field.key} data-parity-field-match={parityEnabled ? String(field.match) : undefined} className="og-pf">
+                    <dt className="og-mut">{field.label}</dt>
+                    <dd className="og-pdd"><Pv lab={t.parityJs} on={parityEnabled} v={field.js} /><Pv lab={t.parityOracle} on={parityEnabled} v={field.oracle} /></dd>
+                  </div>))}</dl>
+                {parityEnabled && comparable ? <p className={matches ? 'og-pmb og-pmb-p' : 'og-pmb og-pmb-d'}>{matches ? t.parityMatch : t.parityMismatch}</p> : parityEnabled ? <p className="og-pmb og-pmb-n">—</p> : <p className="og-pmb og-pmb-n">{t.parityDisabled}</p>}
               </div>
             );
           })}
         </div>
-
-        {!parityEnabled && parityReason ? (
-          <p className="mt-3 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 font-mono text-[11px] leading-4 text-amber-200">
-            {parityReason}
-          </p>
-        ) : null}
-
-        <h4 className="mt-4 font-mono text-[11px] tracking-[0.16em] text-slate-400 uppercase">
-          {t.parityCountersTitle}
-        </h4>
-        <div className="mt-2 flex flex-wrap gap-2 font-mono text-[11px]">
-          {counters.map((counter) => (
-            <span
-              key={counter.id}
-              data-parity-counter={counter.id}
-              className={`rounded-md border px-2.5 py-1 tabular-nums ${counter.className}`}
-            >
-              {counter.value} · {counter.label}
-            </span>
-          ))}
-        </div>
-        <p className="mt-3 font-mono text-[11px] leading-4 text-slate-400">
-          {receipts ? t.receiptsDerived : t.receiptsFallback}
-        </p>
+        {!parityEnabled && parityReason ? <p className="og-preason">{parityReason}</p> : null}
+        <h4 className="og-cntth">{t.parityCountersTitle}</h4>
+        <div className="og-cntrow">{counters.map((counter) => <span key={counter.id} data-parity-counter={counter.id} className={`og-cnt ${counter.className}`}>{counter.value} · {counter.label}</span>)}</div>
+        <p className="og-mt3 og-note11">{receipts ? t.receiptsDerived : t.receiptsFallback}</p>
       </div>
     </section>
   );

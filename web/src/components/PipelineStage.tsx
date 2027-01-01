@@ -1,49 +1,10 @@
-import { useMemo, useState } from 'react';
-import {
-  Activity,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  Network,
-  RotateCcw,
-  ShieldAlert,
-  ShieldCheck,
-  Timer,
-  Zap,
-} from 'lucide-react';
-import {
-  evalGbdtMtd,
-  evalTinyMlpInt8,
-  runCascade,
-} from '../engine/ogEval';
+import { useMemo, useState, type ReactNode } from 'react';
+import { evalGbdtMtd, evalTinyMlpInt8, runCascade } from '../engine/ogEval';
 import { buildKernelReplayForFlow } from '../engine/kernelReplay';
-import type {
-  ActiveSlot,
-  CascadeResult,
-  EvaluationMode,
-  KernelExecutedStage,
-  KernelPacketResult,
-  ModelsV2Bundle,
-  ReceiptsSummary,
-  SampleFlowsBundle,
-} from '../engine/ogTypes';
-import { getCopy } from '../i18n/copy';
-import type { Locale } from '../i18n/copy';
+import type { ActiveSlot, CascadeResult, EvaluationMode, KernelExecutedStage, KernelPacketResult, ModelsV2Bundle, ReceiptsSummary, SampleFlowsBundle } from '../engine/ogTypes';
+import { getCopy, type Locale } from '../i18n/copy';
 
-/**
- * Cascade pipeline — dual-mode, kernel-faithful visualizer.
- *
- * Default mode is the LIVE KERNEL PATH: `simulateKernelFlow()` replays the
- * selected flow chronologically through `og_xdp_v2.bpf.c`'s stateful cache
- * and packet-stage gating (pkt 1 cleartext / pkt 3 -> Tier-0.5 only; pkt 6 /
- * periodic -> Tier-1 directly -> Tier-2 tail call; other packets unevaluated
- * PASS; BLOCK cache -> entry_cached_drop; CLEAR_BENIGN cache -> cached pass).
- *
- * The OFFLINE FULL-CASCADE ORACLE mode runs `runCascade()` (ungated all-tier
- * scores) and is clearly badged as offline, never presented as a live verdict.
- */
-
+/** Cascade pipeline: live kernel-faithful replay (default) vs offline full-cascade oracle, badged as such. */
 export interface PipelineStageProps {
   lang: Locale;
   bundle: ModelsV2Bundle | null;
@@ -51,10 +12,8 @@ export interface PipelineStageProps {
   sampleFlows: SampleFlowsBundle | null;
   selectedFlowId: string | null;
   snapshotIndex: number;
-  /** Effective f0–f29 vector (snapshot base + any user overrides). */
   features: readonly number[] | null;
   epochSalt: number;
-  /** Creation-time salt pinned for existing flows (flow-sticky expert). */
   creationSalt?: number;
   activeSlot: ActiveSlot;
   evalMode?: EvaluationMode;
@@ -67,96 +26,8 @@ export interface PipelineStageProps {
   onResetOverrides?: () => void;
 }
 
-interface StageCopy {
-  title: string;
-  subtitle: string;
-  modeGroup: string;
-  modeLive: string;
-  modeOffline: string;
-  modeLiveNote: string;
-  modeOfflineNote: string;
-  scenarios: string;
-  snapshots: string;
-  prevSnapshot: string;
-  nextSnapshot: string;
-  snapshotPosition: (current: number, total: number) => string;
-  resetOverrides: string;
-  overrides: (n: number) => string;
-  noOverrides: string;
-  ingress: string;
-  ingressHint: string;
-  modifiedTag: string;
-  tier05Hint: string;
-  tier1Hint: string;
-  slot2: string;
-  slot2Hint: string;
-  slot3: string;
-  slot3Hint: string;
-  orLabel: string;
-  egress: string;
-  egressHint: string;
-  egressNote: string;
-  egressReplyActive: string;
-  egressReplyShot: string;
-  f28Label: string;
-  f29Label: string;
-  terminalBadge: string;
-  notReached: string;
-  notSelected: string;
-  previewOnly: string;
-  offlineReferenceBadge: string;
-  score: string;
-  threshold: string;
-  verdict: string;
-  terminalStage: string;
-  activeSlotLabel: string;
-  creationSaltLabel: string;
-  epochSaltLabel: string;
-  flowHashLabel: string;
-  dispatchLabel: string;
-  flowCacheLabel: string;
-  liveEvalPoint: string;
-  notLiveEvalPoint: string;
-  leafClass: string;
-  leafIndex: string;
-  primaryExpert: string;
-  expertScores: string;
-  weightedNumerator: string;
-  divisorNote: (divisor: string) => string;
-  hiddenShapes: string;
-  kernelCost: string;
-  kernelPath: string;
-  verifierInsns: string;
-  medianNs: string;
-  iqrNs: string;
-  perStage: string;
-  stageColumn: string;
-  statusColumn: string;
-  fallbackTag: string;
-  receiptsDerived: string;
-  receiptsFallback: string;
-  clearAttackNullTitle: string;
-  clearAttackNullBody: string;
-  clearAttackPath: string;
-  tier1EscalatePath: string;
-  tier1NotBenchmarked: string;
-  tier1Escalated: string;
-  referenceOnly: string;
-  replyPathStatus: string;
-  waitingData: string;
-  noFlows: string;
-  snapshotCount: (n: number) => string;
-  pkt2FlushPass: string;
-  pkt2FlushPassNote: string;
-  pkt2FlushCachedDrop: string;
-  pkt2FlushCachedDropNote: string;
-  offlineFlushNote: string;
-  offlineFlushHeadline: string;
-  liveProvenanceLabel: string;
-}
 
-const COPY: Record<Locale, StageCopy> = {
-  en: {
+const enCopy = {
     title: 'Cascade pipeline',
     subtitle:
       'Live kernel path (default) replays stateful packet-stage gating from og_xdp_v2.bpf.c; switch to the offline full-cascade oracle for ungated all-tier scores.',
@@ -171,9 +42,9 @@ const COPY: Record<Locale, StageCopy> = {
     snapshots: 'Snapshots',
     prevSnapshot: 'Previous snapshot',
     nextSnapshot: 'Next snapshot',
-    snapshotPosition: (current, total) => `Snapshot ${current} / ${total}`,
+    snapshotPosition: (current: number, total: number) => `Snapshot ${current} / ${total}`,
     resetOverrides: 'Reset overrides',
-    overrides: (n) => `${n} override${n === 1 ? '' : 's'}`,
+    overrides: (n: number) => `${n} override${n === 1 ? '' : 's'}`,
     noOverrides: 'No overrides',
     ingress: 'Ingress',
     ingressHint: '44-byte flow key · f0–f29 effective vector',
@@ -216,7 +87,7 @@ const COPY: Record<Locale, StageCopy> = {
     primaryExpert: 'primary expert',
     expertScores: 'expert scores',
     weightedNumerator: 'weighted numerator',
-    divisorNote: (divisor) => `score = floor(weighted numerator ÷ ${divisor})`,
+    divisorNote: (divisor: string) => `score = floor(weighted numerator ÷ ${divisor})`,
     hiddenShapes: 'hidden activations',
     kernelCost: 'Kernel reference cost (terminal path)',
     kernelPath: 'receipts path',
@@ -243,7 +114,7 @@ const COPY: Record<Locale, StageCopy> = {
     waitingData:
       'Waiting for the model bundle and a 30-feature vector — the live kernel replay starts as soon as both are available.',
     noFlows: 'No sample flows loaded.',
-    snapshotCount: (n) => `${n} snapshot${n === 1 ? '' : 's'}`,
+    snapshotCount: (n: number) => `${n} snapshot${n === 1 ? '' : 's'}`,
     pkt2FlushPass: 'XDP_PASS (Unevaluated at pkt 2 — offline short-flow flush)',
     pkt2FlushPassNote:
       'pkt 2 is an offline extractor short-flow flush row; og_xdp_v2.bpf.c dispatches no evaluation stage for this packet, so the kernel passes it unevaluated.',
@@ -255,8 +126,9 @@ const COPY: Record<Locale, StageCopy> = {
     offlineFlushHeadline:
       'Offline short-flow flush row (pkt 2, stage 2) — not a live kernel evaluation point',
     liveProvenanceLabel: 'Live-kernel provenance',
-  },
-  vi: {
+};
+type StageCopy = typeof enCopy;
+const COPY: Record<Locale, StageCopy> = { en: enCopy, vi: {
     title: 'Pipeline cascade',
     subtitle:
       'Đường kernel trực tiếp (mặc định) phát lại packet-stage gating có trạng thái từ og_xdp_v2.bpf.c; chuyển sang oracle full-cascade offline để xem điểm mọi tầng không gating.',
@@ -271,7 +143,7 @@ const COPY: Record<Locale, StageCopy> = {
     snapshots: 'Snapshot',
     prevSnapshot: 'Snapshot trước',
     nextSnapshot: 'Snapshot tiếp',
-    snapshotPosition: (current, total) => `Snapshot ${current} / ${total}`,
+    snapshotPosition: (current: number, total: number) => `Snapshot ${current} / ${total}`,
     resetOverrides: 'Đặt lại overrides',
     overrides: (n) => `${n} override`,
     noOverrides: 'Không có override',
@@ -409,21 +281,16 @@ function stageCost(
 }
 
 function stageClasses(active: boolean, danger: boolean, dimmed: boolean): string {
-  const base = 'rounded-lg border p-4 transition-opacity';
-  if (dimmed) return `${base} border-[#1F2937] bg-[#111827] opacity-45`;
-  if (active && danger)
-    return `${base} border-red-500/60 bg-red-500/10 ring-1 ring-red-500/40`;
-  if (active)
-    return `${base} border-emerald-500/50 bg-emerald-500/10 ring-1 ring-emerald-500/30`;
-  return `${base} border-[#1F2937] bg-[#151D2E]`;
+  const b = 'og-card og-st';
+  if (dimmed) return `${b} og-dim`;
+  if (active && danger) return `${b} og-dng`;
+  if (active) return `${b} og-on`;
+  return b;
 }
-
 function verdictBadgeClass(verdict: string): string {
-  if (verdict.includes('DROP'))
-    return 'border-red-500/50 bg-red-500/15 text-red-300';
-  if (verdict.includes('PASS'))
-    return 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300';
-  return 'border-amber-500/50 bg-amber-500/15 text-amber-300';
+  if (verdict.includes('DROP')) return 'og-pill-drop';
+  if (verdict.includes('PASS')) return 'og-pill-pass';
+  return 'og-pill-warn';
 }
 
 interface StageRow {
@@ -435,6 +302,22 @@ interface StageRow {
   status: string | null;
   notReached: boolean;
   referenceBadge: boolean;
+}
+
+function R({ l, c, x }: { l: string; c?: string; x: ReactNode }) {
+  return <div className="og-row"><dt className="og-dt">{l}</dt><dd className={c}>{x}</dd></div>;
+}
+function VB({ v, x }: { v: string; x?: string }) {
+  return <span className={`og-vb ${verdictBadgeClass(v)}`}>{x ?? v}</span>;
+}
+function TB({ s, x }: { s: boolean; x: string }) {
+  return s ? <span className="og-term">{x}</span> : null;
+}
+function Cost({ c, x }: { c: StageCost; x: string }) {
+  return <>{formatCostNs(c.ns)}{!c.fromReceipts ? <span className="og-fb">({x})</span> : null}</>;
+}
+function Prev({ l, s, tau, x }: { l: string; s: number; tau: number | undefined; x: string }) {
+  return <dl className="og-dl2"><R l={l} c="og-mn og-mut" x={<>{formatInt(s)} / {typeof tau === 'number' ? formatInt(tau) : '—'}</>} /><p className="og-prev">{x}</p></dl>;
 }
 
 export function PipelineStage(props: PipelineStageProps) {
@@ -476,52 +359,12 @@ export function PipelineStage(props: PipelineStageProps) {
 
   const cascadeResult = useMemo<CascadeResult | null>(() => {
     if (!bundle || !hasFeatures) return null;
-    return runCascade(bundle, features as readonly number[], {
-      activeSlot,
-      epochSalt: epochSalt >>> 0,
-      flowKey: selectedFlow?.flow_key_hex,
-      packetStage: snapshot?.eval_stage,
-      receipts: receipts ?? undefined,
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    bundle,
-    features,
-    hasFeatures,
-    activeSlot,
-    epochSalt,
-    selectedFlow?.flow_key_hex,
-    snapshot?.eval_stage,
-    receipts,
-  ]);
-
+    return runCascade(bundle, features as readonly number[], { activeSlot, epochSalt: epochSalt >>> 0, flowKey: selectedFlow?.flow_key_hex, packetStage: snapshot?.eval_stage, receipts: receipts ?? undefined });
+  }, [bundle, features, hasFeatures, activeSlot, epochSalt, selectedFlow?.flow_key_hex, snapshot?.eval_stage, receipts]);
   const kernelReplay = useMemo(() => {
     if (!bundle || !hasFeatures || !selectedFlow) return null;
-    return buildKernelReplayForFlow(
-      bundle,
-      selectedFlow,
-      clampedIndex,
-      features as readonly number[],
-      {
-        creationSalt: props.creationSalt ?? 0,
-        currentEpochSalt: epochSalt >>> 0,
-        activeSlot,
-        receipts: receipts ?? null,
-      },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    bundle,
-    features,
-    hasFeatures,
-    selectedFlow,
-    clampedIndex,
-    props.creationSalt,
-    epochSalt,
-    activeSlot,
-    receipts,
-  ]);
-
+    return buildKernelReplayForFlow(bundle, selectedFlow, clampedIndex, features as readonly number[], { creationSalt: props.creationSalt ?? 0, currentEpochSalt: epochSalt >>> 0, activeSlot, receipts: receipts ?? null });
+  }, [bundle, features, hasFeatures, selectedFlow, clampedIndex, props.creationSalt, epochSalt, activeSlot, receipts]);
   const kernelStep: KernelPacketResult | null =
     evalMode === 'kernel_live' ? (kernelReplay?.step ?? null) : null;
   const offlineResult = evalMode === 'offline_full_cascade' ? cascadeResult : null;
@@ -531,67 +374,21 @@ export function PipelineStage(props: PipelineStageProps) {
   const terminalStage = activeResult?.terminalStage ?? null;
   const live = evalMode === 'kernel_live';
 
-  const tier05Result = live
-    ? kernelStep?.reached.tier05
-      ? kernelStep.tier05
-      : undefined
-    : cascadeResult?.tier05;
-  const tier1Result = live
-    ? kernelStep?.reached.tier1
-      ? kernelStep.tier1
-      : undefined
-    : cascadeResult?.tier1;
-  const gbdtResult = live
-    ? kernelStep?.reached.tier2_gbdt
-      ? kernelStep.gbdtMtd
-      : undefined
-    : cascadeResult?.gbdtMtd;
-  const mlpResult = live
-    ? kernelStep?.reached.tier2_mlp
-      ? kernelStep.tinyMlp
-      : undefined
-    : cascadeResult?.tinyMlp;
-
+  const tier05Result = live ? (kernelStep?.reached.tier05 ? kernelStep.tier05 : undefined) : cascadeResult?.tier05;
+  const tier1Result = live ? (kernelStep?.reached.tier1 ? kernelStep.tier1 : undefined) : cascadeResult?.tier1;
+  const gbdtResult = live ? (kernelStep?.reached.tier2_gbdt ? kernelStep.gbdtMtd : undefined) : cascadeResult?.gbdtMtd;
+  const mlpResult = live ? (kernelStep?.reached.tier2_mlp ? kernelStep.tinyMlp : undefined) : cascadeResult?.tinyMlp;
   const executedStages: readonly KernelExecutedStage[] = live
     ? (kernelStep?.stagesExecuted ?? [])
     : (['tier05', ...(cascadeResult?.tier1 ? ['tier1' as const] : []), ...(cascadeResult?.gbdtMtd ? ['tier2_gbdt' as const] : []), ...(cascadeResult?.tinyMlp ? ['tier2_mlp' as const] : [])]);
 
   const preview = useMemo(() => {
-    if (!bundle || !hasFeatures) return null;
-    if (tier1Result?.verdict !== 'ESCALATE') return null;
-    if (activeSlot === 'gbdt') {
-      return {
-        kind: 'mlp' as const,
-        mlp: evalTinyMlpInt8(bundle, features as readonly number[]),
-      };
-    }
+    if (!bundle || !hasFeatures || tier1Result?.verdict !== 'ESCALATE') return null;
+    if (activeSlot === 'gbdt') return { kind: 'mlp' as const, mlp: evalTinyMlpInt8(bundle, features as readonly number[]) };
     if (!selectedFlow?.flow_key_hex) return null;
     const sticky = live ? kernelStep?.stickyPrimaryExpert ?? undefined : undefined;
-    const salt = live ? (props.creationSalt ?? 0) : epochSalt >>> 0;
-    return {
-      kind: 'gbdt' as const,
-      gbdt: evalGbdtMtd(
-        bundle,
-        features as readonly number[],
-        salt,
-        selectedFlow.flow_key_hex,
-        sticky,
-      ),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    bundle,
-    features,
-    hasFeatures,
-    tier1Result,
-    activeSlot,
-    selectedFlow?.flow_key_hex,
-    live,
-    kernelStep?.stickyPrimaryExpert,
-    props.creationSalt,
-    epochSalt,
-  ]);
-
+    return { kind: 'gbdt' as const, gbdt: evalGbdtMtd(bundle, features as readonly number[], live ? (props.creationSalt ?? 0) : epochSalt >>> 0, selectedFlow.flow_key_hex, sticky) };
+  }, [bundle, hasFeatures, tier1Result, activeSlot, selectedFlow?.flow_key_hex, live, kernelStep?.stickyPrimaryExpert, props.creationSalt, epochSalt]);
   const overrideCount = useMemo(() => {
     if (!snapshot || !hasFeatures) return 0;
     return (features as readonly number[]).reduce(
@@ -637,954 +434,212 @@ export function PipelineStage(props: PipelineStageProps) {
   };
 
   const perStageRows: StageRow[] = [
-    {
-      key: 'tier05',
-      label: shared.tiers.tier05,
-      path: 'tier05',
-      cost: tier05Cost,
-      isTerminal: terminalStage === 'tier05',
-      status: tier05Executed ? null : null,
-      notReached: !tier05Executed,
-      referenceBadge: !tier05Executed,
-    },
+    { key: 'tier05', label: shared.tiers.tier05, path: 'tier05', cost: tier05Cost, isTerminal: terminalStage === 'tier05', status: null, notReached: !tier05Executed, referenceBadge: !tier05Executed },
+    { key: 'tier1', label: shared.tiers.tier1, path: tier1Result?.leafClass === 2 ? t.clearAttackPath : tier1Result?.leafClass === 0 ? t.tier1EscalatePath : 'tier1_clear_benign', cost: tier1Result?.leafClass === 2 || tier1Result?.leafClass === 0 ? { ...tier1Cost, ns: null, fromReceipts: false } : tier1Cost, isTerminal: terminalStage === 'tier1' && !clearAttack, status: tier1Result?.leafClass === 2 ? t.tier1NotBenchmarked : tier1Result?.leafClass === 0 ? t.tier1Escalated : null, notReached: !tier1Executed, referenceBadge: !tier1Executed },
+    { key: 'tier2_gbdt', label: t.slot2, path: 'tier1_to_t2_gbdt_mtd', cost: gbdtCost, isTerminal: gbdtActive, status: gbdtActive ? null : gbdtExecuted ? t.notSelected : null, notReached: !gbdtExecuted, referenceBadge: !gbdtExecuted },
+    { key: 'tier2_mlp', label: t.slot3, path: 'tier1_to_t2_tinymlp', cost: mlpCost, isTerminal: mlpActive, status: mlpActive ? null : mlpExecuted ? t.notSelected : null, notReached: !mlpExecuted, referenceBadge: !mlpExecuted },
+    { key: 'tc_egress', label: t.egress, path: 'tc_egress', cost: tcCost, isTerminal: false, status: t.replyPathStatus, notReached: false, referenceBadge: false },
   ];
-  {
-    const status =
-      tier1Result?.leafClass === 2
-        ? t.tier1NotBenchmarked
-        : tier1Result?.leafClass === 0
-          ? t.tier1Escalated
-          : null;
-    const cost: StageCost =
-      tier1Result?.leafClass === 2 || tier1Result?.leafClass === 0
-        ? { ...tier1Cost, ns: null, fromReceipts: false }
-        : tier1Cost;
-    perStageRows.push({
-      key: 'tier1',
-      label: shared.tiers.tier1,
-      path:
-        tier1Result?.leafClass === 2
-          ? t.clearAttackPath
-          : tier1Result?.leafClass === 0
-            ? t.tier1EscalatePath
-            : 'tier1_clear_benign',
-      cost,
-      isTerminal: terminalStage === 'tier1' && !clearAttack,
-      status,
-      notReached: !tier1Executed,
-      referenceBadge: !tier1Executed,
-    });
-  }
-  perStageRows.push(
-    {
-      key: 'tier2_gbdt',
-      label: t.slot2,
-      path: 'tier1_to_t2_gbdt_mtd',
-      cost: gbdtCost,
-      isTerminal: gbdtActive,
-      status: gbdtActive ? null : gbdtExecuted ? t.notSelected : null,
-      notReached: !gbdtExecuted,
-      referenceBadge: !gbdtExecuted,
-    },
-    {
-      key: 'tier2_mlp',
-      label: t.slot3,
-      path: 'tier1_to_t2_tinymlp',
-      cost: mlpCost,
-      isTerminal: mlpActive,
-      status: mlpActive ? null : mlpExecuted ? t.notSelected : null,
-      notReached: !mlpExecuted,
-      referenceBadge: !mlpExecuted,
-    },
-    {
-      key: 'tc_egress',
-      label: t.egress,
-      path: 'tc_egress',
-      cost: tcCost,
-      isTerminal: false,
-      status: t.replyPathStatus,
-      notReached: false,
-      referenceBadge: false,
-    },
-  );
-
   const flowHashForDisplay = live
     ? (kernelStep?.flowHashU32 ?? null)
     : (cascadeResult?.flowHashU32 ?? null);
 
-  const arrow = (
-    <span className="self-center text-slate-600" aria-hidden="true">
-      <ArrowRight className="size-5 rotate-90 lg:rotate-0" />
-    </span>
-  );
-
   const provenanceBadge = (() => {
     if (!snapshot) return null;
     if (snapshot.offline_short_flow_flush) {
-      if (live && kernelStep && verdict === 'XDP_DROP' && kernelStep.terminalStage === 'entry_cached_drop') {
-        return {
-          headline: t.pkt2FlushCachedDrop,
-          note: t.pkt2FlushCachedDropNote,
-          tone: 'amber',
-        };
-      }
-      if (!live) {
-        return {
-          headline: t.offlineFlushHeadline,
-          note: t.offlineFlushNote,
-          tone: 'amber',
-        };
-      }
+      if (live && kernelStep && verdict === 'XDP_DROP' && kernelStep.terminalStage === 'entry_cached_drop') return { headline: t.pkt2FlushCachedDrop, note: t.pkt2FlushCachedDropNote, tone: 'amber' };
+      if (!live) return { headline: t.offlineFlushHeadline, note: t.offlineFlushNote, tone: 'amber' };
       return { headline: t.pkt2FlushPass, note: t.pkt2FlushPassNote, tone: 'amber' };
     }
-    if (!snapshot.is_live_kernel_eval_point && live) {
-      return { headline: t.notLiveEvalPoint, note: null, tone: 'slate' };
-    }
-    if (snapshot.is_live_kernel_eval_point) {
-      return {
-        headline: `${t.liveEvalPoint} · ${snapshot.kernel_dispatch_stage}`,
-        note: null,
-        tone: 'emerald',
-      };
-    }
+    if (!snapshot.is_live_kernel_eval_point && live) return { headline: t.notLiveEvalPoint, note: null, tone: 'slate' };
+    if (snapshot.is_live_kernel_eval_point) return { headline: `${t.liveEvalPoint} · ${snapshot.kernel_dispatch_stage}`, note: null, tone: 'emerald' };
     return null;
   })();
-
   return (
-    <section
-      className="rounded-lg border border-[#1F2937] bg-[#111827] p-4 sm:p-6"
-      aria-label={t.title}
-      data-eval-mode={evalMode}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="og-card og-psec" aria-label={t.title} data-eval-mode={evalMode}>
+      <div className="og-hd">
         <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-50">
-            <Activity className="size-5 text-emerald-400" aria-hidden="true" />
-            {t.title}
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-slate-400">{t.subtitle}</p>
+          <h2 className="og-h2 og-h2x">{t.title}</h2>
+          <p className="og-sub">{t.subtitle}</p>
         </div>
-        {activeResult ? (
-          <span
-            className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 font-mono text-sm font-semibold ${verdictBadgeClass(verdict ?? '')}`}
-          >
-            {verdict}
-            <span className="text-[11px] font-normal text-slate-400">
-              → {terminalStage}
-              {live ? '' : ' (offline)'}
-            </span>
-          </span>
-        ) : null}
+        {activeResult ? <span className={`og-hvb ${verdictBadgeClass(verdict ?? '')}`}>{verdict}<span className="og-hvsub">→ {terminalStage}{live ? '' : ' (offline)'}</span></span> : null}
       </div>
-
-      {/* Mode switch: live kernel path vs offline full-cascade oracle */}
-      <div className="mt-4 rounded-lg border border-[#1F2937] bg-[#0B0F19] p-3">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t.modeGroup}>
-          <button
-            type="button"
-            aria-pressed={live}
-            onClick={() => setEvalMode('kernel_live')}
-            className={`rounded-md border px-3 py-1.5 font-mono text-xs transition-colors ${
-              live
-                ? 'border-emerald-500/60 bg-emerald-500/15 font-semibold text-emerald-200 ring-1 ring-emerald-500/40'
-                : 'border-[#1F2937] bg-[#111827] text-slate-300 hover:border-slate-500/60'
-            }`}
-          >
-            {t.modeLive}
-          </button>
-          <button
-            type="button"
-            aria-pressed={!live}
-            onClick={() => setEvalMode('offline_full_cascade')}
-            className={`rounded-md border px-3 py-1.5 font-mono text-xs transition-colors ${
-              !live
-                ? 'border-amber-500/60 bg-amber-500/15 font-semibold text-amber-200 ring-1 ring-amber-500/40'
-                : 'border-[#1F2937] bg-[#111827] text-slate-300 hover:border-slate-500/60'
-            }`}
-          >
-            {t.modeOffline}
-          </button>
+      <div className="og-card og-mbox">
+        <div className="og-mrow" role="group" aria-label={t.modeGroup}>
+          <button type="button" aria-pressed={live} onClick={() => setEvalMode('kernel_live')} className={live ? 'og-mbtn og-mbtn-on' : 'og-mbtn'}>{t.modeLive}</button>
+          <button type="button" aria-pressed={!live} onClick={() => setEvalMode('offline_full_cascade')} className={!live ? 'og-mbtn og-mbtn-on' : 'og-mbtn'}>{t.modeOffline}</button>
         </div>
-        <p
-          className={`mt-2 font-mono text-[11px] leading-4 ${
-            live ? 'text-emerald-200/90' : 'text-amber-200'
-          }`}
-        >
-          {live ? t.modeLiveNote : t.modeOfflineNote}
-        </p>
+        <p className={live ? 'og-mnote' : 'og-mnote og-mnote-w'}>{live ? t.modeLiveNote : t.modeOfflineNote}</p>
       </div>
-
-      {/* Scenario selector — all shipped flows */}
-      <h3 className="mt-6 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-        {t.scenarios}
-        {selectedFlow ? (
-          <span className="ml-2 text-slate-400 normal-case">
-            {selectedFlow.title} · {selectedFlow.id}
-          </span>
-        ) : null}
-      </h3>
-      {flows.length === 0 ? (
-        <p className="mt-2 font-mono text-xs text-slate-400">{t.noFlows}</p>
-      ) : (
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" role="group" aria-label={t.scenarios}>
+      <h3 className="og-mt6 og-kicker">{t.scenarios}{selectedFlow ? <span className="og-h3sp">{selectedFlow.title} · {selectedFlow.id}</span> : null}</h3>
+      {flows.length === 0 ? <p className="og-mt2 og-ld">{t.noFlows}</p> : (
+        <div className="og-fgrid" role="group" aria-label={t.scenarios}>
           {flows.map((flow) => {
             const isSelected = selectedFlow?.id === flow.id;
             const isAttack = flow.category === 'attack';
             return (
-              <button
-                key={flow.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => selectFlow?.(flow.id)}
-                className={`rounded-md border px-3 py-2.5 text-left transition-colors ${
-                  isSelected
-                    ? 'border-emerald-500/60 bg-emerald-500/10 ring-1 ring-emerald-500/40'
-                    : 'border-[#1F2937] bg-[#0B0F19] hover:border-slate-500/60'
-                }`}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-slate-100">{flow.title}</span>
-                  <span
-                    className={`rounded-full border px-1.5 py-0.5 font-mono text-[10px] uppercase ${
-                      isAttack
-                        ? 'border-red-500/50 bg-red-500/10 text-red-300'
-                        : 'border-emerald-500/50 bg-emerald-500/10 text-emerald-300'
-                    }`}
-                  >
-                    {flow.category}
-                  </span>
-                </span>
-                <span className="mt-0.5 block font-mono text-[11px] text-slate-400">
-                  {flow.id} · {t.snapshotCount(flow.snapshots.length)}
-                </span>
+              <button key={flow.id} type="button" aria-pressed={isSelected} onClick={() => selectFlow?.(flow.id)} className={isSelected ? 'og-flow og-flow-on' : 'og-flow'}>
+                <span className="og-frow"><span className="og-fti">{flow.title}</span><span className={`og-cat ${isAttack ? 'og-pill-drop' : 'og-pill-pass'}`}>{flow.category}</span></span>
+                <span className="og-fsub">{flow.id} · {t.snapshotCount(flow.snapshots.length)}</span>
               </button>
             );
           })}
         </div>
       )}
-
-      {/* Snapshot stepper + override reset */}
       {selectedFlow && snapshotCount > 0 ? (
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-            {t.snapshots}
-          </span>
-          <button
-            type="button"
-            aria-label={t.prevSnapshot}
-            disabled={clampedIndex === 0}
-            onClick={() => selectSnapshot?.(clampedIndex - 1)}
-            className="grid size-8 place-items-center rounded-md border border-[#1F2937] bg-[#0B0F19] text-slate-200 transition-colors hover:border-slate-500/60 disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <ChevronLeft className="size-4" aria-hidden="true" />
-          </button>
-          <div className="flex items-center gap-1.5" role="group" aria-label={t.snapshots}>
+        <div className="og-snapbar">
+          <span className="og-kicker">{t.snapshots}</span>
+          <button type="button" aria-label={t.prevSnapshot} disabled={clampedIndex === 0} onClick={() => selectSnapshot?.(clampedIndex - 1)} className="og-navb"></button>
+          <div className="og-dots" role="group" aria-label={t.snapshots}>
             {selectedFlow.snapshots.map((snap, i) => (
-              <button
-                key={`${snap.pkt_idx}-${snap.eval_stage}-${i}`}
-                type="button"
-                aria-label={`${t.snapshotPosition(i + 1, snapshotCount)} — ${snap.label}`}
-                aria-current={i === clampedIndex ? 'true' : undefined}
-                onClick={() => selectSnapshot?.(i)}
-                className="group grid size-6 place-items-center rounded-full transition-colors"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`size-2.5 rounded-full transition-colors ${
-                    i === clampedIndex ? 'bg-emerald-400' : 'bg-slate-600 group-hover:bg-slate-400'
-                  }`}
-                />
-              </button>
+              <button key={`${snap.pkt_idx}-${snap.eval_stage}-${i}`} type="button" aria-label={`${t.snapshotPosition(i + 1, snapshotCount)} — ${snap.label}`} aria-current={i === clampedIndex ? 'true' : undefined} onClick={() => selectSnapshot?.(i)} className="og-dotb"><span aria-hidden="true" className={i === clampedIndex ? 'og-doti og-doti-on' : 'og-doti'} /></button>
             ))}
           </div>
-          <button
-            type="button"
-            aria-label={t.nextSnapshot}
-            disabled={clampedIndex >= snapshotCount - 1}
-            onClick={() => selectSnapshot?.(clampedIndex + 1)}
-            className="grid size-8 place-items-center rounded-md border border-[#1F2937] bg-[#0B0F19] text-slate-200 transition-colors hover:border-slate-500/60 disabled:cursor-not-allowed disabled:opacity-35"
-          >
-            <ChevronRight className="size-4" aria-hidden="true" />
-          </button>
-          <span className="font-mono text-xs text-slate-400">
-            {t.snapshotPosition(clampedIndex + 1, snapshotCount)}
-            {snapshot ? ` · ${snapshot.label} · pkt ${snapshot.pkt_idx} · stage ${snapshot.eval_stage}` : ''}
-          </span>
-          <span
-            className={`ml-auto inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 font-mono text-xs ${
-              overrideCount > 0
-                ? 'border-amber-500/50 bg-amber-500/10 text-amber-200'
-                : 'border-[#1F2937] bg-[#0B0F19] text-slate-400'
-            }`}
-          >
-            {overrideCount > 0 ? t.overrides(overrideCount) : t.noOverrides}
-            <button
-              type="button"
-              disabled={overrideCount === 0}
-              onClick={() => resetOverrides?.()}
-              className="inline-flex items-center gap-1 rounded border border-current px-1.5 py-0.5 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-35"
-            >
-              <RotateCcw className="size-3" aria-hidden="true" />
-              {t.resetOverrides}
-            </button>
-          </span>
+          <button type="button" aria-label={t.nextSnapshot} disabled={clampedIndex >= snapshotCount - 1} onClick={() => selectSnapshot?.(clampedIndex + 1)} className="og-navb"></button>
+          <span className="og-ld">{t.snapshotPosition(clampedIndex + 1, snapshotCount)}{snapshot ? ` · ${snapshot.label} · pkt ${snapshot.pkt_idx} · stage ${snapshot.eval_stage}` : ''}</span>
+          <span className={overrideCount > 0 ? 'og-ov og-ov-on' : 'og-ov'}>{overrideCount > 0 ? t.overrides(overrideCount) : t.noOverrides}<button type="button" disabled={overrideCount === 0} onClick={() => resetOverrides?.()} className="og-rst">{t.resetOverrides}</button></span>
         </div>
       ) : null}
-
       {provenanceBadge ? (
-        <div
-          className={`mt-3 rounded-md border px-3 py-2 font-mono text-[11px] leading-4 ${
-            provenanceBadge.tone === 'amber'
-              ? 'border-amber-500/50 bg-amber-500/10 text-amber-100'
-              : provenanceBadge.tone === 'emerald'
-                ? 'border-emerald-500/40 bg-emerald-500/5 text-emerald-200'
-                : 'border-[#1F2937] bg-[#0B0F19] text-slate-300'
-          }`}
-        >
-          <p className="font-semibold">{provenanceBadge.headline}</p>
-          {provenanceBadge.note ? <p className="mt-1">{provenanceBadge.note}</p> : null}
+        <div className={`og-pv ${provenanceBadge.tone === 'amber' ? 'og-pv-a' : provenanceBadge.tone === 'emerald' ? 'og-pv-e' : 'og-pv-n'}`}>
+          <p className="og-fw6">{provenanceBadge.headline}</p>
+          {provenanceBadge.note ? <p className="og-mt1">{provenanceBadge.note}</p> : null}
         </div>
       ) : null}
-
-      {!activeResult ? (
-        <p className="mt-6 rounded-md border border-dashed border-[#1F2937] bg-[#0B0F19] px-4 py-6 text-center font-mono text-sm text-slate-400">
-          {t.waitingData}
-        </p>
-      ) : (
+      {!activeResult ? <p className="og-waitd">{t.waitingData}</p> : (
         <>
-          {/* Pipeline flow */}
-          <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-stretch">
-            {/* Ingress */}
-            <div className={stageClasses(true, false, false) + ' lg:w-72 lg:shrink-0'}>
-              <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <Network className="size-4 text-emerald-400" aria-hidden="true" />
-                {t.ingress}
-              </h4>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-400">{t.ingressHint}</p>
-              {selectedFlow?.flow_key_hex ? (
-                <p
-                  tabIndex={0}
-                  className="mt-2 break-all font-mono text-[10px] leading-4 text-slate-400"
-                  title={selectedFlow.flow_key_hex}
-                >
-                  {selectedFlow.flow_key_hex}
-                </p>
-              ) : null}
-              <div className="mt-3 grid grid-cols-5 gap-1">
+          <div className="og-flowrow">
+            <div className={`${stageClasses(true, false, false)} og-w72`}>
+              <h4 className="og-h4">{t.ingress}</h4>
+              <p className="og-hint">{t.ingressHint}</p>
+              {selectedFlow?.flow_key_hex ? <p tabIndex={0} className="og-fk" title={selectedFlow.flow_key_hex}>{selectedFlow.flow_key_hex}</p> : null}
+              <div className="og-featgrid">
                 {(features as readonly number[]).map((value, i) => {
                   const edited = snapshot !== null && value !== snapshot.features[i];
-                  return (
-                    <span
-                      key={i}
-                      tabIndex={0}
-                      title={`${bundle?.features[i]?.key ?? `f${i}`} ${bundle?.features[i]?.name ?? ''}: ${formatInt(value)}${edited ? ` (${t.modifiedTag})` : ''}`}
-                      className={`rounded border px-1 py-1 text-center font-mono text-[10px] leading-3 ${
-                        edited
-                          ? 'border-amber-500/60 bg-amber-500/10 text-amber-200'
-                          : 'border-[#1F2937] bg-[#0B0F19] text-slate-400'
-                      }`}
-                    >
-                      <span className="block text-slate-400">f{i}</span>
-                      <span className="block font-semibold tabular-nums">{formatInt(value)}</span>
-                    </span>
-                  );
+                  return <span key={i} tabIndex={0} title={`${bundle?.features[i]?.key ?? `f${i}`} ${bundle?.features[i]?.name ?? ''}: ${formatInt(value)}${edited ? ` (${t.modifiedTag})` : ''}`} className={edited ? 'og-feat og-feat-ed' : 'og-feat'}><span className="og-blk og-mut">f{i}</span><span className="og-blk og-fw6 og-mn">{formatInt(value)}</span></span>;
                 })}
               </div>
-              <dl className="mt-3 space-y-1 font-mono text-[11px] text-slate-400">
-                <div className="flex justify-between gap-2">
-                  <dt>{t.creationSaltLabel}</dt>
-                  <dd className="tabular-nums">{hex32(props.creationSalt ?? 0)}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt>{t.epochSaltLabel}</dt>
-                  <dd className="tabular-nums">{hex32(epochSalt >>> 0)}</dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt>{t.flowHashLabel}</dt>
-                  <dd className="tabular-nums">
-                    {flowHashForDisplay !== null ? hex32(flowHashForDisplay) : '—'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <dt>{t.activeSlotLabel}</dt>
-                  <dd>{activeSlot}</dd>
-                </div>
-                {live && kernelStep ? (
-                  <>
-                    <div className="flex justify-between gap-2">
-                      <dt>{t.dispatchLabel}</dt>
-                      <dd>{kernelStep.dispatchStage}</dd>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <dt>{t.flowCacheLabel}</dt>
-                      <dd>
-                        {kernelStep.priorFlowVerdict} → {kernelStep.nextFlowVerdict}
-                      </dd>
-                    </div>
-                  </>
-                ) : null}
+              <dl className="og-dl1">
+                <R l={t.creationSaltLabel} c="og-mn" x={hex32(props.creationSalt ?? 0)} />
+                <R l={t.epochSaltLabel} c="og-mn" x={hex32(epochSalt >>> 0)} />
+                <R l={t.flowHashLabel} c="og-mn" x={flowHashForDisplay !== null ? hex32(flowHashForDisplay) : '—'} />
+                <R l={t.activeSlotLabel} x={activeSlot} />
+                {live && kernelStep ? <><R l={t.dispatchLabel} x={kernelStep.dispatchStage} /><R l={t.flowCacheLabel} x={<>{kernelStep.priorFlowVerdict} → {kernelStep.nextFlowVerdict}</>} /></> : null}
               </dl>
             </div>
-
-            {arrow}
-
-            {/* Tier-0.5 */}
-            <div
-              className={
-                stageClasses(tier05Executed, tier05Danger, !tier05Executed) + ' lg:w-56 lg:shrink-0'
-              }
-            >
-              <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <Zap className="size-4 text-amber-400" aria-hidden="true" />
-                {shared.tiers.tier05}
-                {terminalStage === 'tier05' ? (
-                  <span className="rounded-full border border-violet-500/50 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] text-violet-300">
-                    {t.terminalBadge}
-                  </span>
-                ) : null}
-              </h4>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                {t.tier05Hint} · τ = {typeof tau05 === 'number' ? formatInt(tau05) : '—'}
-                {tier05Executed ? ` · ${formatCostNs(tier05Cost.ns)}` : ''}
-              </p>
+            <div className={`${stageClasses(tier05Executed, tier05Danger, !tier05Executed)} og-w56`}>
+              <h4 className="og-h4">{shared.tiers.tier05}<TB s={terminalStage === 'tier05'} x={t.terminalBadge} /></h4>
+              <p className="og-hint">{t.tier05Hint} · τ = {typeof tau05 === 'number' ? formatInt(tau05) : '—'}{tier05Executed ? ` · ${formatCostNs(tier05Cost.ns)}` : ''}</p>
               {tier05Result ? (
-                <dl className="mt-3 space-y-1.5 font-mono text-xs">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.score}</dt>
-                    <dd className="text-base font-semibold text-slate-50 tabular-nums">
-                      {formatInt(tier05Result.score)}
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.threshold}</dt>
-                    <dd className="tabular-nums text-slate-200">
-                      {typeof tau05 === 'number' ? formatInt(tau05) : '—'}
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.verdict}</dt>
-                    <dd>
-                      <span
-                        className={`rounded border px-1.5 py-0.5 font-semibold ${verdictBadgeClass(tier05Result.verdict)}`}
-                      >
-                        {tier05Result.verdict}
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.medianNs}</dt>
-                    <dd className="tabular-nums text-slate-200">
-                      {formatCostNs(tier05Cost.ns)}
-                      {!tier05Cost.fromReceipts ? (
-                        <span className="ml-1 text-[10px] text-slate-400">({t.fallbackTag})</span>
-                      ) : null}
-                    </dd>
-                  </div>
+                <dl className="og-dl">
+                  <R l={t.score} c="og-big2" x={formatInt(tier05Result.score)} />
+                  <R l={t.threshold} c="og-mn" x={typeof tau05 === 'number' ? formatInt(tau05) : '—'} />
+                  <R l={t.verdict} x={<VB v={tier05Result.verdict} />} />
+                  <R l={t.medianNs} c="og-mn" x={<Cost c={tier05Cost} x={t.fallbackTag} />} />
                 </dl>
-              ) : (
-                <p className="mt-3 font-mono text-xs text-slate-400">{t.notReached}</p>
-              )}
-              <p className="mt-2 font-mono text-[10px] text-slate-400">
-                score &gt; τ ({typeof tau05 === 'number' ? formatInt(tau05) : '—'}) ⇒ DROP
-              </p>
+              ) : <p className="og-mt3 og-ld">{t.notReached}</p>}
+              <p className="og-mt2 og-f10">score &gt; τ ({typeof tau05 === 'number' ? formatInt(tau05) : '—'}) ⇒ DROP</p>
             </div>
-
-            {arrow}
-
-            {/* Tier-1 router */}
-            <div
-              className={
-                stageClasses(
-                  reachedTier1,
-                  tier1Result?.verdict === 'DROP',
-                  !reachedTier1,
-                ) + ' lg:w-60 lg:shrink-0'
-              }
-            >
-              <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <ShieldCheck className="size-4 text-violet-400" aria-hidden="true" />
-                {shared.tiers.tier1}
-                {terminalStage === 'tier1' ? (
-                  <span className="rounded-full border border-violet-500/50 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] text-violet-300">
-                    {t.terminalBadge}
-                  </span>
-                ) : null}
-              </h4>
-              <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                {t.tier1Hint}
-                {tier1Result ? ` · ${tier1CostText()}` : ''}
-              </p>
+            <div className={`${stageClasses(reachedTier1, tier1Result?.verdict === 'DROP', !reachedTier1)} og-w60`}>
+              <h4 className="og-h4">{shared.tiers.tier1}<TB s={terminalStage === 'tier1'} x={t.terminalBadge} /></h4>
+              <p className="og-hint">{t.tier1Hint}{tier1Result ? ` · ${tier1CostText()}` : ''}</p>
               {reachedTier1 && tier1Result ? (
-                <dl className="mt-3 space-y-1.5 font-mono text-xs">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.leafClass}</dt>
-                    <dd>
-                      <span
-                        className={`rounded border px-1.5 py-0.5 font-semibold ${verdictBadgeClass(tier1Result.verdict)}`}
-                      >
-                        {tier1Result.leafClassName}
-                      </span>
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.leafIndex} / {t.score}</dt>
-                    <dd className="tabular-nums text-slate-200">
-                      #{tier1Result.leafIndex} · {formatInt(tier1Result.score)}
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.verdict}</dt>
-                    <dd className="font-semibold text-slate-100">{tier1Result.verdict}</dd>
-                  </div>
-                  {clearAttack ? (
-                    <p className="rounded border border-red-500/40 bg-red-500/10 px-2 py-1.5 text-[11px] leading-4 text-red-200">
-                      {t.clearAttackNullTitle} — {t.clearAttackNullBody}
-                    </p>
-                  ) : tier1Result.leafClass === 0 ? (
-                    <p className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[11px] leading-4 text-amber-200">
-                      {t.tier1Escalated}
-                    </p>
-                  ) : (
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">{t.medianNs}</dt>
-                      <dd className="tabular-nums text-slate-200">
-                        {formatCostNs(tier1Cost.ns)}
-                        {!tier1Cost.fromReceipts ? (
-                          <span className="ml-1 text-[10px] text-slate-400">({t.fallbackTag})</span>
-                        ) : null}
-                      </dd>
-                    </div>
-                  )}
+                <dl className="og-dl">
+                  <R l={t.leafClass} x={<VB v={tier1Result.verdict} x={tier1Result.leafClassName} />} />
+                  <R l={`${t.leafIndex} / ${t.score}`} c="og-mn" x={`#${tier1Result.leafIndex} · ${formatInt(tier1Result.score)}`} />
+                  <R l={t.verdict} c="og-fw6" x={tier1Result.verdict} />
+                  {clearAttack ? <p className="og-call og-call-d">{t.clearAttackNullTitle} — {t.clearAttackNullBody}</p> : tier1Result.leafClass === 0 ? <p className="og-call og-call-w">{t.tier1Escalated}</p> : <R l={t.medianNs} c="og-mn" x={<Cost c={tier1Cost} x={t.fallbackTag} />} />}
                 </dl>
-              ) : (
-                <p className="mt-3 font-mono text-xs text-slate-400">{t.notReached}</p>
-              )}
+              ) : <p className="og-mt3 og-ld">{t.notReached}</p>}
             </div>
-
-            {arrow}
-
-            {/* Tier-2 slots */}
-            <div className="flex flex-1 flex-col gap-3">
-              <div className="flex items-center gap-3" aria-hidden="true">
-                <span className="h-px flex-1 bg-[#1F2937]" />
-                <span className="font-mono text-[10px] tracking-[0.2em] text-slate-400 uppercase">
-                  {t.orLabel}
-                </span>
-                <span className="h-px flex-1 bg-[#1F2937]" />
-              </div>
-
-              {/* Slot 2 — GBDT-MTD */}
-              <div
-                className={stageClasses(
-                  gbdtActive || (activeSlot === 'gbdt' && escalated && !gbdtResult),
-                  gbdtDanger,
-                  !escalated && !gbdtResult,
-                )}
-              >
-                <h4 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-100">
-                  <Cpu className="size-4 text-emerald-400" aria-hidden="true" />
-                  {t.slot2}
-                  {gbdtActive ? (
-                    <span className="rounded-full border border-violet-500/50 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] text-violet-300">
-                      {t.terminalBadge}
-                    </span>
-                  ) : escalated && activeSlot !== 'gbdt' ? (
-                    <span className="rounded-full border border-[#1F2937] bg-[#0B0F19] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                      {t.notSelected}
-                    </span>
-                  ) : null}
-                </h4>
-                <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                  {t.slot2Hint}
-                  {gbdtExecuted ? ` · ${formatCostNs(gbdtCost.ns)}` : ''}
-                </p>
+            <div className="og-t2col">
+              <div className="og-orow" aria-hidden="true"><span className="og-oline" /><span className="og-olab">{t.orLabel}</span><span className="og-oline" /></div>
+              <div className={stageClasses(gbdtActive || (activeSlot === 'gbdt' && escalated && !gbdtResult), gbdtDanger, !escalated && !gbdtResult)}>
+                <h4 className="og-h4 og-h4w">{t.slot2}{gbdtActive ? <span className="og-term">{t.terminalBadge}</span> : escalated && activeSlot !== 'gbdt' ? <span className="og-nsel">{t.notSelected}</span> : null}</h4>
+                <p className="og-hint">{t.slot2Hint}{gbdtExecuted ? ` · ${formatCostNs(gbdtCost.ns)}` : ''}</p>
                 {gbdtResult ? (
-                  <dl className="mt-2.5 space-y-1.5 font-mono text-xs">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">
-                        {t.score} / {t.threshold}
-                      </dt>
-                      <dd className="tabular-nums text-slate-200">
-                        <span className="text-base font-semibold text-slate-50">
-                          {formatInt(gbdtResult.score)}
-                        </span>{' '}
-                        / {typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">{t.verdict}</dt>
-                      <dd>
-                        <span
-                          className={`rounded border px-1.5 py-0.5 font-semibold ${verdictBadgeClass(gbdtResult.verdict)}`}
-                        >
-                          {gbdtResult.verdict}
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">{t.primaryExpert}</dt>
-                      <dd className="tabular-nums text-slate-200">
-                        E{gbdtResult.primaryExpert} · {hex32(gbdtResult.flowHashU32)}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">{t.expertScores}</dt>
-                      <dd className="tabular-nums text-slate-200">
-                        {gbdtResult.expertScores.map((s, i) => (
-                          <span
-                            key={i}
-                            className={
-                              i === gbdtResult.primaryExpert
-                                ? 'font-semibold text-emerald-300'
-                                : undefined
-                            }
-                          >
-                            E{i}:{formatInt(s)}{' '}
-                          </span>
-                        ))}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">{t.weightedNumerator}</dt>
-                      <dd className="tabular-nums text-slate-200">
-                        {formatInt(gbdtResult.weightedNumerator)}
-                      </dd>
-                    </div>
-                    <p className="text-[10px] text-slate-400">
-                      {t.divisorNote(typeof divisor === 'number' ? String(divisor) : '—')}
-                    </p>
+                  <dl className="og-dl2">
+                    <R l={`${t.score} / ${t.threshold}`} c="og-mn" x={<><span className="og-big2">{formatInt(gbdtResult.score)}</span> / {typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'}</>} />
+                    <R l={t.verdict} x={<VB v={gbdtResult.verdict} />} />
+                    <R l={t.primaryExpert} c="og-mn" x={`E${gbdtResult.primaryExpert} · ${hex32(gbdtResult.flowHashU32)}`} />
+                    <R l={t.expertScores} c="og-mn" x={gbdtResult.expertScores.map((s, i) => <span key={i} className={i === gbdtResult.primaryExpert ? 'og-fw6 og-pass2' : undefined}>E{i}:{formatInt(s)}{' '}</span>)} />
+                    <R l={t.weightedNumerator} c="og-mn" x={formatInt(gbdtResult.weightedNumerator)} />
+                    <p className="og-f10">{t.divisorNote(typeof divisor === 'number' ? String(divisor) : '—')}</p>
                   </dl>
-                ) : preview?.kind === 'gbdt' ? (
-                  <dl className="mt-2.5 space-y-1.5 font-mono text-xs">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">
-                        {t.score} / {t.threshold}
-                      </dt>
-                      <dd className="tabular-nums text-slate-400">
-                        {formatInt(preview.gbdt.score)} /{' '}
-                        {typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'}
-                      </dd>
-                    </div>
-                    <p className="text-[11px] text-slate-400 italic">{t.previewOnly}</p>
-                  </dl>
-                ) : (
-                  <p className="mt-2 font-mono text-xs text-slate-400">
-                    {escalated && activeSlot !== 'gbdt' ? t.notSelected : t.notReached}
-                  </p>
-                )}
+                ) : preview?.kind === 'gbdt' ? <Prev l={`${t.score} / ${t.threshold}`} s={preview.gbdt.score} tau={tauGbdt} x={t.previewOnly} /> : <p className="og-mt2 og-ld">{escalated && activeSlot !== 'gbdt' ? t.notSelected : t.notReached}</p>}
               </div>
-
-              {/* Slot 3 — TinyMLP-int8 */}
-              <div
-                className={stageClasses(
-                  mlpActive || (activeSlot === 'mlp' && escalated && !mlpResult),
-                  mlpDanger,
-                  !escalated && !mlpResult,
-                )}
-              >
-                <h4 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-100">
-                  <Cpu className="size-4 text-violet-400" aria-hidden="true" />
-                  {t.slot3}
-                  {mlpActive ? (
-                    <span className="rounded-full border border-violet-500/50 bg-violet-500/15 px-1.5 py-0.5 font-mono text-[10px] text-violet-300">
-                      {t.terminalBadge}
-                    </span>
-                  ) : escalated && activeSlot !== 'mlp' ? (
-                    <span className="rounded-full border border-[#1F2937] bg-[#0B0F19] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                      {t.notSelected}
-                    </span>
-                  ) : null}
-                </h4>
-                <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                  {t.slot3Hint}
-                  {mlpExecuted ? ` · ${formatCostNs(mlpCost.ns)}` : ''}
-                </p>
+              <div className={stageClasses(mlpActive || (activeSlot === 'mlp' && escalated && !mlpResult), mlpDanger, !escalated && !mlpResult)}>
+                <h4 className="og-h4 og-h4w">{t.slot3}{mlpActive ? <span className="og-term">{t.terminalBadge}</span> : escalated && activeSlot !== 'mlp' ? <span className="og-nsel">{t.notSelected}</span> : null}</h4>
+                <p className="og-hint">{t.slot3Hint}{mlpExecuted ? ` · ${formatCostNs(mlpCost.ns)}` : ''}</p>
                 {mlpResult ? (
-                  <dl className="mt-2.5 space-y-1.5 font-mono text-xs">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">
-                        {t.score} / {t.threshold}
-                      </dt>
-                      <dd className="tabular-nums text-slate-200">
-                        <span className="text-base font-semibold text-slate-50">
-                          {formatInt(mlpResult.score)}
-                        </span>{' '}
-                        / {typeof tauMlp === 'number' ? formatInt(tauMlp) : '—'}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">{t.verdict}</dt>
-                      <dd>
-                        <span
-                          className={`rounded border px-1.5 py-0.5 font-semibold ${verdictBadgeClass(mlpResult.verdict)}`}
-                        >
-                          {mlpResult.verdict}
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">{t.hiddenShapes}</dt>
-                      <dd className="tabular-nums text-slate-200">
-                        [{mlpResult.hiddenActivations[0]?.length ?? 0},{' '}
-                        {mlpResult.hiddenActivations[1]?.length ?? 0}]
-                      </dd>
-                    </div>
+                  <dl className="og-dl2">
+                    <R l={`${t.score} / ${t.threshold}`} c="og-mn" x={<><span className="og-big2">{formatInt(mlpResult.score)}</span> / {typeof tauMlp === 'number' ? formatInt(tauMlp) : '—'}</>} />
+                    <R l={t.verdict} x={<VB v={mlpResult.verdict} />} />
+                    <R l={t.hiddenShapes} c="og-mn" x={`[${mlpResult.hiddenActivations[0]?.length ?? 0}, ${mlpResult.hiddenActivations[1]?.length ?? 0}]`} />
                   </dl>
-                ) : preview?.kind === 'mlp' ? (
-                  <dl className="mt-2.5 space-y-1.5 font-mono text-xs">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <dt className="text-slate-400">
-                        {t.score} / {t.threshold}
-                      </dt>
-                      <dd className="tabular-nums text-slate-400">
-                        {formatInt(preview.mlp.score)} /{' '}
-                        {typeof tauMlp === 'number' ? formatInt(tauMlp) : '—'}
-                      </dd>
-                    </div>
-                    <p className="text-[11px] text-slate-400 italic">{t.previewOnly}</p>
-                  </dl>
-                ) : (
-                  <p className="mt-2 font-mono text-xs text-slate-400">
-                    {escalated && activeSlot !== 'mlp' ? t.notSelected : t.notReached}
-                  </p>
-                )}
+                ) : preview?.kind === 'mlp' ? <Prev l={`${t.score} / ${t.threshold}`} s={preview.mlp.score} tau={tauMlp} x={t.previewOnly} /> : <p className="og-mt2 og-ld">{escalated && activeSlot !== 'mlp' ? t.notSelected : t.notReached}</p>}
               </div>
             </div>
-
-            {arrow}
-
-            {/* Reply path: clsact TC egress — NEVER dimmed / never "not reached" */}
-            <div className={stageClasses(true, flowCacheBlocked, false) + ' lg:w-56 lg:shrink-0'}>
-              <h4 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                <ShieldAlert className="size-4 text-amber-400" aria-hidden="true" />
-                {t.egress}
-              </h4>
-              <p className="mt-0.5 font-mono text-[11px] leading-4 text-slate-400">
-                {t.egressHint} · {formatCostNs(tcCost.ns)}
-              </p>
-              <dl className="mt-3 space-y-1.5 font-mono text-xs">
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.f28Label}</dt>
-                  <dd className="tabular-nums text-slate-100">
-                    {formatInt(features?.[28] ?? 0)}
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.f29Label}</dt>
-                  <dd className="tabular-nums text-slate-100">
-                    {formatInt(features?.[29] ?? 0)}
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.medianNs}</dt>
-                  <dd className="tabular-nums text-slate-200">
-                    {formatCostNs(tcCost.ns)}
-                    {!tcCost.fromReceipts ? (
-                      <span className="ml-1 text-[10px] text-slate-400">({t.fallbackTag})</span>
-                    ) : null}
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.verifierInsns}</dt>
-                  <dd className="tabular-nums text-slate-200">
-                    {tcCost.insns !== null ? formatInt(tcCost.insns) : '—'}
-                  </dd>
-                </div>
+            <div className={`${stageClasses(true, flowCacheBlocked, false)} og-w56`}>
+              <h4 className="og-h4">{t.egress}</h4>
+              <p className="og-hint">{t.egressHint} · {formatCostNs(tcCost.ns)}</p>
+              <dl className="og-dl">
+                <R l={t.f28Label} c="og-mn" x={formatInt(features?.[28] ?? 0)} />
+                <R l={t.f29Label} c="og-mn" x={formatInt(features?.[29] ?? 0)} />
+                <R l={t.medianNs} c="og-mn" x={<Cost c={tcCost} x={t.fallbackTag} />} />
+                <R l={t.verifierInsns} c="og-mn" x={tcCost.insns !== null ? formatInt(tcCost.insns) : '—'} />
               </dl>
-              <p
-                className={`mt-2 rounded border px-2 py-1.5 font-mono text-[10px] leading-4 ${
-                  flowCacheBlocked
-                    ? 'border-red-500/40 bg-red-500/10 text-red-200'
-                    : 'border-emerald-500/40 bg-emerald-500/5 text-emerald-200'
-                }`}
-              >
-                {flowCacheBlocked ? t.egressReplyShot : t.egressReplyActive}
-              </p>
-              <p className="mt-2 font-mono text-[10px] leading-4 text-slate-400">{t.egressNote}</p>
-              <p className="mt-2 font-mono text-[10px] text-slate-400">{tcCost.program}</p>
+              <p className={flowCacheBlocked ? 'og-rep og-rep-d' : 'og-rep og-rep-p'}>{flowCacheBlocked ? t.egressReplyShot : t.egressReplyActive}</p>
+              <p className="og-mt2 og-f10">{t.egressNote}</p>
+              <p className="og-mt2 og-f10">{tcCost.program}</p>
             </div>
           </div>
-
-          {/* Terminal verdict + kernel cost */}
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
-            <div className="rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-              <h4 className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-                <ShieldCheck className="size-4 text-emerald-400" aria-hidden="true" />
-                {t.terminalStage} · {t.verdict}
-              </h4>
-              <dl className="mt-3 space-y-1.5 font-mono text-xs">
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.terminalStage}</dt>
-                  <dd className="font-semibold text-slate-100">{terminalStage}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.verdict}</dt>
-                  <dd>
-                    <span
-                      className={`rounded border px-1.5 py-0.5 font-semibold ${verdictBadgeClass(verdict ?? '')}`}
-                    >
-                      {verdict}
-                    </span>
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.activeSlotLabel}</dt>
-                  <dd className="text-slate-200">{activeSlot}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.creationSaltLabel}</dt>
-                  <dd className="tabular-nums text-slate-200">
-                    {hex32(live ? (kernelStep?.creationSalt ?? 0) : epochSalt >>> 0)}
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.epochSaltLabel}</dt>
-                  <dd className="tabular-nums text-slate-200">
-                    {hex32(epochSalt >>> 0)} ({formatInt(epochSalt >>> 0)})
-                  </dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-slate-400">{t.flowHashLabel}</dt>
-                  <dd className="tabular-nums text-slate-200">
-                    {flowHashForDisplay !== null ? hex32(flowHashForDisplay) : '—'}
-                  </dd>
-                </div>
-                {live && kernelStep ? (
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.flowCacheLabel}</dt>
-                    <dd className="text-slate-200">
-                      {kernelStep.priorFlowVerdict} → {kernelStep.nextFlowVerdict}
-                    </dd>
-                  </div>
-                ) : null}
+          <div className="og-termgrid">
+            <div className="og-card og-tcard">
+              <h4 className="og-h3f">{t.terminalStage} · {t.verdict}</h4>
+              <dl className="og-dl">
+                <R l={t.terminalStage} c="og-fw6" x={terminalStage} />
+                <R l={t.verdict} x={<VB v={verdict ?? ''} />} />
+                <R l={t.activeSlotLabel} x={activeSlot} />
+                <R l={t.creationSaltLabel} c="og-mn" x={hex32(live ? (kernelStep?.creationSalt ?? 0) : epochSalt >>> 0)} />
+                <R l={t.epochSaltLabel} c="og-mn" x={`${hex32(epochSalt >>> 0)} (${formatInt(epochSalt >>> 0)})`} />
+                <R l={t.flowHashLabel} c="og-mn" x={flowHashForDisplay !== null ? hex32(flowHashForDisplay) : '—'} />
+                {live && kernelStep ? <R l={t.flowCacheLabel} x={<>{kernelStep.priorFlowVerdict} → {kernelStep.nextFlowVerdict}</>} /> : null}
               </dl>
-              <p className="mt-3 font-mono text-[11px] leading-4 text-slate-400">
-                {live ? t.liveProvenanceLabel : t.modeOfflineNote}
-                {tier05Executed && tier05Result
-                  ? ` · Tier-0.5: ${formatInt(tier05Result.score)} vs τ ${typeof tau05 === 'number' ? formatInt(tau05) : '—'} (${tier05Result.verdict})`
-                  : ''}
-                {tier1Executed && tier1Result
-                  ? ` · Tier-1: ${tier1Result.leafClassName} (${tier1Result.verdict})`
-                  : ''}
-                {gbdtResult
-                  ? ` · GBDT-MTD: ${formatInt(gbdtResult.score)} vs τ ${typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'} (${gbdtResult.verdict})`
-                  : ''}
-                {mlpResult
-                  ? ` · TinyMLP: ${formatInt(mlpResult.score)} vs τ ${typeof tauMlp === 'number' ? formatInt(tauMlp) : '—'} (${mlpResult.verdict})`
-                  : ''}
-              </p>
+              <p className="og-mt3 og-note11">{live ? t.liveProvenanceLabel : t.modeOfflineNote}{tier05Executed && tier05Result ? ` · Tier-0.5: ${formatInt(tier05Result.score)} vs τ ${typeof tau05 === 'number' ? formatInt(tau05) : '—'} (${tier05Result.verdict})` : ''}{tier1Executed && tier1Result ? ` · Tier-1: ${tier1Result.leafClassName} (${tier1Result.verdict})` : ''}{gbdtResult ? ` · GBDT-MTD: ${formatInt(gbdtResult.score)} vs τ ${typeof tauGbdt === 'number' ? formatInt(tauGbdt) : '—'} (${gbdtResult.verdict})` : ''}{mlpResult ? ` · TinyMLP: ${formatInt(mlpResult.score)} vs τ ${typeof tauMlp === 'number' ? formatInt(tauMlp) : '—'} (${mlpResult.verdict})` : ''}</p>
             </div>
-
-            <div className="rounded-lg border border-[#1F2937] bg-[#0B0F19] p-4">
-              <h4 className="flex items-center gap-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-                <Timer className="size-4 text-amber-400" aria-hidden="true" />
-                {t.kernelCost}
-              </h4>
+            <div className="og-card og-tcard">
+              <h4 className="og-h3f">{t.kernelCost}</h4>
               {clearAttack ? (
-                <div className="mt-3 rounded border border-red-500/40 bg-red-500/10 px-3 py-2.5">
-                  <p className="font-mono text-sm font-semibold text-red-300">
-                    {t.clearAttackNullTitle}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-red-200/90">{t.clearAttackNullBody}</p>
-                </div>
+                <div className="og-null"><p className="og-nullt">{t.clearAttackNullTitle}</p><p className="og-nullb">{t.clearAttackNullBody}</p></div>
               ) : kernel ? (
-                <dl className="mt-3 space-y-1.5 font-mono text-xs">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.kernelPath}</dt>
-                    <dd className="text-slate-200">{kernel.path}</dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.medianNs}</dt>
-                    <dd className="tabular-nums text-slate-100">
-                      {kernel.median_ns_per_pkt !== null
-                        ? `${formatNs(kernel.median_ns_per_pkt)} ns/pkt`
-                        : '—'}
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.iqrNs}</dt>
-                    <dd className="tabular-nums text-slate-200">
-                      {kernel.iqr_ns_per_pkt !== null ? formatNs(kernel.iqr_ns_per_pkt) : '—'}
-                    </dd>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <dt className="text-slate-400">{t.verifierInsns}</dt>
-                    <dd className="tabular-nums text-slate-200">
-                      {kernel.verifier_program ?? '—'}
-                      {kernel.verifier_insns !== null
-                        ? ` · ${formatInt(kernel.verifier_insns)} insns`
-                        : ''}
-                    </dd>
-                  </div>
+                <dl className="og-dl">
+                  <R l={t.kernelPath} x={kernel.path} />
+                  <R l={t.medianNs} c="og-mn" x={kernel.median_ns_per_pkt !== null ? `${formatNs(kernel.median_ns_per_pkt)} ns/pkt` : '—'} />
+                  <R l={t.iqrNs} c="og-mn" x={kernel.iqr_ns_per_pkt !== null ? formatNs(kernel.iqr_ns_per_pkt) : '—'} />
+                  <R l={t.verifierInsns} c="og-mn" x={<>{kernel.verifier_program ?? '—'}{kernel.verifier_insns !== null ? ` · ${formatInt(kernel.verifier_insns)} insns` : ''}</>} />
                 </dl>
-              ) : (
-                <p className="mt-3 font-mono text-xs text-slate-400">
-                  — ns/pkt ({live ? t.referenceOnly : t.receiptsFallback})
-                </p>
-              )}
-              <p className="mt-3 font-mono text-[11px] leading-4 text-slate-400">
-                {receipts ? t.receiptsDerived : t.receiptsFallback}
-              </p>
+              ) : <p className="og-mt3 og-ld">— ns/pkt ({live ? t.referenceOnly : t.receiptsFallback})</p>}
+              <p className="og-mt3 og-note11">{receipts ? t.receiptsDerived : t.receiptsFallback}</p>
             </div>
           </div>
-
-          {/* Per-stage receipt costs */}
-          <div className="mt-4 overflow-x-auto rounded-lg border border-[#1F2937] bg-[#0B0F19]">
-            <h4 className="border-b border-[#1F2937] px-3 py-2 font-mono text-xs tracking-[0.18em] text-slate-300 uppercase">
-              {t.perStage}
-            </h4>
-            <table className="w-full min-w-[760px] text-left font-mono text-xs">
-              <thead>
-                <tr className="border-b border-[#1F2937] text-slate-400">
-                  <th className="px-3 py-2 font-medium">{t.stageColumn}</th>
-                  <th className="px-3 py-2 font-medium">{t.kernelPath}</th>
-                  <th className="px-3 py-2 font-medium">{t.medianNs}</th>
-                  <th className="px-3 py-2 font-medium">{t.verifierInsns}</th>
-                  <th className="px-3 py-2 font-medium">{t.statusColumn}</th>
-                </tr>
-              </thead>
+          <div className="og-card og-twrap">
+            <h4 className="og-thd">{t.perStage}</h4>
+            <table className="og-ptab">
+              <thead><tr className="og-trh"><th className="og-th">{t.stageColumn}</th><th className="og-th">{t.kernelPath}</th><th className="og-th">{t.medianNs}</th><th className="og-th">{t.verifierInsns}</th><th className="og-th">{t.statusColumn}</th></tr></thead>
               <tbody>
                 {perStageRows.map((row) => (
-                  <tr
-                    key={row.key}
-                    className={`border-b border-[#1F2937]/60 last:border-0 ${
-                      row.isTerminal ? 'bg-violet-500/10 text-violet-100' : 'text-slate-300'
-                    }`}
-                  >
-                    <td className="px-3 py-2">{row.label}</td>
-                    <td className="px-3 py-2 text-slate-400">{row.path}</td>
-                    <td className="px-3 py-2 tabular-nums">
-                      {formatCostNs(row.cost.ns)}
-                      {row.cost.ns !== null && !row.cost.fromReceipts ? (
-                        <span className="ml-1 text-[10px] text-slate-400">({t.fallbackTag})</span>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2 tabular-nums">
-                      {row.cost.program}
-                      {row.cost.insns !== null ? ` · ${formatInt(row.cost.insns)}` : ''}
-                    </td>
-                    <td className="px-3 py-2">
-                      {row.referenceBadge ? (
-                        <span className="rounded border border-amber-500/50 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200">
-                          {t.referenceOnly}
-                        </span>
-                      ) : row.notReached ? (
-                        <span className="text-slate-400">{t.notReached}</span>
-                      ) : row.status ? (
-                        <span className="text-slate-300">{row.status}</span>
-                      ) : row.isTerminal ? (
-                        <span className="text-violet-200">{t.terminalBadge}</span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
+                  <tr key={row.key} className={row.isTerminal ? 'og-trow og-trow-on' : 'og-trow'}>
+                    <td className="og-td">{row.label}</td>
+                    <td className="og-td og-mut">{row.path}</td>
+                    <td className="og-td og-mn">{formatCostNs(row.cost.ns)}{row.cost.ns !== null && !row.cost.fromReceipts ? <span className="og-fb">({t.fallbackTag})</span> : null}</td>
+                    <td className="og-td og-mn">{row.cost.program}{row.cost.insns !== null ? ` · ${formatInt(row.cost.insns)}` : ''}</td>
+                    <td className="og-td">{row.referenceBadge ? <span className="og-pill-warn og-plt">{t.referenceOnly}</span> : row.notReached ? <span className="og-mut">{t.notReached}</span> : row.status ? <span className="og-mut">{row.status}</span> : row.isTerminal ? <span>{t.terminalBadge}</span> : <span className="og-mut">—</span>}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <p className="border-t border-[#1F2937] px-3 py-2 font-mono text-[10px] leading-4 text-amber-200/80">
-              {shared.hero.scopeNote}
-            </p>
+            <p className="og-tfoot">{shared.hero.scopeNote}</p>
           </div>
         </>
       )}

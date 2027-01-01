@@ -1,0 +1,67 @@
+== Phase W8B non-regression receipt (WSL Ubuntu-24.04) ==
+HEAD: ca25e4932b50d1aef5d274eedcc79657a364eb15
+$ wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/c/OrthoGuard-XDP && python3 -m pytest -q tests/"
+.............sss......s..ss............................................. [ 55%]
+..........................................................               [100%]
+124 passed, 6 skipped in 176.44s (0:02:56)
+
+exit_code=0
+
+$ wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/c/OrthoGuard-XDP && python3 scripts/v2_gen_abi_hash.py --check"
+canonical_sha256  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+og_abi_v2_hash.h  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+abi_v2.py         = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+ABI_HASH_CHECK: PASS
+
+exit_code=0
+
+== frozen-surface checks ==
+FROZEN_DIFF_EMPTY=true
+FROZEN_STATUS:
+?? "paper/OrthoGuard_XDP (en).pdf"
+?? "paper/orthoguard_xdp (en).md"
+?? "paper/orthoguard_xdp (en).tex"
+?? "paper/orthoguard_xdp (vi).md"
+?? "paper/orthoguard_xdp (vi).tex"
+HEAD_FROZEN_DIFF_EMPTY=true
+
+== frozen-surface detailed check (appended after audit QA) ==
+$ git diff --name-only HEAD -- common data_plane tools control_plane README.md paper paper_v2 scripts tests .github/workflows .opencode/agents docs/receipts/v2/web_w1 docs/receipts/v2/web_w2 docs/receipts/v2/web_w3 docs/receipts/v2/web_w4 docs/receipts/v2/web_w8a docs/receipts/v2/phase4a2 docs/receipts/v2/phase4b3 docs/receipts/v2/phase4c docs/receipts/v2/phase5 web/public/data web/src/engine/ogEval.ts web/src/engine/kernelReplay.ts web/src/engine/batchReplay.ts web/src/engine/perturbationLab.ts
+(no output)
+exit_code=0
+
+$ git status --porcelain -- <same frozen path list>
+?? "paper/OrthoGuard_XDP (en).pdf"
+?? "paper/orthoguard_xdp (en).md"
+?? "paper/orthoguard_xdp (en).tex"
+?? "paper/orthoguard_xdp (vi).md"
+?? "paper/orthoguard_xdp (vi).tex"
+
+exit_code=0
+
+$ wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/c/OrthoGuard-XDP && sha256sum paper/*"
+c28471e9b6b344fdc636fa5ab832adc92eff79d1410052faf9e3d778f57aa997  paper/OrthoGuard_XDP (en).pdf
+wsl.exe : sha256sum: paper/figures: Is a directory
+At line:1 char:1154
++ ... enc); $o2 = & wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/c/OrthoGuard-X ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (sha256sum: paper/figures: Is a directory:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+4c5a56b4a818f4295544f59ff9634fabf08d508137d97b490188fc98cdcb038c  paper/generate_figures.py
+91ab288d6cadd085ec7f7d5c6e826a54f57fc2db64e5506eaaccf292ba89bd19  paper/orthoguard_xdp (en).md
+514b2f5cedcf92e4b88bfb7d426bf9f769c59c820ac2b0ad6032b053613ea39c  paper/orthoguard_xdp (en).tex
+b1444a00e6db74ca8069d22cf06f75ad72376ceaf815e7202aae322ba7f887b6  paper/orthoguard_xdp (vi).md
+88b29bd2b77d49fba5a68e7fbdad0154b9b8f9e1bfea8c74bbc6f27d6be17154  paper/orthoguard_xdp (vi).tex
+91ab288d6cadd085ec7f7d5c6e826a54f57fc2db64e5506eaaccf292ba89bd19  paper/orthoguard_xdp_paper.md
+514b2f5cedcf92e4b88bfb7d426bf9f769c59c820ac2b0ad6032b053613ea39c  paper/orthoguard_xdp_paper.tex
+5fbc4cfe8b6c06281e91f7096f6d12e5e629b1ad69c5b958da40060e9b97fb4d  paper/references.bib
+exit_code=1
+
+$ wsl -d Ubuntu-24.04 -- bash -lc "cd /mnt/c/OrthoGuard-XDP && sha256sum "paper/OrthoGuard_XDP (en).pdf" "paper/orthoguard_xdp (en).md" "paper/orthoguard_xdp (en).tex" "paper/orthoguard_xdp (vi).md" "paper/orthoguard_xdp (vi).tex""
+c28471e9b6b344fdc636fa5ab832adc92eff79d1410052faf9e3d778f57aa997  paper/OrthoGuard_XDP (en).pdf
+91ab288d6cadd085ec7f7d5c6e826a54f57fc2db64e5506eaaccf292ba89bd19  paper/orthoguard_xdp (en).md
+514b2f5cedcf92e4b88bfb7d426bf9f769c59c820ac2b0ad6032b053613ea39c  paper/orthoguard_xdp (en).tex
+b1444a00e6db74ca8069d22cf06f75ad72376ceaf815e7202aae322ba7f887b6  paper/orthoguard_xdp (vi).md
+88b29bd2b77d49fba5a68e7fbdad0154b9b8f9e1bfea8c74bbc6f27d6be17154  paper/orthoguard_xdp (vi).tex
+exit_code=0

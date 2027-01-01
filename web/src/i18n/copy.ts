@@ -5,6 +5,9 @@
  * HeroHeader from public/data/receipts_summary.json, while parity-counter
  * values live only in web/src/receiptCounters.ts (sourced from their own
  * receipts, not that summary JSON) and are gated on receipts having loaded.
+ * The W8B AI Proof Lab banner figures are likewise receipt labels (public
+ * LODO Gate-2 recall and R1 rescore recall, kept distinct and separate);
+ * lab figures themselves render from the loaded bundle/samples.
  */
 
 export type Locale = 'en' | 'vi';
@@ -20,6 +23,8 @@ export type ScenarioId =
 
 export const WSL2_SCOPE_NOTE_EN =
   'WSL2 Generic XDP + TC (Linux 6.18.58.1) — not native NIC / no Mpps claim' as const;
+export const WSL2_SCOPE_NOTE_VI =
+  'WSL2 Generic XDP + TC (Linux 6.18.58.1) — không phải native NIC / không tuyên bố Mpps' as const;
 
 export interface NavCopy {
   ariaLabel: string;
@@ -51,9 +56,82 @@ export interface ReceiptsDashboardCopy {
   t4TimingNote: string;
 }
 
+export interface TabsCopy {
+  ariaLabel: string;
+  livePipeline: string;
+  aiProofLab: string;
+  modelAnatomy: string;
+  paperReceipts: string;
+}
+
+export interface AiProofLabFamilyCopy {
+  title: string;
+  benign: string;
+  availabilityDos: string;
+  confidentialityExfilC2: string;
+  integrityScanAbuse: string;
+}
+
+export interface AiProofLabFunnelCopy {
+  title: string;
+  tier05Drop: string;
+  tier05Pass: string;
+  tier1ClearBenign: string;
+  tier1ClearAttack: string;
+  tier2GbdtPass: string;
+  tier2GbdtDrop: string;
+  tier2MlpPass: string;
+  tier2MlpDrop: string;
+  entryUnevaluatedPass: string;
+}
+
+export interface AiProofLabHistogramCopy {
+  title: string;
+  benign: string;
+  attack: string;
+  threshold: string;
+  tier05: string;
+  gbdtMtd: string;
+  tinyMlp: string;
+}
+
+export interface AiProofLabSaltSweepCopy {
+  title: string;
+  salt: string;
+  recall: string;
+  fpr: string;
+}
+
+export interface AiProofLabPerturbationCopy {
+  title: string;
+  mild: string;
+  moderate: string;
+  severe: string;
+  seed: string;
+  note: string;
+}
+
+export interface AiProofLabCopy {
+  title: string;
+  scopeBanner: string;
+  family: AiProofLabFamilyCopy;
+  funnel: AiProofLabFunnelCopy;
+  histogram: AiProofLabHistogramCopy;
+  saltSweep: AiProofLabSaltSweepCopy;
+  perturbation: AiProofLabPerturbationCopy;
+  disclaimer: string;
+}
+
+export interface ModelAnatomyCopy {
+  title: string;
+}
+
 export interface CopyDictionary {
   nav: NavCopy;
   receiptsDashboard: ReceiptsDashboardCopy;
+  tabs: TabsCopy;
+  aiProofLab: AiProofLabCopy;
+  modelAnatomy: ModelAnatomyCopy;
   hero: {
     eyebrow: string;
     title: string;
@@ -134,18 +212,77 @@ const en: CopyDictionary = {
   },
   receiptsDashboard: {
     navTooltip:
-      'Receipts Dashboard (WSL2 Generic XDP + TC scope) — latency & verifier, robustness, live red-team and scope/provenance evidence.',
+      'Receipts Dashboard (WSL2 Generic XDP + TC) — latency, verifier, robustness, live red-team.',
     scopeNote: WSL2_SCOPE_NOTE_EN,
     r1FlowVsPacketNote:
-      'R1 honesty: the receipts carry no per-flow blocked count, so no flow-level false-positive rate (FPR) is claimed; the packet-level rate (packets_blocked / packets_seen) and the request-level rate (requests_failed / requests) have different denominators and answer different questions — a request fails if any of its packets alarms, so packet-level harm and request-level harm must not be conflated.',
+      'R1 honesty: no per-flow blocked count, so no flow-level FPR claim; packet-level vs request-level rates have different denominators.',
     t4TimingNote:
-      'T4 timing honesty: the paired bidir vs rx-only gap is timing-dependent and non-deterministic — whether the periodic evaluation lands before completion decides whether a pair stops early, so a single early block is not a stable gap.',
+      'T4 honesty: bidir vs rx-only gap is timing-dependent and non-deterministic.',
+  },
+  tabs: {
+    ariaLabel: 'Console sections',
+    livePipeline: 'Live Pipeline',
+    aiProofLab: 'AI Proof Lab',
+    modelAnatomy: 'Model Anatomy',
+    paperReceipts: 'Paper Receipts',
+  },
+  aiProofLab: {
+    title: 'AI Proof Lab',
+    scopeBanner:
+      'Scope: og_modern_cia zero-shot only — excluded from public LODO folds. Gate-2 0.610890 is distinct from R1 rescore 0.648641. Live pkt1/2/3 verdicts are deferred, awaiting pkt6+ (window_first).',
+    family: {
+      title: 'By family',
+      benign: 'Benign',
+      availabilityDos: 'Availability DoS',
+      confidentialityExfilC2: 'Confidentiality exfiltration / C2',
+      integrityScanAbuse: 'Integrity scan / abuse',
+    },
+    funnel: {
+      title: 'Terminal-stage funnel',
+      tier05Drop: 'Tier-0.5 DROP',
+      tier05Pass: 'Tier-0.5 PASS',
+      tier1ClearBenign: 'Tier-1 clear benign',
+      tier1ClearAttack: 'Tier-1 clear attack',
+      tier2GbdtPass: 'Tier-2 GBDT PASS',
+      tier2GbdtDrop: 'Tier-2 GBDT DROP',
+      tier2MlpPass: 'Tier-2 MLP PASS',
+      tier2MlpDrop: 'Tier-2 MLP DROP',
+      entryUnevaluatedPass: 'Deferred / Early-Stage PASS (pkt 1/2/3 awaiting pkt 6+)',
+    },
+    histogram: {
+      title: 'Score histograms',
+      benign: 'Benign',
+      attack: 'Attack',
+      threshold: 'Threshold τ',
+      tier05: 'Tier-0.5',
+      gbdtMtd: 'Tier-2 GBDT-MTD',
+      tinyMlp: 'Tier-2 TinyMLP INT8',
+    },
+    saltSweep: {
+      title: '4-salt MTD sweep',
+      salt: 'Salt',
+      recall: 'Recall',
+      fpr: 'FPR',
+    },
+    perturbation: {
+      title: 'Perturbation lab',
+      mild: 'Mild',
+      moderate: 'Moderate',
+      severe: 'Severe',
+      seed: 'Seed',
+      note: 'Synthetic invariant-repaired jitter of one frozen sample; not real-world evasion evidence.',
+    },
+    disclaimer:
+      'Offline lab + single-packet TS replay from frozen bundle/samples; not live traffic; no latency/verifier/Mpps claim.',
+  },
+  modelAnatomy: {
+    title: 'Model Anatomy',
   },
   hero: {
     eyebrow: 'Kernel telemetry console',
     title: 'In-kernel XDP/TC telemetry, replayed step by step',
     subtitle:
-      'Replay frozen sample flows through Tier-0.5, Tier-1 and the Tier-2 GBDT-MTD / TinyMLP engines with deterministic int32 scores mirrored from the shipped C oracle — no numbers are invented in the browser.',
+      'Frozen flows replayed through Tier-0.5/1 + Tier-2 GBDT-MTD/TinyMLP; deterministic int32 scores matching the shipped C oracle.',
     scopeNote: WSL2_SCOPE_NOTE_EN,
   },
   language: {
@@ -159,14 +296,14 @@ const en: CopyDictionary = {
     title: 'ABI v2',
     description: '44-byte flow key · f0–f29 · int32 scores',
     tooltip:
-      'Frozen ABI v2 contract: common/og_abi_v2.h — 44-byte flow key, 30 features (f0–f29), int32 scores. Model bundle schema orthoguard-v2-web-models/1.',
+      'ABI v2 (common/og_abi_v2.h): 44-byte flow key, f0–f29, int32; schema orthoguard-v2-web-models/1.',
   },
   kpis: {
     heading: 'Receipt-derived KPIs',
     sourceLoaded:
-      'Latency medians and reloads derived from data/receipts_summary.json; parity counters are gated on load but defined in receiptCounters.ts from their source receipts.',
+      'Latencies/reloads from data/receipts_summary.json; parity counters from receiptCounters.ts, shown after load.',
     sourceFallback:
-      'Waiting for data/receipts_summary.json — latency/reload values appear once loaded; parity counters stay “—” until then.',
+      'Waiting for data/receipts_summary.json — values appear after load; counters stay “—”.',
     latencyLabel: 'Tier-1 → Tier-2 GBDT median',
     latencyUnit: 'ns/pkt',
     latencyHint: 'tier1_to_t2_gbdt_mtd · median of 10 trials',
@@ -175,8 +312,7 @@ const en: CopyDictionary = {
     ratioHint: 'tier1_to_t2_tinymlp median ÷ GBDT-MTD median',
     countersLabel: 'Parity counters — Python–C · BPF harness · JS–C',
     countersUnit: 'verified',
-    countersHint:
-      'Python–C · BPF harness · JS–C — defined in receiptCounters.ts from their source receipts; shown only once receipts load.',
+    countersHint: 'From receiptCounters.ts source receipts; shown after receipts load.',
     reloadsLabel: 'Program reloads — rotation / engine swap',
     reloadsUnit: 'reloads',
     reloadsHint: 'MTD salt rotation + GBDT↔MLP swap (live_redteam r5+r6)',
@@ -187,17 +323,17 @@ const en: CopyDictionary = {
     dnsTunnel: {
       label: 'DNS Tunnel',
       tooltip:
-        'Attack: dns_tunneling_attack — long high-entropy DNS labels carrying encoded payloads.',
+        'Attack: dns_tunneling_attack — long high-entropy DNS labels with encoded payload.',
     },
     cdnDns: {
       label: 'CDN DNS',
       tooltip:
-        'Benign: benign_cdn_dns — CDN hostnames with comparatively high-entropy names, expected to pass.',
+        'Benign: benign_cdn_dns — CDN names with comparatively high entropy; expected PASS.',
     },
     fastPortscan: {
       label: 'Fast Portscan',
       tooltip:
-        'Attack: fast_multi_port_scan — one source probing many destination ports in quick succession (f27 fanout).',
+        'Attack: fast_multi_port_scan — one source probing many ports quickly (f27 fanout).',
     },
   },
   data: {
@@ -219,15 +355,15 @@ const en: CopyDictionary = {
   },
   tooltips: {
     latency:
-      'Tier-1 → Tier-2 GBDT-MTD median from receipts_summary.json latency_10trial (BPF_PROG_TEST_RUN, --bench-repeat 100000). WSL2 generic path only — not a native-NIC or Mpps claim.',
+      'Tier-1 → Tier-2 GBDT-MTD median from receipts_summary.json latency_10trial (BPF_PROG_TEST_RUN, --bench-repeat 100000). WSL2 generic only.',
     ratio:
-      'Computed ratio = TinyMLP median ÷ GBDT-MTD median, both from receipts_summary.json latency_10trial (BPF_PROG_TEST_RUN, --bench-repeat 100000).',
+      'TinyMLP median ÷ GBDT-MTD median from receipts_summary.json latency_10trial.',
     counters:
-      'Verified parity counters are defined once in web/src/receiptCounters.ts from their source receipts (Python–C C-parity gate, BPF harness receipt, and W1 JS-parity receipt) and are not read from the latency/reload summary JSON. HeroHeader shows them only after receipts load; until then it shows “—”.',
+      'Parity counters from receiptCounters.ts source receipts (not the summary JSON); shown after load, else “—”.',
     reloads:
-      'Program reloads are read from receipts_summary.json live_redteam r5 + r6 (salt rotation and GBDT↔MLP swap).',
+      'From receipts_summary.json live_redteam r5+r6: salt rotation + GBDT↔MLP swap.',
     abi:
-      'Frozen ABI v2 contract: common/og_abi_v2.h — 44-byte flow key, 30 features (f0–f29), int32 scores. Model bundle schema orthoguard-v2-web-models/1.',
+      'ABI v2 (common/og_abi_v2.h): 44-byte flow key, f0–f29, int32; schema orthoguard-v2-web-models/1.',
     scope: WSL2_SCOPE_NOTE_EN,
   },
 };
@@ -243,21 +379,78 @@ const vi: CopyDictionary = {
   },
   receiptsDashboard: {
     navTooltip:
-      'Bảng Receipts (phạm vi WSL2 Generic XDP + TC) — bằng chứng latency & verifier, độ bền vững, red-team trực tiếp và phạm vi/provenance.',
-    scopeNote:
-      'WSL2 Generic XDP + TC (Linux 6.18.58.1) — không phải native NIC / không tuyên bố Mpps',
+      'Receipts Dashboard (WSL2 Generic XDP + TC) — latency, verifier, robustness, red-team trực tiếp.',
+    scopeNote: 'WSL2 Generic XDP + TC (Linux 6.18.58.1) — không phải native NIC / không tuyên bố Mpps',
     r1FlowVsPacketNote:
-      'Trung thực R1: receipts không có số flow bị chặn theo từng flow, nên không tuyên bố tỉ lệ dương tính giả theo flow; tỉ lệ theo gói (packets_blocked / packets_seen) và tỉ lệ theo request (requests_failed / requests) có mẫu số khác nhau và trả lời hai câu hỏi khác nhau — một request thất bại nếu bất kỳ gói nào của nó báo động, nên không được đánh đồng hại theo gói với hại theo request.',
+      'Trung thực R1: không có số chặn theo flow nên không tuyên bố theo flow; theo gói vs theo request: mẫu số khác nhau.',
     t4TimingNote:
-      'Trung thực T4 về thời điểm: khoảng cách cặp bidir so với rx-only phụ thuộc thời điểm và không xác định — việc đánh giá periodic có kịp trước khi hoàn tất hay không quyết định cặp đó có dừng sớm hay không, nên một lần chặn sớm không phải một khoảng cách ổn định.',
+      'Trung thực T4: gap bidir vs rx-only phụ thuộc thời điểm, không xác định.',
+  },
+  tabs: {
+    ariaLabel: 'Mục của console',
+    livePipeline: 'Pipeline trực tiếp',
+    aiProofLab: 'Lab kiểm chứng AI',
+    modelAnatomy: 'Giải phẫu mô hình',
+    paperReceipts: 'Receipts cho bài báo',
+  },
+  aiProofLab: {
+    title: 'Lab kiểm chứng AI',
+    scopeBanner:
+      'Phạm vi: zero-shot trên og_modern_cia — excluded from public LODO folds. Gate-2 0.610890 khác R1 rescore 0.648641. Verdict pkt1/2/3 bị hoãn so với pkt6+ (window_first).',
+    family: {
+      title: 'Theo họ',
+      benign: 'Lành tính',
+      availabilityDos: 'Availability DoS',
+      confidentialityExfilC2: 'Rò rỉ dữ liệu / C2 (confidentiality)',
+      integrityScanAbuse: 'Quét khám phá / lạm dụng (integrity)',
+    },
+    funnel: {
+      title: 'Phễu giai đoạn cuối',
+      tier05Drop: 'Tier-0.5 DROP',
+      tier05Pass: 'Tier-0.5 PASS',
+      tier1ClearBenign: 'Tier-1: rõ benign',
+      tier1ClearAttack: 'Tier-1: rõ attack',
+      tier2GbdtPass: 'Tier-2 GBDT PASS',
+      tier2GbdtDrop: 'Tier-2 GBDT DROP',
+      tier2MlpPass: 'Tier-2 MLP PASS',
+      tier2MlpDrop: 'Tier-2 MLP DROP',
+      entryUnevaluatedPass: 'Hoãn / PASS giai đoạn sớm (pkt 1/2/3 chờ pkt 6+)',
+    },
+    histogram: {
+      title: 'Histogram điểm',
+      benign: 'Lành tính',
+      attack: 'Tấn công',
+      threshold: 'Ngưỡng τ',
+      tier05: 'Tier-0.5',
+      gbdtMtd: 'Tier-2 GBDT-MTD',
+      tinyMlp: 'Tier-2 TinyMLP INT8',
+    },
+    saltSweep: {
+      title: 'Quét 4 salt MTD',
+      salt: 'Salt',
+      recall: 'Recall',
+      fpr: 'FPR',
+    },
+    perturbation: {
+      title: 'Lab nhiễu (perturbation)',
+      mild: 'Nhẹ (mild)',
+      moderate: 'Trung bình (moderate)',
+      severe: 'Mạnh (severe)',
+      seed: 'Seed',
+      note: 'Jitter tổng hợp đã sửa giữ bất biến trên một mẫu đóng băng; không phải bằng chứng né tránh thực tế.',
+    },
+    disclaimer:
+      'Lab offline + replay TS single-packet từ bundle/mẫu đóng băng; không phải live traffic; không khẳng định latency/verifier/Mpps.',
+  },
+  modelAnatomy: {
+    title: 'Giải phẫu mô hình',
   },
   hero: {
     eyebrow: 'Bảng telemetry kernel',
     title: 'Telemetry XDP/TC trong kernel, phát lại từng bước',
     subtitle:
-      'Phát lại các flow mẫu đã đóng băng qua Tier-0.5, Tier-1 và các engine Tier-2 GBDT-MTD / TinyMLP với điểm int32 xác định, khớp với C oracle đã ship — trình duyệt không tự bịa số.',
-    scopeNote:
-      'WSL2 Generic XDP + TC (Linux 6.18.58.1) — không phải native NIC / không tuyên bố Mpps',
+      'Phát lại flow đóng băng qua Tier-0.5/1 + Tier-2 GBDT-MTD/TinyMLP; điểm int32 xác định khớp C oracle đã ship.',
+    scopeNote: WSL2_SCOPE_NOTE_VI,
   },
   language: {
     label: 'Ngôn ngữ',
@@ -270,14 +463,14 @@ const vi: CopyDictionary = {
     title: 'ABI v2',
     description: 'Flow key 44 byte · f0–f29 · điểm int32',
     tooltip:
-      'Hợp đồng ABI v2 đã đóng băng: common/og_abi_v2.h — flow key 44 byte, 30 feature (f0–f29), điểm int32. Schema bundle mô hình orthoguard-v2-web-models/1.',
+      'ABI v2 (common/og_abi_v2.h): flow key 44 byte, f0–f29, int32; schema orthoguard-v2-web-models/1.',
   },
   kpis: {
     heading: 'KPI từ receipts',
     sourceLoaded:
-      'Median latency và reloads tính từ data/receipts_summary.json; bộ đếm parity chỉ hiện khi đã tải nhưng được định nghĩa trong receiptCounters.ts từ receipts nguồn của chúng.',
+      'Latency/reloads từ data/receipts_summary.json; bộ đếm parity từ receiptCounters.ts, hiện sau khi tải.',
     sourceFallback:
-      'Đang chờ data/receipts_summary.json — giá trị latency/reloads từ receipts sẽ hiện khi tải xong; bộ đếm parity vẫn là “—” đến lúc đó.',
+      'Đang chờ data/receipts_summary.json — giá trị hiện sau khi tải; bộ đếm vẫn “—”.',
     latencyLabel: 'Median Tier-1 → Tier-2 GBDT',
     latencyUnit: 'ns/pkt',
     latencyHint: 'tier1_to_t2_gbdt_mtd · median của 10 trials',
@@ -286,8 +479,7 @@ const vi: CopyDictionary = {
     ratioHint: 'Median tier1_to_t2_tinymlp ÷ median GBDT-MTD',
     countersLabel: 'Bộ đếm parity — Python–C · BPF harness · JS–C',
     countersUnit: 'đã kiểm chứng',
-    countersHint:
-      'Python–C · BPF harness · JS–C — định nghĩa trong receiptCounters.ts từ receipts nguồn; chỉ hiển thị sau khi receipts tải xong.',
+    countersHint: 'Từ receipts nguồn trong receiptCounters.ts; hiện sau khi tải.',
     reloadsLabel: 'Reload chương trình — rotation / đổi engine',
     reloadsUnit: 'reloads',
     reloadsHint: 'Xoay salt MTD + swap GBDT↔MLP (live_redteam r5+r6)',
@@ -298,17 +490,17 @@ const vi: CopyDictionary = {
     dnsTunnel: {
       label: 'DNS Tunnel',
       tooltip:
-        'Tấn công: dns_tunneling_attack — label DNS dài, entropy cao, mang payload đã mã hoá.',
+        'Tấn công: dns_tunneling_attack — label DNS dài entropy cao, mang payload mã hoá.',
     },
     cdnDns: {
       label: 'CDN DNS',
       tooltip:
-        'Lành tính: benign_cdn_dns — hostname CDN có entropy tương đối cao, kỳ vọng PASS.',
+        'Lành tính: benign_cdn_dns — hostname CDN entropy tương đối cao; kỳ vọng PASS.',
     },
     fastPortscan: {
       label: 'Fast Portscan',
       tooltip:
-        'Tấn công: fast_multi_port_scan — một nguồn dò nhiều cổng đích trong thời gian ngắn (f27 fanout).',
+        'Tấn công: fast_multi_port_scan — một nguồn dò nhiều cổng đích nhanh (f27 fanout).',
     },
   },
   data: {
@@ -330,17 +522,16 @@ const vi: CopyDictionary = {
   },
   tooltips: {
     latency:
-      'Median Tier-1 → Tier-2 GBDT-MTD từ receipts_summary.json latency_10trial (BPF_PROG_TEST_RUN, --bench-repeat 100000). Chỉ trên đường generic WSL2 — không phải tuyên bố native-NIC hay Mpps.',
+      'Median Tier-1 → Tier-2 GBDT-MTD từ receipts_summary.json latency_10trial (BPF_PROG_TEST_RUN, --bench-repeat 100000). Chỉ đường generic WSL2.',
     ratio:
-      'Tỷ lệ tính từ receipts_summary.json = median TinyMLP ÷ median GBDT-MTD trong latency_10trial (BPF_PROG_TEST_RUN, --bench-repeat 100000).',
+      'Median TinyMLP ÷ median GBDT-MTD từ receipts_summary.json latency_10trial.',
     counters:
-      'Bộ đếm parity đã kiểm chứng được định nghĩa một lần trong web/src/receiptCounters.ts từ receipts nguồn của chúng (cổng Python–C C-parity, receipt BPF harness, và receipt JS-parity W1), không đọc từ JSON tóm tắt latency/reloads. HeroHeader chỉ hiển thị sau khi receipts tải xong; trước đó hiển thị “—”.',
+      'Bộ đếm parity từ receipts nguồn trong receiptCounters.ts (không phải summary JSON); “—” đến khi tải xong.',
     reloads:
-      'Số reload chương trình đọc từ receipts_summary.json live_redteam r5 + r6 (xoay salt và swap GBDT↔MLP).',
+      'Từ receipts_summary.json live_redteam r5+r6: xoay salt + swap GBDT↔MLP.',
     abi:
-      'Hợp đồng ABI v2 đã đóng băng: common/og_abi_v2.h — flow key 44 byte, 30 feature (f0–f29), điểm int32. Schema bundle mô hình orthoguard-v2-web-models/1.',
-    scope:
-      'WSL2 Generic XDP + TC (Linux 6.18.58.1) — không phải native NIC / không tuyên bố Mpps',
+      'ABI v2 (common/og_abi_v2.h): flow key 44 byte, f0–f29, int32; schema orthoguard-v2-web-models/1.',
+    scope: WSL2_SCOPE_NOTE_VI,
   },
 };
 
