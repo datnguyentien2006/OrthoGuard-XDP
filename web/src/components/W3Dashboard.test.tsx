@@ -284,6 +284,15 @@ describe('W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON)', () =
     expect(scenarioCount()).toBe(22);
     expect(panelText(panel)).toContain('Showing 22 of 22');
 
+    // Regression: the default-selected All filter keeps the base og-seg
+    // layout/padding class alongside og-seg-on; unselected filters keep og-seg.
+    const allFilterButton = within(panel).getByRole('button', { name: 'All' });
+    const benignFilterButton = within(panel).getByRole('button', { name: 'Benign' });
+    expect(allFilterButton.classList.contains('og-seg')).toBe(true);
+    expect(allFilterButton.classList.contains('og-seg-on')).toBe(true);
+    expect(benignFilterButton.classList.contains('og-seg')).toBe(true);
+    expect(benignFilterButton.classList.contains('og-seg-on')).toBe(false);
+
     fireEvent.click(within(panel).getByRole('button', { name: 'Benign' }));
     expect(scenarioCount()).toBe(6);
     expect(panelText(panel)).toContain('Showing 6 of 22');

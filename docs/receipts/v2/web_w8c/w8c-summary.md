@@ -9,7 +9,7 @@ This Phase W8C fix commit applies the real defects found during independent head
 - `python3 scripts/v2_gen_abi_hash.py --check`: **`ABI_HASH_CHECK: PASS`** (`47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c`).
 - `npm run typecheck`: rc=0. `npm test`: **7 files, 98 tests passed**; explicit verbose parity markers: `PARITY_SUMMARY: vectors=500 salts=4 comparisons=61000 mismatches=0` and `SAMPLE_FLOW_PARITY: snapshots=11 salt_runs=22 comparisons=418 mismatches=0`.
 - `npm run build`: rc=0; `python3 scripts/v2_web_audit.py --dist web/dist`: **375 numeric passed, 0 failed**, lexical 0, disclosure 0, exactly 4 runtime JSONs, parity file absent, dist failures 0, **`WEB_W3_AUDIT: PASS`**.
-- Exact JS gzip: **147,672 B** (`gzipped_js_bytes: 147672`; Vite rounded display 149.71 kB) — below the 153,600 B ceiling and 149,000 B target.
+- Exact JS gzip: **147,676 B** (`gzipped_js_bytes: 147676`; Vite rounded display 149.71 kB) — below the 153,600 B ceiling and 149,000 B target.
 - `python3 -m pytest -q tests/`: **124 passed, 6 skipped** (WSL).
 
 ## Stage 1 — Independent C-oracle cross-check (on `web/dist/data/holdout_replay.json`)
@@ -34,7 +34,7 @@ All checks below were re-run from scratch after the W8C fixes; **zero mismatches
 | Perturbation Stress Lab (mild/moderate/severe × 3 random clicks = 9 unique seeds/vectors, 30/30 invariants, integer bounds, EN+VI disclaimers) | 303 | 0 | `report_lab_anatomy.json` |
 | Cross-tab Inspect (TP sample `h005` → C tier-1 path `0,1,11,12,13,14`; variant base `h027` parity disabled/no fake MATCH; Return restores DNS snap0 & creation salt 0) | 33 | 0 | `report_lab_anatomy.json` |
 | DecisionTree/Tier2FlowSvg trace parity + GBDT/MLP views, threshold bars, activation strips, unreached badges | 56 | 0 | `report_lab_anatomy.json` |
-| Paper Receipts raw-file direct comparison (7 raw files, B2/B4, 22/6/16 filters, all 7 latency paths, 6 verifier programs, T4 pair 3 252,456 B, Gate-2 0.610890 FAIL gap 0.03911 vs R1 0.648641, `0.00136` absent, ABI SHA, EN+VI) | 377 | 0 | `report_receipts.json` |
+| Paper Receipts raw-file direct comparison (7 raw files, B2/B4, 22/6/16 filters, all 7 latency paths, 6 verifier programs, T4 pair 3 252,456 B, Gate-2 0.610890 FAIL gap 0.03911 vs R1 0.648641, `0.00136` absent, ABI SHA, EN+VI) | 381 | 0 | `report_receipts.json` |
 | Layout overflow / clipped text (1440×900 & 390×844, 4 tabs) | 28 | 0 | `report_layout.json` |
 | Calm palette computed-style audit (dark legacy surfaces, saturated bg/text/SVG/borders, purple/cyan/pink leaks, gradients) | 8 | 0 | `report_layout.json` |
 | Real SVG geometry (DecisionTree Tier-0.5/Tier-1/GBDT E0–E2, Tier2 GBDT/MLP, funnel, histogram; text collisions, outside-viewBox text, zero-area) at both viewports | 54 | 0 | `report_layout.json` |
@@ -47,8 +47,9 @@ All checks below were re-run from scratch after the W8C fixes; **zero mismatches
 1. **Legacy dark/rainbow receipt subpanels** — `web/src/components/LatencyVerifierPanel.tsx`, `RobustnessModernPanel.tsx`, `LiveRedTeamPanel.tsx` still rendered `#0B0F19/#111827/#1F2937` dark cards and a purple `#8B5CF6` SVG fill (`SERIES_COLOURS` / `colourFor`). Restyled to the calm `90/8/2` tokens/semantic palette with all values, text, ARIA, testids and data attributes preserved.
 2. **Mobile anatomy horizontal overflow** — at 390×844 the anatomy page scroll width was 409 px because `.og-offb` and `.og-pill-*` badges were `nowrap`. Added mobile wrapping rules in `web/src/index.css`; overflow now 0.
 3. **Tier2FlowSvg TinyMLP label collision** — the h1 label overlapped the h2 label inside the SVG at 1440×900 and 390×844. Split h1/h2 labels into three short lines inside their own boxes in `web/src/components/Tier2FlowSvg.tsx`; collision now 0.
+4. **Selected scorecard filter lost base class** (found by W8C code QA) — selected filter rendered only `og-seg-on` without `og-seg` padding/border/font. Fixed to `og-seg og-seg-on` in `web/src/components/RobustnessModernPanel.tsx` and added regression assertions in `web/src/components/W3Dashboard.test.tsx`; all Stage 0/2 checks were re-run from scratch after this fix.
 
-Post-fix receipts: `w8b` baseline receipts remain untouched; W8C Stage 0/2 checks were fully re-run after these edits and are the numbers reported above.
+Post-fix receipts: `w8b` baseline receipts remain untouched; W8C Stage 0/2 checks were fully re-run after these edits and are the numbers reported above (42 browser requests, all HTTP 200 under `/OrthoGuard-XDP/`).
 
 ## Honesty List
 

@@ -391,7 +391,7 @@ export function RobustnessModernPanel({ lang, receipts }: RobustnessModernPanelP
       type="button"
       aria-pressed={filter === value}
       onClick={() => setFilter(value)}
-      className={filter === value ? 'og-seg-on' : 'og-seg'}
+      className={filter === value ? 'og-seg og-seg-on' : 'og-seg'}
     >
       {label}
     </button>
