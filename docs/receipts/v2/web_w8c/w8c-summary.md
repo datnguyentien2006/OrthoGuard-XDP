@@ -32,14 +32,14 @@ All checks below were re-run from scratch after the W8C fixes; **zero mismatches
 | FeatureControls (collapsed default, 30 number + 30 range, Enter/blur, `12.7` EN/VI alert, hexError EN↔VI) | 20 | 0 | `report_core.json` |
 | AI Proof Lab (16 EN combos + 4 VI combos: confusion, funnel, histogram bins/legend/τ/view toggle, per-family, window subset, 4-salt sweep, scope EN+VI) | 3,347 | 0 | `report_lab_anatomy.json` |
 | Perturbation Stress Lab (mild/moderate/severe × 3 random clicks = 9 unique seeds/vectors, 30/30 invariants, integer bounds, EN+VI disclaimers) | 303 | 0 | `report_lab_anatomy.json` |
-| Cross-tab Inspect (TP sample `h005` → C tier-1 path `0,1,11,12,13,14`; variant base `h027` parity disabled/no fake MATCH; Return restores DNS snap0 & creation salt 0) | 33 | 0 | `report_lab_anatomy.json` |
+| Cross-tab Inspect (TP sample `h005` → C tier-1 path `0,1,11,12,13,14`; variant base `h210` parity disabled/no fake MATCH; Return restores DNS snap0 & creation salt 0) | 33 | 0 | `report_lab_anatomy.json` |
 | DecisionTree/Tier2FlowSvg trace parity + GBDT/MLP views, threshold bars, activation strips, unreached badges | 56 | 0 | `report_lab_anatomy.json` |
 | Paper Receipts raw-file direct comparison (7 raw files, B2/B4, 22/6/16 filters, all 7 latency paths, 6 verifier programs, T4 pair 3 252,456 B, Gate-2 0.610890 FAIL gap 0.03911 vs R1 0.648641, `0.00136` absent, ABI SHA, EN+VI) | 381 | 0 | `report_receipts.json` |
 | Layout overflow / clipped text (1440×900 & 390×844, 4 tabs) | 28 | 0 | `report_layout.json` |
 | Calm palette computed-style audit (dark legacy surfaces, saturated bg/text/SVG/borders, purple/cyan/pink leaks, gradients) | 8 | 0 | `report_layout.json` |
 | Real SVG geometry (DecisionTree Tier-0.5/Tier-1/GBDT E0–E2, Tier2 GBDT/MLP, funnel, histogram; text collisions, outside-viewBox text, zero-area) at both viewports | 54 | 0 | `report_layout.json` |
 
-- Subpath server mounts `web/dist/` only at `/OrthoGuard-XDP/`: `http_log_browser.jsonl` has 26 browser requests, all HTTP 200 under the subpath, including all four JSONs (`models_v2_bundle.json`, `receipts_summary.json`, `sample_flows.json`, `holdout_replay.json`); root `/data/holdout_replay.json` intentionally returns **404** (`subpath_404_check.json`).
+- Subpath server mounts `web/dist/` only at `/OrthoGuard-XDP/`: `http_log_browser.jsonl` has 42 browser requests, all HTTP 200 under the subpath, including all four JSONs (`models_v2_bundle.json`, `receipts_summary.json`, `sample_flows.json`, `holdout_replay.json`); root `/data/holdout_replay.json` intentionally returns **404** (`subpath_404_check.json`).
 - Screenshots (8): `/tmp/og_w8c_audit/screenshots/w8c_{desktop,mobile}_{pipeline,proof-lab,anatomy,receipts}.png`.
 
 ## Stage 3 — Real defects found and fixed
