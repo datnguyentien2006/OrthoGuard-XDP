@@ -1,0 +1,128 @@
+Phase W8A build/test receipt
+date_utc 2027-01-01T01:22:34Z
+workdir C:\OrthoGuard-XDP\web
+
+> npm run typecheck
+
+> orthoguard-xdp-web@0.1.0 typecheck
+> tsc --noEmit
+
+[npm run typecheck rc=0]
+
+> npm test -- --reporter=verbose
+
+> orthoguard-xdp-web@0.1.0 test
+> vitest run --reporter=verbose
+
+
+ RUN  v5.1.2 C:/OrthoGuard-XDP/web
+
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade)
+PARITY_SUMMARY: vectors=500 salts=4 comparisons=61000 mismatches=0
+
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > parity 500 vectors x 4 salts (Tier-0.5/Tier-1/TinyMLP/GBDT-MTD/cascade) 111ms
+stdout | src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle
+SAMPLE_FLOW_PARITY: snapshots=11 salt_runs=22 comparisons=418 mismatches=0
+
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > sample flows: 6 flows x snapshots x 2 salts vs oracle 4ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > glass-box traces + kernel reference-cost mapping from receipts JSON 6ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > threshold boundary semantics: strict > (equal threshold passes) 1ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > hash/selection: ogV2HashKey + selectMtdVariantIndices vs fixture 5ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > strict flow-key validation: malformed hex and wrong byte lengths throw 4ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > feature-vector length: public entry points throw unless exactly 30 features 3ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > C fail-safe tree walk: feature>=32, out-of-bounds child, and cycle map Tier-1 to ESCALATE sentinel 7ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > active slot normalization: bogus runtime slot defaults to GBDT-MTD 1ms
+ Γ£ô src/engine/ogEval.test.ts > ogEval: bit-exact parity vs C oracle + JSON fixtures > bundle gbdt_mtd field mirror: frozen constants present, mismatch throws 10ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A holdout dataset sanity > has the expected schema, salts in order, thresholds and label counts 14ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: holdout oracle parity (4 salts x 2 slots x 2 modes) > matches oracle-derived outcomes/terminals with 0 mismatches and consistent aggregates 226ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: MTD salt sweep > is deterministic and its per-salt confusions equal runHoldoutBatch 161ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > all six modules render with the DNS Tunnel last snapshot, and App shows its loading state 461ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > DNS Tunnel quick-launch lands on its first (live eval) snapshot and drops; CDN DNS passes 56ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > salt rotation 0 -> 0x3c6ef372 shifts the primary expert with 0 reloads 38ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > GBDT <-> TinyMLP slot swap flips the active engine with 0 reloads 75ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > TreeInspector parity strip: enabled only for the pristine shipped-salt snapshot; counters verbatim 266ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > EN/VI copy switches 141ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > JSON shape validators accept the real artifacts and reject malformed payloads 7ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > model validators reject malformed tree-node and MLP fields 10ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > sample-flows validator rejects malformed oracle inner fields and flow_key_hex 5ms
+ Γ£ô src/components/W2Modules.test.tsx > W2 modules render (react-dom/server + real JSON) > TreeInspector flowKey=null / modifiedIndices=null and EngineArena flowKey=null SSR-disable parity and GBDT detail 29ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: histogram edges + option validation > buildScoreHistogram handles empty entries with a threshold boundary and zero counts 1ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: histogram edges + option validation > buildScoreHistogram places integer, threshold-equal and fractional scores in the containing bin 1ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: histogram edges + option validation > buildScoreHistogram throws on non-finite inputs and on an out-of-range bin index 1ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: histogram edges + option validation > runHoldoutBatch rejects non-finite epochSalt / boundaryWindow and invalid slot/mode 1ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: histogram edges + option validation > runMtdSaltSweep rejects non-finite salts and invalid mode before normalizing 0ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: histogram edges + option validation > custom boundaryWindow only changes isBoundary flags, exactly per |margin| <= window 72ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A batchReplay: histogram edges + option validation > empty dataset yields zero totals, null ratios and empty histograms (batch and sweep) 1ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: PRNG + seed helpers > mulberry32 is deterministic, in [0,1), and seed-sensitive; seeds render canonically 1ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: PRNG + seed helpers > createRandomSeed returns nonzero u32 values 5ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: feature invariant validator > accepts a clean real vector and rejects known bad vectors 2ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: feature invariant validator > repairs periodic base rows into invariant-clean vectors 2ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: feature invariant validator > rejects empty-window, IAT/duration, small-packet, single-packet, flag-order, server, DNS, rate/fanout and cumulative violations 2ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: feature invariant validator > generator repairs a synthetic f6 === 0 empty-window base into a clean empty window 2ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: generation stress + determinism > 300 seeds x 3 levels: invariants hold 900/900, vectors distinct per level, scores match direct eval 1835ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: generation stress + determinism > identical seed + options give JSON-identical results; live/mlp options evaluate consistently 8ms
+ Γ£ô tests/w8a_proof_engines.test.ts > W8A perturbationLab: generation stress + determinism > rejects invalid perturbation options 2ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 engine: kernel-faithful packet/flow replay + guards > clampInt32 saturates to the exact int32 range and normalizes non-finite input 5ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 engine: kernel-faithful packet/flow replay + guards > every shipped snapshot/salt/slot matches oracle.kernel_live_by_salt via stateful replay 22ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 engine: kernel-faithful packet/flow replay + guards > H1: live kernel path never executes Tier-2 on pkt 1/2/3; exact gating and cache semantics 7ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 engine: kernel-faithful packet/flow replay + guards > H2: flow-sticky expert survives salt rotation for existing flows while new flows re-hash 2ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 engine: kernel-faithful packet/flow replay + guards > cost mapping includes entry_cached_drop and entry_cached_pass(amortized) 1ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 engine: kernel-faithful packet/flow replay + guards > validates thresholds, expert-index uniqueness, leaf-class bounds, and never fabricates 0x00000000 16ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > typed receiptsDashboard copy carries EN/VI scope, R1 flow-vs-packet and T4 disclosures 3ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > HeroHeader keeps the #receipts nav jump link with its tooltip (EN + VI) 78ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > all 4 tabs render cleanly in EN and VI (real receipts + bundle) 536ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 1 shows exact latency/verifier figures: 202.5, 1,206.0, 5.96, 4,614, 32,361 71ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > initial render lands on the DNS Tunnel last snapshot with XDP_DROP 550ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 2: EoT B2/B4 toggle switches the exact receipt budget, Modern All/Benign/Attacks filter 170ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 3 shows exact live figures: 24 / 24, 8,109, 16,534, 268,990 61ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > scope / R1 / T4 honesty disclosures render in EN 85ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > scope / R1 / T4 honesty disclosures render in VI 185ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > null receipts render placeholders and bake in no derived caveat figures 28ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 honesty > H1: defaults to Live Kernel Path; DNS snap 1 is entry_cached_drop; pkt 2 unevaluated PASS is explicit 973ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > tablist Arrow / Home / End keyboard navigation moves selection and focus 409ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > quick-launch: CDN DNS -> XDP_PASS, Fast Portscan -> XDP_PASS (honest oracle), DNS Tunnel -> XDP_DROP 1055ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > Tab 4 caveats derive offload/escape/all-stage/recall/gap from receipts; corpus/target from verified constants 104ms
+ Γ£ô src/components/W3Dashboard.test.tsx > W3 ReceiptsDashboard (jsdom, @testing-library/react, real JSON) > App mounts ReceiptsDashboard inside #receipts and drops the inline table + W3-coming footer note 201ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 honesty > M1: Tier-1 ESCALATE never shows 26.0 ns; TC egress is a reply path and never "not reached"; f28 is XDP ingress 908ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 honesty > H2/L1/M2/L4: sandbox shows sticky existing flow + rotated new flow with signed contribution deltas; keepalive pkt 3 not Tier-2; hexError translates; reloads reject partial/NaN 57ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > Rotate Epoch Salt: 0 -> 0x3c6ef372 (primary shifts, 0 reloads) -> random; custom valid/invalid hex 1124ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > TinyMLP slot click activates the MLP engine, offline oracle terminates at tier2_mlp, 0 reloads 649ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 honesty > W6.1/M1: App multi-rotation flow-sticky state remains pinned while new flow rotates; DNS offline stays pinned 1998ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > feature edit increments the override/modified counts and Reset clears them 624ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 honesty > M2/L4: EngineArena & TreeInspector mark unreached live stages with the offline-reference badge, never bare verdicts; TreeInspector layer-2 is Output layer; parity verifies score/leaf/verdict/primary 380ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > EN/VI toggle changes visible copy and document.documentElement.lang 754ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > MTD sandbox keep-alive rows are present for every benign_http_keepalive snapshot 178ms
+ Γ£ô src/components/W2Interactions.test.tsx > W2 interactions (jsdom, real App + real JSON) > ErrorBoundary shows the honest localized fallback on a render error 11ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 honesty > M4: number fields commit on Enter/blur only, invalid text shows localized feedback, and Show-all has no duplicate rows 1002ms
+ Γ£ô tests/w6_kernel_remediation.test.tsx > W6 DOM: live kernel path, MTD, costs, parity, validation & Gate-2 honesty > M3: Receipts Dashboard renders Gate-2 0.610890 FAIL (gap 0.03911) and R1 rescore 0.648641 separately in EN and VI 125ms
+
+ Test Files  6 passed (6)
+      Tests  72 passed (72)
+   Start at  08:22:36
+   Duration  8.15s (tests 67%, environment 22%, import 9%, transform 2%)
+
+[npm test -- --reporter=verbose rc=0]
+
+> npm run build
+
+> orthoguard-xdp-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+Γ£ô 2259 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   1.76 kB Γöé gzip:   0.79 kB
+dist/assets/index-lyNeHlH2.css   43.02 kB Γöé gzip:   8.01 kB
+dist/assets/index-CoZOFyGn.js   506.27 kB Γöé gzip: 139.14 kB
+
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+Γ£ô built in 620ms
+[npm run build rc=0]
+
+BUILD_TEST_RECEIPT: PASS

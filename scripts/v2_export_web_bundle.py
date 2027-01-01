@@ -2,14 +2,16 @@
 """Deterministic OrthoGuard-XDP v2 web-bundle exporter.
 
 Reads the frozen C headers and receipt files under ``docs/receipts/v2`` and
-emits the four web JSON artifacts consumed by the web UI:
+emits the five web JSON artifacts consumed by the web UI:
 
 * ``web/public/data/models_v2_bundle.json``
 * ``web/public/data/receipts_summary.json``
 * ``web/public/data/sample_flows.json``
+* ``web/public/data/holdout_replay.json``
 * ``web/tests/fixtures/parity_vectors_500.json``
 
-All model scores stored in the sample/parity artifacts come from the real
+All model scores stored in the sample/parity/holdout artifacts come from
+the real
 C reference evaluator (``tools/og_eval_v2/og_eval_v2.c``) plus a tiny C
 probe generated in a temporary directory that calls the shared
 ``og_v2_hash_key`` / ``og_v2_weighted_expert_score`` helpers from
@@ -21,7 +23,7 @@ result is verified against the C oracle output for the same rows inside
 :func:`build_payloads` and any drift raises ``RuntimeError``.
 
 The exporter is read-only with respect to the repository sources: the
-only repository writes are the four output paths above (under the chosen
+only repository writes are the five output paths above (under the chosen
 output root).  C oracle binaries are built in a ``tempfile`` directory
 that is removed before returning.  Output JSON is formatted with
 ``json.dumps(..., indent=2, sort_keys=True)`` plus a trailing newline
@@ -33,6 +35,7 @@ from __future__ import annotations
 import argparse
 import copy
 import hashlib
+import importlib.util
 import json
 import random
 import re
@@ -56,6 +59,8 @@ SCHEMA_MODELS = "orthoguard-v2-web-models/1"
 SCHEMA_RECEIPTS = "orthoguard-v2-web-receipts/1"
 SCHEMA_SAMPLES = "orthoguard-v2-web-sample-flows/1"
 SCHEMA_PARITY = "orthoguard-v2-web-parity-vectors/1"
+SCHEMA_HOLDOUT = "orthoguard-v2-web-holdout-replay/1"
+HOLDOUT_MAX_JSON_BYTES = 286720
 
 ORACLE_TOOL = "tools/og_eval_v2/og_eval_v2.c"
 
@@ -65,6 +70,7 @@ DEFAULT_OUTPUTS = (
     ("receipts_summary", Path("web/public/data/receipts_summary.json")),
     ("sample_flows", Path("web/public/data/sample_flows.json")),
     ("parity_vectors_500", Path("web/tests/fixtures/parity_vectors_500.json")),
+    ("holdout_replay", Path("web/public/data/holdout_replay.json")),
 )
 
 EXPORTED_HEADER = "common/og_models_v2_exported.h"
@@ -91,6 +97,7 @@ SALT_ZERO = 0x00000000
 SALT_ROTATED = 0x3C6EF372
 SAMPLE_SALTS = (SALT_ZERO, SALT_ROTATED)
 PARITY_SALTS = (SALT_ZERO, SALT_ROTATED, 0x9E3779B9, 0xFFFFFFFF)
+HOLDOUT_SALTS = (0x00000000, 0x3C6EF372, 0xDEADBEEF, 0xFFFFFFFF)
 
 PARITY_SEED = 20261229
 PARITY_COUNT = 500
@@ -1863,8 +1870,21 @@ def _extract_attack_bases():
     return bases
 
 
+def _load_holdout_seed_module(repo_root):
+    """Load the self-contained held-out seed module from ``repo_root``."""
+    seed_path = Path(repo_root) / "scripts" / "v2_holdout_seed.py"
+    spec = importlib.util.spec_from_file_location(
+        "v2_holdout_seed", seed_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(
+            "could not load held-out seed module {}".format(seed_path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def build_payloads(repo_root):
-    """Build the four payload dicts for ``repo_root`` (no repo writes)."""
+    """Build the five payload dicts for ``repo_root`` (no repo writes)."""
     repo_root = Path(repo_root)
 
     exported_text = _read_text(repo_root / EXPORTED_HEADER)
@@ -2035,6 +2055,96 @@ def build_payloads(repo_root):
             "parity search produced {} candidates, expected {}".format(
                 len(parity_candidates), PARITY_COUNT))
 
+    # ---- held-out replay seed (self-contained sibling module) ----
+    holdout_seed = _load_holdout_seed_module(repo_root)
+    if tuple(getattr(holdout_seed, "HOLDOUT_SALTS", ())) != HOLDOUT_SALTS:
+        raise RuntimeError("held-out seed salts drift from exporter salts")
+    holdout_provenance_seed = getattr(
+        holdout_seed, "HOLDOUT_PROVENANCE", None)
+    if not isinstance(holdout_provenance_seed, dict) \
+            or not holdout_provenance_seed:
+        raise RuntimeError("held-out seed provenance missing or empty")
+    holdout_rows_seed = getattr(holdout_seed, "HOLDOUT_ROWS", None)
+    if holdout_rows_seed is None:
+        raise RuntimeError("held-out seed rows missing")
+    _holdout_required = (
+        "id", "family", "family_id", "subtype", "ground_truth",
+        "pkt_idx", "eval_stage", "proto", "dispatch_stage", "features",
+        "flow_key_hex", "source_file", "source_flow_uid",
+        "source_row_index", "overlap_with_sample_scenarios",
+    )
+    holdout_rows_sorted = []
+    _seen_holdout_ids = set()
+    for _seed_row in holdout_rows_seed:
+        if not isinstance(_seed_row, dict):
+            raise RuntimeError("held-out seed row is not an object")
+        _missing = [k for k in _holdout_required if k not in _seed_row]
+        if _missing:
+            raise RuntimeError(
+                "held-out seed row {} missing fields {}".format(
+                    _seed_row.get("id"), _missing))
+        if _seed_row["id"] in _seen_holdout_ids:
+            raise RuntimeError(
+                "held-out seed duplicate id {}".format(_seed_row["id"]))
+        _seen_holdout_ids.add(_seed_row["id"])
+        _feats = _seed_row["features"]
+        if not isinstance(_feats, (list, tuple)) or len(_feats) != 30 \
+                or any(isinstance(v, bool) or not isinstance(v, int)
+                       or v < 0 or v > INT32_MAX for v in _feats):
+            raise RuntimeError(
+                "held-out seed row {} features are not 30 ints in "
+                "[0, INT32_MAX]".format(_seed_row["id"]))
+        if not isinstance(_seed_row["ground_truth"], int) \
+                or isinstance(_seed_row["ground_truth"], bool) \
+                or _seed_row["ground_truth"] not in (0, 1):
+            raise RuntimeError(
+                "held-out seed row {} bad ground_truth".format(
+                    _seed_row["id"]))
+        if not isinstance(_seed_row["pkt_idx"], int) \
+                or isinstance(_seed_row["pkt_idx"], bool) \
+                or _seed_row["pkt_idx"] < 1:
+            raise RuntimeError(
+                "held-out seed row {} bad pkt_idx".format(
+                    _seed_row["id"]))
+        if not isinstance(_seed_row["eval_stage"], int) \
+                or isinstance(_seed_row["eval_stage"], bool) \
+                or not 1 <= _seed_row["eval_stage"] <= 4:
+            raise RuntimeError(
+                "held-out seed row {} bad eval_stage".format(
+                    _seed_row["id"]))
+        if not isinstance(_seed_row["proto"], int) \
+                or isinstance(_seed_row["proto"], bool) \
+                or _seed_row["proto"] not in (6, 17):
+            raise RuntimeError(
+                "held-out seed row {} bad proto".format(
+                    _seed_row["id"]))
+        if not isinstance(_seed_row["source_row_index"], int) \
+                or isinstance(_seed_row["source_row_index"], bool) \
+                or _seed_row["source_row_index"] < 0:
+            raise RuntimeError(
+                "held-out seed row {} bad source_row_index".format(
+                    _seed_row["id"]))
+        if not isinstance(_seed_row["overlap_with_sample_scenarios"], bool):
+            raise RuntimeError(
+                "held-out seed row {} bad "
+                "overlap_with_sample_scenarios".format(_seed_row["id"]))
+        try:
+            _key_bytes = bytes.fromhex(_seed_row["flow_key_hex"])
+        except (TypeError, ValueError):
+            raise RuntimeError(
+                "held-out seed row {} bad flow_key_hex".format(
+                    _seed_row["id"]))
+        if len(_key_bytes) != 44:
+            raise RuntimeError(
+                "held-out seed row {} flow_key_hex is not 44 bytes".format(
+                    _seed_row["id"]))
+        holdout_rows_sorted.append(_seed_row)
+    holdout_rows_sorted.sort(key=lambda r: r["id"])
+    if len(holdout_rows_sorted) != 240:
+        raise RuntimeError(
+            "held-out seed row count {} != 240".format(
+                len(holdout_rows_sorted)))
+
     # ---- collect oracle rows ----
     rows = []
     for info in sample_infos:
@@ -2051,6 +2161,12 @@ def build_payloads(repo_root):
             "row_id": "v{:04d}".format(vec_index),
             "stage": 0,
             "features": list(candidate["features"]),
+        })
+    for seed_row in holdout_rows_sorted:
+        rows.append({
+            "row_id": "holdout:{}".format(seed_row["id"]),
+            "stage": seed_row["eval_stage"],
+            "features": list(seed_row["features"]),
         })
 
     c_model_map = {
@@ -2131,6 +2247,17 @@ def build_payloads(repo_root):
                 queries.append({
                     "row_id": row_id,
                     "flow_key_hex": key_bytes.hex(),
+                    "flow_key_bytes": key_bytes,
+                    "salt": salt,
+                    "expert_scores": expert_scores_for(row_id),
+                })
+        for seed_row in holdout_rows_sorted:
+            row_id = "holdout:{}".format(seed_row["id"])
+            key_bytes = bytes.fromhex(seed_row["flow_key_hex"])
+            for salt in HOLDOUT_SALTS:
+                queries.append({
+                    "row_id": row_id,
+                    "flow_key_hex": seed_row["flow_key_hex"],
                     "flow_key_bytes": key_bytes,
                     "salt": salt,
                     "expert_scores": expert_scores_for(row_id),
@@ -2376,6 +2503,186 @@ def build_payloads(repo_root):
             },
         })
 
+    # ---- held-out replay payload (holdout probes consumed here) ----
+    holdout_samples = []
+    for seed_row in holdout_rows_sorted:
+        row_id = "holdout:{}".format(seed_row["id"])
+        features = list(seed_row["features"])
+        t05 = c_scores["tier05"][row_id]
+        t1_oracle = tier1_oracle_for(features, c_scores["tier1"][row_id])
+        mlp_s = c_scores["tiny_mlp_int8"][row_id]
+        gbdt_scores = []
+        offline_verdicts = []
+        gbdt_s0_entry = None
+        for salt in HOLDOUT_SALTS:
+            result = next_probe()
+            scores = tuple(
+                c_scores["expert_{}".format(i)][row_id]
+                for i in range(max_experts))
+            entry = _gbdt_mtd_entry(
+                result, scores, expert_primary_weight,
+                expert_other_weight, expert_divisor, thresholds)
+            gbdt_scores.append(entry["score"])
+            offline_verdicts.append(entry["verdict"])
+            if salt == SALT_ZERO:
+                gbdt_s0_entry = entry
+        if gbdt_s0_entry is None:
+            raise RuntimeError(
+                "holdout {} missing salt-zero GBDT entry".format(
+                    seed_row["id"]))
+        meta = _kernel_snapshot_meta({
+            "features": features,
+            "pkt_idx": seed_row["pkt_idx"],
+            "eval_stage": seed_row["eval_stage"],
+        })
+        if meta["kernel_dispatch_stage"] != seed_row["dispatch_stage"]:
+            raise RuntimeError(
+                "holdout {} dispatch drift: recomputed {} != seed {}".format(
+                    seed_row["id"], meta["kernel_dispatch_stage"],
+                    seed_row["dispatch_stage"]))
+        dispatch = meta["kernel_dispatch_stage"]
+        if dispatch == "none_unevaluated":
+            live_verdict = "XDP_PASS"
+            live_terminal = "entry_unevaluated_pass"
+        elif dispatch in ("early_pkt1", "early_pkt3"):
+            live_verdict = ("XDP_DROP" if t05 > thresholds["tau_05"]
+                            else "XDP_PASS")
+            live_terminal = "tier05"
+        elif t1_oracle["leaf_class"] == 2:
+            live_verdict = "XDP_DROP"
+            live_terminal = "tier1"
+        elif t1_oracle["leaf_class"] == 1:
+            live_verdict = "XDP_PASS"
+            live_terminal = "tier1"
+        else:
+            live_verdict = ("XDP_DROP"
+                            if gbdt_s0_entry["verdict"] == "DROP"
+                            else "XDP_PASS")
+            live_terminal = "tier2_gbdt"
+        sample_json = {
+            "id": seed_row["id"],
+            "family": seed_row["family"],
+            "subtype": seed_row["subtype"],
+            "ground_truth": seed_row["ground_truth"],
+            "pkt_idx": seed_row["pkt_idx"],
+            "eval_stage": seed_row["eval_stage"],
+            "kernel_dispatch_stage": meta["kernel_dispatch_stage"],
+            "is_live_kernel_eval_point": meta["is_live_kernel_eval_point"],
+            "flow_key_hex": seed_row["flow_key_hex"],
+            "features": features,
+            "oracle": {
+                "tier05_score": t05,
+                "tier1_leaf_class": t1_oracle["leaf_class"],
+                "tier1_leaf_index": t1_oracle["leaf_index"],
+                "mlp_score": mlp_s,
+                "gbdt_score_by_salt": ",".join(
+                    str(score) for score in gbdt_scores),
+                "offline_verdict_gbdt_by_salt": ",".join(offline_verdicts),
+                "offline_verdict_mlp": (
+                    "DROP" if mlp_s > thresholds["tau_2_mlp"] else "PASS"),
+                "live_verdict_gbdt_s0": live_verdict,
+                "live_terminal_gbdt_s0": live_terminal,
+            },
+        }
+        # Per-sample overlap flag omitted entirely: the 12 flagged ids
+        # are carried explicitly in provenance sample_ids (see the
+        # provenance sanity checks below) and summary counts.  Keeping
+        # the optional per-sample flag would exceed the size budget
+        # verified after holdout_payload assembly.
+        holdout_samples.append(sample_json)
+    if len(holdout_samples) != 240:
+        raise RuntimeError(
+            "holdout sample count {} != 240".format(len(holdout_samples)))
+    families_json = {}
+    for slug, family_id in (
+            ("benign", 0), ("availability_dos", 1),
+            ("confidentiality_exfil_c2", 2), ("integrity_scan_abuse", 3)):
+        members = [r for r in holdout_rows_sorted if r["family"] == slug]
+        for member in members:
+            if member["family_id"] != family_id:
+                raise RuntimeError(
+                    "holdout {} family_id drift: {} != {}".format(
+                        member["id"], member["family_id"], family_id))
+        families_json[slug] = {
+            "id": family_id,
+            "n_samples": len(members),
+            "n_benign": sum(
+                1 for r in members if r["ground_truth"] == 0),
+            "n_attack": sum(
+                1 for r in members if r["ground_truth"] == 1),
+        }
+    _n_benign = sum(
+        1 for r in holdout_rows_sorted if r["ground_truth"] == 0)
+    _n_attack = sum(
+        1 for r in holdout_rows_sorted if r["ground_truth"] == 1)
+    if _n_benign + _n_attack != len(holdout_samples):
+        raise RuntimeError("holdout ground-truth counts do not sum to samples")
+    _n_live = sum(
+        1 for s in holdout_samples if s["is_live_kernel_eval_point"])
+    _n_overlap = sum(
+        1 for r in holdout_rows_sorted
+        if r["overlap_with_sample_scenarios"])
+    holdout_provenance = copy.deepcopy(holdout_provenance_seed)
+    if holdout_provenance.get("n_samples") != len(holdout_samples) \
+            or holdout_provenance.get("n_benign") != _n_benign \
+            or holdout_provenance.get("n_attack") != _n_attack:
+        raise RuntimeError("holdout provenance counts drift from seed rows")
+    _expected_family_counts = {
+        slug: families_json[slug]["n_samples"] for slug in families_json}
+    if holdout_provenance.get("family_counts") != _expected_family_counts:
+        raise RuntimeError("holdout provenance family_counts drift")
+    _subtype_counter = Counter(
+        r["subtype"] for r in holdout_rows_sorted)
+    if holdout_provenance.get("subtype_counts") != dict(_subtype_counter):
+        raise RuntimeError("holdout provenance subtype_counts drift")
+    _dispatch_counter = Counter(
+        r["dispatch_stage"] for r in holdout_rows_sorted)
+    if holdout_provenance.get("dispatch_stage_counts") != dict(
+            _dispatch_counter):
+        raise RuntimeError(
+            "holdout provenance dispatch_stage_counts drift")
+    _overlap_prov = holdout_provenance.get(
+        "overlap_with_sample_scenarios")
+    if not isinstance(_overlap_prov, dict):
+        raise RuntimeError(
+            "holdout provenance overlap missing or not an object")
+    if _overlap_prov.get("n_rows") != _n_overlap:
+        raise RuntimeError(
+            "holdout provenance overlap count drift")
+    _flagged_overlap_ids = [
+        r["id"] for r in holdout_rows_sorted
+        if r["overlap_with_sample_scenarios"]]
+    if _overlap_prov.get("sample_ids") != _flagged_overlap_ids:
+        raise RuntimeError(
+            "holdout provenance overlap sample_ids drift")
+    holdout_summary = {
+        "n_samples": len(holdout_samples),
+        "n_benign": _n_benign,
+        "n_attack": _n_attack,
+        "n_live_kernel_eval_points": _n_live,
+        "n_overlap_with_sample_scenarios": _n_overlap,
+    }
+    if holdout_summary["n_benign"] + holdout_summary["n_attack"] \
+            != holdout_summary["n_samples"]:
+        raise RuntimeError("holdout summary counts do not sum")
+    holdout_payload = {
+        "schema": SCHEMA_HOLDOUT,
+        "abi_sha256": abi_sha256_declared,
+        "provenance": holdout_provenance,
+        "thresholds": dict(thresholds),
+        "salts": _salt_entries(HOLDOUT_SALTS),
+        "families": families_json,
+        "summary": holdout_summary,
+        "samples": holdout_samples,
+    }
+    _holdout_text = json.dumps(
+        holdout_payload, indent=2, sort_keys=True) + "\n"
+    if len(_holdout_text.encode("utf-8")) > HOLDOUT_MAX_JSON_BYTES:
+        raise RuntimeError(
+            "holdout payload size {} exceeds {} bytes".format(
+                len(_holdout_text.encode("utf-8")),
+                HOLDOUT_MAX_JSON_BYTES))
+
     try:
         next_probe()
     except StopIteration:
@@ -2446,6 +2753,7 @@ def build_payloads(repo_root):
         "receipts_summary": receipts_summary,
         "sample_flows": sample_flows,
         "parity_vectors_500": parity_payload,
+        "holdout_replay": holdout_payload,
     }
 
 
@@ -2454,12 +2762,12 @@ def build_payloads(repo_root):
 # ---------------------------------------------------------------------------
 
 def build_all(repo_root, out_root=None):
-    """Build all four payloads and write them under ``out_root``.
+    """Build all five payloads and write them under ``out_root``.
 
     ``out_root`` defaults to ``repo_root``.  When given, it is treated as
     an alternate root with the same relative layout, i.e. files land at
     ``<out_root>/web/public/data/...`` and
-    ``<out_root>/web/tests/fixtures/...``.  Only those four files are
+    ``<out_root>/web/tests/fixtures/...``.  Only those five files are
     written.  Returns ``{relative_posix_path: written_path}``.
     """
     repo_root = Path(repo_root)
@@ -2482,7 +2790,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description=(
             "Export the OrthoGuard-XDP v2 web bundle (models, receipts, "
-            "sample flows, parity vectors) from the frozen headers and "
+            "sample flows, parity vectors, holdout replay) from the "
+            "frozen headers and "
             "receipts."))
     default_repo = Path(__file__).resolve().parents[1]
     parser.add_argument(

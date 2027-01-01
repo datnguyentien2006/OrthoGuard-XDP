@@ -1,0 +1,19 @@
+Phase W8A web audit receipt (--dist web/dist)
+date_utc 2027-01-01T01:22:51Z
+$ python3 scripts/v2_web_audit.py --dist web/dist
+== web W3 audit ==
+root: /mnt/c/OrthoGuard-XDP
+receipts: web/public/data/receipts_summary.json
+models: web/public/data/models_v2_bundle.json
+numeric checks: 375 passed, 0 failed
+numeric drift (0): []
+scanned files: 27
+lexical violations (0): []
+disclosure failures (0): []
+dist js files: 1
+gzipped_js_bytes: 137290
+dist/data JSONs (4): ['holdout_replay.json', 'models_v2_bundle.json', 'receipts_summary.json', 'sample_flows.json']
+dist favicon.svg present: True
+dist failures (0): []
+failures: 0
+WEB_W3_AUDIT: PASS

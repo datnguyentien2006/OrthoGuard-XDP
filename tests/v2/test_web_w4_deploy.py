@@ -10,7 +10,7 @@ Every check is static and read-only: the workflow file
 ``web/public/favicon.svg`` and ``web/index.html`` are read from disk and
 asserted, and the W3 auditor's ``check_dist`` is exercised against a
 synthetic temporary dist tree (favicon.svg allowed at the dist root
-while the strict three-JSON rule under ``dist/data`` still holds).
+while the strict four-JSON rule under ``dist/data`` still holds).
 No build, npm, pytest, testbed or git command is run.
 """
 import importlib.util
@@ -31,6 +31,7 @@ INDEX_HTML = REPO / "web" / "index.html"
 FAVICON = REPO / "web" / "public" / "favicon.svg"
 
 EXPECTED_DIST_DATA_JSONS = (
+    "holdout_replay.json",
     "models_v2_bundle.json",
     "receipts_summary.json",
     "sample_flows.json",
@@ -81,10 +82,10 @@ def test_workflow_build_and_deploy_jobs():
     assert "deploy:" in text
     assert text.count("runs-on: ubuntu-latest") >= 2
 
-    # Toolchain: checkout, Node 20 with the web lockfile cache, Python 3.11.
+    # Toolchain: checkout, Node 24 with the web lockfile cache, Python 3.11.
     assert "actions/checkout@v4" in text
     assert "actions/setup-node@v4" in text
-    assert "node-version: '20'" in text
+    assert "node-version: '24'" in text
     assert "cache: npm" in text
     assert "cache-dependency-path: web/package-lock.json" in text
     assert "actions/setup-python@v5" in text
@@ -229,7 +230,8 @@ def test_audit_allows_favicon_while_keeping_strict_dist_rules():
         (dist / "assets").mkdir()
         (dist / "assets" / "app.js").write_bytes(b"console.log('ok');\n")
         for name in EXPECTED_DIST_DATA_JSONS:
-            (dist / "data" / name).write_text("{}\n", encoding="utf-8")
+            shutil.copyfile(REPO / "web" / "public" / "data" / name,
+                            dist / "data" / name)
 
         info, failures = module.check_dist(REPO, dist)
         assert failures == [], failures
@@ -244,7 +246,7 @@ def test_audit_allows_favicon_while_keeping_strict_dist_rules():
         assert failures == [], failures
         assert info["dist_has_favicon"] is True, info
 
-        # The strict three-JSON rule under dist/data still holds.
+        # The strict four-JSON rule under dist/data still holds.
         (dist / "data" / "extra.json").write_text("{}\n", encoding="utf-8")
         info, failures = module.check_dist(REPO, dist)
         assert failures, "extra dist/data JSON must fail"

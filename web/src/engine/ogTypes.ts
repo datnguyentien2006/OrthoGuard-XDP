@@ -629,3 +629,324 @@ export interface KernelFlowSimulationResult {
 
 /** A cascade verdict annotated with its kernel reference cost. */
 export type TimedVerdict = CascadeResult;
+
+/* ------------------------------------------------------------------ */
+/* W8A holdout replay: dataset schema                                 */
+/* (web/public/data/holdout_replay.json, schema                      */
+/*  "orthoguard-v2-web-holdout-replay/1")                            */
+/* ------------------------------------------------------------------ */
+
+export interface HoldoutFamilyCount {
+  id?: number;
+  n_samples: number;
+  n_benign: number;
+  n_attack: number;
+}
+
+export interface HoldoutProvenanceSourceFile {
+  name: string;
+  rows_selected: number;
+  rows_total: number;
+  sha256: string;
+}
+
+export interface HoldoutProvenance {
+  dataset?: string;
+  dispatch_stage_counts?: Record<string, number>;
+  eval_stage_counts?: Record<string, number>;
+  family_counts?: Record<string, number>;
+  field_encoding?: string;
+  flow_key_note?: string;
+  n_attack?: number;
+  n_benign?: number;
+  n_samples?: number;
+  overlap_with_sample_scenarios?: {
+    n_rows?: number;
+    note?: string;
+    sample_ids?: string[];
+    subtypes?: string[];
+    [key: string]: unknown;
+  };
+  pkt_idx_counts?: Record<string, number>;
+  scope_note?: string;
+  selection_method?: string;
+  source_files?: HoldoutProvenanceSourceFile[];
+  subtype_counts?: Record<string, number>;
+  target_per_subtype?: number;
+  [key: string]: unknown;
+}
+
+export interface HoldoutOracle {
+  tier05_score: number;
+  tier1_leaf_class: Tier1LeafClass;
+  tier1_leaf_index: number;
+  mlp_score: number;
+  /** Comma-separated 4 ints in top-level salts[] order. */
+  gbdt_score_by_salt: string;
+  /** Comma-separated 4 "PASS"/"DROP" values in salts[] order. */
+  offline_verdict_gbdt_by_salt: string;
+  offline_verdict_mlp: Tier2Verdict;
+  live_verdict_gbdt_s0: CascadeVerdict;
+  live_terminal_gbdt_s0: KernelTerminalStage;
+}
+
+export interface HoldoutSample {
+  id: string;
+  family: string;
+  subtype: string;
+  ground_truth: 0 | 1;
+  pkt_idx: number;
+  eval_stage: number;
+  kernel_dispatch_stage: KernelDispatchStage;
+  is_live_kernel_eval_point: boolean;
+  flow_key_hex: string;
+  features: number[];
+  overlap_with_sample_scenarios?: boolean;
+  oracle: HoldoutOracle;
+}
+
+export interface HoldoutReplayDataset {
+  schema: string;
+  abi_sha256: string;
+  provenance: HoldoutProvenance;
+  thresholds: Thresholds;
+  salts: SaltInfo[];
+  families: Record<string, HoldoutFamilyCount>;
+  summary: {
+    n_samples: number;
+    n_benign: number;
+    n_attack: number;
+    n_live_kernel_eval_points: number;
+    n_overlap_with_sample_scenarios: number;
+  };
+  samples: HoldoutSample[];
+}
+
+/* ------------------------------------------------------------------ */
+/* W8A batch replay                                                   */
+/* ------------------------------------------------------------------ */
+
+export type BatchExecutionMode = 'offline_cascade' | 'live_kernel';
+
+export interface BatchReplayOptions {
+  activeSlot: ActiveSlot;
+  epochSalt: number;
+  executionMode: BatchExecutionMode;
+  boundaryWindow?: number;
+}
+
+export interface ConfusionMatrix {
+  tp: number;
+  fp: number;
+  tn: number;
+  fn: number;
+  total: number;
+  precision: number | null;
+  recall: number | null;
+  fpr: number | null;
+  accuracy: number | null;
+}
+
+export type FunnelBucket =
+  | 'tier05_drop'
+  | 'tier05_pass'
+  | 'tier1_clear_benign'
+  | 'tier1_clear_attack'
+  | 'tier2_gbdt_pass'
+  | 'tier2_gbdt_drop'
+  | 'tier2_mlp_pass'
+  | 'tier2_mlp_drop'
+  | 'entry_unevaluated_pass';
+
+/**
+ * Terminal-stage funnel. The 9 bucket counts are exposed both as flat
+ * fields and as the `counts` record (always in sync); `percentages`
+ * holds count*100/total per bucket, or null when total is 0.
+ */
+export interface CascadeFunnel {
+  total: number;
+  tier05_drop: number;
+  tier05_pass: number;
+  tier1_clear_benign: number;
+  tier1_clear_attack: number;
+  tier2_gbdt_pass: number;
+  tier2_gbdt_drop: number;
+  tier2_mlp_pass: number;
+  tier2_mlp_drop: number;
+  entry_unevaluated_pass: number;
+  counts: Record<FunnelBucket, number>;
+  percentages: Record<FunnelBucket, number | null>;
+}
+
+/**
+ * One half-open histogram bin `[lower, upper)`: `lower === null` is the
+ * open -infinity end, `upper === null` is the open +infinity end, and
+ * `includeUpper` is false for every finite upper (the upper end is
+ * exclusive). A score exactly equal to the threshold therefore lands
+ * in the first bin above the threshold, matching the strict
+ * `score > threshold` drop semantics of every tier.
+ */
+export interface ScoreHistogramBin {
+  lower: number | null;
+  upper: number | null;
+  includeUpper?: boolean;
+  benign: number;
+  attack: number;
+}
+
+export type ScoreHistogramModel = 'tier05' | 'gbdt_mtd' | 'tiny_mlp_int8';
+
+export interface ScoreHistogram {
+  model: ScoreHistogramModel;
+  threshold: number;
+  bins: ScoreHistogramBin[];
+  benignTotal: number;
+  attackTotal: number;
+}
+
+export interface BatchSampleScores {
+  tier05: number;
+  tier1LeafClass: Tier1LeafClass;
+  tier1: number;
+  gbdtMtd: number;
+  tinyMlp: number;
+}
+
+export interface BatchSampleOutcome {
+  id: string;
+  outcome: 'TP' | 'FP' | 'TN' | 'FN';
+  isBoundary: boolean;
+  marginToThreshold: number | null;
+  terminalStage: TerminalStage | KernelTerminalStage;
+  scores: BatchSampleScores;
+}
+
+export interface BatchReplayResult {
+  options: BatchReplayOptions;
+  total: number;
+  confusion: ConfusionMatrix;
+  funnel: CascadeFunnel;
+  histograms: {
+    tier05: ScoreHistogram;
+    gbdt_mtd: ScoreHistogram;
+    tiny_mlp_int8: ScoreHistogram;
+  };
+  outcomes: BatchSampleOutcome[];
+}
+
+export interface MtdSaltSweepEntry {
+  salt: number;
+  saltHex: string;
+  epochSalt: number;
+  tp: number;
+  fp: number;
+  tn: number;
+  fn: number;
+  total: number;
+  precision: number | null;
+  recall: number | null;
+  fpr: number | null;
+  accuracy: number | null;
+  confusion: ConfusionMatrix;
+}
+
+export interface MtdSaltSweepResult {
+  executionMode: BatchExecutionMode;
+  activeSlot: ActiveSlot;
+  salts: number[];
+  totalSamples: number;
+  perSalt: MtdSaltSweepEntry[];
+  /** Alias of `perSalt` (same array, same order). */
+  entries: MtdSaltSweepEntry[];
+  maxRecall: number | null;
+  minRecall: number | null;
+  /** maxRecall - minRecall over non-null recalls, else null. */
+  recallDelta: number | null;
+  /** Alias of `recallDelta`. */
+  recallRange: number | null;
+  maxFpr: number | null;
+  minFpr: number | null;
+  /** maxFpr - minFpr over non-null fprs, else null. */
+  fprDelta: number | null;
+  /** Alias of `fprDelta`. */
+  fprRange: number | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* W8A perturbation lab                                               */
+/* ------------------------------------------------------------------ */
+
+export type PerturbationLevel = 'mild' | 'moderate' | 'severe';
+
+export interface FeatureInvariantViolation {
+  code: string;
+  message: string;
+  /** Feature index the violation concerns, or null for whole-vector issues. */
+  feature: number | null;
+}
+
+export interface FeatureInvariantReport {
+  ok: boolean;
+  featureCount: number;
+  violations: FeatureInvariantViolation[];
+}
+
+export interface PerturbationOptions {
+  level: PerturbationLevel;
+  seed: number;
+  baseSampleIndex?: number;
+  activeSlot?: ActiveSlot;
+  epochSalt?: number;
+  executionMode?: BatchExecutionMode;
+}
+
+export interface FeatureDelta {
+  index: number;
+  key: string;
+  before: number;
+  after: number;
+  delta: number;
+}
+
+/**
+ * Full evaluation of one feature vector under both Tier-2 slots.
+ * `activeVerdict`/`terminalStage`/`dispatchStage` follow the requested
+ * active slot and execution mode (dispatchStage is null offline).
+ */
+export interface PerturbationEvaluation {
+  tier05Score: number;
+  tier05Verdict: Tier05Verdict;
+  tier1LeafClass: Tier1LeafClass;
+  tier1LeafIndex: number;
+  tier1Score: number;
+  tier1Verdict: Tier1Verdict;
+  gbdtScore: number;
+  gbdtVerdict: Tier2Verdict;
+  gbdtPrimaryExpert: number;
+  gbdtFlowHashU32: number;
+  gbdtWeightedNumerator: number;
+  mlpScore: number;
+  mlpVerdict: Tier2Verdict;
+  gbdtCascadeVerdict: CascadeVerdict;
+  mlpCascadeVerdict: CascadeVerdict;
+  activeVerdict: CascadeVerdict;
+  terminalStage: TerminalStage | KernelTerminalStage;
+  dispatchStage: KernelDispatchStage | null;
+  activeSlot: ActiveSlot;
+  executionMode: BatchExecutionMode;
+  epochSalt: number;
+}
+
+export interface PerturbationResult {
+  baseSample: HoldoutSample;
+  level: PerturbationLevel;
+  seed: number;
+  seedHex: string;
+  perturbedFeatures: number[];
+  featureDeltas: FeatureDelta[];
+  baseEval: PerturbationEvaluation;
+  perturbedEval: PerturbationEvaluation;
+  flippedVerdict: boolean;
+  tier2Disagreement: boolean;
+  invariants: FeatureInvariantReport;
+}

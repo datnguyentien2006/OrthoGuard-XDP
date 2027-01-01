@@ -1,0 +1,71 @@
+Phase W8A independent C-oracle cross-check
+date_utc 2027-01-01T01:22:20Z
+holdout_file /mnt/c/OrthoGuard-XDP/web/public/data/holdout_replay.json
+holdout_sha256 eede0bbe1190d275b1f5e3f24a122f5a61c2f2df7fc06fd3b8f43688be570775
+compiler gcc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+flags -O3 -std=c11 -Wall -Wextra -Werror
+$ gcc -O3 -std=c11 -Wall -Wextra -Werror -I /mnt/c/OrthoGuard-XDP/common /mnt/c/OrthoGuard-XDP/tools/og_eval_v2/og_eval_v2.c -o /mnt/c/tmp/og_w8a_verify/og_eval_v2_fresh
+compile_rc=0 stdout_bytes=0 stderr_bytes=0
+$ gcc -O3 -std=c11 -Wall -Wextra -Werror -I /mnt/c/OrthoGuard-XDP/common -I /mnt/c/OrthoGuard-XDP/data_plane/v2 /mnt/c/tmp/og_w8a_verify/w8a_probe.c -o /mnt/c/tmp/og_w8a_verify/w8a_probe_fresh
+compile_rc=0 stdout_bytes=0 stderr_bytes=0
+model_bins tier05=2448, tier1=840, expert_0=3680, expert_1=3760, expert_2=3760, mlp=1012
+rows_scored=240 rows_per_model=6 salts=4 probe_queries=960
+--- checks by group (checks / mismatches) ---
+c.tier1_score                               240 checks  0 mismatches
+holdout.abi_sha256                            1 checks  0 mismatches
+holdout.abi_sha256_vs_models                  1 checks  0 mismatches
+holdout.salts                                 1 checks  0 mismatches
+holdout.thresholds_vs_header                  1 checks  0 mismatches
+holdout.thresholds_vs_models                  1 checks  0 mismatches
+oracle.gbdt_score[0x00000000]               240 checks  0 mismatches
+oracle.gbdt_score[0x3c6ef372]               240 checks  0 mismatches
+oracle.gbdt_score[0xdeadbeef]               240 checks  0 mismatches
+oracle.gbdt_score[0xffffffff]               240 checks  0 mismatches
+oracle.live_terminal_gbdt_s0                240 checks  0 mismatches
+oracle.live_verdict_gbdt_s0                 240 checks  0 mismatches
+oracle.mlp_score                            240 checks  0 mismatches
+oracle.offline_verdict[0x00000000]          240 checks  0 mismatches
+oracle.offline_verdict[0x3c6ef372]          240 checks  0 mismatches
+oracle.offline_verdict[0xdeadbeef]          240 checks  0 mismatches
+oracle.offline_verdict[0xffffffff]          240 checks  0 mismatches
+oracle.offline_verdict_mlp                  240 checks  0 mismatches
+oracle.tier05_score                         240 checks  0 mismatches
+oracle.tier1_leaf_class                     240 checks  0 mismatches
+oracle.tier1_leaf_index                     240 checks  0 mismatches
+probe.flow_hash_positive                    960 checks  0 mismatches
+probe.numerator_arithmetic                  960 checks  0 mismatches
+probe.primary_expert                        960 checks  0 mismatches
+probe.score_arithmetic                      960 checks  0 mismatches
+sample.dispatch_stage                       240 checks  0 mismatches
+TOTAL_CHECKS: 7925
+TOTAL_MISMATCHES: 0
+expected_out /mnt/c/tmp/og_w8a_verify/coracle_expected.json
+CORACLE_HOLDOUT_CHECK: PASS (0 mismatches on 240 rows x 4 salts)
+
+--- batchReplay.ts vs C-derived expected outcomes ---
+runs = 4 salts x 2 slots (gbdt, mlp) x 2 execution modes (offline_cascade, live_kernel) x 240 samples
+$ npx vitest run tests/__w8a_coracle_compare.test.ts --reporter=verbose
+
+ RUN  v5.1.2 C:/OrthoGuard-XDP/web
+
+stdout | tests/__w8a_coracle_compare.test.ts > W8A batchReplay vs independent C oracle > matches C-oracle outcomes and scores for all salts, slots and modes
+BATCHREPLAY_CORACLE_RESULT runs=16 checks=26896 mismatches=0
+
+ Γ£ô tests/__w8a_coracle_compare.test.ts > W8A batchReplay vs independent C oracle > matches C-oracle outcomes and scores for all salts, slots and modes 137ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:22:27
+   Duration  394ms (tests 68%, import 15%, transform 15%, worker 3%)
+
+--- batch compare result ---
+{
+  "runs": 16,
+  "salts": 4,
+  "slots": 2,
+  "modes": 2,
+  "checks": 26896,
+  "mismatches": 0,
+  "first_mismatches": []
+}
+BATCHREPLAY_CORACLE_CHECK: PASS (0 mismatches)

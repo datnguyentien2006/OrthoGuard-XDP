@@ -34,10 +34,11 @@ Checks (exit 0 iff every check passes; no file is modified):
      honesty text must all be present.
   4. Optional ``--dist DIR`` (e.g. ``web/dist``): test-fixture markers
      must be absent from every shipped JS file, ``dist/data`` must hold
-     exactly the three public JSON artifacts, and the total gzipped JS
+     exactly the four public JSON artifacts (including a strictly
+     validated ``holdout_replay.json``), and the total gzipped JS
      size must be <= 150 kB.  A ``favicon.svg`` at the dist root (copied
      from ``web/public`` by Vite) is explicitly allowed and reported via
-     ``dist_has_favicon``; it never affects the strict three-JSON rule.
+     ``dist_has_favicon``; it never affects the strict four-JSON rule.
 
 No build, test, NetNS, XDP or git command is run.
 """
@@ -61,6 +62,7 @@ __all__ = [
     "parse_copy_disclosures",
     "check_copy_disclosures",
     "check_dist",
+    "holdout_replay_errors",
     "parse_receipt_manifest_caveats",
     "parse_verifier_receipt_text",
     "REPO",
@@ -76,6 +78,7 @@ ABI_HASH_HEADER_REL = "common/og_abi_v2_hash.h"
 RECEIPTS_SUMMARY_REL = "web/public/data/receipts_summary.json"
 MODELS_BUNDLE_REL = "web/public/data/models_v2_bundle.json"
 SAMPLE_FLOWS_REL = "web/public/data/sample_flows.json"
+HOLDOUT_REPLAY_REL = "web/public/data/holdout_replay.json"
 COPY_REL = "web/src/i18n/copy.ts"
 WEB_SRC_REL = "web/src"
 FIXTURE_REL = "web/tests/fixtures/parity_vectors_500.json"
@@ -169,6 +172,7 @@ FROZEN_RELS = (
     RECEIPTS_SUMMARY_REL,
     MODELS_BUNDLE_REL,
     SAMPLE_FLOWS_REL,
+    HOLDOUT_REPLAY_REL,
 ) + CODED_RECEIPT_RELS + (COPY_REL,)
 
 GBDT_BLOB_NAMES = (
@@ -186,6 +190,7 @@ MLP_BLOB_NAME = "og_model_tiny_mlp_int8"
 ALL_BLOB_NAMES = GBDT_BLOB_NAMES + (MLP_BLOB_NAME,)
 
 EXPECTED_DIST_DATA_JSONS = (
+    "holdout_replay.json",
     "models_v2_bundle.json",
     "receipts_summary.json",
     "sample_flows.json",
@@ -1023,8 +1028,230 @@ def check_copy_disclosures(root):
 
 
 # ---------------------------------------------------------------------------
-# Optional dist checks
+# Held-out replay validation + optional dist checks
 # ---------------------------------------------------------------------------
+
+HOLDOUT_SCHEMA = "orthoguard-v2-web-holdout-replay/1"
+_HOLDOUT_SALT_HEXES = (
+    "0x00000000", "0x3c6ef372", "0xdeadbeef", "0xffffffff")
+_HOLDOUT_SAMPLE_FIELDS = (
+    "id", "family", "subtype", "ground_truth", "pkt_idx", "eval_stage",
+    "kernel_dispatch_stage", "is_live_kernel_eval_point", "flow_key_hex",
+    "features", "oracle")
+_HOLDOUT_ORACLE_KEYS = (
+    "tier05_score", "tier1_leaf_class", "tier1_leaf_index", "mlp_score",
+    "gbdt_score_by_salt", "offline_verdict_gbdt_by_salt",
+    "offline_verdict_mlp", "live_verdict_gbdt_s0", "live_terminal_gbdt_s0")
+_HOLDOUT_LIVE_TERMINALS = (
+    "entry_unevaluated_pass", "tier05", "tier1", "tier2_gbdt")
+
+
+def _expected_holdout_abi_sha256(root):
+    """Expected holdout abi_sha256 from the models bundle or hash header."""
+    root = Path(root)
+    models, err = _load_json_object(root / MODELS_BUNDLE_REL)
+    if err is None and isinstance(models, dict):
+        source = models.get("source")
+        if isinstance(source, dict):
+            abi = source.get("abi_sha256")
+            if isinstance(abi, str) and abi:
+                return abi
+    hash_path = root / ABI_HASH_HEADER_REL
+    if hash_path.is_file():
+        try:
+            text = hash_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+        match = re.search(
+            r'OG_ABI_V2_SHA256\s+"([0-9a-fA-F]+)"', text)
+        if match:
+            return match.group(1).lower()
+    return None
+
+
+def _is_int(value):
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def holdout_replay_errors(payload, text=None, expected_abi_sha256=None):
+    """Strict structural errors for a holdout-replay payload (``[]`` if OK).
+
+    Every returned string mentions ``holdout``.
+    """
+    errors = []
+
+    def fail(message):
+        errors.append("holdout: %s" % message)
+
+    if text is not None:
+        if not isinstance(text, str):
+            text = str(text)
+        for needle in ("parity_vectors_500",
+                       "orthoguard-v2-web-parity-vectors"):
+            if needle in text:
+                fail("JSON text must not contain %r" % needle)
+    if not isinstance(payload, dict):
+        fail("payload is not a JSON object")
+        return errors
+    if payload.get("schema") != HOLDOUT_SCHEMA:
+        fail("schema %r != %r" % (payload.get("schema"), HOLDOUT_SCHEMA))
+    abi = payload.get("abi_sha256")
+    if not isinstance(abi, str) or not abi:
+        fail("abi_sha256 missing or not a non-empty string")
+    elif expected_abi_sha256 is None:
+        fail("abi_sha256 expected value unavailable from models bundle "
+             "source.abi_sha256 and abi hash header")
+    elif abi != expected_abi_sha256:
+        fail("abi_sha256 %r != expected %r" % (abi, expected_abi_sha256))
+    provenance = payload.get("provenance")
+    if not isinstance(provenance, dict) or not provenance:
+        fail("provenance missing or not a non-empty object")
+        provenance = {}
+    else:
+        if not provenance.get("dataset"):
+            fail("provenance missing 'dataset'")
+        if provenance.get("split") != "heldout_eval":
+            fail("provenance.split %r != 'heldout_eval'"
+                 % (provenance.get("split"),))
+        if provenance.get("stratification_seed") != 20261229:
+            fail("provenance.stratification_seed %r != 20261229"
+                 % (provenance.get("stratification_seed"),))
+        source_files = provenance.get("source_files")
+        if not isinstance(source_files, list) or not source_files:
+            fail("provenance.source_files must be a non-empty list")
+        for key in ("source_files_sha256", "n_samples", "n_benign",
+                    "n_attack", "scope_note"):
+            if key not in provenance or provenance.get(key) in (None, ""):
+                fail("provenance missing %r" % key)
+        if not provenance.get("field_encoding"):
+            fail("provenance missing 'field_encoding'")
+        overlap_prov = provenance.get("overlap_with_sample_scenarios")
+        if not isinstance(overlap_prov, dict):
+            fail("provenance.overlap_with_sample_scenarios missing or "
+                 "not an object")
+        elif not isinstance(overlap_prov.get("sample_ids"), list) \
+                or not overlap_prov.get("sample_ids"):
+            fail("provenance.overlap_with_sample_scenarios.sample_ids "
+                 "must be a non-empty list")
+    thresholds = payload.get("thresholds")
+    if not isinstance(thresholds, dict) or not thresholds:
+        fail("thresholds missing or not a non-empty object")
+    salts = payload.get("salts")
+    if not isinstance(salts, list) or len(salts) != 4:
+        fail("salts must have exactly 4 entries (got %r)"
+             % (len(salts) if isinstance(salts, list) else salts,))
+    samples = payload.get("samples")
+    if not isinstance(samples, list):
+        fail("samples missing or not a list")
+        samples = []
+    n_benign_actual = 0
+    n_attack_actual = 0
+    for index, sample in enumerate(samples):
+        label = "samples[%d]" % index
+        if not isinstance(sample, dict):
+            fail("%s is not an object" % label)
+            continue
+        for field in _HOLDOUT_SAMPLE_FIELDS:
+            if field not in sample:
+                fail("%s missing required field %r" % (label, field))
+        if "overlap_with_sample_scenarios" in sample \
+                and sample["overlap_with_sample_scenarios"] is not True:
+            fail("%s.overlap_with_sample_scenarios %r is not boolean true"
+                 % (label, sample["overlap_with_sample_scenarios"]))
+        features = sample.get("features")
+        if not isinstance(features, list) or len(features) != 30:
+            fail("%s.features must be a list of 30 ints" % label)
+        else:
+            for pos, value in enumerate(features):
+                if not _is_int(value) \
+                        or not -2147483648 <= value <= 2147483647:
+                    fail("%s.features[%d] = %r is not an int32 int"
+                         % (label, pos, value))
+                    break
+        ground_truth = sample.get("ground_truth")
+        if not _is_int(ground_truth) or ground_truth not in (0, 1):
+            fail("%s.ground_truth %r not in {0, 1}" % (label, ground_truth))
+        elif ground_truth == 0:
+            n_benign_actual += 1
+        else:
+            n_attack_actual += 1
+        oracle = sample.get("oracle")
+        if not isinstance(oracle, dict):
+            fail("%s.oracle is not an object" % label)
+            continue
+        for key in _HOLDOUT_ORACLE_KEYS:
+            if key not in oracle:
+                fail("%s.oracle missing required key %r" % (label, key))
+        for key in ("tier05_score", "tier1_leaf_index", "mlp_score"):
+            if key in oracle and not _is_int(oracle[key]):
+                fail("%s.oracle.%s %r is not an int"
+                     % (label, key, oracle[key]))
+        if "tier1_leaf_class" in oracle and (
+                not _is_int(oracle["tier1_leaf_class"])
+                or oracle["tier1_leaf_class"] not in (0, 1, 2)):
+            fail("%s.oracle.tier1_leaf_class %r not in {0, 1, 2}"
+                 % (label, oracle["tier1_leaf_class"]))
+        if "gbdt_score_by_salt" in oracle:
+            value = oracle["gbdt_score_by_salt"]
+            parts = value.split(",") if isinstance(value, str) else []
+            scores_ok = len(parts) == 4 and all(
+                re.fullmatch(r"-?\d+", part.strip()) is not None
+                for part in parts)
+            if not scores_ok:
+                fail("%s.oracle.gbdt_score_by_salt %r must be a "
+                     "comma-separated string of 4 ints in salts[] order"
+                     % (label, value))
+        if "offline_verdict_gbdt_by_salt" in oracle:
+            value = oracle["offline_verdict_gbdt_by_salt"]
+            parts = value.split(",") if isinstance(value, str) else []
+            if len(parts) != 4 or any(
+                    part.strip() not in ("PASS", "DROP") for part in parts):
+                fail("%s.oracle.offline_verdict_gbdt_by_salt %r must be a "
+                     "comma-separated string of 4 PASS/DROP values in "
+                     "salts[] order" % (label, value))
+        if "offline_verdict_mlp" in oracle \
+                and oracle["offline_verdict_mlp"] not in ("DROP", "PASS"):
+            fail("%s.oracle.offline_verdict_mlp %r not in {'DROP', 'PASS'}"
+                 % (label, oracle["offline_verdict_mlp"]))
+        if "live_verdict_gbdt_s0" in oracle \
+                and oracle["live_verdict_gbdt_s0"] not in (
+                    "XDP_DROP", "XDP_PASS"):
+            fail("%s.oracle.live_verdict_gbdt_s0 %r invalid"
+                 % (label, oracle["live_verdict_gbdt_s0"]))
+        if "live_terminal_gbdt_s0" in oracle \
+                and oracle["live_terminal_gbdt_s0"] not in (
+                    _HOLDOUT_LIVE_TERMINALS):
+            fail("%s.oracle.live_terminal_gbdt_s0 %r invalid"
+                 % (label, oracle["live_terminal_gbdt_s0"]))
+    summary = payload.get("summary")
+    if not isinstance(summary, dict):
+        fail("summary missing or not an object")
+    else:
+        n_samples = summary.get("n_samples")
+        n_benign = summary.get("n_benign")
+        n_attack = summary.get("n_attack")
+        if not (_is_int(n_samples) and _is_int(n_benign)
+                and _is_int(n_attack)):
+            fail("summary n_samples/n_benign/n_attack must be ints "
+                 "(got %r/%r/%r)" % (n_samples, n_benign, n_attack))
+        else:
+            if n_samples != len(samples):
+                fail("summary.n_samples %r != len(samples) %d"
+                     % (n_samples, len(samples)))
+            if n_benign + n_attack != n_samples:
+                fail("summary.n_benign + n_attack %r != n_samples %r"
+                     % (n_benign + n_attack, n_samples))
+            if n_benign != n_benign_actual or n_attack != n_attack_actual:
+                fail("summary benign/attack %r/%r != ground_truth "
+                     "counts %r/%r" % (n_benign, n_attack,
+                                       n_benign_actual, n_attack_actual))
+            prov_n = provenance.get("n_samples") \
+                if isinstance(provenance, dict) else None
+            if prov_n is not None and n_samples != prov_n:
+                fail("summary.n_samples %r != provenance.n_samples %r"
+                     % (n_samples, prov_n))
+    return errors
+
 
 def check_dist(root, dist_path):
     """Return (info-dict, failures) for a built web/dist tree."""
@@ -1082,14 +1309,50 @@ def check_dist(root, dist_path):
         jsons = sorted(
             p.name for p in data_dir.rglob("*.json") if p.is_file())
         info["dist_data_jsons"] = jsons
-        if len(jsons) != 3 or set(jsons) != set(EXPECTED_DIST_DATA_JSONS):
+        if len(jsons) != len(EXPECTED_DIST_DATA_JSONS) \
+                or set(jsons) != set(EXPECTED_DIST_DATA_JSONS):
             failures.append(
                 "dist/data JSONs %s != expected exactly %s"
                 % (jsons, sorted(EXPECTED_DIST_DATA_JSONS)))
 
+    # Strict held-out replay validation (dist copy) + parity-file ban.
+    for parity_path in sorted(
+            p for p in dist_path.rglob("parity_vectors_500.json")
+            if p.is_file()):
+        try:
+            parity_rel = parity_path.relative_to(dist_path).as_posix()
+        except ValueError:
+            parity_rel = parity_path.name
+        failures.append(
+            "holdout: dist must not contain parity_vectors_500.json "
+            "anywhere (found %s)" % parity_rel)
+    if data_dir.is_dir():
+        holdout_path = data_dir / "holdout_replay.json"
+        if not holdout_path.is_file():
+            failures.append(
+                "holdout: dist/data/holdout_replay.json missing")
+        else:
+            try:
+                holdout_text = holdout_path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                failures.append(
+                    "holdout: dist/data/holdout_replay.json unreadable "
+                    "(%s)" % exc)
+            else:
+                holdout_payload, holdout_err = _load_json_object(
+                    holdout_path)
+                if holdout_err is not None:
+                    failures.append("holdout: %s" % holdout_err)
+                else:
+                    failures.extend(holdout_replay_errors(
+                        holdout_payload,
+                        text=holdout_text,
+                        expected_abi_sha256=(
+                            _expected_holdout_abi_sha256(root))))
+
     # Vite copies web/public/favicon.svg to the dist root.  Its presence
     # is explicitly allowed here and must not trip the strict dist/data
-    # three-JSON rule above; absence is tolerated as well (synthetic
+    # four-JSON rule above; absence is tolerated as well (synthetic
     # dist trees in tests omit it), so this is reported, never a failure.
     # (Index-link integrity for the favicon is covered by
     # tests/v2/test_web_w4_deploy.py.)
@@ -1560,6 +1823,28 @@ def run_audit(root, dist_path=None):
         for message in sample_flows_provenance_errors(
                 samples, sample_thresholds):
             add_drift("sample_flows %s" % message)
+
+    # ---- held-out replay (root file; frozen hash checks existence) -------
+    holdout, err = _load_json_object(root / HOLDOUT_REPLAY_REL)
+    if err is not None:
+        add_drift("holdout %s: %s" % (HOLDOUT_REPLAY_REL, err))
+    elif isinstance(holdout, dict):
+        try:
+            holdout_text = (root / HOLDOUT_REPLAY_REL).read_text(
+                encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            add_drift("holdout %s unreadable (%s)"
+                      % (HOLDOUT_REPLAY_REL, exc))
+            holdout_text = None
+        expected_holdout_abi = _dig(models, "source", "abi_sha256") \
+            if isinstance(models, dict) else None
+        if not isinstance(expected_holdout_abi, str) \
+                or not expected_holdout_abi:
+            expected_holdout_abi = abi_declared_sha
+        for message in holdout_replay_errors(
+                holdout, text=holdout_text,
+                expected_abi_sha256=expected_holdout_abi):
+            add_drift(message)
 
     # ---- caveats corpus / Gate-2 target vs rescore + full-run ------------
 

@@ -1,0 +1,36 @@
+Phase W8A determinism receipt
+date_utc 2027-01-01T01:21:58Z
+workdir /mnt/c/OrthoGuard-XDP
+
+$ python3 --version
+Python 3.12.3
+
+$ python3 scripts/v2_export_web_bundle.py
+/mnt/c/OrthoGuard-XDP/web/public/data/holdout_replay.json
+/mnt/c/OrthoGuard-XDP/web/public/data/models_v2_bundle.json
+/mnt/c/OrthoGuard-XDP/web/public/data/receipts_summary.json
+/mnt/c/OrthoGuard-XDP/web/public/data/sample_flows.json
+/mnt/c/OrthoGuard-XDP/web/tests/fixtures/parity_vectors_500.json
+
+$ python3 scripts/v2_export_web_bundle.py --out-root /tmp/og_w8a_verify/rerun_out
+/tmp/og_w8a_verify/rerun_out/web/public/data/holdout_replay.json
+/tmp/og_w8a_verify/rerun_out/web/public/data/models_v2_bundle.json
+/tmp/og_w8a_verify/rerun_out/web/public/data/receipts_summary.json
+/tmp/og_w8a_verify/rerun_out/web/public/data/sample_flows.json
+/tmp/og_w8a_verify/rerun_out/web/tests/fixtures/parity_vectors_500.json
+
+--- SHA-256 comparison (repo vs rerun_out) ---
+repo   7271e5af412e55c59b9ceb22f34241ab0020975ce51c7c38ff0530972c89ccbd  268715  web/public/data/models_v2_bundle.json
+rerun  7271e5af412e55c59b9ceb22f34241ab0020975ce51c7c38ff0530972c89ccbd  268715  web/public/data/models_v2_bundle.json
+repo   ce729f3d63214900dcde199cfbe9d4e0430a81ec572c3c02d72e4b04d23fb67c  94359  web/public/data/receipts_summary.json
+rerun  ce729f3d63214900dcde199cfbe9d4e0430a81ec572c3c02d72e4b04d23fb67c  94359  web/public/data/receipts_summary.json
+repo   b702153db195235b97f41ee487b6ec9f5b95ccfd5dca3afc86713beafa183626  86033  web/public/data/sample_flows.json
+rerun  b702153db195235b97f41ee487b6ec9f5b95ccfd5dca3afc86713beafa183626  86033  web/public/data/sample_flows.json
+repo   eede0bbe1190d275b1f5e3f24a122f5a61c2f2df7fc06fd3b8f43688be570775  286573  web/public/data/holdout_replay.json
+rerun  eede0bbe1190d275b1f5e3f24a122f5a61c2f2df7fc06fd3b8f43688be570775  286573  web/public/data/holdout_replay.json
+repo   0104f111a969811145a255fc9ca02e6f955e2b242c6f359c347c5a955693fe73  2410959  web/tests/fixtures/parity_vectors_500.json
+rerun  0104f111a969811145a255fc9ca02e6f955e2b242c6f359c347c5a955693fe73  2410959  web/tests/fixtures/parity_vectors_500.json
+files_compared=5 rerun_out_files=5
+
+holdout_replay_bytes=286573
+DETERMINISM_5_FILES: PASS (5/5 byte-identical SHA-256)

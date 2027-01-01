@@ -34,6 +34,7 @@ FROZEN_RELS = (
     "web/public/data/receipts_summary.json",
     "web/public/data/models_v2_bundle.json",
     "web/public/data/sample_flows.json",
+    "web/public/data/holdout_replay.json",
     "docs/receipts/v2/phase5/latency-10trial-stats.json",
     "docs/receipts/v2/phase5/t4-5trial-stats.json",
     "docs/receipts/v2/phase4c/live-redteam-metrics.json",
@@ -200,8 +201,8 @@ def test_dist_checks_on_synthetic_tree():
         (dist / "data").mkdir()
         js_path = assets / "app-abc123.js"
         js_path.write_bytes(b"console.log('ok');\n")
-        for name in ("models_v2_bundle.json", "receipts_summary.json",
-                     "sample_flows.json"):
+        for name in ("holdout_replay.json", "models_v2_bundle.json",
+                     "receipts_summary.json", "sample_flows.json"):
             shutil.copyfile(REPO / "web" / "public" / "data" / name,
                             dist / "data" / name)
 
@@ -212,8 +213,8 @@ def test_dist_checks_on_synthetic_tree():
         assert data["verdict"] == "PASS", data
         assert data["dist_checked"] is True, data
         assert data["dist_data_jsons"] == [
-            "models_v2_bundle.json", "receipts_summary.json",
-            "sample_flows.json"], data
+            "holdout_replay.json", "models_v2_bundle.json",
+            "receipts_summary.json", "sample_flows.json"], data
         assert data["dist_js_file_count"] == 1, data
         assert 0 < data["gzipped_js_bytes"] <= 150 * 1024, data
 
@@ -231,7 +232,7 @@ def test_dist_checks_on_synthetic_tree():
                    for item in data["dist_failures"]), data["dist_failures"]
         js_path.write_bytes(original_js)
 
-        # An extra JSON under dist/data must fail (exactly 3 required).
+        # An extra JSON under dist/data must fail (exactly 4 required).
         (dist / "data" / "extra.json").write_text("{}\n", encoding="utf-8")
         proc = _run("--dist", str(dist), "--json")
         assert proc.returncode != 0, proc.stdout
@@ -250,6 +251,60 @@ def test_dist_checks_on_synthetic_tree():
         assert any("gzipped JS" in item
                    for item in data["dist_failures"]), data["dist_failures"]
         assert data["gzipped_js_bytes"] > 150 * 1024, data
+
+
+def test_holdout_mutation_detected_in_synthetic_dist():
+    with tempfile.TemporaryDirectory() as td:
+        dist = Path(td) / "dist"
+        assets = dist / "assets"
+        assets.mkdir(parents=True)
+        (dist / "data").mkdir()
+        (assets / "app-abc123.js").write_bytes(b"console.log('ok');\n")
+        for name in ("holdout_replay.json", "models_v2_bundle.json",
+                     "receipts_summary.json", "sample_flows.json"):
+            shutil.copyfile(REPO / "web" / "public" / "data" / name,
+                            dist / "data" / name)
+
+        proc = _run("--dist", str(dist), "--json")
+        assert proc.returncode == 0, proc.stdout + proc.stderr
+        _assert_no_traceback(proc)
+        data = json.loads(proc.stdout)
+        assert data["verdict"] == "PASS", data
+        assert data["dist_failures"] == [], data["dist_failures"]
+        assert data["dist_data_jsons"] == [
+            "holdout_replay.json", "models_v2_bundle.json",
+            "receipts_summary.json", "sample_flows.json"], data
+
+        holdout_path = dist / "data" / "holdout_replay.json"
+        original_holdout = holdout_path.read_bytes()
+
+        # Bad holdout schema in the dist copy must fail as a holdout error.
+        mutated = json.loads(original_holdout.decode("utf-8"))
+        mutated["schema"] = "orthoguard-v2-web-holdout-replay/bad"
+        holdout_path.write_text(
+            json.dumps(mutated, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+        proc = _run("--dist", str(dist), "--json")
+        assert proc.returncode != 0, proc.stdout
+        _assert_no_traceback(proc)
+        data = json.loads(proc.stdout)
+        assert data["verdict"] == "FAIL", data
+        assert "holdout" in "\n".join(data["dist_failures"]), data["dist_failures"]
+        holdout_path.write_bytes(original_holdout)
+
+        # Summary n_samples mismatch in the dist copy must also fail.
+        mutated = json.loads(original_holdout.decode("utf-8"))
+        mutated["summary"]["n_samples"] = mutated["summary"]["n_samples"] + 1
+        holdout_path.write_text(
+            json.dumps(mutated, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8")
+        proc = _run("--dist", str(dist), "--json")
+        assert proc.returncode != 0, proc.stdout
+        _assert_no_traceback(proc)
+        data = json.loads(proc.stdout)
+        assert data["verdict"] == "FAIL", data
+        assert "holdout" in "\n".join(data["dist_failures"]), data["dist_failures"]
+        holdout_path.write_bytes(original_holdout)
 
 
 def _copy_audit_tree(dst_root):
