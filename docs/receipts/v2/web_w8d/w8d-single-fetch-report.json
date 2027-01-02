@@ -1,0 +1,48 @@
+{
+  "holdout_fetch_count": 1,
+  "holdout_status_200": true,
+  "single_fetch_pass": true,
+  "console_errors": 0,
+  "page_errors": 0,
+  "http_200_all": true,
+  "requests": [
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/assets/index-C4WhFyoR.css",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/assets/index-D3rd8iBA.js",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/data/models_v2_bundle.json",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/data/receipts_summary.json",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/favicon.svg",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/data/sample_flows.json",
+      "status": 200
+    },
+    {
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/data/holdout_replay.json",
+      "status": 200
+    }
+  ],
+  "holdout_responses": [
+    {
+      "status": 200,
+      "url": "http://127.0.0.1:18084/OrthoGuard-XDP/data/holdout_replay.json"
+    }
+  ]
+}

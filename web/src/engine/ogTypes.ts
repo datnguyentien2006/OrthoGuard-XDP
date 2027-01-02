@@ -950,3 +950,47 @@ export interface PerturbationResult {
   tier2Disagreement: boolean;
   invariants: FeatureInvariantReport;
 }
+
+export interface PerturbationBatchOptions {
+  level: PerturbationLevel;
+  batchSeed: number;
+  count?: number;
+  activeSlot: ActiveSlot;
+  epochSalt: number;
+  executionMode: BatchExecutionMode;
+}
+
+export interface PerturbationBatchSummary {
+  totalFlows: number;
+  totalAttacks: number;
+  attacksBlocked: number;
+  totalBenign: number;
+  benignPassed: number;
+  earlyExitCount: number;
+  tier2Count: number;
+  flippedCount: number;
+  disagreementCount: number;
+  tier05Drop: number;
+  tier05Pass: number;
+  tier1ClearBenign: number;
+  tier1ClearAttack: number;
+  tier2Pass: number;
+  tier2Drop: number;
+  deferredPass: number;
+  allInvariantsOk: boolean;
+  invariantsPassed: number;
+  invariantsTotal: number;
+}
+
+export interface PerturbationBatchResult {
+  level: PerturbationLevel;
+  batchSeed: number;
+  batchSeedHex: string;
+  count: number;
+  activeSlot: ActiveSlot;
+  epochSalt: number;
+  executionMode: BatchExecutionMode;
+  results: PerturbationResult[];
+  flows: PerturbationResult[];
+  summary: PerturbationBatchSummary;
+}

@@ -1,0 +1,13 @@
+
+> orthoguard-xdp-web@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 C:/OrthoGuard-XDP/web
+
+
+ Test Files  7 passed (7)
+      Tests  91 passed (91)
+   Start at  07:34:48
+   Duration  6.12s (tests 65%, environment 23%, import 10%, transform 2%)
+

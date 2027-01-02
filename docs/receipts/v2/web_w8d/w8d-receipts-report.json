@@ -1,0 +1,74 @@
+{
+  "receipts": {
+    "checks": 381,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "raw": {
+        "rawPaths": [
+          "docs/receipts/v2/phase5/latency-10trial-stats.json",
+          "docs/receipts/v2/phase5/t4-5trial-stats.json",
+          "docs/receipts/v2/phase4c/live-redteam-metrics.json",
+          "docs/receipts/v2/phase4c/bpf-build-verifier-harness-receipt.txt",
+          "docs/receipts/v2/phase4c/phase2-errata-rescore.json",
+          "docs/receipts/v2/phase4a2/phase2-errata-rescore.json",
+          "docs/receipts/v2/phase4a2/phase2-full-run-eval.json"
+        ],
+        "verifierPrograms": [
+          {
+            "name": "xdp_og_v2_entry",
+            "insns": 37729
+          },
+          {
+            "name": "xdp_og_v2_t05",
+            "insns": 1925
+          },
+          {
+            "name": "xdp_og_v2_tier1",
+            "insns": 483
+          },
+          {
+            "name": "xdp_og_v2_gbdt",
+            "insns": 4614
+          },
+          {
+            "name": "xdp_og_v2_mlp",
+            "insns": 32361
+          },
+          {
+            "name": "tc_og_v2_egress",
+            "insns": 487
+          }
+        ],
+        "verifierSummary": [
+          37729,
+          1925,
+          483,
+          4614,
+          32361,
+          487
+        ],
+        "t4Pair3": {
+          "bidir_bytes_sent": 16534,
+          "bidir_trial": 5,
+          "bytes_difference_rx_minus_bidir": 252456,
+          "pair_index": 3,
+          "rx_only_bytes_sent": 268990,
+          "rx_only_trial": 6
+        },
+        "gate2": 0.61089,
+        "r1": 0.648641
+      }
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "httpErrors": [],
+  "summary": {
+    "receiptsChecks": 381,
+    "receiptsMismatches": 0,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "httpErrors": 0
+  }
+}

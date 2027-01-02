@@ -1,0 +1,180 @@
+{
+  "network": {
+    "checks": 49,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "json200": [
+        {
+          "name": "models_v2_bundle.json",
+          "statuses": [
+            200
+          ]
+        },
+        {
+          "name": "receipts_summary.json",
+          "statuses": [
+            200
+          ]
+        },
+        {
+          "name": "sample_flows.json",
+          "statuses": [
+            200
+          ]
+        },
+        {
+          "name": "holdout_replay.json",
+          "statuses": [
+            200
+          ]
+        }
+      ],
+      "responseCount": 8,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "httpErrors": 0
+    }
+  },
+  "probeA": {
+    "checks": 122,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "rotation 0x00000000": {
+        "sectionText": "MTD epoch-salt sandbox\n\nRotate the epoch salt: an existing flow keeps its flow-sticky expert_id from creationSalt, while a new flow is re-hashed under the rotated current salt — with zero program reloads.\n\nPROGRAM RELOADS — ROTATION + SWAP\n\n0reloads\n\nlive_redteam r5 + r6 reloads from receipts_summary.json\n\ncreation salt\n0x00000000(0)\ncurrent salt\n0x00000000(0)\nactive Tier-2 slot\ngbdt\nselected flow\nbenign_http_keepalive· snapshot 2\n\nweights use the shipped 24:13:13 ÷ 50 constants · primary expert = flowHash mod 3\n\nCUSTOM SALT (HEX)\nApply salt\nRotate Epoch Salt\n\n0 → 0x3c6ef372 → random u32 → 0 …\n\nEXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0x00000000; this existing flow stays pinned to its creation salt.\n\nNEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nunchanged\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E00xe131a1f0\nflow hash (before → after)\n0xe131a1f0 → 0xe131a1f0\nexpert order\n[0, 1, 2] → [0, 1, 2]\nweighted numerator\n-536,609 → -536,609\nweighted score / τ₂ GBDT 558\n-10,733 → -10,733(Δ after − before 0)\ncurrent salt\n0x00000000\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558\n\nSIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0 · primary\n-171,816 → -171,816(Δ contribution 0)\nE1\n-172,536 → -172,536(Δ contribution 0)\nE2\n-192,257 → -192,257(Δ contribution 0)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0x00000000)\n3 EXPERTS × 6 TREES — INTEGER VOTES (NEW FLOW UNDER CURRENT SALT)\n\nEach tree casts its integer leaf_score; the expert score is the sum of its 6 trees.\n\nE0primary · w24\n-7,159\n\nw24 · #1 expert order\n\ntree 0 · G0\nw24\n-2,473\nleaf #26\ntree 1 · G1\nw24\n-4,637\nleaf #29\ntree 2 · G2\nw24\n549\nleaf #21\ntree 3 · G3\nw24\n-28\nleaf #4\ntree 4 · G4\nw24\n14\nleaf #4\ntree 5 · G5\nw24\n-584\nleaf #23\nE1other · w13\n-13,272\n\nw13 · #2 expert order\n\ntree 0 · G6\nw13\n-1,368\nleaf #27\ntree 1 · G7\nw13\n-12,694\nleaf #22\ntree 2 · G8\nw13\n620\nleaf #8\ntree 3 · G9\nw13\n323\nleaf #8\ntree 4 · G10\nw13\n-343\nleaf #8\ntree 5 · G11\nw13\n190\nleaf #19\nE2other · w13\n-14,789\n\nw13 · #3 expert order\n\ntree 0 · G12\nw13\n-13,049\nleaf #23\ntree 1 · G13\nw13\n-1,227\nleaf #4\ntree 2 · G14\nw13\n621\nleaf #22\ntree 3 · G15\nw13\n-824\nleaf #14\ntree 4 · G16\nw13\n-76\nleaf #22\ntree 5 · G17\nw13\n-234\nleaf #27\nACTIVE TREE SEQUENCE (ACTIVETREEIDS)\n\nVoting order: expertOrder × tree 0..5 — primary trees at w24, other trees at w13.\n\nG0\nE0·T0\nprimary w24\nG1\nE0·T1\nprimary w24\nG2\nE0·T2\nprimary w24\nG3\nE0·T3\nprimary w24\nG4\nE0·T4\nprimary w24\nG5\nE0·T5\nprimary w24\nG6\nE1·T0\nother w13\nG7\nE1·T1\nother w13\nG8\nE1·T2\nother w13\nG9\nE1·T3\nother w13\nG10\nE1·T4\nother w13\nG11\nE1·T5\nother w13\nG12\nE2·T0\nother w13\nG13\nE2·T1\nother w13\nG14\nE2·T2\nother w13\nG15\nE2·T3\nother w13\nG16\nE2·T4\nother w13\nG17\nE2·T5\nother w13\nBENIGN HTTP KEEP-ALIVE CHECK — FLOW-STICKY LIVE KERNEL REPLAY AT CREATION SALT\n\nbenign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the pinned creation salt; rotating the epoch salt never re-scores this existing flow. Only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ 558.\n\nOnly pkt 38 and pkt 70 reach Tier-2 GBDT-MTD in the live kernel; pkt 3 runs Tier-0.5 only.\n\npkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)\npkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign\npkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "existing": "EXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0x00000000; this existing flow stays pinned to its creation salt.",
+        "newFlow": "NEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nunchanged\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E00xe131a1f0\nflow hash (before → after)\n0xe131a1f0 → 0xe131a1f0\nexpert order\n[0, 1, 2] → [0, 1, 2]\nweighted numerator\n-536,609 → -536,609\nweighted score / τ₂ GBDT 558\n-10,733 → -10,733(Δ after − before 0)\ncurrent salt\n0x00000000\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558",
+        "contribution": "SIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0 · primary\n-171,816 → -171,816(Δ contribution 0)\nE1\n-172,536 → -172,536(Δ contribution 0)\nE2\n-192,257 → -192,257(Δ contribution 0)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0x00000000)",
+        "creationFooter": "before (creation salt) (0x00000000)",
+        "keepaliveRows": [
+          "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+          "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+          "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+        ],
+        "customVal": "0x00000000"
+      },
+      "rotation 0x3c6ef372": {
+        "sectionText": "MTD epoch-salt sandbox\n\nRotate the epoch salt: an existing flow keeps its flow-sticky expert_id from creationSalt, while a new flow is re-hashed under the rotated current salt — with zero program reloads.\n\nPROGRAM RELOADS — ROTATION + SWAP\n\n0reloads\n\nlive_redteam r5 + r6 reloads from receipts_summary.json\n\ncreation salt\n0x00000000(0)\ncurrent salt\n0x3c6ef372(1,013,904,242)\nactive Tier-2 slot\ngbdt\nselected flow\nbenign_http_keepalive· snapshot 2\n\nweights use the shipped 24:13:13 ÷ 50 constants · primary expert = flowHash mod 3\n\nCUSTOM SALT (HEX)\nApply salt\nRotate Epoch Salt\n\n0 → 0x3c6ef372 → random u32 → 0 …\n\nEXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0x3c6ef372; this existing flow stays pinned to its creation salt.\n\nNEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E20x073f039a\nflow hash (before → after)\n0xe131a1f0 → 0x073f039a\nexpert order\n[0, 1, 2] → [2, 0, 1]\nweighted numerator\n-536,609 → -620,539\nweighted score / τ₂ GBDT 558\n-10,733 → -12,411(Δ after − before -1,678)\ncurrent salt\n0x3c6ef372\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558\n\nSIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n-171,816 → -93,067(Δ contribution +78,749)\nE1\n-172,536 → -172,536(Δ contribution 0)\nE2 · primary\n-192,257 → -354,936(Δ contribution -162,679)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0x3c6ef372)\n3 EXPERTS × 6 TREES — INTEGER VOTES (NEW FLOW UNDER CURRENT SALT)\n\nEach tree casts its integer leaf_score; the expert score is the sum of its 6 trees.\n\nE0other · w13\n-7,159\n\nw13 · #2 expert order\n\ntree 0 · G0\nw13\n-2,473\nleaf #26\ntree 1 · G1\nw13\n-4,637\nleaf #29\ntree 2 · G2\nw13\n549\nleaf #21\ntree 3 · G3\nw13\n-28\nleaf #4\ntree 4 · G4\nw13\n14\nleaf #4\ntree 5 · G5\nw13\n-584\nleaf #23\nE1other · w13\n-13,272\n\nw13 · #3 expert order\n\ntree 0 · G6\nw13\n-1,368\nleaf #27\ntree 1 · G7\nw13\n-12,694\nleaf #22\ntree 2 · G8\nw13\n620\nleaf #8\ntree 3 · G9\nw13\n323\nleaf #8\ntree 4 · G10\nw13\n-343\nleaf #8\ntree 5 · G11\nw13\n190\nleaf #19\nE2primary · w24\n-14,789\n\nw24 · #1 expert order\n\ntree 0 · G12\nw24\n-13,049\nleaf #23\ntree 1 · G13\nw24\n-1,227\nleaf #4\ntree 2 · G14\nw24\n621\nleaf #22\ntree 3 · G15\nw24\n-824\nleaf #14\ntree 4 · G16\nw24\n-76\nleaf #22\ntree 5 · G17\nw24\n-234\nleaf #27\nACTIVE TREE SEQUENCE (ACTIVETREEIDS)\n\nVoting order: expertOrder × tree 0..5 — primary trees at w24, other trees at w13.\n\nG12\nE2·T0\nprimary w24\nG13\nE2·T1\nprimary w24\nG14\nE2·T2\nprimary w24\nG15\nE2·T3\nprimary w24\nG16\nE2·T4\nprimary w24\nG17\nE2·T5\nprimary w24\nG0\nE0·T0\nother w13\nG1\nE0·T1\nother w13\nG2\nE0·T2\nother w13\nG3\nE0·T3\nother w13\nG4\nE0·T4\nother w13\nG5\nE0·T5\nother w13\nG6\nE1·T0\nother w13\nG7\nE1·T1\nother w13\nG8\nE1·T2\nother w13\nG9\nE1·T3\nother w13\nG10\nE1·T4\nother w13\nG11\nE1·T5\nother w13\nBENIGN HTTP KEEP-ALIVE CHECK — FLOW-STICKY LIVE KERNEL REPLAY AT CREATION SALT\n\nbenign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the pinned creation salt; rotating the epoch salt never re-scores this existing flow. Only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ 558.\n\nOnly pkt 38 and pkt 70 reach Tier-2 GBDT-MTD in the live kernel; pkt 3 runs Tier-0.5 only.\n\npkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)\npkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign\npkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "existing": "EXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0x3c6ef372; this existing flow stays pinned to its creation salt.",
+        "newFlow": "NEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E20x073f039a\nflow hash (before → after)\n0xe131a1f0 → 0x073f039a\nexpert order\n[0, 1, 2] → [2, 0, 1]\nweighted numerator\n-536,609 → -620,539\nweighted score / τ₂ GBDT 558\n-10,733 → -12,411(Δ after − before -1,678)\ncurrent salt\n0x3c6ef372\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558",
+        "contribution": "SIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n-171,816 → -93,067(Δ contribution +78,749)\nE1\n-172,536 → -172,536(Δ contribution 0)\nE2 · primary\n-192,257 → -354,936(Δ contribution -162,679)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0x3c6ef372)",
+        "creationFooter": "before (creation salt) (0x00000000)",
+        "keepaliveRows": [
+          "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+          "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+          "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+        ],
+        "customVal": "0x3c6ef372"
+      },
+      "rotation 0xdeadbeef": {
+        "sectionText": "MTD epoch-salt sandbox\n\nRotate the epoch salt: an existing flow keeps its flow-sticky expert_id from creationSalt, while a new flow is re-hashed under the rotated current salt — with zero program reloads.\n\nPROGRAM RELOADS — ROTATION + SWAP\n\n0reloads\n\nlive_redteam r5 + r6 reloads from receipts_summary.json\n\ncreation salt\n0x00000000(0)\ncurrent salt\n0xdeadbeef(3,735,928,559)\nactive Tier-2 slot\ngbdt\nselected flow\nbenign_http_keepalive· snapshot 2\n\nweights use the shipped 24:13:13 ÷ 50 constants · primary expert = flowHash mod 3\n\nCUSTOM SALT (HEX)\nApply salt\nRotate Epoch Salt\n\n0 → 0x3c6ef372 → random u32 → 0 …\n\nEXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0xdeadbeef; this existing flow stays pinned to its creation salt.\n\nNEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E10x64116a66\nflow hash (before → after)\n0xe131a1f0 → 0x64116a66\nexpert order\n[0, 1, 2] → [1, 0, 2]\nweighted numerator\n-536,609 → -603,852\nweighted score / τ₂ GBDT 558\n-10,733 → -12,078(Δ after − before -1,345)\ncurrent salt\n0xdeadbeef\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558\n\nSIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n-171,816 → -93,067(Δ contribution +78,749)\nE1 · primary\n-172,536 → -318,528(Δ contribution -145,992)\nE2\n-192,257 → -192,257(Δ contribution 0)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0xdeadbeef)\n3 EXPERTS × 6 TREES — INTEGER VOTES (NEW FLOW UNDER CURRENT SALT)\n\nEach tree casts its integer leaf_score; the expert score is the sum of its 6 trees.\n\nE0other · w13\n-7,159\n\nw13 · #2 expert order\n\ntree 0 · G0\nw13\n-2,473\nleaf #26\ntree 1 · G1\nw13\n-4,637\nleaf #29\ntree 2 · G2\nw13\n549\nleaf #21\ntree 3 · G3\nw13\n-28\nleaf #4\ntree 4 · G4\nw13\n14\nleaf #4\ntree 5 · G5\nw13\n-584\nleaf #23\nE1primary · w24\n-13,272\n\nw24 · #1 expert order\n\ntree 0 · G6\nw24\n-1,368\nleaf #27\ntree 1 · G7\nw24\n-12,694\nleaf #22\ntree 2 · G8\nw24\n620\nleaf #8\ntree 3 · G9\nw24\n323\nleaf #8\ntree 4 · G10\nw24\n-343\nleaf #8\ntree 5 · G11\nw24\n190\nleaf #19\nE2other · w13\n-14,789\n\nw13 · #3 expert order\n\ntree 0 · G12\nw13\n-13,049\nleaf #23\ntree 1 · G13\nw13\n-1,227\nleaf #4\ntree 2 · G14\nw13\n621\nleaf #22\ntree 3 · G15\nw13\n-824\nleaf #14\ntree 4 · G16\nw13\n-76\nleaf #22\ntree 5 · G17\nw13\n-234\nleaf #27\nACTIVE TREE SEQUENCE (ACTIVETREEIDS)\n\nVoting order: expertOrder × tree 0..5 — primary trees at w24, other trees at w13.\n\nG6\nE1·T0\nprimary w24\nG7\nE1·T1\nprimary w24\nG8\nE1·T2\nprimary w24\nG9\nE1·T3\nprimary w24\nG10\nE1·T4\nprimary w24\nG11\nE1·T5\nprimary w24\nG0\nE0·T0\nother w13\nG1\nE0·T1\nother w13\nG2\nE0·T2\nother w13\nG3\nE0·T3\nother w13\nG4\nE0·T4\nother w13\nG5\nE0·T5\nother w13\nG12\nE2·T0\nother w13\nG13\nE2·T1\nother w13\nG14\nE2·T2\nother w13\nG15\nE2·T3\nother w13\nG16\nE2·T4\nother w13\nG17\nE2·T5\nother w13\nBENIGN HTTP KEEP-ALIVE CHECK — FLOW-STICKY LIVE KERNEL REPLAY AT CREATION SALT\n\nbenign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the pinned creation salt; rotating the epoch salt never re-scores this existing flow. Only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ 558.\n\nOnly pkt 38 and pkt 70 reach Tier-2 GBDT-MTD in the live kernel; pkt 3 runs Tier-0.5 only.\n\npkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)\npkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign\npkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "existing": "EXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0xdeadbeef; this existing flow stays pinned to its creation salt.",
+        "newFlow": "NEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E10x64116a66\nflow hash (before → after)\n0xe131a1f0 → 0x64116a66\nexpert order\n[0, 1, 2] → [1, 0, 2]\nweighted numerator\n-536,609 → -603,852\nweighted score / τ₂ GBDT 558\n-10,733 → -12,078(Δ after − before -1,345)\ncurrent salt\n0xdeadbeef\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558",
+        "contribution": "SIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n-171,816 → -93,067(Δ contribution +78,749)\nE1 · primary\n-172,536 → -318,528(Δ contribution -145,992)\nE2\n-192,257 → -192,257(Δ contribution 0)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0xdeadbeef)",
+        "creationFooter": "before (creation salt) (0x00000000)",
+        "keepaliveRows": [
+          "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+          "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+          "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+        ],
+        "customVal": "0xdeadbeef"
+      },
+      "rotation 0xffffffff": {
+        "sectionText": "MTD epoch-salt sandbox\n\nRotate the epoch salt: an existing flow keeps its flow-sticky expert_id from creationSalt, while a new flow is re-hashed under the rotated current salt — with zero program reloads.\n\nPROGRAM RELOADS — ROTATION + SWAP\n\n0reloads\n\nlive_redteam r5 + r6 reloads from receipts_summary.json\n\ncreation salt\n0x00000000(0)\ncurrent salt\n0xffffffff(4,294,967,295)\nactive Tier-2 slot\ngbdt\nselected flow\nbenign_http_keepalive· snapshot 2\n\nweights use the shipped 24:13:13 ÷ 50 constants · primary expert = flowHash mod 3\n\nCUSTOM SALT (HEX)\nApply salt\nRotate Epoch Salt\n\n0 → 0x3c6ef372 → random u32 → 0 …\n\nEXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0xffffffff; this existing flow stays pinned to its creation salt.\n\nNEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E20xc213e192\nflow hash (before → after)\n0xe131a1f0 → 0xc213e192\nexpert order\n[0, 1, 2] → [2, 0, 1]\nweighted numerator\n-536,609 → -620,539\nweighted score / τ₂ GBDT 558\n-10,733 → -12,411(Δ after − before -1,678)\ncurrent salt\n0xffffffff\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558\n\nSIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n-171,816 → -93,067(Δ contribution +78,749)\nE1\n-172,536 → -172,536(Δ contribution 0)\nE2 · primary\n-192,257 → -354,936(Δ contribution -162,679)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0xffffffff)\n3 EXPERTS × 6 TREES — INTEGER VOTES (NEW FLOW UNDER CURRENT SALT)\n\nEach tree casts its integer leaf_score; the expert score is the sum of its 6 trees.\n\nE0other · w13\n-7,159\n\nw13 · #2 expert order\n\ntree 0 · G0\nw13\n-2,473\nleaf #26\ntree 1 · G1\nw13\n-4,637\nleaf #29\ntree 2 · G2\nw13\n549\nleaf #21\ntree 3 · G3\nw13\n-28\nleaf #4\ntree 4 · G4\nw13\n14\nleaf #4\ntree 5 · G5\nw13\n-584\nleaf #23\nE1other · w13\n-13,272\n\nw13 · #3 expert order\n\ntree 0 · G6\nw13\n-1,368\nleaf #27\ntree 1 · G7\nw13\n-12,694\nleaf #22\ntree 2 · G8\nw13\n620\nleaf #8\ntree 3 · G9\nw13\n323\nleaf #8\ntree 4 · G10\nw13\n-343\nleaf #8\ntree 5 · G11\nw13\n190\nleaf #19\nE2primary · w24\n-14,789\n\nw24 · #1 expert order\n\ntree 0 · G12\nw24\n-13,049\nleaf #23\ntree 1 · G13\nw24\n-1,227\nleaf #4\ntree 2 · G14\nw24\n621\nleaf #22\ntree 3 · G15\nw24\n-824\nleaf #14\ntree 4 · G16\nw24\n-76\nleaf #22\ntree 5 · G17\nw24\n-234\nleaf #27\nACTIVE TREE SEQUENCE (ACTIVETREEIDS)\n\nVoting order: expertOrder × tree 0..5 — primary trees at w24, other trees at w13.\n\nG12\nE2·T0\nprimary w24\nG13\nE2·T1\nprimary w24\nG14\nE2·T2\nprimary w24\nG15\nE2·T3\nprimary w24\nG16\nE2·T4\nprimary w24\nG17\nE2·T5\nprimary w24\nG0\nE0·T0\nother w13\nG1\nE0·T1\nother w13\nG2\nE0·T2\nother w13\nG3\nE0·T3\nother w13\nG4\nE0·T4\nother w13\nG5\nE0·T5\nother w13\nG6\nE1·T0\nother w13\nG7\nE1·T1\nother w13\nG8\nE1·T2\nother w13\nG9\nE1·T3\nother w13\nG10\nE1·T4\nother w13\nG11\nE1·T5\nother w13\nBENIGN HTTP KEEP-ALIVE CHECK — FLOW-STICKY LIVE KERNEL REPLAY AT CREATION SALT\n\nbenign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the pinned creation salt; rotating the epoch salt never re-scores this existing flow. Only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ 558.\n\nOnly pkt 38 and pkt 70 reach Tier-2 GBDT-MTD in the live kernel; pkt 3 runs Tier-0.5 only.\n\npkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)\npkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign\npkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "existing": "EXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0xe131a1f0\nexpert order\n[0, 1, 2]\nweighted numerator\n-536,609\nweighted score\n-10,733(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0xffffffff; this existing flow stays pinned to its creation salt.",
+        "newFlow": "NEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00xe131a1f0\nafter E20xc213e192\nflow hash (before → after)\n0xe131a1f0 → 0xc213e192\nexpert order\n[0, 1, 2] → [2, 0, 1]\nweighted numerator\n-536,609 → -620,539\nweighted score / τ₂ GBDT 558\n-10,733 → -12,411(Δ after − before -1,678)\ncurrent salt\n0xffffffff\n\nscore = floor(weighted numerator ÷ 50) · PASS vs τ 558",
+        "contribution": "SIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n-171,816 → -93,067(Δ contribution +78,749)\nE1\n-172,536 → -172,536(Δ contribution 0)\nE2 · primary\n-192,257 → -354,936(Δ contribution -162,679)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0xffffffff)",
+        "creationFooter": "before (creation salt) (0x00000000)",
+        "keepaliveRows": [
+          "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+          "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+          "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+        ],
+        "customVal": "0xffffffff"
+      },
+      "dnsOfflineAtFfffffff": {
+        "sectionText": "MTD epoch-salt sandbox\n\nRotate the epoch salt: an existing flow keeps its flow-sticky expert_id from creationSalt, while a new flow is re-hashed under the rotated current salt — with zero program reloads.\n\nPROGRAM RELOADS — ROTATION + SWAP\n\n0reloads\n\nlive_redteam r5 + r6 reloads from receipts_summary.json\n\ncreation salt\n0x00000000(0)\ncurrent salt\n0xffffffff(4,294,967,295)\nactive Tier-2 slot\ngbdt\nselected flow\ndns_tunneling_attack· snapshot 2\n\nweights use the shipped 24:13:13 ÷ 50 constants · primary expert = flowHash mod 3\n\nCUSTOM SALT (HEX)\nApply salt\nRotate Epoch Salt\n\n0 → 0x3c6ef372 → random u32 → 0 …\n\nEXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0x130fc818\nexpert order\n[0, 1, 2]\nweighted numerator\n90,276\nweighted score\n1,805(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0xffffffff; this existing flow stays pinned to its creation salt.\n\nNEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00x130fc818\nafter E20xbc9174d5\nflow hash (before → after)\n0x130fc818 → 0xbc9174d5\nexpert order\n[0, 1, 2] → [2, 0, 1]\nweighted numerator\n90,276 → 77,923\nweighted score / τ₂ GBDT 558\n1,805 → 1,558(Δ after − before -247)\ncurrent salt\n0xffffffff\n\nscore = floor(weighted numerator ÷ 50) · DROP vs τ 558\n\nSIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n58,920 → 31,915(Δ contribution -27,005)\nE1\n14,040 → 14,040(Δ contribution 0)\nE2 · primary\n17,316 → 31,968(Δ contribution +14,652)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0xffffffff)\n3 EXPERTS × 6 TREES — INTEGER VOTES (NEW FLOW UNDER CURRENT SALT)\n\nEach tree casts its integer leaf_score; the expert score is the sum of its 6 trees.\n\nE0other · w13\n2,455\n\nw13 · #2 expert order\n\ntree 0 · G0\nw13\n-8,616\nleaf #27\ntree 1 · G1\nw13\n10,791\nleaf #12\ntree 2 · G2\nw13\n-853\nleaf #27\ntree 3 · G3\nw13\n-28\nleaf #4\ntree 4 · G4\nw13\n885\nleaf #12\ntree 5 · G5\nw13\n276\nleaf #30\nE1other · w13\n1,080\n\nw13 · #3 expert order\n\ntree 0 · G6\nw13\n490\nleaf #15\ntree 1 · G7\nw13\n-228\nleaf #12\ntree 2 · G8\nw13\n-71\nleaf #7\ntree 3 · G9\nw13\n1,042\nleaf #5\ntree 4 · G10\nw13\n-343\nleaf #8\ntree 5 · G11\nw13\n190\nleaf #19\nE2primary · w24\n1,332\n\nw24 · #1 expert order\n\ntree 0 · G12\nw24\n-6,755\nleaf #8\ntree 1 · G13\nw24\n9,024\nleaf #7\ntree 2 · G14\nw24\n1,123\nleaf #4\ntree 3 · G15\nw24\n-87\nleaf #4\ntree 4 · G16\nw24\n-2,324\nleaf #7\ntree 5 · G17\nw24\n351\nleaf #22\nACTIVE TREE SEQUENCE (ACTIVETREEIDS)\n\nVoting order: expertOrder × tree 0..5 — primary trees at w24, other trees at w13.\n\nG12\nE2·T0\nprimary w24\nG13\nE2·T1\nprimary w24\nG14\nE2·T2\nprimary w24\nG15\nE2·T3\nprimary w24\nG16\nE2·T4\nprimary w24\nG17\nE2·T5\nprimary w24\nG0\nE0·T0\nother w13\nG1\nE0·T1\nother w13\nG2\nE0·T2\nother w13\nG3\nE0·T3\nother w13\nG4\nE0·T4\nother w13\nG5\nE0·T5\nother w13\nG6\nE1·T0\nother w13\nG7\nE1·T1\nother w13\nG8\nE1·T2\nother w13\nG9\nE1·T3\nother w13\nG10\nE1·T4\nother w13\nG11\nE1·T5\nother w13\nBENIGN HTTP KEEP-ALIVE CHECK — FLOW-STICKY LIVE KERNEL REPLAY AT CREATION SALT\n\nbenign_http_keepalive snapshots replayed through the live kernel packet-stage gating at the pinned creation salt; rotating the epoch salt never re-scores this existing flow. Only snapshots that actually reach Tier-2 GBDT-MTD are scored against τ 558.\n\nOnly pkt 38 and pkt 70 reach Tier-2 GBDT-MTD in the live kernel; pkt 3 runs Tier-0.5 only.\n\npkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)\npkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign\npkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "existing": "EXISTING FLOW — FLOW-STICKY (OG_XDP_V2.BPF.C:157-159)\nexpert_id FIXED at creation\n\nexpert_id is assigned once at flow creation from hash(flow_key, creationSalt); rotating the epoch salt does NOT touch active flows.\n\npinned expert_id\nE0 · 0x130fc818\nexpert order\n[0, 1, 2]\nweighted numerator\n90,276\nweighted score\n1,805(Δ 0)\ncreation salt (pinned)\n0x00000000\n\nExisting flow: same expert_id, same weighted numerator, same weighted score — 0 disruption to active flows, 0 program reloads.\n\nUnaffected by epoch rotation to 0xffffffff; this existing flow stays pinned to its creation salt.",
+        "newFlow": "NEW FLOW AFTER SALT ROTATION (OG_V2_CTL.C:32-37)\nshifted\n\nA flow created after the rotation is hashed with the current epoch salt: primary expert, weights and weighted score change immediately.\n\nbefore E00x130fc818\nafter E20xbc9174d5\nflow hash (before → after)\n0x130fc818 → 0xbc9174d5\nexpert order\n[0, 1, 2] → [2, 0, 1]\nweighted numerator\n90,276 → 77,923\nweighted score / τ₂ GBDT 558\n1,805 → 1,558(Δ after − before -247)\ncurrent salt\n0xffffffff\n\nscore = floor(weighted numerator ÷ 50) · DROP vs τ 558",
+        "contribution": "SIGNED WEIGHTED CONTRIBUTIONS (W_I × SCORE_I) — WEIGHTED SCORE\nE0\n58,920 → 31,915(Δ contribution -27,005)\nE1\n14,040 → 14,040(Δ contribution 0)\nE2 · primary\n17,316 → 31,968(Δ contribution +14,652)\nbefore (creation salt) (0x00000000)\nafter (current salt) (0xffffffff)",
+        "creationFooter": "before (creation salt) (0x00000000)",
+        "keepaliveRows": [
+          "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+          "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+          "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+        ],
+        "customVal": "0xffffffff"
+      }
+    }
+  },
+  "probeB": {
+    "checks": 64,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "rotation 0x00000000": [
+        "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+        "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+      ],
+      "rotation 0x3c6ef372": [
+        "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+        "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+      ],
+      "rotation 0xdeadbeef": [
+        "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+        "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+      ],
+      "rotation 0xffffffff": [
+        "pkt 3, stage 2 · pkt 3\nTier-0.5 -7,621 (PASS_TO_NEXT)\nTier-0.5 only (Tier-2 not reached in live kernel)",
+        "pkt 38, stage 4 · pkt 38\n-10,733 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign",
+        "pkt 70, stage 4 · pkt 70\n-13,251 ·\nE0 · creation salt 0x00000000 ·\nPASS\nPASS — stays benign"
+      ]
+    }
+  },
+  "probeC": {
+    "checks": 374,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {}
+  },
+  "matrix": {
+    "checks": 655,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "states": 44
+    }
+  },
+  "features": {
+    "checks": 20,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {}
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "httpErrors": [],
+  "requestFailed": [],
+  "summary": {
+    "networkChecks": 49,
+    "networkMismatches": 0,
+    "probeAChecks": 122,
+    "probeAMismatches": 0,
+    "probeBChecks": 64,
+    "probeBMismatches": 0,
+    "probeCChecks": 374,
+    "probeCMismatches": 0,
+    "matrixChecks": 655,
+    "matrixMismatches": 0,
+    "matrixStates": 44,
+    "featureChecks": 20,
+    "featureMismatches": 0,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "httpErrors": 0
+  }
+}

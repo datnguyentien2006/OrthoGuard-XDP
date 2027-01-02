@@ -1,0 +1,4 @@
+PARITY_SUMMARY: vectors=500 salts=4 comparisons=61000 mismatches=0
+SAMPLE_FLOW_PARITY: snapshots=11 salt_runs=22 comparisons=418 mismatches=0
+ Test Files  1 passed (1)
+      Tests  10 passed (10)

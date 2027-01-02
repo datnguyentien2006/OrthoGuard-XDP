@@ -680,7 +680,7 @@
   .og-lau { font-family: var(--font-mono); font-size: 0.75rem; color: var(--color-og-ink-muted); margin-left: auto; }
   .og-bx { background-color: var(--color-og-card); border: 1px solid var(--color-og-line); border-radius: 0.75rem; color: var(--color-og-ink); margin-top: 0.75rem; padding: 0.75rem; }
   .og-bx4 { background-color: var(--color-og-card); border: 1px solid var(--color-og-line); border-radius: 0.75rem; color: var(--color-og-ink); margin-top: 1rem; padding: 0.75rem; }
-  .og-sv { background-color: var(--color-og-card); border: 1px solid var(--color-og-line); border-radius: 0.75rem; color: var(--color-og-ink); overflow-x: auto; padding: 0.75rem; }
+  .og-sv { background-color: var(--color-og-card); border: 1px solid var(--color-og-line); border-radius: 0.75rem; color: var(--color-og-ink); overflow-x: auto; padding: 0.75rem; min-width: 0; max-width: 100%; }
   .og-cc { background-color: var(--color-og-card); border: 1px solid var(--color-og-line); border-radius: 0.75rem; color: var(--color-og-ink); margin-top: 0.75rem; padding: 0.75rem; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1.25rem; }
   .og-prv { background-color: var(--color-og-card); border: 1px solid var(--color-og-line); border-radius: 0.75rem; color: var(--color-og-ink); margin-top: 0.75rem; padding: 0.75rem; font-family: var(--font-mono); font-size: 0.75rem; }
   .og-alr { background-color: var(--color-og-card); border: 1px solid var(--color-og-drop-line); border-radius: 0.75rem; color: var(--color-og-drop); margin-top: 1rem; padding: 0.75rem; font-family: var(--font-mono); font-size: 0.75rem; }
@@ -693,9 +693,11 @@
   .og-hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
   .og-hrow2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem; }
   .og-seedbtns { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-  .og-grid2 { display: grid; gap: 0.75rem; margin-top: 1rem; }
+  .og-grid2 { display: grid; gap: 0.75rem; margin-top: 1rem; min-width: 0; }
+  .og-grid2 > * { min-width: 0; max-width: 100%; }
   @media (min-width: 1280px) { .og-grid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .og-svg { width: 100%; height: auto; min-width: 620px; font-family: var(--font-mono); }
+  @media (max-width: 640px) { .og-svg { min-width: 0; } }
   .og-confgrid { margin-top: 0.5rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
   .og-okc { border: 1px solid var(--color-og-pass-line); background-color: var(--color-og-pass-bg); color: var(--color-og-pass); border-radius: 0.5rem; padding: 0.75rem; }
   .og-bdc { border: 1px solid var(--color-og-drop-line); background-color: var(--color-og-drop-bg); color: var(--color-og-drop); border-radius: 0.5rem; padding: 0.75rem; }

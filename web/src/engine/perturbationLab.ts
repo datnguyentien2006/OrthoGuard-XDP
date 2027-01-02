@@ -16,6 +16,9 @@ import type {
   KernelDispatchStage,
   KernelTerminalStage,
   ModelsV2Bundle,
+  PerturbationBatchOptions,
+  PerturbationBatchResult,
+  PerturbationBatchSummary,
   PerturbationEvaluation,
   PerturbationLevel,
   PerturbationOptions,
@@ -713,5 +716,238 @@ export function generatePerturbedSample(
     flippedVerdict: baseEval.activeVerdict !== perturbedEval.activeVerdict,
     tier2Disagreement: perturbedEval.gbdtVerdict !== perturbedEval.mlpVerdict,
     invariants,
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* W8D stratified multi-flow stress batches                           */
+/* ------------------------------------------------------------------ */
+
+const ATTACK_FAMILY_ORDER = [
+  'availability_dos',
+  'confidentiality_exfil_c2',
+  'integrity_scan_abuse',
+] as const;
+
+function shuffledTake<T>(items: readonly T[], count: number, rng: () => number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = copy[i] as T;
+    copy[i] = copy[j] as T;
+    copy[j] = tmp;
+  }
+  return copy.slice(0, count);
+}
+
+/**
+ * Generate a reproducible stratified stress batch of perturbed holdout flows.
+ * Every batch has a realistic Benign + Attack mix (3 Benign / 7 Attack for the
+ * default 10-flow batch) across the available attack families, uses distinct
+ * base samples and distinct per-flow perturbation seeds derived from
+ * batchSeed via mulberry32, and requires every flow's invariants to pass.
+ */
+export function generatePerturbationBatch(
+  bundle: ModelsV2Bundle,
+  dataset: HoldoutReplayDataset,
+  opts: PerturbationBatchOptions,
+): PerturbationBatchResult {
+  if (!dataset || !Array.isArray(dataset.samples) || dataset.samples.length === 0) {
+    throw new Error('generatePerturbationBatch: dataset.samples must be a non-empty array');
+  }
+  if (!bundle || !Array.isArray(bundle.features)) {
+    throw new Error('generatePerturbationBatch: bundle is required');
+  }
+  const level = opts?.level;
+  if (level !== 'mild' && level !== 'moderate' && level !== 'severe') {
+    throw new Error(`generatePerturbationBatch: level must be 'mild', 'moderate' or 'severe', got ${String(level)}`);
+  }
+  if (typeof opts.batchSeed !== 'number' || !Number.isFinite(opts.batchSeed)) {
+    throw new Error(`generatePerturbationBatch: batchSeed must be a finite number, got ${String(opts.batchSeed)}`);
+  }
+  const count = opts.count ?? 10;
+  if (!Number.isInteger(count) || count < 1) {
+    throw new Error(`generatePerturbationBatch: count must be a positive integer, got ${String(opts.count)}`);
+  }
+  const activeSlot = opts.activeSlot;
+  if (activeSlot !== 'gbdt' && activeSlot !== 'mlp') {
+    throw new Error(`generatePerturbationBatch: activeSlot must be 'gbdt' or 'mlp', got ${String(activeSlot)}`);
+  }
+  const executionMode = opts.executionMode;
+  if (executionMode !== 'offline_cascade' && executionMode !== 'live_kernel') {
+    throw new Error(
+      `generatePerturbationBatch: executionMode must be 'offline_cascade' or 'live_kernel', got ${String(executionMode)}`,
+    );
+  }
+  if (typeof opts.epochSalt !== 'number' || !Number.isFinite(opts.epochSalt)) {
+    throw new Error(`generatePerturbationBatch: epochSalt must be finite, got ${String(opts.epochSalt)}`);
+  }
+
+  const batchSeed = opts.batchSeed >>> 0;
+  const epochSalt = opts.epochSalt >>> 0;
+  const rng = mulberry32(batchSeed);
+
+  const benignIndices: number[] = [];
+  const attackByFamily = new Map<string, number[]>();
+  dataset.samples.forEach((sample, index) => {
+    if (sample.ground_truth === 0) {
+      benignIndices.push(index);
+    } else {
+      const list = attackByFamily.get(sample.family) ?? [];
+      list.push(index);
+      attackByFamily.set(sample.family, list);
+    }
+  });
+  const attackFamilies = [
+    ...ATTACK_FAMILY_ORDER.filter((family) => (attackByFamily.get(family)?.length ?? 0) > 0),
+    ...[...attackByFamily.keys()].filter(
+      (family) => !(ATTACK_FAMILY_ORDER as readonly string[]).includes(family),
+    ).sort(),
+  ];
+  if (benignIndices.length === 0 || attackFamilies.length === 0) {
+    throw new Error('generatePerturbationBatch: dataset needs both benign and attack samples');
+  }
+
+  const benignQuota = Math.min(
+    benignIndices.length,
+    count <= 1 ? 1 : Math.max(1, Math.round((count * 3) / 10)),
+  );
+  const attackQuota = count - benignQuota;
+  if (benignIndices.length < benignQuota) {
+    throw new Error(`generatePerturbationBatch: need ${benignQuota} benign samples`);
+  }
+  const attackCounts = new Map<string, number>();
+  const familyOrder = shuffledTake(attackFamilies, attackFamilies.length, rng);
+  const baseAttack = Math.floor(attackQuota / familyOrder.length);
+  let extra = attackQuota - baseAttack * familyOrder.length;
+  let totalCapacity = 0;
+  for (const family of familyOrder) {
+    const take = baseAttack + (extra > 0 ? 1 : 0);
+    if (extra > 0) extra -= 1;
+    const pool = attackByFamily.get(family) ?? [];
+    attackCounts.set(family, Math.min(take, pool.length));
+    totalCapacity += Math.min(take, pool.length);
+  }
+  if (totalCapacity < attackQuota) {
+    throw new Error(`generatePerturbationBatch: dataset lacks ${attackQuota} attack samples`);
+  }
+
+  const selected: { index: number; seed: number }[] = [];
+  const pickedBenign = shuffledTake(benignIndices, benignQuota, rng);
+  const usedSeeds = new Set<number>();
+  const nextSeed = (): number => {
+    for (let attempt = 0; attempt < 64; attempt++) {
+      let value = Math.floor(rng() * 4294967296) >>> 0;
+      if (value === 0) value = 0x9e3779b9;
+      if (!usedSeeds.has(value)) {
+        usedSeeds.add(value);
+        return value;
+      }
+    }
+    let fallback = (0x9e3779b9 + usedSeeds.size) >>> 0;
+    while (usedSeeds.has(fallback)) fallback = (fallback + 1) >>> 0;
+    usedSeeds.add(fallback);
+    return fallback;
+  };
+  for (const index of pickedBenign) selected.push({ index, seed: nextSeed() });
+  for (const family of familyOrder) {
+    const need = attackCounts.get(family) ?? 0;
+    if (need <= 0) continue;
+    const pool = attackByFamily.get(family) ?? [];
+    // Continue the same deterministic shuffle stream for every family.
+    for (const index of shuffledTake(pool, need, rng)) selected.push({ index, seed: nextSeed() });
+  }
+  if (selected.length !== count) {
+    throw new Error(`generatePerturbationBatch: selected ${selected.length} flows, expected ${count}`);
+  }
+
+  const results: PerturbationResult[] = selected.map(({ index, seed }) => {
+    const result = generatePerturbedSample(bundle, dataset, {
+      level,
+      seed,
+      baseSampleIndex: index,
+      activeSlot,
+      epochSalt,
+      executionMode,
+    });
+    if (!result.invariants.ok || result.invariants.featureCount !== FEATURE_COUNT) {
+      throw new Error(`generatePerturbationBatch: flow ${result.baseSample.id} failed feature invariants`);
+    }
+    return result;
+  });
+
+  let attacksBlocked = 0;
+  let totalAttacks = 0;
+  let benignPassed = 0;
+  let totalBenign = 0;
+  let tier05Drop = 0;
+  let tier05Pass = 0;
+  let tier1ClearBenign = 0;
+  let tier1ClearAttack = 0;
+  let tier2Pass = 0;
+  let tier2Drop = 0;
+  let deferredPass = 0;
+  let flippedCount = 0;
+  let disagreementCount = 0;
+  let invariantsPassed = 0;
+  for (const result of results) {
+    const isAttack = result.baseSample.ground_truth === 1;
+    const dropped = result.perturbedEval.activeVerdict === 'XDP_DROP';
+    if (isAttack) {
+      totalAttacks += 1;
+      if (dropped) attacksBlocked += 1;
+    } else {
+      totalBenign += 1;
+      if (!dropped) benignPassed += 1;
+    }
+    const stage = result.perturbedEval.terminalStage;
+    if (stage === 'tier05') {
+      if (dropped) tier05Drop += 1;
+      else tier05Pass += 1;
+    } else if (stage === 'tier1') {
+      if (dropped) tier1ClearAttack += 1;
+      else tier1ClearBenign += 1;
+    } else if (stage === 'tier2_gbdt' || stage === 'tier2_mlp') {
+      if (dropped) tier2Drop += 1;
+      else tier2Pass += 1;
+    } else if (stage === 'entry_unevaluated_pass') {
+      deferredPass += 1;
+    }
+    if (result.flippedVerdict) flippedCount += 1;
+    if (result.tier2Disagreement) disagreementCount += 1;
+    if (result.invariants.ok) invariantsPassed += 1;
+  }
+  const summary: PerturbationBatchSummary = {
+    totalFlows: results.length,
+    totalAttacks,
+    attacksBlocked,
+    totalBenign,
+    benignPassed,
+    earlyExitCount: tier05Drop + tier05Pass + tier1ClearBenign + tier1ClearAttack,
+    tier2Count: tier2Pass + tier2Drop,
+    flippedCount,
+    disagreementCount,
+    tier05Drop,
+    tier05Pass,
+    tier1ClearBenign,
+    tier1ClearAttack,
+    tier2Pass,
+    tier2Drop,
+    deferredPass,
+    allInvariantsOk: invariantsPassed === results.length,
+    invariantsPassed,
+    invariantsTotal: results.length,
+  };
+  return {
+    level,
+    batchSeed,
+    batchSeedHex: formatSeedHex(batchSeed),
+    count,
+    activeSlot,
+    epochSalt,
+    executionMode,
+    results,
+    flows: results,
+    summary,
   };
 }

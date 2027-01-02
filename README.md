@@ -9,7 +9,7 @@
 ![Scope WSL2 generic XDP + TC](https://img.shields.io/badge/scope-WSL2%20generic%20XDP%20%2B%20TC-blue)
 ![Cross-layer audit 10/10 PASS](https://img.shields.io/badge/cross--layer%20audit-10%2F10%20PASS-brightgreen)
 
-> **Provenance:** branch `v2-next`, commit `c186605`. Frozen canonical ABI SHA-256
+> **Provenance:** branch `main`. Frozen canonical ABI SHA-256
 > `47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c` (30 integer features `f0..f29`).
 
 ---
@@ -99,6 +99,123 @@ under WSL2 only.*
 
 *Figure 5 — live NetNS R1–R6 functional red-team summary (WSL2 NetNS veth, generic XDP ingress + clsact
 TC egress; functional counters only; R7 is teardown and not plotted).*
+
+---
+
+## Interactive Web Visualizer (Client-Side C-Parity Engine)
+
+A static, zero-backend browser workbench ships with the repository and is deployed automatically
+via GitHub Actions on `main`:
+
+**Live URL:** <https://datnguyentien2006.github.io/OrthoGuard-XDP/>
+
+The workbench is built from `web/` with Vite and ships as a single minified asset whose JS gzip
+size is strictly `<= 150 KiB` (the W8C/W8D budget gate is 153,600 bytes). It makes no network
+calls to a backend; only four frozen JSON artifacts under `web/public/data/` are fetched.
+
+### 5-tab workbench
+
+1. **Live Pipeline** (`tab-pipeline`, default): kernel-faithful `og_xdp_v2.bpf.c` stage-gating
+   replay for the frozen sample flows, including the TC Egress reply path, lane-by-lane packet
+   snapshots, and the Live Kernel / Offline Full-Cascade switch.
+2. **Random Stress Lab** (`tab-random-lab`): generates 10 fresh, protocol-valid stochastic flows
+   per click at three difficulty levels — Best / Clean ±5–10%, Average / Noisy Enterprise
+   ±20–35%, Worst / Stealth Evasion ±45–75% — always stratified as 3 Benign + 7 Attack across
+   the available families with a reproducible batch seed and `10/10 × 30/30 PASS` invariant
+   badge. It executes the real integer `ogEval` engine live in the browser and renders two
+   pure-SVG proof charts (batch outcome/routing and before→after score shift against the active
+   threshold), a 10-flow result table, top-6 feature-delta bars, and **Inspect in Model Anatomy**
+   hand-off. Stress variants test robustness and do not replace the paper holdout benchmarks.
+3. **Holdout Replay** (`tab-holdout-replay`): replays all 240 unseen stratified
+   `og_modern_cia / heldout_eval` rows through the same integer engine and renders three pure-SVG
+   proof charts (cascade exit funnel, benign-vs-attack score histogram with visible `τ` marker,
+   and per-family Benign-Pass / Attack-Drop rates paired with the 4-salt MTD stability strip),
+   an exact confusion matrix, the live `pkt 6+` window subset, and a filterable sample explorer
+   with **Inspect in Model Anatomy**. Scope is `og_modern_cia` zero-shot only (excluded from
+   public LODO folds); Gate-2 `0.610890` is kept distinct from R1 rescore `0.648641`; live
+   `pkt 1/2/3` verdicts are deferred awaiting `pkt 6+`, with `202/240` rows affected.
+4. **Model Anatomy** (`tab-anatomy`): interactive pure-SVG decision-tree path, GBDT-MTD /
+   TinyMLP-int8 signal-flow diagram, tree inspector, and flow-sticky MTD epoch-salt sandbox.
+5. **Paper Receipts** (`tab-receipts`): direct-to-receipt dashboard for latency, verifier,
+   robustness and live red-team numbers in English and Vietnamese.
+
+### Accuracy and browser scope
+
+- The browser engine in `web/src/engine/ogEval.ts` is bit-exact against the independent C oracle
+  `tools/og_eval_v2/og_eval_v2.c`: **61,418 / 61,418** comparisons with **0 mismatches**
+  (`PARITY_SUMMARY` 61,000 + `SAMPLE_FLOW_PARITY` 418 in the Vitest suite).
+- The 240-row holdout cross-check against the C oracle covers all 4 salts and both Tier-2 slots:
+  **8,405 / 8,405** checks with **0 mismatches**.
+- Real headless Chromium acceptance exercises all five tabs under the `/OrthoGuard-XDP/` subpath
+  at desktop `1440×900` and mobile `390×844` with zero console/HTTP errors and zero horizontal
+  overflow; screenshots and reports live under `docs/receipts/v2/web_w8d/`.
+- **Scope note:** browser replay executes the integer-parity TypeScript engine on frozen
+  bundle/dataset artifacts; it does not execute live kernel XDP, and it makes no latency,
+  verifier, throughput, or hardware claim. The measured kernel costs remain the WSL2 Generic
+  XDP + TC `BPF_PROG_TEST_RUN` receipts above.
+
+### Local preview
+
+```bash
+cd web
+npm ci
+npm test
+npm run dev       # local dev server (Vite BASE_URL = /OrthoGuard-XDP/)
+npm run build
+npm run preview   # static production preview
+```
+
+---
+
+## Model Architecture & Parameter Summary
+
+All structural counts below are extracted programmatically from
+`web/public/data/models_v2_bundle.json` and the exported `.bin` containers under
+`control_plane/v2/models/` (saved alongside the W8D receipt as
+`docs/receipts/v2/web_w8d/model_params_summary.json`). BPF instruction counts and medians come
+from the frozen Phase 4C/Phase 5 receipts. Every threshold is checked against
+`common/og_models_v2_exported.h`.
+
+| Stage / Slot | Model Family | Quantization | Structure (Trees / Depth / Layers) | Exact Parameters / Active Nodes | Decision Threshold | Binary Size (KiB) | Measured BPF Cost (insns / median ns/pkt) |
+|---|---|---|---|---|---:|---:|---:|
+| **Tier-0.5 (GBDT)** | GBDT early gate (`og_model_tier0_5`) | `int32` thresholds & leaf scores; `uint8` feature/child indices | 8 trees · max depth 3 · max 15 nodes/tree | **120 nodes** | `tau_05 = -2965` | `2.39` (`2,448 B`, `tier0_5.bin`) | `1,925` / `44.5` |
+| **Tier-1 (3-Class GBDT Router)** | 3-class GBDT leaf router (`og_model_tier1_eps05`) | `int32` thresholds & leaf scores; `uint8` feature/child indices | 1 tree · depth 5 · 41 nodes · 64-entry leaf-class table (60 ESCALATE / 1 CLEAR_BENIGN / 3 CLEAR_ATTACK) | **41 nodes** + **64** leaf-class entries | leaf class (no scalar τ) | `0.82` (`840 B`, `tier1_eps05.bin`) | `483` / `26.0` |
+| **Tier-2 Slot A (GBDT-MTD, 3 Experts)** | GBDT-MTD (`og_model_expert_0` / `_1` / `_2`) | `int32` thresholds & leaf scores; `uint8` feature/child indices | 3 experts × 6 trees = 18 trees · max depth 4 · max 31 nodes/tree | **554 nodes** (E0 `182` / E1 `186` / E2 `186`); weights `24:13:13`, divisor `50` | `tau_2_gbdt = 558` | `10.94` (`11,200 B`; `3.59` + `3.67` + `3.67` KiB) | `4,614` / `202.5` |
+| **Tier-2 Slot B (TinyMLP-int8)** | TinyMLP-int8 (`og_model_tiny_mlp_int8`) | `int8` weights; `int32` accumulators & biases; integer right-shifts | 3 layers: `30 → 16 → 8 → 1`; shifts `6 / 6 / 2`; `score_shift = 10` | **701 runtime params**: `616` int8 weights (`480+128+8`) + `25` int32 biases (`16+8+1`) + `60` input scaler (`30 mean_q4 + 30 inv_std_q8`) | `tau_2_mlp = 599` | `0.99` (`1,012 B`, `tiny_mlp_int8.bin`) | `32,361` / `1,206.0` |
+
+Additional exact footprint and count facts:
+
+- **Active runtime GBDT nodes:** Tier-0.5 + Tier-1 + Tier-2 GBDT-MTD = `715` nodes across `27`
+  trees. Including all exported comparison/ablation GBDT models in the bundle (`vanilla`,
+  `advtrain`, `static_gbdt`, `tier1_alt_eps0`) the total is `1,372` nodes across `42` trees.
+- **All 6 BPF programs:** `77,599` total verified/processed instructions (entry `37,729`,
+  Tier-0.5 `1,925`, Tier-1 `483`, GBDT `4,614`, TinyMLP `32,361`, TC egress `487`).
+- **Model binary footprint:** the 9 active runtime `.bin` blobs total `27,924 B` = `27.27 KiB`;
+  the auxiliary duplicate `tier1_eps0.bin` (`840 B` = `0.82 KiB`) is excluded from that 9-blob
+  total, and all 10 exported `.bin` files total `28,764 B` = `28.09 KiB`. The six model blobs
+  executed by the live eBPF slots (Tier-0.5, Tier-1-eps05, 3 experts, TinyMLP) total
+  `15,500 B` = `15.14 KiB`.
+- **Measured cost scope:** instruction counts and nanosecond medians are the frozen WSL2
+  Generic XDP + TC `BPF_PROG_TEST_RUN` receipts, not native-NIC hardware claims, not
+  line-rate, and not Mpps. Latency medians shown are `tier05 = 44.5 ns/pkt`,
+  `tier1_clear_benign = 26.0 ns/pkt`, `tier1_to_t2_gbdt_mtd = 202.5 ns/pkt`, and
+  `tier1_to_t2_tinymlp = 1,206.0 ns/pkt`.
+
+### Why Real In-Kernel AI Models Are Sized in KiB (Not GB)
+
+1. **Tabular Flow Domain (`30` features `f0..f29`):** Network intrusion detection operates on
+   compact 30-feature numeric flow statistics rather than natural-language token vocabularies;
+   shallow GBDTs and quantized TinyMLPs are standard for this tabular problem space.
+2. **Linux eBPF/XDP Hard Constraints:** models execute directly inside the Linux kernel data
+   path with **no GPU, no floating-point unit** (integer-only `int32`/`int8` arithmetic), a
+   **512-byte per-function BPF stack cap**, and strict **BPF verifier instruction budgets**
+   (`77,599` total verified instructions across all 6 programs).
+3. **Nanosecond Latency Budget:** achieving `202.5 ns/pkt` median execution for GBDT-MTD
+   (`1,206.0 ns/pkt` for TinyMLP-int8 in WSL2 Generic XDP + TC) requires compact,
+   cache-resident lookup tables sized in tens of KiB rather than megabytes or gigabytes.
+4. **Repository Hygiene:** raw multi-gigabyte PCAP/Parquet training and evaluation corpora are
+   intentionally gitignored; the repository tracks only source code, training/audit scripts,
+   frozen receipts, and exported quantized model weights (`control_plane/v2/models/*.bin`).
 
 ---
 

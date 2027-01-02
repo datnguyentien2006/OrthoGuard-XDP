@@ -39,7 +39,7 @@ function renderApp() {
 }
 
 /** App mounts one tab panel at a time; the sandbox lives in Model Anatomy. */
-function clickTab(tabId: 'pipeline' | 'proof-lab' | 'anatomy' | 'receipts'): void {
+function clickTab(tabId: 'pipeline' | 'random-lab' | 'holdout-replay' | 'anatomy' | 'receipts'): void {
   fireEvent.click(screen.getByTestId(`tab-${tabId}`));
 }
 

@@ -1,0 +1,6 @@
+{
+  "expected": 404,
+  "note": "server mounts dist only at /OrthoGuard-XDP/; root /data/* must 404",
+  "status": 404,
+  "url": "http://127.0.0.1:18084/data/holdout_replay.json"
+}

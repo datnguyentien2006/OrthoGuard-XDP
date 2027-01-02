@@ -1,0 +1,811 @@
+{
+  "layout": {
+    "checks": 34,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {}
+  },
+  "palette": {
+    "checks": 10,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {}
+  },
+  "svg": {
+    "checks": 78,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {}
+  },
+  "screenshots": [
+    "C:/tmp/og_w8d_verify/screenshots/w8d_desktop_pipeline.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_desktop_random-lab.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_desktop_holdout-replay.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_desktop_anatomy.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_desktop_receipts.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_mobile_pipeline.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_mobile_random-lab.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_mobile_holdout-replay.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_mobile_anatomy.png",
+    "C:/tmp/og_w8d_verify/screenshots/w8d_mobile_receipts.png"
+  ],
+  "data": {
+    "desktop_pipeline_layout": {
+      "docScrollW": 1440,
+      "docClientW": 1440,
+      "bodyScrollW": 1440,
+      "windowW": 1440,
+      "docScrollH": 3724,
+      "docClientH": 900,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "desktop_pipeline_palette": {
+      "visibleElements": 519,
+      "colorChecks": 519,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "desktop_random-lab_layout": {
+      "docScrollW": 1440,
+      "docClientW": 1440,
+      "bodyScrollW": 1440,
+      "windowW": 1440,
+      "docScrollH": 2508,
+      "docClientH": 900,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "desktop_random-lab_palette": {
+      "visibleElements": 337,
+      "colorChecks": 337,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "desktop_routing_svg": {
+      "tag": "desktop_routing",
+      "present": true,
+      "width": 620,
+      "height": 181.09375,
+      "viewBox": {
+        "w": 760,
+        "h": 222,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 17,
+      "rectCount": 4,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_shift_svg": {
+      "tag": "desktop_shift",
+      "present": true,
+      "width": 620,
+      "height": 272.46875,
+      "viewBox": {
+        "w": 760,
+        "h": 334,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 14,
+      "rectCount": 0,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_delta_svg": {
+      "tag": "desktop_delta",
+      "present": true,
+      "width": 1140,
+      "height": 285,
+      "viewBox": {
+        "w": 600,
+        "h": 150,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 13,
+      "rectCount": 6,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_holdout-replay_layout": {
+      "docScrollW": 1440,
+      "docClientW": 1440,
+      "bodyScrollW": 1440,
+      "windowW": 1440,
+      "docScrollH": 15996,
+      "docClientH": 900,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "desktop_holdout-replay_palette": {
+      "visibleElements": 3002,
+      "colorChecks": 3002,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "desktop_funnel_svg": {
+      "tag": "desktop_funnel",
+      "present": true,
+      "width": 620,
+      "height": 172.078125,
+      "viewBox": {
+        "w": 980,
+        "h": 272,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 19,
+      "rectCount": 3,
+      "zeroRects": 6,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_histogram_svg": {
+      "tag": "desktop_histogram",
+      "present": true,
+      "width": 620,
+      "height": 274.09375,
+      "viewBox": {
+        "w": 760,
+        "h": 336,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 12,
+      "rectCount": 47,
+      "zeroRects": 31,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_family_mtd_svg": {
+      "tag": "desktop_family_mtd",
+      "present": true,
+      "width": 1140,
+      "height": 290.8125,
+      "viewBox": {
+        "w": 980,
+        "h": 250,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 17,
+      "rectCount": 7,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_anatomy_layout": {
+      "docScrollW": 1440,
+      "docClientW": 1440,
+      "bodyScrollW": 1440,
+      "windowW": 1440,
+      "docScrollH": 5653,
+      "docClientH": 900,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "desktop_anatomy_palette": {
+      "visibleElements": 2292,
+      "colorChecks": 2292,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "desktop_decision_tier05_svg": {
+      "tag": "desktop_decision_tier05",
+      "present": true,
+      "width": 1165.96875,
+      "height": 439.578125,
+      "viewBox": {
+        "w": 748,
+        "h": 282,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 29,
+      "rectCount": 15,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_decision_tier1_svg": {
+      "tag": "desktop_decision_tier1",
+      "present": true,
+      "width": 1165.953125,
+      "height": 261.5,
+      "viewBox": {
+        "w": 1944,
+        "h": 436,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 82,
+      "rectCount": 41,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_decision_gbdt_e0_svg": {
+      "tag": "desktop_decision_gbdt_e0",
+      "present": true,
+      "width": 1165.96875,
+      "height": 292.28125,
+      "viewBox": {
+        "w": 1484,
+        "h": 372,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 62,
+      "rectCount": 31,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_decision_gbdt_e1_svg": {
+      "tag": "desktop_decision_gbdt_e1",
+      "present": true,
+      "width": 1165.96875,
+      "height": 292.28125,
+      "viewBox": {
+        "w": 1484,
+        "h": 372,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 62,
+      "rectCount": 31,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_decision_gbdt_e2_svg": {
+      "tag": "desktop_decision_gbdt_e2",
+      "present": true,
+      "width": 1165.96875,
+      "height": 292.28125,
+      "viewBox": {
+        "w": 1484,
+        "h": 372,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 62,
+      "rectCount": 31,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_tier2_gbdt_svg": {
+      "tag": "desktop_tier2_gbdt",
+      "present": true,
+      "width": 1165.9375,
+      "height": 283.484375,
+      "viewBox": {
+        "w": 1020,
+        "h": 248,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 14,
+      "rectCount": 8,
+      "zeroRects": 1,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_tier2_mlp_svg": {
+      "tag": "desktop_tier2_mlp",
+      "present": true,
+      "width": 1165.9375,
+      "height": 283.484375,
+      "viewBox": {
+        "w": 1020,
+        "h": 248,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 13,
+      "rectCount": 30,
+      "zeroRects": 1,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "desktop_receipts_layout": {
+      "docScrollW": 1440,
+      "docClientW": 1440,
+      "bodyScrollW": 1440,
+      "windowW": 1440,
+      "docScrollH": 2683,
+      "docClientH": 900,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "desktop_receipts_palette": {
+      "visibleElements": 277,
+      "colorChecks": 277,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "mobile_pipeline_layout": {
+      "docScrollW": 390,
+      "docClientW": 390,
+      "bodyScrollW": 390,
+      "windowW": 390,
+      "docScrollH": 6736,
+      "docClientH": 844,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "mobile_pipeline_palette": {
+      "visibleElements": 519,
+      "colorChecks": 519,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "mobile_random-lab_layout": {
+      "docScrollW": 390,
+      "docClientW": 390,
+      "bodyScrollW": 390,
+      "windowW": 390,
+      "docScrollH": 3522,
+      "docClientH": 844,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "mobile_random-lab_palette": {
+      "visibleElements": 337,
+      "colorChecks": 337,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "mobile_routing_svg": {
+      "tag": "mobile_routing",
+      "present": true,
+      "width": 298,
+      "height": 87.046875,
+      "viewBox": {
+        "w": 760,
+        "h": 222,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 17,
+      "rectCount": 4,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_shift_svg": {
+      "tag": "mobile_shift",
+      "present": true,
+      "width": 298,
+      "height": 130.953125,
+      "viewBox": {
+        "w": 760,
+        "h": 334,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 14,
+      "rectCount": 0,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_delta_svg": {
+      "tag": "mobile_delta",
+      "present": true,
+      "width": 298,
+      "height": 74.5,
+      "viewBox": {
+        "w": 600,
+        "h": 150,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 13,
+      "rectCount": 6,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_holdout-replay_layout": {
+      "docScrollW": 390,
+      "docClientW": 390,
+      "bodyScrollW": 390,
+      "windowW": 390,
+      "docScrollH": 16512,
+      "docClientH": 844,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "mobile_holdout-replay_palette": {
+      "visibleElements": 3002,
+      "colorChecks": 3002,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "mobile_funnel_svg": {
+      "tag": "mobile_funnel",
+      "present": true,
+      "width": 298,
+      "height": 82.703125,
+      "viewBox": {
+        "w": 980,
+        "h": 272,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 19,
+      "rectCount": 3,
+      "zeroRects": 6,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_histogram_svg": {
+      "tag": "mobile_histogram",
+      "present": true,
+      "width": 298,
+      "height": 131.734375,
+      "viewBox": {
+        "w": 760,
+        "h": 336,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 12,
+      "rectCount": 47,
+      "zeroRects": 31,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_family_mtd_svg": {
+      "tag": "mobile_family_mtd",
+      "present": true,
+      "width": 298,
+      "height": 76.015625,
+      "viewBox": {
+        "w": 980,
+        "h": 250,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 17,
+      "rectCount": 7,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_anatomy_layout": {
+      "docScrollW": 390,
+      "docClientW": 390,
+      "bodyScrollW": 390,
+      "windowW": 390,
+      "docScrollH": 9384,
+      "docClientH": 844,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "mobile_anatomy_palette": {
+      "visibleElements": 2292,
+      "colorChecks": 2292,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    },
+    "mobile_decision_tier05_svg": {
+      "tag": "mobile_decision_tier05",
+      "present": true,
+      "width": 323.96875,
+      "height": 122.140625,
+      "viewBox": {
+        "w": 748,
+        "h": 282,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 29,
+      "rectCount": 15,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_decision_tier1_svg": {
+      "tag": "mobile_decision_tier1",
+      "present": true,
+      "width": 323.953125,
+      "height": 72.65625,
+      "viewBox": {
+        "w": 1944,
+        "h": 436,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 82,
+      "rectCount": 41,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_decision_gbdt_e0_svg": {
+      "tag": "mobile_decision_gbdt_e0",
+      "present": true,
+      "width": 323.9375,
+      "height": 81.203125,
+      "viewBox": {
+        "w": 1484,
+        "h": 372,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 62,
+      "rectCount": 31,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_decision_gbdt_e1_svg": {
+      "tag": "mobile_decision_gbdt_e1",
+      "present": true,
+      "width": 323.9375,
+      "height": 81.203125,
+      "viewBox": {
+        "w": 1484,
+        "h": 372,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 62,
+      "rectCount": 31,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_decision_gbdt_e2_svg": {
+      "tag": "mobile_decision_gbdt_e2",
+      "present": true,
+      "width": 323.9375,
+      "height": 81.203125,
+      "viewBox": {
+        "w": 1484,
+        "h": 372,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 62,
+      "rectCount": 31,
+      "zeroRects": 0,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_tier2_gbdt_svg": {
+      "tag": "mobile_tier2_gbdt",
+      "present": true,
+      "width": 323.953125,
+      "height": 78.765625,
+      "viewBox": {
+        "w": 1020,
+        "h": 248,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 14,
+      "rectCount": 8,
+      "zeroRects": 1,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_tier2_mlp_svg": {
+      "tag": "mobile_tier2_mlp",
+      "present": true,
+      "width": 323.953125,
+      "height": 78.765625,
+      "viewBox": {
+        "w": 1020,
+        "h": 248,
+        "x": 0,
+        "y": 0
+      },
+      "textCount": 13,
+      "rectCount": 30,
+      "zeroRects": 1,
+      "zeroArea": false,
+      "outside": [],
+      "collisions": []
+    },
+    "mobile_receipts_layout": {
+      "docScrollW": 390,
+      "docClientW": 390,
+      "bodyScrollW": 390,
+      "windowW": 390,
+      "docScrollH": 3231,
+      "docClientH": 844,
+      "clipped": [],
+      "clippedCount": 0
+    },
+    "mobile_receipts_palette": {
+      "visibleElements": 277,
+      "colorChecks": 277,
+      "counts": {
+        "darkSurface": 0,
+        "saturatedBg": 0,
+        "saturatedText": 0,
+        "saturatedSvg": 0,
+        "saturatedBorder": 0,
+        "gradient": 0
+      },
+      "violations": {
+        "darkSurface": [],
+        "saturatedBg": [],
+        "saturatedText": [],
+        "saturatedSvg": [],
+        "saturatedBorder": [],
+        "gradient": []
+      }
+    }
+  },
+  "summary": {
+    "layoutChecks": 34,
+    "layoutMismatches": 0,
+    "paletteChecks": 10,
+    "paletteMismatches": 0,
+    "svgChecks": 78,
+    "svgMismatches": 0,
+    "screenshots": 10
+  }
+}

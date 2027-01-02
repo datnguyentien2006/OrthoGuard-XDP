@@ -282,9 +282,10 @@ describe('W2 modules render (react-dom/server + real JSON)', () => {
     );
     // App mounts one tab panel (Live Pipeline by default under SSR, where
     // tab clicks cannot run); the sandbox/tree renders above cover those
-    // modules directly, so here we pin the pipeline panel + the 4 tabs.
+    // modules directly, so here we pin the pipeline panel + the 5 tabs.
     expect(appLoaded).toContain('Live Pipeline');
-    expect(appLoaded).toContain('AI Proof Lab');
+    expect(appLoaded).toContain('Random Stress Lab');
+    expect(appLoaded).toContain('Holdout Replay');
     expect(appLoaded).toContain('Model Anatomy');
     expect(appLoaded).toContain('Paper Receipts');
     expect(appLoaded).toContain('Cascade pipeline');

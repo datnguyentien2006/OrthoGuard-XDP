@@ -51,7 +51,7 @@ function renderApp() {
 }
 
 /** App mounts one tab panel at a time; Pipeline and Anatomy never coexist. */
-function clickConsoleTab(tabId: 'pipeline' | 'proof-lab' | 'anatomy' | 'receipts'): void {
+function clickConsoleTab(tabId: 'pipeline' | 'random-lab' | 'holdout-replay' | 'anatomy' | 'receipts'): void {
   fireEvent.click(screen.getByTestId(`tab-${tabId}`));
 }
 

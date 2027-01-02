@@ -23,10 +23,15 @@ import {
 import {
   createRandomSeed,
   formatSeedHex,
+  generatePerturbationBatch,
   generatePerturbedSample,
   mulberry32,
   validateFeatureInvariants,
 } from '../src/engine/perturbationLab';
+import type {
+  PerturbationBatchOptions,
+  PerturbationBatchResult,
+} from '../src/engine/ogTypes';
 import {
   evalGbdtMtd,
   evalTier05,
@@ -1363,5 +1368,229 @@ describe('W8A perturbationLab: generation stress + determinism', () => {
     expect(() => generatePerturbedSample(bundle, emptyDataset, { level: 'mild', seed: 1 })).toThrow(
       /non-empty/,
     );
+  });
+});
+
+/* ---------------------------------------------------------------- */
+/* W8D stratified batch generator                                    */
+/* ---------------------------------------------------------------- */
+
+describe('W8D perturbationLab: generatePerturbationBatch', () => {
+  const batchOpts = (
+    level: PerturbationLevel,
+    batchSeed: number,
+    extra: Partial<PerturbationBatchOptions> = {},
+  ): PerturbationBatchOptions => ({
+    level,
+    batchSeed,
+    activeSlot: 'gbdt',
+    epochSalt: 0,
+    executionMode: 'offline_cascade',
+    ...extra,
+  });
+
+  const checkSummary = (
+    batch: PerturbationBatchResult,
+    opts: PerturbationBatchOptions,
+  ): void => {
+    expect(batch.level).toBe(opts.level);
+    expect(batch.batchSeed).toBe(opts.batchSeed >>> 0);
+    expect(batch.batchSeedHex).toBe(formatSeedHex(opts.batchSeed));
+    expect(batch.count).toBe(10);
+    expect(batch.activeSlot).toBe(opts.activeSlot);
+    expect(batch.epochSalt).toBe(opts.epochSalt >>> 0);
+    expect(batch.executionMode).toBe(opts.executionMode);
+    expect(batch.results).toHaveLength(10);
+    expect(batch.flows).toEqual(batch.results);
+    expect(batch.results).toBe(batch.flows);
+
+    const baseIds = batch.results.map((r) => r.baseSample.id);
+    expect(new Set(baseIds).size).toBe(10);
+    const seeds = batch.results.map((r) => r.seed);
+    expect(new Set(seeds).size).toBe(10);
+    let benign = 0;
+    let attack = 0;
+    const attacksByFamily: Record<string, number> = {};
+    for (const r of batch.results) {
+      expect(r.invariants.ok).toBe(true);
+      expect(r.invariants.featureCount).toBe(30);
+      expect(r.invariants.violations).toEqual([]);
+      expect(r.baseSample.ground_truth).toBe(
+        r.perturbedFeatures === undefined ? NaN : r.baseSample.ground_truth,
+      );
+      if (r.baseSample.ground_truth === 0) benign += 1;
+      else {
+        attack += 1;
+        attacksByFamily[r.baseSample.family] = (attacksByFamily[r.baseSample.family] ?? 0) + 1;
+      }
+    }
+    expect(benign).toBe(3);
+    expect(attack).toBe(7);
+    // Attack flows span all three available families in every 10-flow batch.
+    expect(Object.keys(attacksByFamily).sort()).toEqual([
+      'availability_dos',
+      'confidentiality_exfil_c2',
+      'integrity_scan_abuse',
+    ]);
+    expect(Math.max(...Object.values(attacksByFamily))).toBeLessThanOrEqual(3);
+
+    const s = batch.summary;
+    expect(s.totalFlows).toBe(10);
+    expect(s.totalAttacks).toBe(7);
+    expect(s.totalBenign).toBe(3);
+    expect(s.allInvariantsOk).toBe(true);
+    expect(s.invariantsPassed).toBe(10);
+    expect(s.invariantsTotal).toBe(10);
+
+    let blocked = 0;
+    let passed = 0;
+    let flips = 0;
+    let disagree = 0;
+    let t05d = 0;
+    let t05p = 0;
+    let t1b = 0;
+    let t1a = 0;
+    let t2p = 0;
+    let t2d = 0;
+    let deferred = 0;
+    for (const r of batch.results) {
+      const dropped = r.perturbedEval.activeVerdict === 'XDP_DROP';
+      if (r.baseSample.ground_truth === 1 && dropped) blocked += 1;
+      if (r.baseSample.ground_truth === 0 && !dropped) passed += 1;
+      if (r.flippedVerdict) flips += 1;
+      if (r.tier2Disagreement) disagree += 1;
+      const st = r.perturbedEval.terminalStage;
+      if (st === 'tier05') {
+        if (dropped) t05d += 1;
+        else t05p += 1;
+      } else if (st === 'tier1') {
+        if (dropped) t1a += 1;
+        else t1b += 1;
+      } else if (st === 'tier2_gbdt' || st === 'tier2_mlp') {
+        if (dropped) t2d += 1;
+        else t2p += 1;
+      } else if (st === 'entry_unevaluated_pass') {
+        deferred += 1;
+      }
+    }
+    expect(s.attacksBlocked).toBe(blocked);
+    expect(s.benignPassed).toBe(passed);
+    expect(s.flippedCount).toBe(flips);
+    expect(s.disagreementCount).toBe(disagree);
+    expect(s.tier05Drop).toBe(t05d);
+    expect(s.tier05Pass).toBe(t05p);
+    expect(s.tier1ClearBenign).toBe(t1b);
+    expect(s.tier1ClearAttack).toBe(t1a);
+    expect(s.tier2Pass).toBe(t2p);
+    expect(s.tier2Drop).toBe(t2d);
+    expect(s.deferredPass).toBe(deferred);
+    expect(s.earlyExitCount).toBe(t05d + t05p + t1b + t1a);
+    expect(s.tier2Count).toBe(t2p + t2d);
+    expect(
+      t05d + t05p + t1b + t1a + t2p + t2d + deferred,
+    ).toBe(10);
+  };
+
+  it('50 random batch seeds x 3 levels: 10 flows, 3 Benign + 7 Attack across families, exact summary arithmetic', () => {
+    for (const level of LEVELS) {
+      for (let k = 0; k < 50; k++) {
+        const batchSeed = (0x9e3779b9 + k * 2654435761) >>> 0;
+        const opts = batchOpts(level, batchSeed);
+        const batch = generatePerturbationBatch(bundle, dataset, opts);
+        checkSummary(batch, opts);
+        // Each flow equals generatePerturbedSample for its seed/base index.
+        for (const r of batch.results) {
+          const baseIdx = dataset.samples.findIndex((x) => x.id === r.baseSample.id);
+          const one = generatePerturbedSample(bundle, dataset, {
+            level,
+            seed: r.seed,
+            baseSampleIndex: baseIdx,
+            activeSlot: opts.activeSlot,
+            epochSalt: opts.epochSalt,
+            executionMode: opts.executionMode,
+          });
+          expect(r.perturbedFeatures).toEqual(one.perturbedFeatures);
+          expect(r.perturbedEval).toEqual(one.perturbedEval);
+        }
+      }
+    }
+  }, 30000);
+
+  it('identical batchSeed is byte-identical; different batchSeeds yield different base mixes/perturbations', () => {
+    for (const level of LEVELS) {
+      const opts = batchOpts(level, 42);
+      const a = generatePerturbationBatch(bundle, dataset, opts);
+      const b = generatePerturbationBatch(bundle, dataset, opts);
+      expect(JSON.stringify(b)).toBe(JSON.stringify(a));
+      expect(b).toEqual(a);
+    }
+    const a = generatePerturbationBatch(bundle, dataset, batchOpts('mild', 1));
+    const b = generatePerturbationBatch(bundle, dataset, batchOpts('mild', 2));
+    expect(JSON.stringify(a.flows)).not.toBe(JSON.stringify(b.flows));
+    expect(a.flows.map((r) => r.seed)).not.toEqual(b.flows.map((r) => r.seed));
+    expect(a.flows.map((r) => JSON.stringify(r.perturbedFeatures))).not.toEqual(
+      b.flows.map((r) => JSON.stringify(r.perturbedFeatures)),
+    );
+  });
+
+  it('respects activeSlot / epochSalt / executionMode and sums routing buckets to 10 in both modes', () => {
+    for (const level of LEVELS) {
+      for (const executionMode of MODES) {
+        for (const activeSlot of SLOTS) {
+          const opts = batchOpts(level, 0xdeadbeef, {
+            activeSlot,
+            epochSalt: 0xdeadbeef,
+            executionMode,
+          });
+          const batch = generatePerturbationBatch(bundle, dataset, opts);
+          checkSummary(batch, opts);
+          for (const r of batch.results) {
+            expect(r.perturbedEval.activeSlot).toBe(activeSlot);
+            expect(r.perturbedEval.epochSalt).toBe(0xdeadbeef >>> 0);
+            expect(r.perturbedEval.executionMode).toBe(executionMode);
+            if (executionMode === 'live_kernel') {
+              expect(r.perturbedEval.dispatchStage).not.toBeNull();
+            } else {
+              expect(r.perturbedEval.dispatchStage).toBeNull();
+            }
+          }
+          if (executionMode === 'live_kernel') {
+            expect(batch.summary.deferredPass).toBeGreaterThan(0);
+          } else {
+            expect(batch.summary.deferredPass).toBe(0);
+          }
+        }
+      }
+    }
+  }, 30000);
+
+  it('rejects invalid batch options', () => {
+    const base = batchOpts('mild', 1);
+    expect(() => generatePerturbationBatch(bundle, { ...dataset, samples: [] }, base)).toThrow(/non-empty/);
+    expect(() =>
+      generatePerturbationBatch(bundle, dataset, { ...base, level: 'bogus' as PerturbationLevel }),
+    ).toThrow(/level/);
+    expect(() => generatePerturbationBatch(bundle, dataset, { ...base, batchSeed: Number.NaN })).toThrow(
+      /batchSeed/,
+    );
+    expect(() => generatePerturbationBatch(bundle, dataset, { ...base, count: 0 })).toThrow(/count/);
+    expect(() => generatePerturbationBatch(bundle, dataset, { ...base, count: 1.5 })).toThrow(/count/);
+    expect(() =>
+      generatePerturbationBatch(bundle, dataset, { ...base, activeSlot: 'bogus' as ActiveSlot }),
+    ).toThrow(/activeSlot/);
+    expect(() =>
+      generatePerturbationBatch(bundle, dataset, { ...base, epochSalt: Number.POSITIVE_INFINITY }),
+    ).toThrow(/epochSalt/);
+    expect(() =>
+      generatePerturbationBatch(bundle, dataset, {
+        ...base,
+        executionMode: 'bogus' as BatchExecutionMode,
+      }),
+    ).toThrow(/executionMode/);
+    const onlyBenign: HoldoutReplayDataset = {
+      ...dataset,
+      samples: dataset.samples.filter((s) => s.ground_truth === 0),
+    };
+    expect(() => generatePerturbationBatch(bundle, onlyBenign, base)).toThrow(/benign and attack/);
   });
 });

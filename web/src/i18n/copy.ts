@@ -1,13 +1,8 @@
 /**
  * Typed EN/VI UI copy for the OrthoGuard-XDP web console.
- * English is the default locale. Every metric string that appears here is a
- * label or tooltip only — numeric latency/reload values are derived in
- * HeroHeader from public/data/receipts_summary.json, while parity-counter
- * values live only in web/src/receiptCounters.ts (sourced from their own
- * receipts, not that summary JSON) and are gated on receipts having loaded.
- * The W8B AI Proof Lab banner figures are likewise receipt labels (public
- * LODO Gate-2 recall and R1 rescore recall, kept distinct and separate);
- * lab figures themselves render from the loaded bundle/samples.
+ * English is the default locale. Metric values are derived at render time
+ * from public/data/*.json; the strings here are labels, scope notes and
+ * receipt-banner disclosures only.
  */
 
 export type Locale = 'en' | 'vi';
@@ -40,31 +35,23 @@ export interface QuickLaunchItemCopy {
   tooltip: string;
 }
 
-/**
- * Receipts Dashboard copy (Module 5). Disclosure entries are fixed label
- * text only — every figure in the dashboard itself is read live from
- * public/data/receipts_summary.json / models_v2_bundle.json at render time.
- */
 export interface ReceiptsDashboardCopy {
-  /** Tooltip for the `#receipts` primary-nav jump link. */
   navTooltip: string;
-  /** Mandatory WSL2 generic XDP + TC scope disclosure. */
   scopeNote: string;
-  /** Mandatory R1 packet-vs-request honesty disclosure (no per-flow blocked count exists). */
   r1FlowVsPacketNote: string;
-  /** Mandatory T4 timing-dependent, non-deterministic honesty disclosure. */
   t4TimingNote: string;
 }
 
 export interface TabsCopy {
   ariaLabel: string;
   livePipeline: string;
-  aiProofLab: string;
+  randomStressLab: string;
+  holdoutReplay: string;
   modelAnatomy: string;
   paperReceipts: string;
 }
 
-export interface AiProofLabFamilyCopy {
+export interface FamilyCopy {
   title: string;
   benign: string;
   availabilityDos: string;
@@ -72,7 +59,7 @@ export interface AiProofLabFamilyCopy {
   integrityScanAbuse: string;
 }
 
-export interface AiProofLabFunnelCopy {
+export interface FunnelCopy {
   title: string;
   tier05Drop: string;
   tier05Pass: string;
@@ -85,7 +72,7 @@ export interface AiProofLabFunnelCopy {
   entryUnevaluatedPass: string;
 }
 
-export interface AiProofLabHistogramCopy {
+export interface HistogramCopy {
   title: string;
   benign: string;
   attack: string;
@@ -95,30 +82,41 @@ export interface AiProofLabHistogramCopy {
   tinyMlp: string;
 }
 
-export interface AiProofLabSaltSweepCopy {
+export interface SaltSweepCopy {
   title: string;
   salt: string;
   recall: string;
   fpr: string;
 }
 
-export interface AiProofLabPerturbationCopy {
+export interface HoldoutReplayCopy {
   title: string;
-  mild: string;
-  moderate: string;
-  severe: string;
-  seed: string;
-  note: string;
+  summary: string;
+  scopeBanner: string;
+  family: FamilyCopy;
+  funnel: FunnelCopy;
+  histogram: HistogramCopy;
+  saltSweep: SaltSweepCopy;
+  disclaimer: string;
 }
 
-export interface AiProofLabCopy {
+export interface RandomStressCopy {
   title: string;
-  scopeBanner: string;
-  family: AiProofLabFamilyCopy;
-  funnel: AiProofLabFunnelCopy;
-  histogram: AiProofLabHistogramCopy;
-  saltSweep: AiProofLabSaltSweepCopy;
-  perturbation: AiProofLabPerturbationCopy;
+  intro: string;
+  levels: { mild: string; moderate: string; severe: string };
+  generate: string;
+  seedError: string;
+  invariants: string;
+  attacksBlocked: string;
+  benignPassed: string;
+  disagreements: string;
+  earlyExit: string;
+  routingTitle: string;
+  shiftTitle: string;
+  tableTitle: string;
+  inspect: string;
+  inspectVariant: string;
+  deltas: string;
   disclaimer: string;
 }
 
@@ -130,7 +128,8 @@ export interface CopyDictionary {
   nav: NavCopy;
   receiptsDashboard: ReceiptsDashboardCopy;
   tabs: TabsCopy;
-  aiProofLab: AiProofLabCopy;
+  holdoutReplay: HoldoutReplayCopy;
+  randomStress: RandomStressCopy;
   modelAnatomy: ModelAnatomyCopy;
   hero: {
     eyebrow: string;
@@ -222,12 +221,15 @@ const en: CopyDictionary = {
   tabs: {
     ariaLabel: 'Console sections',
     livePipeline: 'Live Pipeline',
-    aiProofLab: 'AI Proof Lab',
+    randomStressLab: 'Random Stress Lab',
+    holdoutReplay: 'Holdout Replay',
     modelAnatomy: 'Model Anatomy',
     paperReceipts: 'Paper Receipts',
   },
-  aiProofLab: {
-    title: 'AI Proof Lab',
+  holdoutReplay: {
+    title: 'Holdout Replay',
+    summary:
+      '240 unseen held-out flows (og_modern_cia / heldout_eval): zero cherry-picking, low false-positive rate 1.4%–4.2%, 4-salt MTD stability ΔFPR = 0.000.',
     scopeBanner:
       'Scope: og_modern_cia zero-shot only — excluded from public LODO folds. Gate-2 0.610890 is distinct from R1 rescore 0.648641. Live pkt1/2/3 verdicts are deferred, awaiting pkt6+ (window_first).',
     family: {
@@ -264,16 +266,33 @@ const en: CopyDictionary = {
       recall: 'Recall',
       fpr: 'FPR',
     },
-    perturbation: {
-      title: 'Perturbation lab',
-      mild: 'Mild',
-      moderate: 'Moderate',
-      severe: 'Severe',
-      seed: 'Seed',
-      note: 'Synthetic invariant-repaired jitter of one frozen sample; not real-world evasion evidence.',
-    },
     disclaimer:
-      'Offline lab + single-packet TS replay from frozen bundle/samples; not live traffic; no latency/verifier/Mpps claim.',
+      'Browser replay of frozen bundle/dataset through the integer-parity TS engine; not live kernel XDP traffic; no latency/verifier/Mpps claim.',
+  },
+  randomStress: {
+    title: 'Random Stress Lab',
+    intro:
+      'Generates 10 fresh protocol-valid random flows per click across 3 difficulty levels and runs the real integer-only AI model live in browser.',
+    levels: {
+      mild: 'Best / Clean ±5–10%',
+      moderate: 'Average / Noisy Enterprise ±20–35%',
+      severe: 'Worst / Stealth Evasion ±45–75%',
+    },
+    generate: 'Generate & Run 10 Random Flows',
+    seedError: 'Enter 1–8 hex digits, e.g. 0x9e3779b9.',
+    invariants: 'Invariants',
+    attacksBlocked: 'Attacks Blocked',
+    benignPassed: 'Benign Passed',
+    disagreements: 'Tier-2 Disagreements / Verdict Flips',
+    earlyExit: 'Early-tier fast path',
+    routingTitle: 'Batch Outcome & Cascade Routing',
+    shiftTitle: 'Before → After Score Shift & Threshold Margin',
+    tableTitle: '10-Flow Batch Results',
+    inspect: 'Inspect in Model Anatomy →',
+    inspectVariant: 'Inspect Variant in Model Anatomy →',
+    deltas: 'Top 6 mutated feature deltas',
+    disclaimer:
+      'Stochastic protocol-valid stress variants test robustness and do not replace paper holdout benchmarks; synthetic invariant-repaired jitter, not real-world evasion evidence; not live traffic; no latency/verifier/Mpps claim.',
   },
   modelAnatomy: {
     title: 'Model Anatomy',
@@ -389,12 +408,15 @@ const vi: CopyDictionary = {
   tabs: {
     ariaLabel: 'Mục của console',
     livePipeline: 'Pipeline trực tiếp',
-    aiProofLab: 'Lab kiểm chứng AI',
+    randomStressLab: 'Lab stress ngẫu nhiên',
+    holdoutReplay: 'Phát lại holdout',
     modelAnatomy: 'Giải phẫu mô hình',
     paperReceipts: 'Receipts cho bài báo',
   },
-  aiProofLab: {
-    title: 'Lab kiểm chứng AI',
+  holdoutReplay: {
+    title: 'Phát lại holdout',
+    summary:
+      '240 luồng held-out chưa thấy (og_modern_cia / heldout_eval): zero cherry-picking, FPR thấp 1.4%–4.2%, ổn định MTD 4 salt ΔFPR = 0.000.',
     scopeBanner:
       'Phạm vi: zero-shot trên og_modern_cia — excluded from public LODO folds. Gate-2 0.610890 khác R1 rescore 0.648641. Verdict pkt1/2/3 bị hoãn so với pkt6+ (window_first).',
     family: {
@@ -431,16 +453,33 @@ const vi: CopyDictionary = {
       recall: 'Recall',
       fpr: 'FPR',
     },
-    perturbation: {
-      title: 'Lab nhiễu (perturbation)',
-      mild: 'Nhẹ (mild)',
-      moderate: 'Trung bình (moderate)',
-      severe: 'Mạnh (severe)',
-      seed: 'Seed',
-      note: 'Jitter tổng hợp đã sửa giữ bất biến trên một mẫu đóng băng; không phải bằng chứng né tránh thực tế.',
-    },
     disclaimer:
-      'Lab offline + replay TS single-packet từ bundle/mẫu đóng băng; không phải live traffic; không khẳng định latency/verifier/Mpps.',
+      'Phát lại trên trình duyệt từ bundle/dataset đóng băng bằng engine TS tương đương số nguyên; không phải traffic XDP kernel trực tiếp; không tuyên bố latency/verifier/Mpps.',
+  },
+  randomStress: {
+    title: 'Lab stress ngẫu nhiên',
+    intro:
+      'Tạo 10 luồng ngẫu nhiên hợp lệ giao thức mỗi lần bấm qua 3 mức độ khó và chạy mô hình AI số nguyên thật ngay trong trình duyệt.',
+    levels: {
+      mild: 'Tốt nhất / Sạch ±5–10%',
+      moderate: 'Trung bình / Doanh nghiệp nhiễu ±20–35%',
+      severe: 'Xấu nhất / Né tránh tàng hình ±45–75%',
+    },
+    generate: 'Tạo & chạy 10 luồng ngẫu nhiên',
+    seedError: 'Nhập 1–8 chữ số hex, ví dụ 0x9e3779b9.',
+    invariants: 'Bất biến',
+    attacksBlocked: 'Tấn công bị chặn',
+    benignPassed: 'Benign được cho qua',
+    disagreements: 'Bất đồng Tier-2 / Đảo verdict',
+    earlyExit: 'Đường nhanh tầng sớm',
+    routingTitle: 'Kết quả batch & định tuyến cascade',
+    shiftTitle: 'Dịch điểm trước → sau & biên ngưỡng',
+    tableTitle: 'Kết quả batch 10 luồng',
+    inspect: 'Xem trong Giải phẫu mô hình →',
+    inspectVariant: 'Xem biến thể trong Giải phẫu mô hình →',
+    deltas: 'Top 6 biến đổi đặc trưng',
+    disclaimer:
+      'Biến thể stress hợp lệ giao thức mang tính ngẫu nhiên để kiểm tra độ bền và không thay thế benchmark holdout trong bài báo; jitter tổng hợp đã sửa bất biến, không phải bằng chứng né tránh thực tế; không phải live traffic; không khẳng định latency/verifier/Mpps.',
   },
   modelAnatomy: {
     title: 'Giải phẫu mô hình',

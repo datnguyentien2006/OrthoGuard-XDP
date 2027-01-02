@@ -1,0 +1,508 @@
+{
+  "all_exported_gbdt_nodes": 1372,
+  "all_exported_gbdt_trees": 42,
+  "architecture": {
+    "mlp_layers": 3,
+    "mtd_divisor": 50,
+    "mtd_experts": 3,
+    "mtd_trees_per_expert": 6,
+    "mtd_weights": [
+      24,
+      13,
+      13
+    ],
+    "score_shift": 10,
+    "tier05_trees": 8,
+    "tier1_leaf_class_len": 64,
+    "tier1_trees": 1
+  },
+  "extra_exported_gbdt_models": {
+    "advtrain": {
+      "depths": [
+        6
+      ],
+      "max_depth": 6,
+      "max_nodes_per_tree": 127,
+      "n_trees": 1,
+      "name": "og_model_advtrain",
+      "nodes_per_tree": [
+        127
+      ],
+      "score_shift": 10,
+      "total_nodes": 127,
+      "tree_count": 1
+    },
+    "static_gbdt": {
+      "depths": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "max_depth": 4,
+      "max_nodes_per_tree": 31,
+      "n_trees": 12,
+      "name": "og_model_static_gbdt",
+      "nodes_per_tree": [
+        31,
+        31,
+        31,
+        31,
+        31,
+        31,
+        29,
+        31,
+        31,
+        31,
+        31,
+        31
+      ],
+      "score_shift": 10,
+      "total_nodes": 370,
+      "tree_count": 12
+    },
+    "tier1_alt_eps0": {
+      "depths": [
+        5
+      ],
+      "max_depth": 5,
+      "max_nodes_per_tree": 41,
+      "n_trees": 1,
+      "name": "og_model_tier1_eps0",
+      "nodes_per_tree": [
+        41
+      ],
+      "score_shift": 10,
+      "total_nodes": 41,
+      "tree_count": 1
+    },
+    "vanilla": {
+      "depths": [
+        6
+      ],
+      "max_depth": 6,
+      "max_nodes_per_tree": 119,
+      "n_trees": 1,
+      "name": "og_model_vanilla",
+      "nodes_per_tree": [
+        119
+      ],
+      "score_shift": 10,
+      "total_nodes": 119,
+      "tree_count": 1
+    }
+  },
+  "footprint": {
+    "active_runtime_blob_count": 9,
+    "active_runtime_blob_names": [
+      "advtrain.bin",
+      "expert_0.bin",
+      "expert_1.bin",
+      "expert_2.bin",
+      "static_gbdt.bin",
+      "tier0_5.bin",
+      "tier1_eps05.bin",
+      "tiny_mlp_int8.bin",
+      "vanilla.bin"
+    ],
+    "active_runtime_total_bytes": 27924,
+    "active_runtime_total_kib": 27.2695,
+    "active_runtime_total_kib_2dp": "27.27",
+    "all_bin_total_bytes": 28764,
+    "all_bin_total_kib": 28.0898,
+    "all_bin_total_kib_2dp": "28.09",
+    "auxiliary_blob_names": [
+      "tier1_eps0.bin"
+    ],
+    "auxiliary_total_bytes": 840,
+    "files": {
+      "advtrain.bin": {
+        "bytes": 2560,
+        "kib": 2.5,
+        "kib_2dp": "2.50"
+      },
+      "expert_0.bin": {
+        "bytes": 3680,
+        "kib": 3.5938,
+        "kib_2dp": "3.59"
+      },
+      "expert_1.bin": {
+        "bytes": 3760,
+        "kib": 3.6719,
+        "kib_2dp": "3.67"
+      },
+      "expert_2.bin": {
+        "bytes": 3760,
+        "kib": 3.6719,
+        "kib_2dp": "3.67"
+      },
+      "static_gbdt.bin": {
+        "bytes": 7464,
+        "kib": 7.2891,
+        "kib_2dp": "7.29"
+      },
+      "tier0_5.bin": {
+        "bytes": 2448,
+        "kib": 2.3906,
+        "kib_2dp": "2.39"
+      },
+      "tier1_eps0.bin": {
+        "bytes": 840,
+        "kib": 0.8203,
+        "kib_2dp": "0.82"
+      },
+      "tier1_eps05.bin": {
+        "bytes": 840,
+        "kib": 0.8203,
+        "kib_2dp": "0.82"
+      },
+      "tiny_mlp_int8.bin": {
+        "bytes": 1012,
+        "kib": 0.9883,
+        "kib_2dp": "0.99"
+      },
+      "vanilla.bin": {
+        "bytes": 2400,
+        "kib": 2.3438,
+        "kib_2dp": "2.34"
+      }
+    }
+  },
+  "measured_cost": {
+    "latency_iqr_ns_by_path": {
+      "entry_cached_drop": 1.5,
+      "entry_cached_pass(amortized)": 5.25,
+      "tc_egress": 2.75,
+      "tier05": 17.25,
+      "tier1_clear_benign": 2.0,
+      "tier1_to_t2_gbdt_mtd": 58.75,
+      "tier1_to_t2_tinymlp": 108.0
+    },
+    "latency_median_ns_by_path": {
+      "entry_cached_drop": 45.0,
+      "entry_cached_pass(amortized)": 53.5,
+      "tc_egress": 29.0,
+      "tier05": 44.5,
+      "tier1_clear_benign": 26.0,
+      "tier1_to_t2_gbdt_mtd": 202.5,
+      "tier1_to_t2_tinymlp": 1206.0
+    },
+    "verifier_insns_by_program": {
+      "tc_og_v2_egress": 487,
+      "xdp_og_v2_entry": 37729,
+      "xdp_og_v2_gbdt": 4614,
+      "xdp_og_v2_mlp": 32361,
+      "xdp_og_v2_t05": 1925,
+      "xdp_og_v2_tier1": 483
+    },
+    "verifier_total_all_6_programs": 77599
+  },
+  "notes": {
+    "bin_footprint": "9 active runtime blobs exclude auxiliary tier1_eps0.bin; model_architecture bundles 9 GBDT/MLP blobs plus tier1 duplicate",
+    "quantization": "GBDT: int32 thresholds and leaf scores, uint8 feature/child indices; TinyMLP: int8 weights, int32 accumulators and biases, score_shift=10"
+  },
+  "schema": "orthoguard-w8d-model-params-summary/1",
+  "source_bundle": "web/public/data/models_v2_bundle.json",
+  "source_models_dir": "control_plane/v2/models",
+  "thresholds": {
+    "tau_05": -2965,
+    "tau_2_gbdt": 558,
+    "tau_2_mlp": 599
+  },
+  "tier0_5": {
+    "binary": {
+      "bytes": 2448,
+      "file": "tier0_5.bin",
+      "kib": 2.3906,
+      "kib_2dp": "2.39"
+    },
+    "decision_threshold": -2965,
+    "depths": [
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "max_depth": 3,
+    "max_nodes_per_tree": 15,
+    "measured_bpf": {
+      "iqr_ns_per_pkt": 17.25,
+      "latency_path": "tier05",
+      "median_ns_per_pkt": 44.5,
+      "verifier_insns": 1925
+    },
+    "n_trees": 8,
+    "name": "og_model_tier0_5",
+    "nodes_per_tree": [
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15,
+      15
+    ],
+    "quantization": "int32 thresholds & leaf scores; uint8 feature/child indices",
+    "score_shift": 10,
+    "threshold_key": "tau_05",
+    "total_nodes": 120,
+    "tree_count": 8
+  },
+  "tier1": {
+    "binary": {
+      "bytes": 840,
+      "file": "tier1_eps05.bin",
+      "kib": 0.8203,
+      "kib_2dp": "0.82"
+    },
+    "decision_threshold": null,
+    "depths": [
+      5
+    ],
+    "leaf_class_counts": {
+      "0": 60,
+      "1": 1,
+      "2": 3
+    },
+    "leaf_class_table_len": 64,
+    "max_depth": 5,
+    "max_nodes_per_tree": 41,
+    "measured_bpf": {
+      "iqr_ns_per_pkt": 2.0,
+      "latency_path": "tier1_clear_benign",
+      "median_ns_per_pkt": 26.0,
+      "verifier_insns": 483
+    },
+    "n_trees": 1,
+    "name": "og_model_tier1_eps05",
+    "nodes_per_tree": [
+      41
+    ],
+    "quantization": "int32 thresholds & leaf scores; uint8 feature/child indices",
+    "score_shift": 10,
+    "threshold_key": null,
+    "total_nodes": 41,
+    "tree_count": 1
+  },
+  "tier2_gbdt_mtd": {
+    "binary": {
+      "bytes": 11200,
+      "files": [
+        "expert_0.bin",
+        "expert_1.bin",
+        "expert_2.bin"
+      ],
+      "kib": 10.9375,
+      "kib_2dp": "10.94"
+    },
+    "decision_threshold": 558,
+    "divisor": 50,
+    "experts": [
+      {
+        "depths": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "expert_index": 0,
+        "max_depth": 4,
+        "max_nodes_per_tree": 31,
+        "name": "og_model_expert_0",
+        "nodes_per_tree": [
+          31,
+          31,
+          29,
+          29,
+          31,
+          31
+        ],
+        "score_shift": 10,
+        "total_nodes": 182,
+        "tree_count": 6
+      },
+      {
+        "depths": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "expert_index": 1,
+        "max_depth": 4,
+        "max_nodes_per_tree": 31,
+        "name": "og_model_expert_1",
+        "nodes_per_tree": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "score_shift": 10,
+        "total_nodes": 186,
+        "tree_count": 6
+      },
+      {
+        "depths": [
+          4,
+          4,
+          4,
+          4,
+          4,
+          4
+        ],
+        "expert_index": 2,
+        "max_depth": 4,
+        "max_nodes_per_tree": 31,
+        "name": "og_model_expert_2",
+        "nodes_per_tree": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31
+        ],
+        "score_shift": 10,
+        "total_nodes": 186,
+        "tree_count": 6
+      }
+    ],
+    "max_depth": 4,
+    "max_nodes_per_tree": 31,
+    "measured_bpf": {
+      "iqr_ns_per_pkt": 58.75,
+      "latency_path": "tier1_to_t2_gbdt_mtd",
+      "median_ns_per_pkt": 202.5,
+      "verifier_insns": 4614
+    },
+    "n_experts": 3,
+    "n_trees_per_expert": 6,
+    "quantization": "int32 thresholds & leaf scores; uint8 feature/child indices",
+    "threshold_key": "tau_2_gbdt",
+    "total_nodes": 554,
+    "tree_count_total": 18,
+    "weights": [
+      24,
+      13,
+      13
+    ]
+  },
+  "tier2_tiny_mlp_int8": {
+    "biases_count": 25,
+    "binary": {
+      "bytes": 1012,
+      "file": "tiny_mlp_int8.bin",
+      "kib": 0.9883,
+      "kib_2dp": "0.99"
+    },
+    "chain": [
+      30,
+      16,
+      8,
+      1
+    ],
+    "decision_threshold": 599,
+    "input_scaler": {
+      "input_scaler_total": 60,
+      "inv_std_q8_len": 30,
+      "mean_q4_len": 30
+    },
+    "kind": "mlp",
+    "layer_shifts": [
+      6,
+      6,
+      2
+    ],
+    "layers": [
+      {
+        "biases_count": 16,
+        "in_dim": 30,
+        "layer_index": 0,
+        "out_dim": 16,
+        "relu": true,
+        "shift": 6,
+        "weight_cols": 30,
+        "weight_rows": 16,
+        "weights_count": 480
+      },
+      {
+        "biases_count": 8,
+        "in_dim": 16,
+        "layer_index": 1,
+        "out_dim": 8,
+        "relu": true,
+        "shift": 6,
+        "weight_cols": 16,
+        "weight_rows": 8,
+        "weights_count": 128
+      },
+      {
+        "biases_count": 1,
+        "in_dim": 8,
+        "layer_index": 2,
+        "out_dim": 1,
+        "relu": false,
+        "shift": 2,
+        "weight_cols": 8,
+        "weight_rows": 1,
+        "weights_count": 8
+      }
+    ],
+    "measured_bpf": {
+      "iqr_ns_per_pkt": 108.0,
+      "latency_path": "tier1_to_t2_tinymlp",
+      "median_ns_per_pkt": 1206.0,
+      "verifier_insns": 32361
+    },
+    "n_in": 30,
+    "n_layers": 3,
+    "n_layers_len": 3,
+    "name": "og_model_tiny_mlp_int8",
+    "quantization": "int8 weights; int32 accumulators & biases; integer right-shifts",
+    "score_shift": 10,
+    "threshold_key": "tau_2_mlp",
+    "total_runtime_params": 701,
+    "weights_count": 616
+  },
+  "total_active_gbdt_nodes_t05_t1_mtd": 715,
+  "total_gbdt_trees_t05_t1_mtd": 27,
+  "totals": {
+    "active_gbdt_nodes": 715,
+    "active_gbdt_trees": 27,
+    "active_runtime_blob_count": 9,
+    "active_runtime_total_bytes": 27924,
+    "active_runtime_total_kib": 27.2695,
+    "active_runtime_total_kib_2dp": "27.27",
+    "all_bin_total_bytes": 28764,
+    "all_bin_total_kib": 28.0898,
+    "all_bin_total_kib_2dp": "28.09",
+    "all_exported_gbdt_nodes": 1372,
+    "all_exported_gbdt_trees": 42,
+    "auxiliary_total_bytes": 840,
+    "auxiliary_total_kib_2dp": "0.82",
+    "live_six_blobs_bytes": 15500,
+    "live_six_blobs_kib": 15.1367,
+    "live_six_blobs_kib_2dp": "15.14",
+    "verifier_total_insns_all_6_programs": 77599
+  }
+}

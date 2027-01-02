@@ -1,0 +1,28 @@
+{
+  "all_status_200": true,
+  "intentional_root_probe": {
+    "path": "/data/holdout_replay.json",
+    "status": 404
+  },
+  "json_200_counts": {
+    "/OrthoGuard-XDP/data/holdout_replay.json": 5,
+    "/OrthoGuard-XDP/data/models_v2_bundle.json": 6,
+    "/OrthoGuard-XDP/data/receipts_summary.json": 6,
+    "/OrthoGuard-XDP/data/sample_flows.json": 6
+  },
+  "statuses": {
+    "200": 48
+  },
+  "total_requests": 48,
+  "under_subpath_all": true,
+  "unique_paths": {
+    "/OrthoGuard-XDP/": 7,
+    "/OrthoGuard-XDP/assets/index-C4WhFyoR.css": 6,
+    "/OrthoGuard-XDP/assets/index-D3rd8iBA.js": 6,
+    "/OrthoGuard-XDP/data/holdout_replay.json": 5,
+    "/OrthoGuard-XDP/data/models_v2_bundle.json": 6,
+    "/OrthoGuard-XDP/data/receipts_summary.json": 6,
+    "/OrthoGuard-XDP/data/sample_flows.json": 6,
+    "/OrthoGuard-XDP/favicon.svg": 6
+  }
+}

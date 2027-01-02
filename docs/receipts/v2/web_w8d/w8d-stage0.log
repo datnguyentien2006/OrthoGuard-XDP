@@ -1,0 +1,144 @@
+== Phase W8D Stage 0 ==
+HEAD=c63ecc4a7de6bcf6f5353a578bdea60bfaaf7af1
+== Phase W8D delta vs base c63ecc4 on ALL frozen paths (0 lines expected) ==
+FROZEN_DIFF_LINES_C63ECC4=0
+== Cumulative legacy frozen paths vs 5b5864ce (0 lines expected; README excluded as W8D-authorized) ==
+FROZEN_LEGACY_DIFF_LINES_5B5864CE=0
+PAPER_TRACKED_DIFF_LINES=0
+PAPER_UNTRACKED_STATUS:
+?? "paper/OrthoGuard_XDP (en).pdf"
+?? "paper/orthoguard_xdp (en).md"
+?? "paper/orthoguard_xdp (en).tex"
+?? "paper/orthoguard_xdp (vi).md"
+?? "paper/orthoguard_xdp (vi).tex"
+== ABI check ==
+ABI_RC=0
+canonical_sha256  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c
+og_abi_v2_hash.h  = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+abi_v2.py         = 47c3eec29ecf32e36e4ac1f5e203c55162b528dd3907a0e600120c49df93390c OK
+ABI_HASH_CHECK: PASS
+== model params summary extraction ==
+EXTRACT_RC=0
+== model params README audit ==
+MODEL_PARAMS_AUDIT_RC=0
+== model architecture README audit ==
+source_json=/mnt/c/tmp/og_w8d_verify/model_params_summary.json
+readme_section_chars=4687
+checks=53 passed=53 failed=0
+MODEL_PARAMS_README_AUDIT: PASS
+== README audit ==
+README_AUDIT_RC=0
+== phase7 README audit ==
+readme: /mnt/c/OrthoGuard-XDP/README.md
+readme_bytes: 48453
+cr_bytes: 0
+-- links and images --
+relative links: 18 (unique 13)
+relative images: 7
+broken links (0): []
+-- lexical (Anti-Paperware) --
+lexical violations (0): []
+-- headline numbers vs receipts --
+number checks: 99 passed, 0 failed
+drift (0): []
+-- legacy cross-layer tokens --
+legacy tokens present (8/8): []
+-- summary --
+failures: 0
+PHASE7_README_AUDIT: PASS
+== tex audit ==
+TEX_AUDIT_RC=0
+[PASS] C parity mismatch count literal: literal token '0 mismatches' found
+[PASS] C parity mismatches == 0: receipt reports 0 mismatches
+numeric token checks: 93 passed, 0 failed
+-- log hygiene --
+log_checks: skipped
+-- summary --
+failures: 0
+PHASE5B_TEX_AUDIT: PASS
+== cross layer audit ==
+CROSS_LAYER_RC=0
+[PASS] physics_offload_hygiene: Physics offload hygiene - criteria_7a3b_port9443_eq_0=True curl6_http_code=200 ethtool_iface_count=4 load_error=None max_frame_len=1514 max_frame_len_le_1514_measured=True
+[PASS] single_host_teardown: Single-host teardown - attached_first_7b=veth_vic iface_7b=veth_vic load_error_7b=None load_error_7d1=None rescue_og_bidir_slowloris=1.0 rescue_og_bidir_slowloris_path=criteria.probe_ge_0p8_defended_og_models.values.rescue.og_bidir.slowloris
+[PASS] seed_split_hygiene: Seed split hygiene - load_error_phase7d2=None load_error_seed_hygiene=None seed_values_distinct=True source_phase7d2=docs/receipts/phase7d2-rq3-eval.json source_seed_hygiene=control_plane/seed_hygiene.py
+[PASS] feature_disjoint_mtd_parity: Feature-disjoint MTD parity - load_error_phase7b=None load_error_phase7c=None parse_method_phase7b=whole_file parse_method_phase7c=whole_file phase7b_feature_disjointness_pass=True phase7b_unit_pass=True
+[PASS] pcap_full_denominator: PCAP full denominator - evaluated_benign=407 evaluated_malware=1231 load_error=None load_error_phase7c_pcap=None replay_script=experiments/run_phase7c_pcap_rq1.py replay_script_load_error=None
+[PASS] no_hardcoded_port_oracle: No hardcoded port oracle - child_cpu_affinity_12_13_14_15_phase7d2_count=1 child_cpu_affinity_12_13_14_15_phase7f_count=38 load_error_phase7d2=None load_error_phase7f=None load_error_victim_telemetry=None oracle_segment_end_line=1451
+[PASS] circuit_breaker_live: Circuit breaker live - breaker_rollback_verified=True breaker_trip_detected_ms=1009.1164149998804 breaker_trip_reason=BENIGN HTTP ERROR RATE: err_rate=0.2 > err_rate_max 0.05 (5xx+499+benign-reset fraction of http outcomes) breaker_tripped=True exp7d2_c_criterion_breaker_trip_rollback_verified=True expC_criterion_pass=True
+[PASS] manuscript_receipt_consistency: Manuscript receipt consistency - pass_rule=required tokens present in tex, md and README, zero stale tokens in tex/md/ARTIFACT (README stale hits and ARTIFACT required-token misses are recorded only), no token-derivation failures, and every RQ4 methodology assertion from phase7f-rq4-eval.json holds (missing fields fail) required_all_in_md=True required_all_in_readme=True required_all_in_tex=True rq4_methodology_all_ok=True stale_zero_in_tex_md_artifact=True
+[PASS] figure_provenance: Figure provenance - figures_dir=paper/figures manifest_path_used=docs/receipts/phase7f-figures-manifest.txt
+[PASS] workspace_cleanliness: Workspace cleanliness - cr_violation_count=0 git_command=git ls-files git_error=None scanned_text_files=430 size_limit_bytes_exclusive=1000000 tracked_count=645
+OVERALL: PASS (10/10 checks passed)
+== npm run typecheck (WSL, web/) ==
+TYPECHECK_RC=0
+
+> orthoguard-xdp-web@0.1.0 typecheck
+> tsc --noEmit
+
+== npm test (WSL, web/) ==
+TEST_RC=0
+
+> orthoguard-xdp-web@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.2 C:/OrthoGuard-XDP/web
+
+
+ Test Files  7 passed (7)
+      Tests  91 passed (91)
+   Start at  07:34:48
+   Duration  6.12s (tests 65%, environment 23%, import 10%, transform 2%)
+
+== parity markers from verbose ogEval test ==
+PARITY_VERBOSE_RC=0
+PARITY_SUMMARY: vectors=500 salts=4 comparisons=61000 mismatches=0
+SAMPLE_FLOW_PARITY: snapshots=11 salt_runs=22 comparisons=418 mismatches=0
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+== npm run build (WSL, web/) ==
+BUILD_RC=0
+
+> orthoguard-xdp-web@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.4.6 building client environment for production...
+transforming...
+✓ 2265 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   1.76 kB │ gzip:   0.78 kB
+dist/assets/index-C4WhFyoR.css   61.59 kB │ gzip:  10.64 kB
+dist/assets/index-D3rd8iBA.js   524.99 kB │ gzip: 154.60 kB
+
+✓ built in 375ms
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+== web audit ==
+WEB_AUDIT_RC=0
+== web W3 audit ==
+root: /mnt/c/OrthoGuard-XDP
+receipts: web/public/data/receipts_summary.json
+models: web/public/data/models_v2_bundle.json
+numeric checks: 375 passed, 0 failed
+numeric drift (0): []
+scanned files: 32
+lexical violations (0): []
+disclosure failures (0): []
+dist js files: 1
+gzipped_js_bytes: 152473
+dist/data JSONs (4): ['holdout_replay.json', 'models_v2_bundle.json', 'receipts_summary.json', 'sample_flows.json']
+dist favicon.svg present: True
+dist failures (0): []
+failures: 0
+WEB_W3_AUDIT: PASS
+== pytest ==
+PYTEST_RC=0
+.............sss......s..ss............................................. [ 55%]
+..........................................................               [100%]
+124 passed, 6 skipped in 97.61s (0:01:37)
+== model params summary copies ==
+== Stage 0 complete ==

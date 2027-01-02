@@ -1,0 +1,60 @@
+{
+  "lab": {
+    "checks": 3347,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "vi": {}
+    }
+  },
+  "perturbation": {
+    "checks": 320,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "seeds": [
+        "0x4d8323e5",
+        "0x6b2be3b7",
+        "0x8a83dee4",
+        "0xa5093995",
+        "0x54ae05ac",
+        "0xc706038c",
+        "0x16470db1",
+        "0x7fb8c44b",
+        "0x49bab7a1"
+      ]
+    }
+  },
+  "inspect": {
+    "checks": 33,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {
+      "pickId": "h005",
+      "expectedTier1Path": "0,1,11,12,13,14",
+      "variantBaseId": "h168"
+    }
+  },
+  "svg": {
+    "checks": 56,
+    "mismatches": [],
+    "mismatchCount": 0,
+    "data": {}
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "httpErrors": [],
+  "summary": {
+    "labChecks": 3347,
+    "labMismatches": 0,
+    "perturbationChecks": 320,
+    "perturbationMismatches": 0,
+    "inspectChecks": 33,
+    "inspectMismatches": 0,
+    "svgChecks": 56,
+    "svgMismatches": 0,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "httpErrors": 0
+  }
+}

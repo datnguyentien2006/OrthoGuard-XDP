@@ -1,5 +1,7 @@
-import { Component, useEffect, useMemo, useState, type ErrorInfo, type KeyboardEvent, type ReactNode } from 'react';
-import { AiProofLab, type InspectedSample } from './components/AiProofLab';
+import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type KeyboardEvent, type ReactNode } from 'react';
+import { HoldoutReplayTab } from './components/HoldoutReplayTab';
+import { RandomStressTab } from './components/RandomStressTab';
+import type { InspectedSample } from './components/proofShared';
 import { DecisionTreeSvg } from './components/DecisionTreeSvg';
 import { EngineArena } from './components/EngineArena';
 import { FeatureControls } from './components/FeatureControls';
@@ -8,8 +10,8 @@ import { PipelineStage } from './components/PipelineStage';
 import { ReceiptsDashboard } from './components/ReceiptsDashboard';
 import { Tier2FlowSvg } from './components/Tier2FlowSvg';
 import { TreeInspector } from './components/TreeInspector';
-import { useOrthoGuardData, type OrthoGuardData } from './hooks/useOrthoGuardData';
-import type { ActiveSlot, EvaluationMode, SampleFlow, SampleSnapshot } from './engine/ogTypes';
+import { dataUrl, useOrthoGuardData, type OrthoGuardData } from './hooks/useOrthoGuardData';
+import type { ActiveSlot, EvaluationMode, HoldoutReplayDataset, SampleFlow, SampleSnapshot } from './engine/ogTypes';
 import { clampInt32, evalGbdtMtd, evalTier05, evalTier1, evalTinyMlpInt8 } from './engine/ogEval';
 import { buildKernelReplayForFlow } from './engine/kernelReplay';
 import { DEFAULT_LOCALE, getCopy, type Locale } from './i18n/copy';
@@ -58,8 +60,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 }
 
 export interface AppProps { initialData?: OrthoGuardData | null; }
-type ConsoleTab = 'pipeline' | 'proof-lab' | 'anatomy' | 'receipts';
-const TAB_IDS: readonly ConsoleTab[] = ['pipeline', 'proof-lab', 'anatomy', 'receipts'];
+type ConsoleTab = 'pipeline' | 'random-lab' | 'holdout-replay' | 'anatomy' | 'receipts';
+const TAB_IDS: readonly ConsoleTab[] = ['pipeline', 'random-lab', 'holdout-replay', 'anatomy', 'receipts'];
 type AnatomyKind = 'tier05' | 'tier1' | 'gbdt';
 
 export function App({ initialData = null }: AppProps = {}) {
@@ -79,7 +81,38 @@ export function App({ initialData = null }: AppProps = {}) {
   const [inspectedSample, setInspectedSample] = useState<InspectedSample | null>(null);
   const [anatomyKind, setAnatomyKind] = useState<AnatomyKind>('tier1');
   const [anatomyExpert, setAnatomyExpert] = useState(0);
+  const [holdoutData, setHoldoutData] = useState<HoldoutReplayDataset | null>(null);
+  const [holdoutLoading, setHoldoutLoading] = useState(false);
+  const [holdoutError, setHoldoutError] = useState<string | null>(null);
+  const [holdoutRetry, setHoldoutRetry] = useState(0);
+  const holdoutBusy = useRef(false);
+  const holdoutTried = useRef(false);
   useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  useEffect(() => {
+    const need = activeTab === 'random-lab' || activeTab === 'holdout-replay';
+    if (!need || holdoutData || holdoutBusy.current || holdoutTried.current) return;
+    holdoutBusy.current = true;
+    holdoutTried.current = true;
+    setHoldoutLoading(true);
+    setHoldoutError(null);
+    const url = dataUrl('holdout_replay.json');
+    fetch(url)
+      .then(async (r) => {
+        if (!r.ok) throw new Error(`Failed to load ${url} (HTTP ${r.status})`);
+        return (await r.json()) as HoldoutReplayDataset;
+      })
+      .then((d) => {
+        holdoutBusy.current = false;
+        setHoldoutLoading(false);
+        setHoldoutData(d);
+      })
+      .catch((e: unknown) => {
+        holdoutBusy.current = false;
+        setHoldoutLoading(false);
+        setHoldoutError(e instanceof Error ? e.message : String(e));
+      });
+  }, [activeTab, holdoutData, holdoutRetry]);
+  const retryHoldout = () => { holdoutBusy.current = false; holdoutTried.current = false; setHoldoutError(null); setHoldoutRetry((k) => k + 1); };
   const activeCopy = getCopy(lang);
   const appCopy = APP_COPY[lang];
   const shellCopy = SHELL_COPY[lang];
@@ -115,7 +148,7 @@ export function App({ initialData = null }: AppProps = {}) {
   };
   const handleSelectTab = (tab: ConsoleTab) => { if (tab === 'pipeline' && inspectedSample) clearInspection(true); setActiveTab(tab); };
   const handleReturnToSamples = () => { clearInspection(true); setActiveTab('pipeline'); };
-  const tabLabels: Record<ConsoleTab, string> = { pipeline: activeCopy.tabs.livePipeline, 'proof-lab': activeCopy.tabs.aiProofLab, anatomy: activeCopy.tabs.modelAnatomy, receipts: activeCopy.tabs.paperReceipts };
+  const tabLabels: Record<ConsoleTab, string> = { pipeline: activeCopy.tabs.livePipeline, 'random-lab': activeCopy.tabs.randomStressLab, 'holdout-replay': activeCopy.tabs.holdoutReplay, anatomy: activeCopy.tabs.modelAnatomy, receipts: activeCopy.tabs.paperReceipts };
   const handleTabKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     const i = TAB_IDS.indexOf(activeTab); const n = TAB_IDS.length; const k = event.key;
     const next = k === 'ArrowRight' ? TAB_IDS[(i + 1) % n] : k === 'ArrowLeft' ? TAB_IDS[(i - 1 + n) % n] : k === 'Home' ? TAB_IDS[0] : k === 'End' ? TAB_IDS[n - 1] : null;
@@ -235,9 +268,13 @@ export function App({ initialData = null }: AppProps = {}) {
                     <FeatureControls lang={lang} bundle={bundle} features={features} modifiedIndices={modifiedIndices} onFeatureChange={handleFeatureChange} onReset={() => setOverrides({})} defaultCollapsed />
                   </div>
                 </section>
-              ) : activeTab === 'proof-lab' ? (
-                <section role="tabpanel" id="panel-proof-lab" data-testid="panel-proof-lab" aria-labelledby="tab-proof-lab" tabIndex={0}>
-                  <AiProofLab lang={lang} bundle={bundle} onInspectSample={handleInspectSample} />
+              ) : activeTab === 'random-lab' ? (
+                <section role="tabpanel" id="panel-random-lab" data-testid="panel-random-lab" aria-labelledby="tab-random-lab" tabIndex={0}>
+                  <RandomStressTab lang={lang} bundle={bundle} replayDataset={holdoutData} loading={holdoutLoading && !holdoutError} error={holdoutError} onRetry={retryHoldout} onInspectSample={handleInspectSample} />
+                </section>
+              ) : activeTab === 'holdout-replay' ? (
+                <section role="tabpanel" id="panel-holdout-replay" data-testid="panel-holdout-replay" aria-labelledby="tab-holdout-replay" tabIndex={0}>
+                  <HoldoutReplayTab lang={lang} bundle={bundle} replayDataset={holdoutData} loading={holdoutLoading && !holdoutError} error={holdoutError} onRetry={retryHoldout} onInspectSample={handleInspectSample} />
                 </section>
               ) : activeTab === 'anatomy' ? (
                 <section role="tabpanel" id="panel-anatomy" data-testid="panel-anatomy" aria-labelledby="tab-anatomy" tabIndex={0} className="space-y-6">

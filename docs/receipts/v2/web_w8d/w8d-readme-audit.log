@@ -1,0 +1,18 @@
+== phase7 README audit ==
+readme: /mnt/c/OrthoGuard-XDP/README.md
+readme_bytes: 48453
+cr_bytes: 0
+-- links and images --
+relative links: 18 (unique 13)
+relative images: 7
+broken links (0): []
+-- lexical (Anti-Paperware) --
+lexical violations (0): []
+-- headline numbers vs receipts --
+number checks: 99 passed, 0 failed
+drift (0): []
+-- legacy cross-layer tokens --
+legacy tokens present (8/8): []
+-- summary --
+failures: 0
+PHASE7_README_AUDIT: PASS
